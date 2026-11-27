@@ -1,0 +1,31 @@
+# Side project: the Modern skin (branch `skin-modern`)
+
+Separate from the weekly rounds (user 2026-11-27): work here, merge into a round only when the user says so. This
+file is the side project's state (the round's HANDOFF.md stays untouched on this branch).
+
+## Goal
+
+A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/artifact/JykvmPXdB8WSpnXDNmB1kf, the
+"Modern" artboard): the original's layout and every feature, our own artwork. Rule 1: no Access pixel is used; the
+user's own editor layout only says where each control sits and what it controls.
+
+## How it works
+
+- `native/tools/vtiskin.cpp OUTDIR` draws a new bitmap for every bitmap name the TI and Snow layouts use (412):
+  page cards with titles, labels placed clear of other controls, arc knobs, segmented buttons, sliders, menus, the
+  6 px text font, browser program numbers, REMOTE key names, start-up and sync progress.
+- The plug-in (`viruseditor.cpp`) and `vtirender` load those files instead of the Access ones when the skin is on:
+  `skin-modern.on` in the plug-in folder or `$VTI_SKIN_MODERN`; files in `<plug-in folder>/skin-modern` or
+  `$VTI_SKIN_DIR` (`cc::skin_file`).
+- The displays drawn in code take their colours from `EditorRenderer::graph` (defaults = the original's;
+  `modern_graph()` for the skin); popup menus and the info pages switch to dark colours with the skin.
+
+## State (2026-11-27)
+
+- All pages and their variants checked in vtirender and in nativehost on Xvfb (TI and Snow, live data from our TI2).
+  Popup menus and the info page could not be captured there (separate windows): not seen drawn.
+- 1087 unit tests pass (Linux). vtiskin itself has no tests yet.
+- The user: "there are still a lot of bugs left" - list not given yet; next: go through the pages interactively and
+  against the original state by state, or work from the user's list.
+- Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
+  built, some labels shorter than the original's, a few small toggles without a label.

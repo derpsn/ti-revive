@@ -129,6 +129,22 @@ static const PluginOption *find_option(const std::string &name)
 }
 
 bool mac_usb_audio() { return flag("mac-usb-audio.on"); }
+bool skin_modern() { return getenv("VTI_SKIN_MODERN") || flag("skin-modern.on"); }
+
+std::vector<uint8_t> skin_file(const std::string &name)
+{
+    if (name.empty() || name.find_first_of("/\\") != std::string::npos) // a bare file name only
+        return {};
+    const char *env = getenv("VTI_SKIN_DIR");
+    const fs::path f = (env ? u8path(env) : u8path(plugin_dir()) / "skin-modern") / name;
+    std::vector<uint8_t> d;
+    if (FILE *fp = fopen(u8str(f).c_str(), "rb")) {
+        for (int c; (c = fgetc(fp)) != EOF;)
+            d.push_back((uint8_t)c);
+        fclose(fp);
+    }
+    return d;
+}
 
 bool plugin_option(const std::string &name)
 {

@@ -1,6 +1,7 @@
 // diag.h - Control Center "Nerd mode", part 1: TI Revive's logs and debug switches without a terminal.
 // Only local files and the broker's log are touched; nothing is sent to the Virus.
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,12 @@ bool option_applies_at_once(const std::string &name);
 // Audio. No Options page switch: only the separate libusb package writes mac-usb-audio.on (with its service), so the
 // normal package never takes this path.
 bool mac_usb_audio();
+
+// the Modern skin prototype: skin-modern.on in plugin_dir() or $VTI_SKIN_MODERN, read when an editor opens (no
+// Options page switch yet). Its bitmaps (made by tools/vtiskin) are in plugin_dir()/skin-modern, or $VTI_SKIN_DIR;
+// skin_file is empty for a name it does not have.
+bool skin_modern();
+std::vector<uint8_t> skin_file(const std::string &name);
 
 // Where the broker logs: a file on Windows (%TEMP%\vtibroker.log) and macOS (/tmp/tirevive-vtibroker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.

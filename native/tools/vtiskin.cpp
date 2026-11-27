@@ -1,0 +1,930 @@
+// vtiskin - the Modern skin (prototype, design concept 5): a new bitmap for every bitmap name the user's editor layout
+// uses, drawn here from the control's type, size, parameter and position, written to a folder. The plug-in and
+// vtirender load them in place of the Access bitmaps when the skin is on (skin-modern.on). No Access pixel is read:
+// the layout only says where each control sits and what it controls.
+//   vtiskin OUTDIR
+#include "access/accessfiles.h"
+#include "editor/editormodel.h"
+#include "editor/editorrender.h"
+#include "model/remotedevice.h"
+#include <algorithm>
+#include <array>
+#include <cairo.h>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using namespace vti;
+
+namespace {
+
+struct Col {
+    double r, g, b;
+};
+constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0}; }
+// the dark palette of concept 5
+const Col BG = hex(0x121417), CARD = hex(0x1c1f23), INSET = hex(0x14161a), LINE = hex(0x252930), TEXT = hex(0xeceef1),
+          DIM = hex(0xa3a9b3), FAINT = hex(0x6c737e), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
+          ACCENT = hex(0xff5a36), WHITE = hex(0xffffff);
+const char *SANS = "Sans", *MONO = "DejaVu Sans Mono";
+
+void set(cairo_t *cr, Col c, double a = 1) { cairo_set_source_rgba(cr, c.r, c.g, c.b, a); }
+
+void rrect(cairo_t *cr, double x, double y, double w, double h, double r)
+{
+    r = std::min({r, w / 2, h / 2});
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -M_PI / 2, 0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0, M_PI / 2);
+    cairo_arc(cr, x + r, y + h - r, r, M_PI / 2, M_PI);
+    cairo_arc(cr, x + r, y + r, r, M_PI, 1.5 * M_PI);
+    cairo_close_path(cr);
+}
+
+void fill_rrect(cairo_t *cr, double x, double y, double w, double h, double r, Col c, double a = 1)
+{
+    rrect(cr, x, y, w, h, r);
+    set(cr, c, a);
+    cairo_fill(cr);
+}
+
+// text with its baseline at y; align -1 left, 0 centre, 1 right of x
+void text(cairo_t *cr, const std::string &s, double x, double y, double size, Col c, int align = 0, bool bold = false,
+          const char *face = SANS)
+{
+    cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL, bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, size);
+    cairo_text_extents_t ex;
+    cairo_text_extents(cr, s.c_str(), &ex);
+    double tx = align < 0 ? x : align > 0 ? x - ex.x_advance : x - ex.x_advance / 2;
+    set(cr, c);
+    cairo_move_to(cr, std::round(tx), y);
+    cairo_show_text(cr, s.c_str());
+}
+
+double text_width(cairo_t *cr, const std::string &s, double size, bool bold = false)
+{
+    cairo_select_font_face(cr, SANS, CAIRO_FONT_SLANT_NORMAL, bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, size);
+    cairo_text_extents_t ex;
+    cairo_text_extents(cr, s.c_str(), &ex);
+    return ex.x_advance;
+}
+
+// an image of w x (h * frames); draw(cr, frame) paints one frame at the origin
+template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
+{
+    if (w <= 0 || h <= 0 || frames <= 0)
+        return;
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h * frames);
+    cairo_t *cr = cairo_create(s);
+    cairo_font_options_t *fo = cairo_font_options_create(); // grey edges: no coloured subpixel fringes
+    cairo_font_options_set_antialias(fo, CAIRO_ANTIALIAS_GRAY);
+    cairo_set_font_options(cr, fo);
+    cairo_font_options_destroy(fo);
+    for (int f = 0; f < frames; f++) {
+        cairo_save(cr);
+        cairo_translate(cr, 0, f * h);
+        cairo_rectangle(cr, 0, 0, w, h);
+        cairo_clip(cr);
+        if (alpha < 1)
+            cairo_push_group(cr);
+        draw(cr, f);
+        if (alpha < 1) {
+            cairo_pop_group_to_source(cr);
+            cairo_paint_with_alpha(cr, alpha);
+        }
+        cairo_restore(cr);
+    }
+    cairo_destroy(cr);
+    cairo_surface_write_to_png(s, path.c_str());
+    cairo_surface_destroy(s);
+}
+
+// a small picture of an LFO shape named by its value text (Sine, Triangle, Saw, Square/Pulse, S&H, S&G)
+void wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, double h, Col c)
+{
+    for (auto &ch : kind)
+        ch = (char)tolower((unsigned char)ch);
+    std::vector<std::pair<double, double>> pts; // in 0..1
+    if (kind.find("sin") != std::string::npos)
+        for (int i = 0; i <= 12; i++)
+            pts.push_back({i / 12.0, 0.5 - 0.45 * std::sin(i / 12.0 * 2 * M_PI)});
+    else if (kind.find("tri") != std::string::npos)
+        pts = {{0, 0.5}, {0.25, 0.05}, {0.75, 0.95}, {1, 0.5}};
+    else if (kind.find("saw") != std::string::npos)
+        pts = {{0, 0.95}, {0.5, 0.05}, {0.5, 0.95}, {1, 0.05}};
+    else if (kind.find("squ") != std::string::npos || kind.find("pul") != std::string::npos)
+        pts = {{0, 0.95}, {0, 0.05}, {0.5, 0.05}, {0.5, 0.95}, {1, 0.95}};
+    else if (kind.find("s&h") != std::string::npos)
+        pts = {{0, 0.6}, {0.25, 0.6}, {0.25, 0.1}, {0.5, 0.1}, {0.5, 0.8}, {0.75, 0.8}, {0.75, 0.35}, {1, 0.35}};
+    else if (kind.find("s&g") != std::string::npos)
+        pts = {{0, 0.6}, {0.25, 0.1}, {0.5, 0.8}, {0.75, 0.35}, {1, 0.5}};
+    if (pts.empty())
+        return;
+    set(cr, c);
+    cairo_set_line_width(cr, 1);
+    for (size_t i = 0; i < pts.size(); i++)
+        (i ? cairo_line_to : cairo_move_to)(cr, x + pts[i].first * w, y + pts[i].second * h);
+    cairo_stroke(cr);
+}
+
+// a rotary knob at value v (0..1): track and value arc, flat face, pointer; a ring (big cutoff/LFO knobs) leaves its
+// centre transparent for the display below it and carries a handle dot instead of a face
+void knob(cairo_t *cr, double s, double v, bool bipolar, bool ring)
+{
+    const double c = s / 2, a0 = 0.75 * M_PI, sweep = 1.5 * M_PI; // 7:30 clockwise to 4:30
+    const double lw = ring ? std::max(4.0, s * 0.04) : std::max(2.0, s * 0.07);
+    const double r = ring ? c - lw / 2 - 2 : c - lw / 2 - 1;
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_width(cr, lw);
+    set(cr, TRACK);
+    cairo_arc(cr, c, c, r, a0, a0 + sweep);
+    cairo_stroke(cr);
+    const double from = bipolar ? std::min(0.5, v) : 0, to = bipolar ? std::max(0.5, v) : v;
+    if (to - from > 0.004) {
+        set(cr, ACCENT);
+        cairo_arc(cr, c, c, r, a0 + from * sweep, a0 + to * sweep);
+        cairo_stroke(cr);
+    }
+    const double ang = a0 + v * sweep;
+    if (ring) {
+        set(cr, TEXT);
+        cairo_arc(cr, c + r * std::cos(ang), c + r * std::sin(ang), lw * 0.9, 0, 2 * M_PI);
+        cairo_fill(cr);
+        return;
+    }
+    const double rf = r - lw / 2 - std::max(1.5, s * 0.06);
+    set(cr, RIM);
+    cairo_arc(cr, c, c, rf + 1, 0, 2 * M_PI);
+    cairo_fill(cr);
+    set(cr, FACE);
+    cairo_arc(cr, c, c, rf, 0, 2 * M_PI);
+    cairo_fill(cr);
+    set(cr, TEXT);
+    cairo_set_line_width(cr, std::max(1.6, s * 0.055));
+    cairo_move_to(cr, c + rf * 0.2 * std::cos(ang), c + rf * 0.2 * std::sin(ang));
+    cairo_line_to(cr, c + rf * 0.85 * std::cos(ang), c + rf * 0.85 * std::sin(ang));
+    cairo_stroke(cr);
+}
+
+struct Use {
+    std::string attr, type, param, align, holder;
+    int x = 0, y = 0, w = 0, h = 0, on = 0;
+    const Element *e = nullptr;
+    std::string chain;  // the show conditions from the page down to the element ("|"-joined)
+    std::string hchain; // the same for the container whose background holds it
+};
+
+// two elements can be on screen together when one's conditions contain the other's (or they are the same)
+bool together(const std::string &a, const std::string &b)
+{
+    return a.compare(0, b.size(), b) == 0 || b.compare(0, a.size(), a) == 0;
+}
+
+void walk(const Element &e, int ox, int oy, const std::string &holder, const std::string &hchain,
+          const std::string &chain, std::vector<Use> &out)
+{
+    const int x = ox + e.x, y = oy + e.y;
+    const std::string own = e.get("Condition").empty() ? chain : chain + "|" + e.get("Condition");
+    for (const char *a : {"NormalBack", "DisabledBack", "PressedBack", "NormalHandle", "ControlFont", "DisabledFont"})
+        if (!e.get(a).empty())
+            out.push_back({a, e.type, e.get("Parameter"), e.get("Align"), holder, x, y, e.w, e.h,
+                           atoi(e.get("OnValue").c_str()), &e, own, hchain});
+    const bool holds = e.type.find("Container") != std::string::npos && !e.get("NormalBack").empty();
+    for (auto &c : e.children)
+        walk(c, x, y, holds ? e.get("NormalBack") : holder, holds ? own : hchain, own, out);
+}
+
+std::string suffix(const std::string &image) // "BTN_Filter_Mode_LP.png" -> "LP"
+{
+    std::string s = image.substr(0, image.rfind('.'));
+    return s.substr(s.rfind('_') + 1);
+}
+
+// a short label for a control, from its parameter path ("" = no label: the control explains itself)
+std::string short_label(const std::string &param)
+{
+    const std::string group = param.substr(0, param.find('/'));
+    const std::string n = param.substr(param.rfind('/') + 1);
+    if (group == "Velocity Response")
+        return "Vel";
+    if (group == "Arpeggiator User Pattern" || group.rfind("Assign Slot", 0) == 0 || group == "Remote Templates")
+        return "";
+    static const std::map<std::string, std::string> paths = {
+        {"Oscillators/Volume+Saturation", "Osc volume"}, {"Filters/Balance", "Filter balance"},
+        {"Oscillator 1/Balance", "Osc 1/2 balance"},     {"Filters/Keyfollow Base", "Keybase"},
+        {"Oscillator 3/Volume", "Osc 3"},                {"Suboscillator/Volume", "Sub osc"},
+        {"Noise Oscillator/Volume", "Noise"},            {"Ring Modulator/Volume", "Ring mod"},
+        {"Patch Distortion/Intensity", "Intensity"},     {"Patch Distortion/Treble Booster", "Treble boost"},
+        {"Patch Distortion/High Cut", "Hi cut"},         {"Patch Distortion/Tone64", "Tone"},
+        {"Patch Distortion/Tone127", "Tone"},            {"Analog Boost/Intensity", "Boost"},
+        {"Reverb/Time", "Decay"},                        {"Vocoder/Balance", "Source bal"},
+        {"Surround/Balance", "Surround"},                {"Chorus/Mix2", "Mix"},
+        {"Internal MIDI Standard Parameters/07 Volume", "Volume"},
+        {"Internal MIDI Standard Parameters/10 Panorama", "Pan"},
+        {"Delay/Send", "Delay"},                         {"Reverb/Send", "Reverb"},
+        {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
+        {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"}};
+    auto p = paths.find(param);
+    if (p != paths.end())
+        return p->second;
+    static const std::map<std::string, std::string> names = {
+        {"Envelope Amount", "Env amt"},  {"Keyfollow", "Key flw"},          {"Resonance", "Reso"},
+        {"Panorama", "Pan"},             {"Sustain Time", "Time"},          {"Semitone", "Semi"},
+        {"FM Amount", "FM amt"},         {"FilterEnv > FM", "Env > FM"},    {"FilterEnv > Pitch", "Env > Osc 2"},
+        {"FilterEnv > SyncFrequency", "Env > Sync"}, {"CrossOscillatorSyncFrequency", "Sync freq"},
+        {"Pulsewidth", "Pulse width"},   {"Phase Init", "Phase init"},      {"Portamento", "Porta"},
+        {"Punch Intensity", "Intensity"}, {"Pan Spread", "Pan spread"},     {"LFO Phase", "LFO phase"},
+        {"Internal Detune", "Detune"},   {"WaveTableIndex", "Wave"},        {"FormantShift", "Formant"},
+        {"Interpolation", "Interp"},     {"Trigger Phase", "Trg phase"},    {"Dest Osc1", "Osc 1"},
+        {"Dest Osc2", "Osc 2"},          {"Dest Pulsewidth", "PW 1+2"},     {"Dest Reso1+2", "Reso 1+2"},
+        {"Dest Filtergain", "Filter gain"}, {"Dest Assign Amount", "Amount"}, {"Dest Cutoff1", "Filter 1"},
+        {"Dest Cutoff2", "Filter 2"},    {"Dest Shape1+2", "Shape 1+2"},    {"Dest Panorama", "Pan"},
+        {"Dest FM Amount", "FM amt"},    {"Fade In", "Fade in"},            {"Divider", "Clock"},
+        {"NoteLength", "Note length"},   {"UserPatternLength", "Length"},   {"Feedback", "FB"},
+        {"LFO Rate", "Rate"},            {"LFO Depth", "Depth"},            {"Mic Angle", "Angle"},
+        {"LowHigh Bal", "Lo/Hi"},        {"X Over", "X-over"},              {"Tape Delay Time", "Time"},
+        {"Tape Delay Feedback", "FB"},   {"Tape Delay Center Frequency", "Center freq"},
+        {"Tape Delay Bandwidth", "Bandwidth"}, {"Tape Delay Modulation", "Modulation"},
+        {"Frequency", "Freq"},           {"Stereo Phase", "Stereo phase"},  {"Comb Frequency", "Freq"},
+        {"Filter Frequency", "Freq"},    {"Vowel Frequency", "Freq"},       {"Filter Type", "Type"},
+        {"Low Gain", "Gain"},            {"Low Frequency", "Freq"},         {"Mid Gain", "Gain"},
+        {"Mid Frequency", "Freq"},       {"Mid Q", "Q"},                    {"High Gain", "Gain"},
+        {"High Frequency", "Freq"},      {"Carrier Center Frequency", "Center"},
+        {"Carrier Frequency Spread", "Spread"}, {"Carrier Q Factor", "Q"}, {"Modulator Q Factor", "Q"},
+        {"Modulator Frequency Spread", "Spread"}, {"Modulator Frequency Offset", "Offset"},
+        {"Spectral Balance", "Spectral bal"}, {"Softknob 1", "Soft knob 1"}, {"Softknob 2", "Soft knob 2"},
+        {"Softknob 3", "Soft knob 3"}, {"Dest Assign Target", "Target"}, {"Tape Delay Right Clock", "Clock right"},
+        {"Tape Delay Left Clock", "Clock left"}, {"Output Select Control2", "Main out"}, {"KeyMode", "Key mode"},
+        {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
+        {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
+        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},                  {"FM Mode", "FM mode"}};
+    auto it = names.find(n);
+    return it != names.end() ? it->second : n;
+}
+
+// a card with its title, or (w == 0) a caption alone
+struct Card {
+    int x, y, w, h;
+    const char *title;
+};
+// cards and titles per page, in frame coordinates, in the original's arrangement (concept 5); a page without an
+// entry gets one card
+const std::map<std::string, std::vector<Card>> &page_cards()
+{
+    static const std::map<std::string, std::vector<Card>> m = {
+        {"BG_Page_Easy.png",
+         {{204, 48, 685, 272, "Easy edit"}, {204, 326, 418, 141, "Soft knobs"}, {628, 326, 261, 141, "Effects"}}},
+        {"BG_Page_Osc.png",
+         {{204, 48, 256, 250, "Oscillator 1"},
+          {464, 48, 164, 250, "Oscillator common"},
+          {632, 48, 257, 250, "Oscillator 2"},
+          {204, 303, 256, 81, "Oscillator 3"},
+          {204, 388, 256, 79, "Unison"},
+          {464, 303, 66, 81, "Noise"},
+          {464, 388, 66, 79, "Punch"},
+          {534, 303, 355, 164, "Mixer"},
+          {482, 179, 0, 0, "FM"}}},
+        {"BG_Page_Filter.png",
+         {{204, 48, 254, 250, "Filter 1"},
+          {464, 48, 164, 250, "Filter common"},
+          {634, 48, 255, 250, "Filter 2"},
+          {204, 303, 254, 164, "Envelopes"},
+          {464, 303, 164, 164, "Amplifier"},
+          {634, 303, 255, 164, "Amp envelope"}}},
+        {"BG_Page_LFO.png",
+         {{204, 48, 368, 150, "LFO 1"},
+          {576, 48, 313, 150, "LFO 1 modulation"},
+          {204, 202, 368, 150, "LFO 2"},
+          {576, 202, 313, 150, "LFO 2 modulation"},
+          {204, 356, 448, 111, "LFO 3"},
+          {656, 356, 233, 111, "LFO 3 modulation"}}},
+        {"BG_Page_Matrix.png",
+         {{204, 48, 342, 137, "Slot 1"},
+          {550, 48, 339, 137, "Slot 4"},
+          {204, 189, 342, 137, "Slot 2"},
+          {550, 189, 339, 137, "Slot 5"},
+          {204, 330, 342, 137, "Slot 3"},
+          {550, 330, 339, 137, "Slot 6"}}},
+        {"BG_Page_Arp.png", {{204, 48, 685, 86, "Arpeggiator"}, {204, 138, 685, 329, "Pattern editor"}}},
+        {"BG_Page_FX.png",
+         {{204, 48, 266, 102, "Characters"},
+          {204, 154, 266, 140, "Distortion"},
+          {204, 298, 266, 66, "Input"},
+          {204, 368, 266, 99, "Envelope follower"},
+          {476, 48, 413, 102, "Chorus"},
+          {476, 154, 413, 104, "Phaser"},
+          {476, 262, 413, 102, "Filter bank"},
+          {476, 368, 413, 99, "EQ"},
+          {486, 385, 0, 0, "Low"},
+          {610, 385, 0, 0, "Mid"},
+          {786, 385, 0, 0, "High"}}},
+        {"BG_Page_FX_2.png",
+         {{204, 48, 685, 137, "Delay"},
+          {204, 189, 685, 137, "Reverb"},
+          {204, 330, 685, 137, "Vocoder"},
+          {680, 223, 0, 0, "Predelay"},
+          {560, 366, 0, 0, "Carrier"},
+          {720, 366, 0, 0, "Modulator"}}},
+        {"BG_Page_Common.png",
+         {{204, 48, 342, 87, "Common"},
+          {550, 48, 339, 87, "Output"},
+          {204, 139, 342, 87, "Pitch bender"},
+          {550, 139, 339, 87, "Category"},
+          {204, 230, 685, 89, "Soft knobs"}}},
+        {"BG_Page_Remote.png",
+         {{204, 48, 685, 419, ""}, {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
+          {322, 138, 0, 0, "MIDI string"}, {684, 58, 0, 0, "Template name"}, {684, 101, 0, 0, "MIDI channel"}}},
+        {"BG_Page_Preferences.png", {{204, 48, 342, 87, "Input / output"}, {204, 370, 685, 97, "Info"}}}};
+    return m;
+}
+
+// the REMOTE page's keys stand for the Virus' front panel knobs: their names by key position (frame coordinates;
+// the panel's own knob names, as the original's REMOTE page shows them)
+const std::map<std::pair<int, int>, const char *> &remote_keys()
+{
+    static const std::map<std::pair<int, int>, const char *> m = {
+        {{417, 192}, "Rate"},       {{463, 192}, "Shape"},     {{510, 192}, "Wave sel"},  {{556, 192}, "Semitone"},
+        {{601, 192}, "Detune"},     {{650, 191}, "Osc bal"},   {{699, 192}, "Cutoff"},    {{741, 192}, "Reso"},
+        {{783, 192}, "Env amt"},    {{825, 191}, "Filter bal"}, {{601, 255}, "FM amt"},   {{650, 255}, "Sub osc"},
+        {{700, 255}, "Cutoff 2"},   {{268, 338}, "Send"},      {{313, 338}, "Time / clr"}, {{359, 338}, "FB / damp"},
+        {{267, 405}, "Type / mix"}, {{313, 405}, "Int"},       {{650, 343}, "Osc vol"},   {{650, 405}, "Noise vol"},
+        {{700, 331}, "Attack"},     {{742, 331}, "Decay"},     {{783, 330}, "Sustain"},   {{825, 331}, "Release"},
+        {{700, 405}, "Attack"},     {{741, 405}, "Decay"},     {{783, 405}, "Sustain"},   {{825, 405}, "Release"},
+        {{463, 411}, "Value 1"},    {{508, 411}, "Value 2"},   {{554, 411}, "Value 3"}};
+    return m;
+}
+
+class Skin {
+public:
+    Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
+        : dir_(dir), layout_(layout), cond_(cond), r_(r)
+    {
+        for (auto &e : layout.elements)
+            walk(e, 0, 0, "", "", "", uses_);
+        for (auto &u : uses_)
+            if (u.attr == "NormalBack" && labelled(u)) {
+                const std::string s = short_label(u.param);
+                auto it = same_label_.emplace(std::make_pair(u.x, u.y), s).first;
+                if (it->second != s)
+                    it->second.clear();
+            }
+        for (auto &u : uses_) {
+            holders_[u.holder].push_back(&u);
+            if (u.attr == "NormalBack" && u.type.find("Container") != std::string::npos) {
+                const std::string &img = u.e->get("NormalBack");
+                auto h = holder_rect_.find(img);
+                if (h == holder_rect_.end())
+                    holder_rect_[img] = {(double)u.x, (double)u.y, (double)u.w, (double)u.h},
+                    holder_chain_[img] = u.chain;
+                else if (h->second[0] == u.x && h->second[1] == u.y && holder_chain_[img] != u.chain)
+                    holder_chain_[img] = "?"; // two containers in one place, shown at different times: no labels
+            }
+            if (u.type.find("Container") == std::string::npos && u.w > 0 && u.h > 0 && u.attr != "DisabledBack" &&
+                u.attr != "PressedBack" && u.attr != "NormalHandle")
+                controls_.push_back({{(double)u.x, (double)u.y, (double)u.w, (double)u.h}, u.chain});
+        }
+    }
+
+    // every bitmap this layout names that `done` does not have yet
+    void write_all(std::set<std::string> &done)
+    {
+        for (auto &u : uses_) {
+            const std::string name = u.e->get(u.attr.c_str());
+            if (done.insert(name).second)
+                make(name, u);
+        }
+    }
+
+private:
+    std::string dir_;
+    const EditorLayout &layout_;
+    const Conditions &cond_;
+    const EditorRenderer &r_;
+    std::vector<Use> uses_;
+    std::map<std::string, std::vector<const Use *>> holders_;
+    std::map<std::string, std::string> holder_chain_; // background image -> its container's show conditions
+    std::map<std::string, std::array<double, 4>> holder_rect_; // background image -> its container's rectangle
+    // position -> the label all labelled controls there share ("" when they differ)
+    std::map<std::pair<int, int>, std::string> same_label_;
+
+    std::string path(const std::string &name) const { return dir_ + "/" + name; }
+    const Parameter *param(const std::string &p) const { return p.empty() ? nullptr : cond_.find(p); }
+
+    void make(const std::string &name, const Use &u)
+    {
+        const std::string &t = u.type;
+        const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
+        if (u.attr == "ControlFont" || u.attr == "DisabledFont")
+            return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
+        if (u.attr == "NormalHandle")
+            return handle(name, u);
+        if (t == "Knob" || t == "MaskedKnob")
+            return knob_strip(name, u, alpha);
+        if (name.find("Progress") != std::string::npos)
+            return progress(name, u);
+        if (t == "HorizontalSlider" || t == "VerticalSlider" || t == "HorizontalKnob" || t == "VerticalKnob" ||
+            t == "InverseHorizontalKnob")
+            return name.compare(0, 4, "FDR_") == 0 && name.find("Mode") == std::string::npos &&
+                           name.find("KeyBase") == std::string::npos
+                       ? slider(name, u, alpha)
+                       : value_display(name, u, alpha);
+        if (t == "VUSlider")
+            return meter(name, u);
+        if (t == "RadioButton" || t == "Button" || t == "KickButton" || t == "DblClkButton")
+            return button(name, u, alpha, u.attr == "PressedBack");
+        if (t == "Menu" || t == "HierarchicMenu" || t == "PatchSaveMenu")
+            return menu(name, u);
+        if (t == "IncButton" || t == "DecButton")
+            return arrow(name, u, t == "IncButton");
+        if (t.find("Container") != std::string::npos)
+            return container(name, u);
+        // displays and fields (envelope, browser, text fields): a dark inset; the filter display sits in the cutoff
+        // ring's inset circle, which the page draws
+        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+            if (name == "DSP_Filter.png")
+                return;
+            fill_rrect(cr, 0, 0, u.w, u.h, 6, INSET);
+            if (t == "PatchBrowser") // the program numbers: the renderer draws only the names, at x 21 + col * 84
+                for (int p = 0; p < 128; p++)
+                    text(cr, std::to_string(p), 18 + (p / 16) * 84, 1 + (p % 16) * 11 + 8, 8, FAINT, 1);
+        });
+    }
+
+    // start-up and sync progress: a ring for the square one, a bar otherwise; 128 frames
+    void progress(const std::string &name, const Use &u)
+    {
+        const int n = 128;
+        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+            const double v = (double)f / (n - 1);
+            if (u.w == u.h) {
+                const double c = u.w / 2.0, r = c - 6;
+                cairo_set_line_width(cr, 6);
+                cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+                set(cr, TRACK);
+                cairo_arc(cr, c, c, r, 0, 2 * M_PI);
+                cairo_stroke(cr);
+                if (f > 0) {
+                    set(cr, ACCENT);
+                    cairo_arc(cr, c, c, r, -M_PI / 2, -M_PI / 2 + v * 2 * M_PI);
+                    cairo_stroke(cr);
+                }
+                return;
+            }
+            fill_rrect(cr, 0, 0, u.w, u.h, u.h / 2.0, TRACK);
+            if (f > 0)
+                fill_rrect(cr, 0, 0, std::max((double)u.h, u.w * v), u.h, u.h / 2.0, ACCENT);
+        });
+    }
+
+    // the bitmap font: 96 glyphs (ASCII 32..127) of 6 x 10 pixels in a vertical strip
+    void font(const std::string &name, Col c)
+    {
+        strip(path(name), 6, 10, 96, [&](cairo_t *cr, int f) {
+            char s[2] = {(char)(32 + f), 0};
+            text(cr, s, 3, 8, 9, c, 0, false, MONO);
+        });
+    }
+
+    void handle(const std::string &name, const Use &u)
+    {
+        if (u.type == "VUSlider")
+            return strip(path(name), 4, u.h, 1, [&](cairo_t *cr, int) { fill_rrect(cr, 0, 0, 4, u.h, 2, TEXT); });
+        strip(path(name), 7, 7, 1, [&](cairo_t *cr, int) {
+            fill_rrect(cr, 0.5, 0.5, 6, 6, 1.5, INSET);
+            rrect(cr, 0.5, 0.5, 6, 6, 1.5);
+            set(cr, ACCENT);
+            cairo_set_line_width(cr, 1);
+            cairo_stroke(cr);
+        });
+    }
+
+    void knob_strip(const std::string &name, const Use &u, double alpha)
+    {
+        const Parameter *p = param(u.param);
+        const bool bip = name.find("Bip") != std::string::npos || name.find("Semi") != std::string::npos ||
+                         (p && p->min < 0 && p->max > 0);
+        const int n = 128;
+        strip(path(name), u.w, u.h, n,
+              [&](cairo_t *cr, int f) { knob(cr, u.w, (double)f / (n - 1), bip, u.type == "MaskedKnob"); }, alpha);
+    }
+
+    void slider(const std::string &name, const Use &u, double alpha)
+    {
+        const bool bip = name.find("Bip") != std::string::npos;
+        const bool vert = u.type == "VerticalSlider";
+        const int n = 128;
+        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+            const double v = (double)f / (n - 1), len = (vert ? u.h : u.w) - 14, mid = (vert ? u.w : u.h) / 2.0;
+            auto at = [&](double t) { return 7 + (vert ? (1 - t) : t) * len; };
+            auto bar = [&](double a, double b, Col c) {
+                double lo = std::min(at(a), at(b)), hi = std::max(at(a), at(b));
+                if (vert)
+                    fill_rrect(cr, mid - 2, lo, 4, hi - lo, 2, c);
+                else
+                    fill_rrect(cr, lo, mid - 2, hi - lo, 4, 2, c);
+            };
+            bar(0, 1, TRACK);
+            bar(bip ? 0.5 : 0, v, ACCENT);
+            set(cr, TEXT);
+            cairo_arc(cr, vert ? mid : at(v), vert ? at(v) : mid, 6, 0, 2 * M_PI);
+            cairo_fill(cr);
+        }, alpha);
+    }
+
+    // a filmstrip that shows a value (wave, mode, routing, key base): its text on a dark inset, one frame per value
+    void value_display(const std::string &name, const Use &u, double alpha)
+    {
+        const Parameter *p = param(u.param);
+        const int lo = p ? p->min : 0, hi = p ? p->max : 127, n = std::max(1, std::min(256, hi - lo + 1));
+        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+            fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
+            std::string s = r_.value_text(u.param, lo + f);
+            double size = std::min(10.0, u.h - 2.0);
+            while (size > 6 && text_width(cr, s, size) > u.w - 6)
+                size -= 0.5;
+            text(cr, s, u.w / 2.0, u.h / 2.0 + size * 0.36, size, TEXT);
+        }, alpha);
+    }
+
+    void meter(const std::string &name, const Use &u)
+    {
+        const int n = 16;
+        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+            fill_rrect(cr, 0, u.h / 2.0 - 2, u.w, 4, 2, TRACK);
+            if (f > 0)
+                fill_rrect(cr, 0, u.h / 2.0 - 2, u.w * f / (n - 1.0), 4, 2, ACCENT, 0.85);
+        });
+    }
+
+    std::string button_label(const std::string &name, const Use &u, double w) const
+    {
+        if (name.rfind("BTN_Ok", 0) == 0) // the info page's buttons (also drawn by the plug-in's own info pages)
+            return "OK";
+        if (name.rfind("BTN_Dont_Show", 0) == 0)
+            return "Don't show again";
+        if (u.param == "VirusControl/SelectedPage") {
+            static const std::map<int, const char *> pages = {{0, "Easy"},  {1, "Browser"}, {2, "Osc"},
+                                                              {3, "Filter"}, {4, "LFO"},     {5, "Matrix"},
+                                                              {6, "Arp"},    {7, "FX 1"},    {11, "FX 2"},
+                                                              {9, "Common"}};
+            auto it = pages.find(u.on);
+            return it != pages.end() ? it->second : "";
+        }
+        if (u.param == "VirusControl/SelectedUtilityPage")
+            return u.on == 0 ? "Remote" : "Config";
+        if (u.param == "Multi Parameters/Panel Part")
+            return std::to_string(u.on + 1);
+        if (u.param == "VirusControl/Live Mode")
+            return "Live";
+        if (u.param == "VirusControl/Selected Section")
+            return "Utility";
+        if (u.param == "Multi Part Bits/Part Enable")
+            return "M";
+        if (u.param == "VirusControl/Direct Monitoring")
+            return "D";
+        if (u.param.find("Polarity") != std::string::npos)
+            return "+/-";
+        if (u.param == "Filters/Cutoff Link")
+            return "Cutoff link";
+        if (u.param.rfind("Remote", 0) == 0 || u.param.rfind("Knob", 0) == 0)
+            return ""; // the REMOTE page's panel map: plain keys
+        if (u.type == "RadioButton") {
+            std::string v = r_.value_text(u.param, u.on);
+            if (!v.empty() && (double)v.size() * 4.8 <= w - 2)
+                return v;
+        }
+        std::string s = suffix(name), base = name;
+        static const std::set<std::string> states = {"NRM", "SEL", "Lock", "Trs", "On", "Off", "ON", "OFF", "Dis"};
+        while (states.count(s) && base.rfind('_') != std::string::npos) {
+            base = base.substr(0, base.rfind('_')) + ".png";
+            s = suffix(base);
+        }
+        if ((double)s.size() * 4.8 <= w - 2)
+            return s;
+        return u.h > w ? s.substr(0, 1) : ""; // a tall narrow key (envelope F / 3 / 4): its first letter
+    }
+
+    void button(const std::string &name, const Use &u, double alpha, bool pressed)
+    {
+        const int w = u.w, h = u.h;
+        const bool tab = u.param == "VirusControl/SelectedPage" || u.param == "VirusControl/SelectedUtilityPage";
+        const bool lock = name.find("_Lock") != std::string::npos && tab;
+        const bool indicator = name.compare(0, 4, "SEC_") == 0 || u.param.find("Lock Indicator") != std::string::npos;
+        const bool led = name.find("LED") != std::string::npos;
+        const bool part = u.param == "Multi Parameters/Panel Part";
+        const bool ok = name.rfind("BTN_Ok", 0) == 0; // the info pages' OK: the accent in both states
+        const bool strong = ok || u.param == "VirusControl/Live Mode" || u.param == "Filters/Cutoff Link" ||
+                            u.param.find("Polarity") != std::string::npos;
+        const std::string label = indicator || led ? "" : button_label(name, u, w);
+        strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
+            const bool on = pressed || f == 1 || ok;
+            double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
+            while (size > 6.5 && !label.empty() && text_width(cr, label, size, on) > w - 3)
+                size -= 0.5;
+            if (indicator) {
+                if (on)
+                    fill_rrect(cr, 0, 0, w, h, std::min(w, h) / 2.0, ACCENT);
+                return;
+            }
+            if (u.param == "Remote Templates/Selected Knob") { // a front panel knob to pick: a knob face
+                const double c = std::min(w, h) / 2.0;
+                set(cr, on ? ACCENT : TRACK);
+                cairo_set_line_width(cr, 2.5);
+                cairo_arc(cr, w / 2.0, h / 2.0, c - 3, 0, 2 * M_PI);
+                cairo_stroke(cr);
+                set(cr, FACE);
+                cairo_arc(cr, w / 2.0, h / 2.0, c - 7, 0, 2 * M_PI);
+                cairo_fill(cr);
+                return;
+            }
+            if (led) { // a round toggle (analog mode)
+                set(cr, on ? ACCENT : TRACK);
+                cairo_arc(cr, w / 2.0, h / 2.0, std::min(w, h) / 2.0 - 4, 0, 2 * M_PI);
+                cairo_fill(cr);
+                return;
+            }
+            Col bg = on ? FACE : INSET, fg = on ? TEXT : DIM;
+            if (tab || part || strong)
+                bg = on ? ACCENT : (tab ? CARD : part ? INSET : FACE), fg = on ? WHITE : (strong ? TEXT : DIM);
+            fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
+            if (!label.empty())
+                text(cr, label, w / 2.0, h / 2.0 + size * 0.36, size, fg, 0, on);
+            else if (u.type == "RadioButton") // too small for a word: an LFO shape gets its picture
+                wave_glyph(cr, r_.value_text(u.param, u.on), 2, 2, w - 4, h - 4, fg);
+            if (lock) {
+                set(cr, ACCENT);
+                cairo_arc(cr, w - 6, 6, 2, 0, 2 * M_PI);
+                cairo_fill(cr);
+            }
+        }, alpha);
+    }
+
+    void menu(const std::string &name, const Use &u)
+    {
+        if (u.param == "VirusControl/Help Menu")
+            return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+                set(cr, RIM);
+                cairo_arc(cr, u.w / 2.0, u.h / 2.0, u.w / 2.0 - 1, 0, 2 * M_PI);
+                cairo_set_line_width(cr, 1);
+                cairo_stroke(cr);
+                text(cr, "?", u.w / 2.0, u.h / 2.0 + 4.5, 13, TEXT, 0, true);
+            });
+        // the part row's load / save menus and the REMOTE page's template file menus
+        if (u.param.find("Current Patch") != std::string::npos || u.param.find("Template File") != std::string::npos)
+            return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+                fill_rrect(cr, 0, 0, u.w, u.h, 2, FACE);
+                text(cr, u.param.find("Save") != std::string::npos ? "Save" : "Load", u.w / 2.0,
+                     u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), DIM);
+            });
+        auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
+        const int right = t != layout_.tiles.end() ? t->second.right : 0;
+        const bool tiled = t != layout_.tiles.end();
+        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+            fill_rrect(cr, 0, 0, u.w, u.h, 4, FACE);
+            if (right >= 8 || !tiled) {
+                const double cx = u.w - std::max(6.0, right / 2.0), cy = u.h / 2.0;
+                set(cr, DIM);
+                cairo_set_line_width(cr, 1.2);
+                cairo_move_to(cr, cx - 3, cy - 1.5);
+                cairo_line_to(cr, cx, cy + 1.5);
+                cairo_line_to(cr, cx + 3, cy - 1.5);
+                cairo_stroke(cr);
+            }
+        });
+    }
+
+    void arrow(const std::string &name, const Use &u, bool up)
+    {
+        strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+            fill_rrect(cr, 0, 0, u.w, u.h, 2, f ? RIM : FACE);
+            const double cx = u.w / 2.0, cy = u.h / 2.0;
+            set(cr, TEXT);
+            cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
+            cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
+            cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
+            cairo_close_path(cr);
+            cairo_fill(cr);
+        });
+    }
+
+    // backgrounds: frame parts (header, part panel, bottom) and pages with cards, display insets and the labels of
+    // the controls they hold
+    void container(const std::string &name, const Use &u)
+    {
+        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+            cairo_translate(cr, -u.x, -u.y); // draw in frame coordinates
+            auto paint_bg = [&] {
+                set(cr, BG);
+                cairo_paint(cr);
+            };
+            if (name == "BG_Header.png") {
+                paint_bg();
+                text(cr, "TI", 14, 30, 19, ACCENT, -1, true);
+                text(cr, "Revive", 14 + text_width(cr, "TI ", 19, true), 30, 19, TEXT, -1, true);
+                fill_rrect(cr, 208, 10, 685, 30, 8, CARD);
+            } else if (name.find("Channels") != std::string::npos && u.w == 192) { // TI: 16 parts, Snow: 4
+                paint_bg();
+                fill_rrect(cr, 6, 48, 188, 420, 10, CARD);
+            } else if (name == "BG_Bottom.png") {
+                paint_bg();
+                fill_rrect(cr, 6, 473, 895, 34, 10, CARD);
+            } else if (name == "BG_Page_Right.png") {
+                paint_bg();
+            } else if (u.w >= 700) { // a whole page (also start-up, sync, diagnostics, info)
+                paint_bg();
+                auto pc = page_cards().find(name);
+                if (pc != page_cards().end()) {
+                    for (auto &c : pc->second) {
+                        if (c.w == 0) { // a caption inside a card
+                            text(cr, c.title, c.x, c.y + 9, 9.5, DIM, -1, true);
+                            continue;
+                        }
+                        if (std::string(c.title) == "#") { // a field strip (texts the renderer draws)
+                            fill_rrect(cr, c.x, c.y, c.w, c.h, 4, INSET);
+                            continue;
+                        }
+                        fill_rrect(cr, c.x, c.y, c.w, c.h, 10, CARD);
+                        text(cr, c.title, c.x + 10, c.y + 12, 10.5, TEXT, -1, true);
+                    }
+                } else
+                    fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
+                               10, CARD);
+                if (name.find("Startup") != std::string::npos) {
+                    text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
+                    text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
+                         true);
+                }
+            } else if (name.compare(0, 4, "TXT_") == 0) {
+                // the original's welcome and change texts: TI Revive has its own (no text here)
+            } else if (name.find("_NRM") != std::string::npos) {
+                // a part row that is not selected: no background
+            } else if (name.compare(0, 4, "DSP_") == 0 || name.find("_DSP_") != std::string::npos) {
+                fill_rrect(cr, u.x, u.y, u.w, u.h, 6, name.find("_SEL") != std::string::npos ? FACE : INSET);
+                if (name.find("Alert") != std::string::npos) {
+                    rrect(cr, u.x + 0.5, u.y + 0.5, u.w - 1, u.h - 1, 6);
+                    set(cr, ACCENT);
+                    cairo_set_line_width(cr, 1);
+                    cairo_stroke(cr);
+                }
+            }
+            decorate(cr, name);
+        });
+    }
+
+    // what a background draws under the controls it holds: inset circles for the big rings, labels for knobs and
+    // sliders (once per position)
+    void decorate(cairo_t *cr, const std::string &holder)
+    {
+        auto it = holders_.find(holder);
+        if (it == holders_.end())
+            return;
+        std::set<std::pair<int, int>> seen;
+        std::vector<Rect> placed;
+        for (const Use *u : it->second) {
+            if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
+                continue;
+            if (u->type == "MaskedKnob" && u->w >= 100) {
+                const double cx = u->x + u->w / 2.0, cy = u->y + u->h / 2.0, r = u->w / 2.0 - 10;
+                set(cr, INSET);
+                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+                cairo_fill(cr);
+                set(cr, LINE);
+                cairo_set_line_width(cr, 1);
+                cairo_move_to(cr, cx - r + 6, cy);
+                cairo_line_to(cr, cx + r - 6, cy);
+                cairo_move_to(cr, cx, cy - r + 6);
+                cairo_line_to(cr, cx, cy + r - 6);
+                cairo_stroke(cr);
+                continue;
+            }
+            // a control shown under extra conditions would leave its label behind when hidden: those get none,
+            // unless every control that can sit in its place carries the same label (envelope 1/3/4 knobs)
+            if (holder_chain_[holder] == "?")
+                continue;
+            if (u->chain != u->hchain) {
+                auto sl = same_label_.find({u->x, u->y});
+                if (sl == same_label_.end() || sl->second.empty())
+                    continue;
+            }
+            if (field(*u)) // a value field: its box lives in the background, like the original's
+                fill_rrect(cr, u->x, u->y + 2, u->w, u->h - 4, 5, INSET);
+            std::string s;
+            const bool led = (u->type == "RadioButton" || u->type == "Button") &&
+                             u->e->get("NormalBack").find("LED") != std::string::npos;
+            auto rk = remote_keys().find({u->x, u->y});
+            if (u->param == "Remote Templates/Selected Knob" && rk != remote_keys().end())
+                s = rk->second;
+            else if (led && u->param.find("Filter") == 0 && u->param.find("/Mode") != std::string::npos)
+                s = "Analog";
+            else if (led || labelled(*u))
+                s = short_label(u->param);
+            if (!s.empty())
+                place_label(cr, s, *u, placed);
+        }
+    }
+
+    struct Rect {
+        double x, y, w, h;
+        bool hits(const Rect &o) const { return x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h; }
+    };
+    struct Placed {
+        Rect r;
+        std::string chain;
+    };
+    std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
+
+    // knobs, sliders, menus and value fields (a text with up/down buttons) get a label
+    bool labelled(const Use &u) const
+    {
+        // the part rows explain themselves, except the Snow's volume and pan sliders
+        if (u.param.empty() || u.w < 20 || (u.x < 192 && u.type != "HorizontalSlider"))
+            return false;
+        if (u.param.rfind("Browser", 0) == 0)
+            return false;
+        const std::string &bg = u.e->get("NormalBack");
+        if (u.type == "Knob" || (u.type == "MaskedKnob" && u.w < 100))
+            return true;
+        if ((u.type == "HorizontalSlider" || u.type == "HorizontalKnob") && bg.compare(0, 4, "FDR_") == 0)
+            return true;
+        if ((u.type == "Menu" || u.type == "HierarchicMenu") && layout_.tiles.count(bg))
+            return u.param.rfind("Repository", 0) != 0 && u.param.rfind("VirusControl", 0) != 0;
+        return field(u);
+    }
+
+    // a value you drag or click (transpose, bender range): a text without a bitmap of its own, field sized
+    bool field(const Use &u) const
+    {
+        return u.type == "TextSlider" && u.attr == "ControlFont" && u.e->get("NormalBack").empty() && u.w >= 40 &&
+               u.h >= 20 && u.param.rfind("VirusControl", 0) != 0 && u.param.rfind("Internal", 0) != 0 &&
+               u.param.rfind("Debug", 0) != 0;
+    }
+
+    // a label below the control, else above, else left of it: wherever it covers no other control or label
+    void place_label(cairo_t *cr, const std::string &s, const Use &u, std::vector<Rect> &placed)
+    {
+        const double tw = text_width(cr, s, 9), th = 10, cx = u.x + u.w / 2.0;
+        const Rect self{(double)u.x, (double)u.y, (double)u.w, (double)u.h};
+        const Rect tries[] = {{cx - tw / 2, u.y + u.h + 1.0, tw, th},
+                              {cx - tw / 2, u.y - th - 1.0, tw, th},
+                              {u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th}};
+        const auto hr = holder_rect_.count(u.holder) ? holder_rect_[u.holder] : std::array<double, 4>{0, 0, 9999, 9999};
+        for (const Rect &r : tries) {
+            // inside the background it is drawn into, clear of the page's left edge
+            bool free = r.x >= hr[0] + 14 && r.y >= hr[1] && r.x + r.w <= hr[0] + hr[2] - 4 && r.y + r.h <= hr[1] + hr[3];
+            for (const Placed &c : controls_) // only controls that can be visible together with this one
+                if (r.hits(c.r) && !(c.r.x == self.x && c.r.y == self.y) && together(c.chain, u.chain)) {
+                    free = false;
+                    if (getenv("VTISKIN_DEBUG"))
+                        fprintf(stderr, "%s: blocked by %.0f,%.0f %.0fx%.0f [%s]\n", s.c_str(), c.r.x, c.r.y, c.r.w,
+                                c.r.h, c.chain.c_str());
+                }
+            for (const Rect &p : placed)
+                free = free && !r.hits(p);
+            if (!free)
+                continue;
+            text(cr, s, r.x, r.y + 8, 9, DIM, -1);
+            placed.push_back(r);
+            return;
+        }
+    }
+};
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) {
+        fprintf(stderr, "usage: vtiskin OUTDIR\n");
+        return 2;
+    }
+    std::string err;
+    auto files = AccessFiles::open("", err);
+    if (!files) {
+        fprintf(stderr, "vtiskin: %s\n", err.c_str());
+        return 1;
+    }
+    std::filesystem::create_directories(argv[1]);
+    std::set<std::string> done;
+    // the TI's editor first, then the Snow's (editorPR.xml): names they share keep the TI's picture
+    for (DeviceType type : {DeviceType::TI, DeviceType::Snow}) {
+        const DeviceFiles df = files->files_for(type);
+        RemoteDevice dev, ed;
+        EditorLayout layout;
+        if (!dev.load(files->get(df.remotedevice), err) || !ed.load(files->get(df.editordevice), err) ||
+            !layout.load(files->get(df.editor), err)) {
+            fprintf(stderr, "vtiskin: %s\n", err.c_str());
+            return 1;
+        }
+        Conditions cond(dev, ed);
+        EditorRenderer r(layout, cond, dev, ed);
+        Skin(argv[1], layout, cond, r).write_all(done);
+    }
+    printf("%zu bitmaps -> %s\n", done.size(), argv[1]);
+    return 0;
+}

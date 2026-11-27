@@ -81,6 +81,22 @@ public:
     // the visible conditional static elements right now (compare with static_key to know if the cache is valid)
     std::vector<const Element *> static_signature() const;
     double disabled_alpha = 95.0 / 255; // the original's inactive controls without a Disabled picture (E360)
+    // colours of the displays drawn in code: the original's by default; the Modern skin sets its own (vtiskin)
+    struct GraphColors {
+        Rgba fill_top{133, 147, 167, 255}, fill_bottom{38, 42, 48, 255}; // envelope gradient
+        Rgba env_line{0, 0, 0, 0};                                        // a = 0: the element's ForeColor
+        Rgba filter_line{0, 25, 65, 255};
+        Rgba drag{66, 111, 204, 255}, select{65, 111, 204, 255}; // browser: a drag's entries, the selection
+        bool skin_numbers = true; // the browser's numbers come from the page bitmap (E299); own skins draw them
+        Rgba osc_fill{182, 200, 228, 255}, osc_line{91, 100, 114, 255}; // classic oscillator view
+        Rgba arp_border{192, 192, 192, 255};                            // arpeggiator steps
+        Rgba display_fore{0, 0, 0, 0}; // a = 0: the element's ForeColor (HyperSaw lines, arpeggiator fill)
+    } graph;
+    static GraphColors modern_graph() // concept 5: the accent (#ff5a36), its fill fading out downwards
+    {
+        const Rgba a{255, 90, 54, 255};
+        return {{255, 90, 54, 80}, {255, 90, 54, 8}, a, a, a, a, false, {255, 90, 54, 70}, a, a, a};
+    }
     // the element held down by the mouse (drawn with PressedBack)
     const Element *pressed = nullptr;
 

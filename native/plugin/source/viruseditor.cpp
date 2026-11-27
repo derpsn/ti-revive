@@ -278,6 +278,7 @@ public:
     }
     CDrawContext *ctx = nullptr;
     CFrame *frame = nullptr; // set: drawing into the window - use the server-side copies (Linux)
+    bool modern = false;     // the Modern skin prototype: own bitmaps (tools/vtiskin) in place of the Access ones
     std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies
 
     void *image(const std::string &name) override
@@ -287,7 +288,8 @@ public:
         auto it = cache_.find(name);
         if (it == cache_.end()) {
             SharedPointer<CBitmap> bmp;
-            const auto &d = files_.get(name);
+            const std::vector<uint8_t> own = modern ? vti::cc::skin_file(name) : std::vector<uint8_t>();
+            const auto &d = own.empty() ? files_.get(name) : own;
             if (!d.empty())
                 if (auto pb = getPlatformFactory().createBitmapFromMemory(d.data(), (uint32_t)d.size()))
                     bmp = makeOwned<CBitmap>(pb);
@@ -478,16 +480,22 @@ static void after_event(CFrame *frame, std::function<void()> fn)
 // draws one menu of a cascade with its top-left corner at (x0, y0) like the original's Windows 10 menus: with columns
 // in the older look (E194), a single column in the themed look (E219); of its rows only those inside `update` (a hover
 // repaints two rows, not 100 texts)
+static bool g_dark_menus = false; // the Modern skin: menus in its dark palette (set when an editor opens)
+
 static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &update, const vti::PopupMenu &menu,
                             double x0, double y0)
 {
     using vti::PopupMenu;
-    const bool themed = menu.themed();
-    const CColor back = themed ? CColor(242, 242, 242, 255) : CColor(240, 240, 240, 255),
-                 border = themed ? CColor(204, 204, 204, 255) : CColor(160, 160, 160, 255),
-                 gutter(240, 240, 240, 255), line(215, 215, 215, 255), light(255, 255, 255, 255),
-                 hot(145, 201, 247, 255), checkbox(144, 200, 246, 255), text(0, 0, 0, 255), grey(109, 109, 109, 255),
-                 mark(51, 51, 51, 255), chevron(62, 62, 62, 255);
+    const bool themed = menu.themed(), d = g_dark_menus;
+    const CColor back = d ? CColor(28, 31, 35, 255) : themed ? CColor(242, 242, 242, 255) : CColor(240, 240, 240, 255),
+                 border = d ? CColor(58, 63, 71, 255) : themed ? CColor(204, 204, 204, 255) : CColor(160, 160, 160, 255),
+                 gutter = d ? back : CColor(240, 240, 240, 255), line = d ? CColor(44, 48, 54, 255) : CColor(215, 215, 215, 255),
+                 light = d ? back : CColor(255, 255, 255, 255), hot = d ? CColor(255, 90, 54, 255) : CColor(145, 201, 247, 255),
+                 checkbox = d ? CColor(255, 90, 54, 255) : CColor(144, 200, 246, 255),
+                 text = d ? CColor(236, 238, 241, 255) : CColor(0, 0, 0, 255),
+                 grey = d ? CColor(108, 115, 126, 255) : CColor(109, 109, 109, 255),
+                 mark = d ? CColor(255, 255, 255, 255) : CColor(51, 51, 51, 255),
+                 chevron = d ? CColor(163, 169, 179, 255) : CColor(62, 62, 62, 255);
     if (!CRect(x0, y0, x0 + menu.width(), y0 + menu.height()).rectOverlap(update))
         return;
     ctx->setDrawMode(kAliasing);
@@ -1060,6 +1068,10 @@ public:
         : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), bitmaps_)
     {
+        canvas_.modern = vti::cc::skin_modern();
+        g_dark_menus = canvas_.modern;
+        if (canvas_.modern)
+            renderer_.graph = EditorRenderer::modern_graph();
         renderer_.values = [this](const std::string &path, int part) { return plugin_->ui_value(path, part); };
         renderer_.patch_name = [this](int part) { return plugin_->patch_name(part); };
         renderer_.bank_patch = [this](int bank, int prog) { return plugin_->bank_patch(bank, prog); };
@@ -2182,7 +2194,8 @@ private:
         ctx->setDrawMode(kAntiAliasing);
         double y = a.y;
         ctx->setFont(title);
-        ctx->setFontColor(CColor(20, 20, 20, 255));
+        const bool m = canvas_.modern; // the Modern skin: light text on its dark page
+        ctx->setFontColor(m ? CColor(236, 238, 241, 255) : CColor(20, 20, 20, 255));
         ctx->drawString(page.title.c_str(), CRect(a.x, y, a.x + a.w, y + 22), kLeftText);
         y += 22 + gap * 2;
         const double top = y, bottom = vti::kInfoOk.y - 8; // the text's room under the title, above the buttons
@@ -2197,7 +2210,8 @@ private:
         for (size_t i = 0; i < fit.page.paras.size(); i++) {
             const vti::InfoPara &p = fit.page.paras[i];
             ctx->setFont(p.bold || p.warn ? bold : body);
-            ctx->setFontColor(p.warn ? CColor(150, 25, 15, 255) : CColor(25, 25, 25, 255));
+            ctx->setFontColor(p.warn ? (m ? CColor(255, 120, 90, 255) : CColor(150, 25, 15, 255))
+                                     : (m ? CColor(214, 219, 226, 255) : CColor(25, 25, 25, 255)));
             for (const std::string &l : lines[i]) {
                 if (y + lh > top && y < bottom)
                     ctx->drawString(l.c_str(), CRect(a.x, y, a.x + text_w, y + lh), kLeftText);
@@ -2210,15 +2224,15 @@ private:
             const vti::InfoRect &t = info_track_;
             double ty, th;
             info_scroll_.thumb(ty, th);
-            ctx->setFillColor(CColor(140, 142, 146, 255));
+            ctx->setFillColor(m ? CColor(48, 53, 60, 255) : CColor(140, 142, 146, 255));
             ctx->drawRect(CRect(t.x, t.y, t.x + t.w, t.y + t.h), kDrawFilled);
-            ctx->setFillColor(CColor(70, 72, 76, 255));
+            ctx->setFillColor(m ? CColor(108, 115, 126, 255) : CColor(70, 72, 76, 255));
             ctx->drawRect(CRect(t.x + 1, t.y + ty, t.x + t.w - 1, t.y + ty + th), kDrawFilled);
         }
         SharedPointer<CFontDesc> foot = makeOwned<CFontDesc>(*kNormalFont); // its own size on every page
         foot->setSize(11);
         ctx->setFont(foot);
-        ctx->setFontColor(CColor(60, 60, 60, 255));
+        ctx->setFontColor(m ? CColor(163, 169, 179, 255) : CColor(60, 60, 60, 255));
         const vti::InfoRect &f = vti::kInfoFooter;
         ctx->drawString(vti::kInfoNotice, CRect(f.x, f.y, f.x + f.w, f.y + f.h), kLeftText);
         if (void *ok = canvas_.image("BTN_Ok_Red.png"))

@@ -243,6 +243,8 @@ endif()
 if(CAIRO_FOUND)
     add_executable(vtirender tools/vtirender.cpp)
     target_link_libraries(vtirender PRIVATE vticore PkgConfig::CAIRO)
+    add_executable(vtiskin tools/vtiskin.cpp) # the Modern skin prototype: new bitmaps for the editor layout
+    target_link_libraries(vtiskin PRIVATE vticore PkgConfig::CAIRO)
 endif()
 
 # the plug-in's VST3 classes: its own id and the original's (old projects in Live 11, E221)

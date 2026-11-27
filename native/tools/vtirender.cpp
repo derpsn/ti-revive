@@ -5,6 +5,7 @@
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
 #include "editor/editorrender.h"
+#include "cc/diag.h"
 #include "device/memsync.h"
 #include "model/remotedevice.h"
 #include "model/remotetemplates.h"
@@ -31,7 +32,9 @@ struct PngCache {
         auto it = cache.find(name);
         if (it != cache.end())
             return it->second;
-        const auto &d = files.get(name);
+        // the Modern skin prototype ($VTI_SKIN_MODERN): its own bitmaps first (tools/vtiskin)
+        const std::vector<uint8_t> own = cc::skin_modern() ? cc::skin_file(name) : std::vector<uint8_t>();
+        const auto &d = own.empty() ? files.get(name) : own;
         cairo_surface_t *s = nullptr;
         if (!d.empty()) {
             struct Reader {
@@ -198,6 +201,8 @@ int main(int argc, char **argv)
     PngCache png{*files, {}};
     CairoCanvas canvas(cr, png);
     EditorRenderer r(layout, cond, dev, ed);
+    if (cc::skin_modern())
+        r.graph = EditorRenderer::modern_graph();
     r.osc_waves = files->osc_waves();
     r.values = values;
     r.part = part;
