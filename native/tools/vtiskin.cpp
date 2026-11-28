@@ -949,7 +949,8 @@ private:
                 return text(cr, "Category", u.w / 2.0, u.h / 2.0 + 3.3, 9,
                             name.find("_OFF") != std::string::npos ? DIM : TEXT, 0);
             if (right >= 8 || !tiled) {
-                const double cx = u.w - std::max(6.0, right / 2.0), cy = u.h / 2.0;
+                // a small menu key is all chevron: in its middle; otherwise near the right end
+                const double cx = u.w <= 20 ? u.w / 2.0 : u.w - std::max(6.0, right / 2.0), cy = u.h / 2.0;
                 set(cr, DIM);
                 cairo_set_line_width(cr, 1.2);
                 cairo_move_to(cr, cx - 3, cy - 1.5);
