@@ -213,7 +213,8 @@ std::string short_label(const std::string &param)
     const std::string n = param.substr(param.rfind('/') + 1);
     if (group == "Velocity Response")
         return "Vel";
-    if (group == "Arpeggiator User Pattern" || group.rfind("Assign Slot", 0) == 0 || group == "Remote Templates")
+    if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
+        (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
         return "";
     static const std::map<std::string, std::string> paths = {
         {"Oscillators/Volume+Saturation", "Osc volume"}, {"Filters/Balance", "Filter balance"},
@@ -229,7 +230,10 @@ std::string short_label(const std::string &param)
         {"Internal MIDI Standard Parameters/10 Panorama", "Pan"},
         {"Delay/Send", "Delay"},                         {"Reverb/Send", "Reverb"},
         {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
-        {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"}};
+        {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
+        {"Voice Saturation/Type", "Saturation"},
+        {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
+        {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"}};
     auto p = paths.find(param);
     if (p != paths.end())
         return p->second;
@@ -260,10 +264,12 @@ std::string short_label(const std::string &param)
         {"Modulator Frequency Spread", "Spread"}, {"Modulator Frequency Offset", "Offset"},
         {"Spectral Balance", "Spectral bal"}, {"Softknob 1", "Soft knob 1"}, {"Softknob 2", "Soft knob 2"},
         {"Softknob 3", "Soft knob 3"}, {"Dest Assign Target", "Target"}, {"Tape Delay Right Clock", "Clock right"},
-        {"Tape Delay Left Clock", "Clock left"}, {"Output Select Control2", "Main out"}, {"KeyMode", "Key mode"},
+        {"Tape Delay Left Clock", "Clock left"}, {"Output Select Control2", "Main out"},
+        {"Output Select Control3", "Main out"}, {"KeyMode", "Key mode"},
         {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
         {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
-        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},                  {"FM Mode", "FM mode"}};
+        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},                  {"FM Mode", "FM mode"},
+        {"FM Mode WaveTable", ""} /* the classic menu's "FM mode" label serves both */};
     auto it = names.find(n);
     return it != names.end() ? it->second : n;
 }
@@ -288,8 +294,7 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {204, 388, 256, 79, "Unison"},
           {464, 303, 66, 81, "Noise"},
           {464, 388, 66, 79, "Punch"},
-          {534, 303, 355, 164, "Mixer"},
-          {482, 179, 0, 0, "FM"}}},
+          {534, 303, 355, 164, "Mixer"}}},
         {"BG_Page_Filter.png",
          {{204, 48, 254, 250, "Filter 1"},
           {464, 48, 164, 250, "Filter common"},
@@ -368,11 +373,12 @@ public:
         for (auto &e : layout.elements)
             walk(e, 0, 0, "", "", "", uses_);
         for (auto &u : uses_)
-            if (u.attr == "NormalBack" && labelled(u)) {
-                const std::string s = short_label(u.param);
-                auto it = same_label_.emplace(std::make_pair(u.x, u.y), s).first;
-                if (it->second != s)
-                    it->second.clear();
+            if ((u.attr == "NormalBack" || u.attr == "ControlFont") && (led(u) || labelled(u))) {
+                const std::string s = label_of(u);
+                auto it = same_label_.emplace(std::make_tuple(u.holder, u.x, u.y), Shared{s, {}}).first;
+                if (it->second.label != s)
+                    it->second.label.clear();
+                it->second.chains.insert(u.chain);
             }
         for (auto &u : uses_) {
             holders_[u.holder].push_back(&u);
@@ -410,8 +416,14 @@ private:
     std::map<std::string, std::vector<const Use *>> holders_;
     std::map<std::string, std::string> holder_chain_; // background image -> its container's show conditions
     std::map<std::string, std::array<double, 4>> holder_rect_; // background image -> its container's rectangle
-    // position -> the label all labelled controls there share ("" when they differ)
-    std::map<std::pair<int, int>, std::string> same_label_;
+    // background + position -> the label all labelled controls there share ("" when they differ) and their show
+    // conditions: one alone, inherited from a container without a background, means a whole area can be hidden
+    // (the arp pattern editor's length slider); a control's own condition swaps it in place (saturation menu)
+    struct Shared {
+        std::string label;
+        std::set<std::string> chains;
+    };
+    std::map<std::tuple<std::string, int, int>, Shared> same_label_;
 
     std::string path(const std::string &name) const { return dir_ + "/" + name; }
     const Parameter *param(const std::string &p) const { return p.empty() ? nullptr : cond_.find(p); }
@@ -586,8 +598,8 @@ private:
             return "Utility";
         if (u.param == "Multi Part Bits/Part Enable")
             return "M";
-        if (u.param == "VirusControl/Direct Monitoring")
-            return "D";
+        if (u.param == "VirusControl/Direct Monitoring") // the Snow's wide key spells it out
+            return w >= 30 ? "Direct" : "D";
         if (u.param.find("Polarity") != std::string::npos)
             return "+/-";
         if (u.param == "Filters/Cutoff Link")
@@ -755,11 +767,16 @@ private:
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
                                10, CARD);
+                if (name == "BG_Diagnostics.png") // the original's title, its picture left out
+                    text(cr, "Diagnostics", u.x + 18, u.y + 15, 10.5, TEXT, -1, true);
                 if (name.find("Startup") != std::string::npos) {
                     text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
                     text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
                          true);
                 }
+            } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
+                text(cr, "Set Pattern to User to edit your own arpeggiator pattern", u.x + u.w / 2.0,
+                     u.y + u.h / 2.0 + 3.6, 10, DIM, 0, false);
             } else if (name.compare(0, 4, "TXT_") == 0) {
                 // the original's welcome and change texts: TI Revive has its own (no text here)
             } else if (name.find("_NRM") != std::string::npos) {
@@ -803,27 +820,18 @@ private:
                 cairo_stroke(cr);
                 continue;
             }
-            // a control shown under extra conditions would leave its label behind when hidden: those get none,
-            // unless every control that can sit in its place carries the same label (envelope 1/3/4 knobs)
-            if (holder_chain_[holder] == "?")
-                continue;
-            if (u->chain != u->hchain) {
-                auto sl = same_label_.find({u->x, u->y});
-                if (sl == same_label_.end() || sl->second.empty())
+            // a control shown under extra conditions, or on a background two containers share (chorus Off/Classic,
+            // classic/wavetable FM), would leave its label behind when hidden: those get none, unless every control
+            // that can sit in its place carries the same label (envelope 1/3/4 knobs)
+            if (holder_chain_[holder] == "?" || u->chain != u->hchain) {
+                auto sl = same_label_.find({holder, u->x, u->y});
+                if (sl == same_label_.end() || sl->second.label.empty() ||
+                    (sl->second.chains.size() < 2 && u->e->get("Condition").empty()))
                     continue;
             }
             if (field(*u)) // a value field: its box lives in the background, like the original's
                 fill_rrect(cr, u->x, u->y + 2, u->w, u->h - 4, 5, INSET);
-            std::string s;
-            const bool led = (u->type == "RadioButton" || u->type == "Button") &&
-                             u->e->get("NormalBack").find("LED") != std::string::npos;
-            auto rk = remote_keys().find({u->x, u->y});
-            if (u->param == "Remote Templates/Selected Knob" && rk != remote_keys().end())
-                s = rk->second;
-            else if (led && u->param.find("Filter") == 0 && u->param.find("/Mode") != std::string::npos)
-                s = "Analog";
-            else if (led || labelled(*u))
-                s = short_label(u->param);
+            const std::string s = label_of(*u);
             if (!s.empty())
                 place_label(cr, s, *u, placed);
         }
@@ -839,6 +847,23 @@ private:
     };
     std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
 
+    static bool led(const Use &u)
+    {
+        return (u.type == "RadioButton" || u.type == "Button") &&
+               u.e->get("NormalBack").find("LED") != std::string::npos;
+    }
+
+    // the label a control gets in its background ("" = none)
+    std::string label_of(const Use &u) const
+    {
+        auto rk = remote_keys().find({u.x, u.y});
+        if (u.param == "Remote Templates/Selected Knob" && rk != remote_keys().end())
+            return rk->second;
+        if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
+            return "Analog";
+        return led(u) || labelled(u) ? short_label(u.param) : "";
+    }
+
     // knobs, sliders, menus and value fields (a text with up/down buttons) get a label
     bool labelled(const Use &u) const
     {
@@ -847,6 +872,8 @@ private:
             return false;
         if (u.param.rfind("Browser", 0) == 0)
             return false;
+        if (u.param == "Vocoder/Bands" && u.attr == "ControlFont") // a small value text, no field of its own
+            return true;
         const std::string &bg = u.e->get("NormalBack");
         if (u.type == "Knob" || (u.type == "MaskedKnob" && u.w < 100))
             return true;
