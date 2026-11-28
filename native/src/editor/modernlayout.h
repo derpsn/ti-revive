@@ -24,7 +24,8 @@ int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
 // the Modern skin's patches (TI and Snow share the pages they touch)
 const std::vector<LayoutPatch> &modern_patches();
 
-// every menu with up / down keys at its right edge (same parameter, same parent) becomes one control: the keys
+// every menu with up / down keys (same parameter, same parent; at its right edge, or the layout's own stepper keys
+// wherever a patch left them) becomes one control: the keys
 // flush with the menu and together as high as it; menu and keys get bitmap names of their own
 // (DSP_Menu_Keys_<h>.png with the menu's tiling, DSP_Key_Up_<h>.png, DSP_Key_Down_<h>.png). Returns the number joined.
 int join_menu_keys(EditorLayout &layout);

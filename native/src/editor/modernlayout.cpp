@@ -57,13 +57,17 @@ namespace {
 
 bool is_menu(const Element &e) { return e.type == "Menu" || e.type == "HierarchicMenu"; }
 
-// the key of this type that belongs to the menu: same parameter, at the menu's right edge, beside it
+// the key of this type that belongs to the menu: same parameter and either at the menu's right edge, beside it,
+// or one of the layout's own stepper keys (DSP_Menu_Inc / _Dec ...), which a patch may have left where the menu was
 Element *key_of(std::vector<Element> &in, const Element &m, const char *type)
 {
-    for (auto &k : in)
-        if (k.type == type && k.get("Parameter") == m.get("Parameter") && k.x >= m.x + m.w - 6 &&
-            k.x <= m.x + m.w + 6 && k.y < m.y + m.h && k.y + k.h > m.y)
+    for (auto &k : in) {
+        if (k.type != type || k.get("Parameter") != m.get("Parameter"))
+            continue;
+        const bool beside = k.x >= m.x + m.w - 6 && k.x <= m.x + m.w + 6 && k.y < m.y + m.h && k.y + k.h > m.y;
+        if (beside || k.get("NormalBack").rfind("DSP_Menu_", 0) == 0)
             return &k;
+    }
     return nullptr;
 }
 
@@ -117,6 +121,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string A = "BG_Page_Arp.png";
     static const std::string X = "BG_Page_FX.png";
     static const std::string Y = "BG_Page_FX_2.png";
+    static const std::string P = "BG_Page_Common.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -446,6 +451,28 @@ const std::vector<LayoutPatch> &modern_patches()
         {Y, "Button", "FX/Reverb Switch", 94, 149, 20, 20, "BTN_FX_Switch_LED.png"},
         {Y, "Button", "VirusControl Links/Vocoder Link", 509, 397, 24, 16, "BTN_LFO_Link.png"},
         {Y, "TextSlider", "Vocoder/Bands", 62, 367, 52, 24, ""}, // wide enough for a field box with its marks
+        // Common (round 1): the page's whole height in three rows of cards, two controls above each other per
+        // column, larger fields and menus (their stepper keys follow: join_menu_keys)
+        {P, "TextSlider", "Patch Common/Transpose", 30, 49, 64, 24, ""},
+        {P, "TextSlider", "Multi Part Parameter/Detune", 30, 97, 64, 24, ""},
+        {P, "Menu", "Patch Common/Smooth Mode", 200, 51, 118, 20, ""},
+        {P, "Menu", "Oscillators/KeyMode", 200, 99, 118, 20, ""},
+        {P, "HorizontalSlider", "Surround/Balance", 376, 52, 290, 14, ""},
+        {P, "Menu", "Multi Part Parameter/Output Select Control2", 376, 99, 276, 20, ""},
+        {P, "Menu", "Multi Part Parameter/Output Select Control3", 376, 99, 276, 20, ""},
+        {P, "Menu", "Multi Part Parameter/pr Output Select Control2", 376, 99, 276, 20, ""}, // the Snow's
+        {P, "Menu", "Multi Part Parameter/pr Output Select Control3", 376, 99, 276, 20, ""},
+        {P, "TextSlider", "Patch Common/Bender Down", 30, 191, 64, 24, ""},
+        {P, "TextSlider", "Patch Common/Bender Up", 30, 239, 64, 24, ""},
+        {P, "Menu", "Patch Common/Bender Scale", 200, 193, 118, 20, ""},
+        {P, "Menu", "Categories/Category 1", 376, 193, 276, 20, ""},
+        {P, "Menu", "Categories/Category 2", 376, 241, 276, 20, ""},
+        {P, "Menu", "Soft Knobs/Destination 1", 26, 333, 178, 23, ""},
+        {P, "Menu", "Soft Knobs/Name 1", 26, 381, 178, 23, ""},
+        {P, "Menu", "Soft Knobs/Destination 2", 257, 333, 178, 23, ""},
+        {P, "Menu", "Soft Knobs/Name 2", 257, 381, 178, 23, ""},
+        {P, "Menu", "Soft Knobs/Destination 3", 488, 333, 178, 23, ""},
+        {P, "Menu", "Soft Knobs/Name 3", 488, 381, 178, 23, ""},
     };
     return p;
 }

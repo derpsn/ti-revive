@@ -267,7 +267,7 @@ std::string short_label(const std::string &param)
         {"Patch Distortion/High Cut", "Hi cut"},         {"Patch Distortion/Tone64", "Tone"},
         {"Patch Distortion/Tone127", "Tone"},            {"Analog Boost/Intensity", "Boost"},
         {"Reverb/Time", "Decay"},                        {"Vocoder/Balance", "Source bal"},
-        {"Surround/Balance", "Surround"},                {"Chorus/Mix2", "Mix"},
+        {"Surround/Balance", "Surround balance"},                {"Chorus/Mix2", "Mix"},
         {"Internal MIDI Standard Parameters/07 Volume", "Volume"},
         {"Internal MIDI Standard Parameters/10 Panorama", "Pan"},
         {"Delay/Send", "Delay"},                         {"Reverb/Send", "Reverb"},
@@ -275,6 +275,12 @@ std::string short_label(const std::string &param)
         {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
         {"Voice Saturation/Type", "Saturation"},
         {"Delay/Type", ""}, // the menu beside the card's title
+        {"Multi Part Parameter/Detune", "Part detune"},  {"Patch Common/Bender Scale", "Bender scale"},
+        {"Patch Common/Smooth Mode", "Smooth mode"},
+        // a card per soft knob names which one it is
+        {"Soft Knobs/Destination 1", "Destination"},     {"Soft Knobs/Name 1", "Name"},
+        {"Soft Knobs/Destination 2", "Destination"},     {"Soft Knobs/Name 2", "Name"},
+        {"Soft Knobs/Destination 3", "Destination"},     {"Soft Knobs/Name 3", "Name"},
         // the original's wording, which is the other way round than the parameters' names: its first menu
         // (Reverb, Feedback ...) is the TYPE, its second (Ambience ... Hall) the MODE
         {"Reverb/Mode", "Type"},                         {"Reverb/Type", "Mode"},
@@ -315,7 +321,9 @@ std::string short_label(const std::string &param)
         {"Spectral Balance", "Spectral bal"}, {"Softknob 1", "Soft knob 1"}, {"Softknob 2", "Soft knob 2"},
         {"Softknob 3", "Soft knob 3"}, {"Dest Assign Target", "Target"}, {"Tape Delay Right Clock", "Clock right"},
         {"Tape Delay Left Clock", "Clock left"}, {"Output Select Control2", "Main out"},
-        {"Output Select Control3", "Main out"}, {"KeyMode", "Key mode"},
+        {"Output Select Control3", "Main out"},
+        // the Snow's
+        {"pr Output Select Control2", "Main out"}, {"pr Output Select Control3", "Main out"}, {"KeyMode", "Key mode"},
         {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
         {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
         {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},
@@ -338,7 +346,8 @@ const std::set<std::string> &reworked_pages()
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
                                               "BG_Page_Filter.png", "BG_Page_LFO.png",
                                               "BG_Page_Matrix.png", "BG_Page_Arp.png",
-                                              "BG_Page_FX.png", "BG_Page_FX_2.png"};
+                                              "BG_Page_FX.png", "BG_Page_FX_2.png",
+                                              "BG_Page_Common.png"};
     return s;
 }
 
@@ -423,17 +432,18 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {670, 218, 212, 86, "Predelay", true},
           {554, 362, 160, 100, "Carrier", true},
           {716, 362, 166, 100, "Modulator", true}}},
+        // three rows over the page's height: settings, bender and category, a card per soft knob; the surround
+        // slider's two ends named below it
         {"BG_Page_Common.png",
-         {{204, 48, 342, 87, "Common"},
-          {550, 48, 339, 87, "Output"},
-          {204, 139, 342, 87, "Pitch bender"},
-          {550, 139, 339, 87, "Category"},
-          {204, 230, 685, 89, "Soft knobs"},
-          {214, 251, 222, 64, "", true}, {438, 251, 222, 64, "", true}, {662, 251, 222, 64, "", true},
-          {212, 64, 84, 68, "", true}, {298, 64, 78, 68, "", true}, {378, 64, 160, 68, "", true},
-          {212, 155, 84, 68, "", true}, {298, 155, 78, 68, "", true}, {378, 155, 160, 68, "", true},
-          {556, 64, 158, 68, "", true}, {716, 64, 165, 68, "", true},
-          {556, 155, 158, 68, "", true}, {716, 155, 165, 68, "", true}}},
+         {{204, 48, 338, 135, "Common"},
+          {550, 48, 339, 135, "Output"},
+          {204, 190, 338, 135, "Pitch bender"},
+          {550, 190, 339, 135, "Category"},
+          {204, 332, 223, 135, "Soft knob 1"},
+          {435, 332, 223, 135, "Soft knob 2"},
+          {666, 332, 223, 135, "Soft knob 3"},
+          {568, 113, 0, 0, "Main"},
+          {816, 113, 0, 0, "Second"}}},
         {"BG_Page_Remote.png",
          {{204, 48, 685, 419, ""},
           // the Virus' front panel in sections, as the original's picture of it (keys drawn as page lines)
@@ -1489,7 +1499,9 @@ private:
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
             // the delay's display box names its menus above them, like a header (the original's place for them)
             // (and the vocoder's mode menu: user review)
-            const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param == "Vocoder/Mode";
+            // and the Common page's controls, each under its name
+            const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param == "Vocoder/Mode" ||
+                              u.holder == "BG_Page_Common.png";
             const Rect below{cx - tw / 2, u.y + u.h + 1.0, tw, th}, above{cx - tw / 2, u.y - th - 1.0, tw, th};
             const Rect r = i < 2 ? (head ? above : below) : i < 4 ? (head ? below : above)
                                                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};

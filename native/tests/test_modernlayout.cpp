@@ -165,3 +165,29 @@ TEST(modernlayout_renames_the_disabled_bitmap_too)
     CHECK(c[0].get("NormalBack") == "FDR_New_Bip.png" && c[0].get("DisabledBack") == "FDR_New_Bip_Trs.png");
     CHECK(c[1].get("NormalBack") == "KNB_New.png" && c[1].get("DisabledBack").empty()); // none before, none after
 }
+
+// a menu moved by a patch leaves its up / down keys behind: the layout's own stepper keys (DSP_Menu_Inc / _Dec
+// bitmaps) follow their menu from anywhere in the same group; other keys only from its edge (the browser's)
+TEST(modernlayout_stepper_keys_follow_a_moved_menu)
+{
+    std::string xml = R"(<Editor><Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <Menu NormalBack="DSP_Menu.png" Parameter="X/Mode"><Size left="200" top="51" width="118" height="20"/></Menu>
+            <IncButton NormalBack="DSP_Menu_Inc.png" Parameter="X/Mode"><Size left="312" top="36" width="12" height="7"/></IncButton>
+            <DecButton NormalBack="DSP_Menu_Dec.png" Parameter="X/Mode"><Size left="312" top="43" width="12" height="6"/></DecButton>
+            <Menu NormalBack="DSP_Menu.png" Parameter="X/Bank"><Size left="19" top="7" width="386" height="23"/></Menu>
+            <IncButton NormalBack="BTN_Next.png" Parameter="X/Bank"><Size left="443" top="7" width="22" height="23"/></IncButton>
+            <DecButton NormalBack="BTN_Prev.png" Parameter="X/Bank"><Size left="413" top="7" width="22" height="23"/></DecButton>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 6)
+        return;
+    CHECK(join_menu_keys(l) == 1);
+    const auto &c = l.elements[0].children;
+    CHECK(c[1].x == 318 && c[1].y == 51 && c[1].h == 10 && c[2].x == 318 && c[2].y == 61 && c[2].h == 10);
+    CHECK(c[4].x == 443 && c[4].get("NormalBack") == "BTN_Next.png"); // keys of their own, 8 px away: as they were
+    CHECK(c[5].x == 413 && c[3].get("NormalBack") == "DSP_Menu.png");
+}

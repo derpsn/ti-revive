@@ -143,5 +143,10 @@ user's own editor layout only says where each control sits and what it controls.
   higher (the value text stood above their middle), the vocoder's Mode label above its menu.
   Round 5 (user: "type and mode are flipped"): the reverb's menus named as the original names them - the first
   (parameter Reverb/Mode) "Type", the second (parameter Reverb/Type) "Mode".
+- FX 2: round 5 shown. Common round 1 (2026-11-28): the page's whole height in three rows of cards (Common and
+  Output, Pitch bender and Category, a card per soft knob), fields 64 px and menus 20 px high, every label above
+  its control; a menu's stepper keys (DSP_Menu_Inc / _Dec) follow it when a patch moved the menu (join_menu_keys,
+  tested); the surround slider's ends named Main and Second. The Snow's main out parameter has its own name
+  ("pr Output Select Control2/3"): patched and labelled too (it stayed behind on the first render).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
