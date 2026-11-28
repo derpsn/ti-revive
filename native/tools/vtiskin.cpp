@@ -1377,8 +1377,20 @@ private:
                     (sl->second.chains.size() < 2 && u->e->get("Condition").empty()))
                     continue;
             }
-            if (field(*u)) // a value field: its box lives in the background, like the original's
+            if (field(*u)) { // a value field: its box lives in the background, like the original's
                 fill_rrect(cr, u->x, u->y + 2, u->w, u->h - 4, 5, INSET);
+                // up / down marks at its right end: the value is stepped by dragging (the original's triangles)
+                const double mx = u->x + u->w - 7.5, my = u->y + u->h / 2.0;
+                set(cr, FAINT);
+                cairo_set_line_width(cr, 1.2);
+                cairo_move_to(cr, mx - 2.5, my - 2.5);
+                cairo_line_to(cr, mx, my - 5);
+                cairo_line_to(cr, mx + 2.5, my - 2.5);
+                cairo_move_to(cr, mx - 2.5, my + 2.5);
+                cairo_line_to(cr, mx, my + 5);
+                cairo_line_to(cr, mx + 2.5, my + 2.5);
+                cairo_stroke(cr);
+            }
             const std::string s = label_of(*u);
             if (!s.empty())
                 place_label(cr, s, *u, placed);

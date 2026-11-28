@@ -137,5 +137,7 @@ user's own editor layout only says where each control sits and what it controls.
   rings labelled Send, the delay's and reverb's on / off lights beside their cards' titles (20 px, own bitmap),
   the vocoder link as the chain key with a bracket; card rows of equal height. All panel titles on reworked pages
   now stand at the panel's left. Round 2 (user): the delay display box's labels above its menus.
+  Round 3 (user: "bands is missing the indicator for up down"): Bands is a field box; every value field carries
+  up / down marks at its right end (the original's triangles: the value is stepped by dragging).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

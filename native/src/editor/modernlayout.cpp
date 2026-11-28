@@ -445,6 +445,7 @@ const std::vector<LayoutPatch> &modern_patches()
         {Y, "Button", "FX/Delay Switch", 84, 7, 20, 20, "BTN_FX_Switch_LED.png"},
         {Y, "Button", "FX/Reverb Switch", 94, 149, 20, 20, "BTN_FX_Switch_LED.png"},
         {Y, "Button", "VirusControl Links/Vocoder Link", 509, 397, 24, 16, "BTN_LFO_Link.png"},
+        {Y, "TextSlider", "Vocoder/Bands", 62, 367, 52, 24, ""}, // wide enough for a field box with its marks
     };
     return p;
 }
