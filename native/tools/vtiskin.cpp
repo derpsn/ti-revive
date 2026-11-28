@@ -316,7 +316,7 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 // pages already reworked one by one with the user (skin-modern.md): their cards carry the new title tabs
 const std::set<std::string> &reworked_pages()
 {
-    static const std::set<std::string> s = {"BG_Page_Easy.png"};
+    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png"};
     return s;
 }
 
@@ -339,6 +339,8 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {204, 290, 406, 177, "Soft knobs"},
           {216, 422, 110, 20, "#"}, {352, 422, 110, 20, "#"}, {487, 422, 110, 20, "#"}, // the knobs' name fields
           {618, 290, 271, 177, "Effects"}}},
+        // one card per patch list, its toolbar line on top (the bank menu is its title)
+        {"BG_Page_Browser.png", {{204, 48, 685, 208, ""}, {204, 259, 685, 208, ""}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
           {464, 48, 164, 250, "Oscillator common"},
@@ -868,7 +870,14 @@ private:
             Col bg = on ? RIM : SUB, fg = on ? TEXT : DIM;
             if (tab || part || strong)
                 bg = on ? ACCENT : (tab ? CARD : part ? INSET : FACE), fg = on ? WHITE : (strong ? TEXT : DIM);
-            fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
+            if (search) { // the left end of the search box: the field's ground, square where the field joins
+                fill_rrect(cr, 0, 0, w, h, 6, INSET);
+                cairo_rectangle(cr, w - 6, 0, 6, h);
+                set(cr, INSET);
+                cairo_fill(cr);
+                fg = on ? TEXT : DIM;
+            } else
+                fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
             if (search) {
                 const double r = std::min(w, h) * 0.22, cx = w / 2.0 - r * 0.3, cy = h / 2.0 - r * 0.3;
@@ -943,6 +952,18 @@ private:
 
     void arrow(const std::string &name, const Use &u, bool up)
     {
+        if (name.rfind("BTN_Browser_", 0) == 0) // a key of its own: previous (up the list) / next
+            return strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+                const bool prev = name.find("Prev") != std::string::npos;
+                fill_rrect(cr, 0, 0, u.w, u.h, 4, f ? RIM : FACE);
+                const double cx = u.w / 2.0, cy = u.h / 2.0, d = 3.5;
+                set(cr, f ? TEXT : DIM);
+                cairo_set_line_width(cr, 1.4);
+                cairo_move_to(cr, cx - d, prev ? cy + d / 2 : cy - d / 2);
+                cairo_line_to(cr, cx, prev ? cy - d / 2 : cy + d / 2);
+                cairo_line_to(cr, cx + d, prev ? cy + d / 2 : cy - d / 2);
+                cairo_stroke(cr);
+            });
         // the right end of a menu: its face colour, round only on the outer corner, the menu's chevron style
         strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
             const double w = u.w, h = u.h, r = std::min(4.0, h / 2);
@@ -1034,11 +1055,12 @@ private:
                         cairo_line_to(cr, c.x + c.w - 10, c.y + 1.5);
                         set(cr, WHITE, 0.06);
                         cairo_stroke(cr);
-                        if (re) { // quiet small caps behind a short accent mark: the accent stays with the values
+                        // quiet small caps behind a short accent mark: the accent stays with the values
+                        if (re && *c.title) {
                             fill_rrect(cr, c.x + 12, c.y + 10, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
                             spaced(cr, t, c.x + 21 + spaced_width(cr, t, 9, 1.4) / 2, c.y + 18.5, 9, DIM, 1.4);
-                        } else
+                        } else if (!re)
                             text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
                 } else
