@@ -337,7 +337,7 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {482, 48, 284, 234, "Filter"},
           {782, 48, 107, 234, "Amp"},
           {204, 290, 406, 177, "Soft knobs"},
-          {216, 410, 110, 20, "#"}, {352, 410, 110, 20, "#"}, {487, 410, 110, 20, "#"}, // the knobs' name fields
+          {216, 422, 110, 20, "#"}, {352, 422, 110, 20, "#"}, {487, 422, 110, 20, "#"}, // the knobs' name fields
           {618, 290, 271, 177, "Effects"}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
