@@ -95,5 +95,6 @@ user's own editor layout only says where each control sits and what it controls.
   box (wave select, pulse width, HyperSaw fields) spans the card with its contents on one centre line; the
   DSP_BG_Osc_View bitmaps draw nothing, so the ring's ground is a clean circle in every mode. Round 4: the wave
   box's menu key is a 16 px square in the box's middle, its chevron centred ("the rest looks good").
+  Round 5: the kind of oscillator (CLASSIC / HYPERSAW / WAVETABLE) stands in the ring's display again.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -1139,7 +1139,11 @@ private:
                 // a part row that is not selected: no background
             } else if (name.rfind("DSP_BG_Osc_View", 0) == 0) {
                 // the oscillator's display in its ring: the page's round inset is its ground (a box here would
-                // show its corners outside the circle)
+                // show its corners outside the circle); the kind of oscillator on top, as the original names it there
+                const char *kind = name.find("HSaw") != std::string::npos    ? "HYPERSAW"
+                                   : name.find("Table") != std::string::npos ? "WAVETABLE"
+                                                                             : "CLASSIC";
+                spaced(cr, kind, u.x + u.w / 2.0, u.y + 17, 7.5, FAINT, 0.8);
             } else if (name.compare(0, 4, "DSP_") == 0 || name.find("_DSP_") != std::string::npos) {
                 fill_rrect(cr, u.x, u.y, u.w, u.h, 6, name.find("_SEL") != std::string::npos ? FACE : INSET);
                 if (name.find("Alert") != std::string::npos) {
@@ -1175,8 +1179,10 @@ private:
                 cairo_set_line_width(cr, 1);
                 cairo_move_to(cr, cx - r + 6, cy);
                 cairo_line_to(cr, cx + r - 6, cy);
-                cairo_move_to(cr, cx, cy - r + 6);
-                cairo_line_to(cr, cx, cy + r - 6);
+                if (holder != "BG_Page_Osc.png") { // an oscillator's display has texts on that axis
+                    cairo_move_to(cr, cx, cy - r + 6);
+                    cairo_line_to(cr, cx, cy + r - 6);
+                }
                 cairo_stroke(cr);
                 continue;
             }
