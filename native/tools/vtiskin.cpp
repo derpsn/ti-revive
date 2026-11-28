@@ -106,7 +106,7 @@ template <class F> void strip(const std::string &path, int w, int h, int frames,
 }
 
 // a small picture of an LFO shape named by its value text (Sine, Triangle, Saw, Square/Pulse, S&H, S&G)
-void wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, double h, Col c)
+bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, double h, Col c)
 {
     for (auto &ch : kind)
         ch = (char)tolower((unsigned char)ch);
@@ -125,12 +125,14 @@ void wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, dou
     else if (kind.find("s&g") != std::string::npos)
         pts = {{0, 0.6}, {0.25, 0.1}, {0.5, 0.8}, {0.75, 0.35}, {1, 0.5}};
     if (pts.empty())
-        return;
+        return false;
     set(cr, c);
-    cairo_set_line_width(cr, 1);
+    cairo_set_line_width(cr, 1.2);
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
     for (size_t i = 0; i < pts.size(); i++)
         (i ? cairo_line_to : cairo_move_to)(cr, x + pts[i].first * w, y + pts[i].second * h);
     cairo_stroke(cr);
+    return true;
 }
 
 // a rotary knob at value v (0..1): track and value arc, flat face, pointer; a ring (big cutoff/LFO knobs) leaves its
@@ -351,10 +353,10 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {204, 139, 342, 87, "Pitch bender"},
           {550, 139, 339, 87, "Category"},
           {204, 230, 685, 89, "Soft knobs"},
-          {212, 64, 84, 64, "", true}, {298, 64, 78, 64, "", true}, {378, 64, 160, 64, "", true},
-          {212, 155, 84, 64, "", true}, {298, 155, 78, 64, "", true}, {378, 155, 160, 64, "", true},
-          {556, 64, 158, 64, "", true}, {716, 64, 165, 64, "", true},
-          {556, 155, 158, 64, "", true}, {716, 155, 165, 64, "", true}}},
+          {212, 64, 84, 68, "", true}, {298, 64, 78, 68, "", true}, {378, 64, 160, 68, "", true},
+          {212, 155, 84, 68, "", true}, {298, 155, 78, 68, "", true}, {378, 155, 160, 68, "", true},
+          {556, 64, 158, 68, "", true}, {716, 64, 165, 68, "", true},
+          {556, 155, 158, 68, "", true}, {716, 155, 165, 68, "", true}}},
         {"BG_Page_Remote.png",
          {{204, 48, 685, 419, ""}, {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
           {322, 138, 0, 0, "MIDI string"}, {684, 58, 0, 0, "Template name"}, {684, 101, 0, 0, "MIDI channel"}}},
@@ -393,6 +395,17 @@ public:
                     it->second.label.clear();
                 it->second.chains.insert(u.chain);
             }
+        // menus followed by up/down keys (same parameter, right next to them): drawn as one control with them
+        for (auto &m : uses_) {
+            if (m.attr != "NormalBack" || m.type.find("Menu") == std::string::npos)
+                continue;
+            bool keys = false;
+            for (auto &k : uses_)
+                keys = keys || ((k.type == "IncButton" || k.type == "DecButton") && k.param == m.param &&
+                                k.x >= m.x + m.w - 3 && k.x <= m.x + m.w + 6 && k.y < m.y + m.h && k.y + k.h > m.y);
+            auto it = menu_keys_.emplace(m.e->get("NormalBack"), keys).first;
+            it->second = it->second && keys; // a bitmap shared with a menu without keys keeps its own end
+        }
         for (auto &u : uses_) {
             holders_[u.holder].push_back(&u);
             if (u.attr == "NormalBack" && u.type.find("Container") != std::string::npos) {
@@ -456,7 +469,7 @@ private:
         if (t == "HorizontalSlider" || t == "VerticalSlider" || t == "HorizontalKnob" || t == "VerticalKnob" ||
             t == "InverseHorizontalKnob")
             return name.compare(0, 4, "FDR_") == 0 && name.find("Mode") == std::string::npos &&
-                           name.find("KeyBase") == std::string::npos
+                           name.find("KeyBase") == std::string::npos && name != "FDR_Osc_PW.png"
                        ? slider(name, u, alpha)
                        : value_display(name, u, alpha);
         if (t == "VUSlider")
@@ -570,11 +583,41 @@ private:
         strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
             fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
             std::string s = r_.value_text(u.param, lo + f);
+            if (name == "FDR_Osc_PW.png") // the pulse itself, its high part as wide as the value says
+                return pulse(cr, u.w, u.h, 0.5 + 0.5 * f / std::max(1, hi - lo));
+            // an LFO's basic shapes as pictures, its wavetables by name
+            if (name.find("Waves") != std::string::npos &&
+                wave_glyph(cr, s, u.w * 0.15, u.h * 0.2, u.w * 0.7, u.h * 0.6, ACCENT))
+                return;
             double size = std::min(10.0, u.h - 2.0);
             while (size > 6 && text_width(cr, s, size) > u.w - 6)
                 size -= 0.5;
             text(cr, s, u.w / 2.0, u.h / 2.0 + size * 0.36, size, TEXT);
         }, alpha);
+    }
+
+    // the pulse width display: 50 % (square) at the lowest value up to 100 %, as the original shows it
+    static void pulse(cairo_t *cr, double w, double h, double duty)
+    {
+        const std::string value = std::to_string((int)std::lround(duty * 100)) + "%";
+        const double x0 = 6, x1 = w - 6, top = 4, bottom = h - 4, xs = x0 + (x1 - x0) * duty;
+        cairo_move_to(cr, x0, bottom);
+        cairo_line_to(cr, x0, top);
+        cairo_line_to(cr, xs, top);
+        cairo_line_to(cr, xs, bottom);
+        cairo_line_to(cr, x1, bottom);
+        set(cr, ACCENT, 0.18);
+        cairo_rectangle(cr, x0, top, xs - x0, bottom - top);
+        cairo_fill(cr);
+        cairo_move_to(cr, x0, bottom);
+        cairo_line_to(cr, x0, top);
+        cairo_line_to(cr, xs, top);
+        cairo_line_to(cr, xs, bottom);
+        cairo_line_to(cr, x1, bottom);
+        set(cr, ACCENT);
+        cairo_set_line_width(cr, 1.5);
+        cairo_stroke(cr);
+        text(cr, value, x0 + 3, bottom - 2, std::min(8.5, h - 5), TEXT, -1); // in the high part, like the original
     }
 
     void meter(const std::string &name, const Use &u)
@@ -646,7 +689,13 @@ private:
         const bool ok = name.rfind("BTN_Ok", 0) == 0; // the info pages' OK: the accent in both states
         const bool strong = ok || u.param == "VirusControl/Live Mode" || u.param == "Filters/Cutoff Link" ||
                             u.param.find("Polarity") != std::string::npos;
-        const std::string label = indicator || led ? "" : button_label(name, u, w);
+        // waveform keys (LFO, sub oscillator) show their shape, the arp's shift keys an arrow, like the original
+        const std::string shape = u.type == "RadioButton" && u.param.find("Shape") != std::string::npos
+                                      ? r_.value_text(u.param, u.on)
+                                      : "";
+        const bool shift = name.find("Arp_Shift") != std::string::npos;
+        const bool search = name.find("Mag_Glass") != std::string::npos; // the browser's search key
+        const std::string label = indicator || led || shift || search ? "" : button_label(name, u, w);
         strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
@@ -678,7 +727,26 @@ private:
             if (tab || part || strong)
                 bg = on ? ACCENT : (tab ? CARD : part ? INSET : FACE), fg = on ? WHITE : (strong ? TEXT : DIM);
             fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
-            if (!label.empty())
+            const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
+            if (search) {
+                const double r = std::min(w, h) * 0.22, cx = w / 2.0 - r * 0.3, cy = h / 2.0 - r * 0.3;
+                set(cr, fg);
+                cairo_set_line_width(cr, 1.5);
+                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+                cairo_move_to(cr, cx + r * 0.7, cy + r * 0.7);
+                cairo_line_to(cr, cx + r * 1.7, cy + r * 1.7);
+                cairo_stroke(cr);
+            } else if (shift) {
+                const double cx = w / 2.0, cy = h / 2.0, d = std::min(w, h) * 0.22;
+                const bool left = name.find("Left") != std::string::npos;
+                set(cr, fg);
+                cairo_move_to(cr, cx + (left ? d : -d), cy - d);
+                cairo_line_to(cr, cx + (left ? -d : d), cy);
+                cairo_line_to(cr, cx + (left ? d : -d), cy + d);
+                cairo_close_path(cr);
+                cairo_fill(cr);
+            } else if (!shape.empty() && wave_glyph(cr, shape, (w - gw) / 2, 3, gw, gh, fg)) {
+            } else if (!label.empty())
                 text(cr, label, w / 2.0, h / 2.0 + size * 0.36, size, fg, 0, on);
             else if (u.type == "RadioButton") // too small for a word: an LFO shape gets its picture
                 wave_glyph(cr, r_.value_text(u.param, u.on), 2, 2, w - 4, h - 4, fg);
@@ -710,8 +778,15 @@ private:
         auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
         const int right = t != layout_.tiles.end() ? t->second.right : 0;
         const bool tiled = t != layout_.tiles.end();
+        const bool keys = menu_keys_.count(name) && menu_keys_.at(name);
+        const bool category = name.rfind("BTN_Category", 0) == 0; // the browser's category filter: named
         strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
             fill_rrect(cr, 0, 0, u.w, u.h, 4, FACE);
+            if (keys) // the up/down keys continue it on the right: square corners there
+                cairo_rectangle(cr, u.w - 4, 0, 4, u.h), set(cr, FACE), cairo_fill(cr);
+            if (category) // a word instead of the chevron, as the original's key
+                return text(cr, "Category", u.w / 2.0, u.h / 2.0 + 3.3, 9,
+                            name.find("_OFF") != std::string::npos ? DIM : TEXT, 0);
             if (right >= 8 || !tiled) {
                 const double cx = u.w - std::max(6.0, right / 2.0), cy = u.h / 2.0;
                 set(cr, DIM);
@@ -726,15 +801,31 @@ private:
 
     void arrow(const std::string &name, const Use &u, bool up)
     {
+        // the right end of a menu: its face colour, round only on the outer corner, the menu's chevron style
         strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
-            fill_rrect(cr, 0, 0, u.w, u.h, 2, f ? RIM : FACE);
-            const double cx = u.w / 2.0, cy = u.h / 2.0;
-            set(cr, TEXT);
+            const double w = u.w, h = u.h, r = std::min(4.0, h / 2);
+            cairo_new_sub_path(cr);
+            if (up) {
+                cairo_move_to(cr, 0, 0);
+                cairo_arc(cr, w - r, r, r, -M_PI / 2, 0);
+                cairo_line_to(cr, w, h);
+                cairo_line_to(cr, 0, h);
+            } else {
+                cairo_move_to(cr, 0, 0);
+                cairo_line_to(cr, w, 0);
+                cairo_arc(cr, w - r, h - r, r, 0, M_PI / 2);
+                cairo_line_to(cr, 0, h);
+            }
+            cairo_close_path(cr);
+            set(cr, f ? RIM : FACE);
+            cairo_fill(cr);
+            const double cx = w / 2.0, cy = h / 2.0 + (up ? 0.5 : -0.5);
+            set(cr, f ? TEXT : DIM);
+            cairo_set_line_width(cr, 1.2);
             cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
             cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
             cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
-            cairo_close_path(cr);
-            cairo_fill(cr);
+            cairo_stroke(cr);
         });
     }
 
@@ -872,6 +963,7 @@ private:
     };
     std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
     std::vector<Rect> titles_;     // the sub-panel titles of the background being drawn
+    std::map<std::string, bool> menu_keys_; // menu bitmap -> every menu using it has up/down keys right of it
 
     static bool led(const Use &u)
     {
