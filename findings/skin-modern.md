@@ -172,6 +172,7 @@ user's own editor layout only says where each control sits and what it controls.
   Round 2 (user: "the real easy page rendering of the plugin like the original"): `vtiskin OUT --mini EASY.png`
   embeds vtirender's picture of the Easy page in this skin (our own artwork throughout), scaled to 430 px; two
   runs, see work/skin-baseline/genskin.sh OUT. Without --mini the drawn outline stays. GENERATE THE SKIN WITH
-  genskin.sh from now on.
+  genskin.sh from now on. Round 3 (user: the sign "more modern and gentle"): a smaller dark badge with a
+  fine accent ring and the plug and socket in thin accent lines.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

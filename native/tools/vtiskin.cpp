@@ -863,41 +863,44 @@ private:
         fill_rrect(cr, x + 6, y + h - 20, w - 12, 14, 5, CARD); // the bottom bar
     }
 
-    // "not connected": a plug and its socket apart, on a badge in the accent
+    // "not connected": a plug and its socket apart, drawn in thin accent lines on a quiet dark badge with a fine
+    // ring (round 3: the solid accent disc with white shapes was too loud)
     static void unplugged(cairo_t *cr, double cx, double cy, double r)
     {
         set(cr, BG);
-        cairo_arc(cr, cx, cy, r + 4, 0, 2 * M_PI);
+        cairo_arc(cr, cx, cy, r + 3, 0, 2 * M_PI);
         cairo_fill(cr);
-        set(cr, ACCENT);
+        set(cr, SUB);
         cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
         cairo_fill(cr);
+        set(cr, ACCENT, 0.55);
+        cairo_set_line_width(cr, 1);
+        cairo_arc(cr, cx, cy, r - 0.5, 0, 2 * M_PI);
+        cairo_stroke(cr);
         cairo_save(cr);
         cairo_translate(cr, cx, cy);
         cairo_rotate(cr, -M_PI / 4);
         const double u = r / 17.0;
-        set(cr, WHITE);
-        cairo_set_line_width(cr, 2.6 * u);
+        set(cr, ACCENT);
+        cairo_set_line_width(cr, 1.5);
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-        // the plug, left: its cable, its body, two pins towards the socket
-        cairo_move_to(cr, -13 * u, 0);
-        cairo_line_to(cr, -9 * u, 0);
-        cairo_stroke(cr);
-        rrect(cr, -9 * u, -4.5 * u, 4.5 * u, 9 * u, 1.5 * u);
-        cairo_fill(cr);
-        cairo_move_to(cr, -4 * u, -2.3 * u);
-        cairo_line_to(cr, -1.6 * u, -2.3 * u);
-        cairo_move_to(cr, -4 * u, 2.3 * u);
-        cairo_line_to(cr, -1.6 * u, 2.3 * u);
-        cairo_stroke(cr);
-        // the socket, right: its body open towards the plug, its cable
-        cairo_arc(cr, 7.5 * u, 0, 4.5 * u, -M_PI / 2, M_PI / 2);
-        cairo_line_to(cr, 4 * u, 4.5 * u);
-        cairo_line_to(cr, 4 * u, -4.5 * u);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+        // the plug, left: cable, rounded body, two pins towards the socket
+        cairo_move_to(cr, -11.5 * u, 0);
+        cairo_line_to(cr, -8 * u, 0);
+        rrect(cr, -8 * u, -3.6 * u, 4 * u, 7.2 * u, 1.6 * u);
+        cairo_move_to(cr, -4 * u, -1.8 * u);
+        cairo_line_to(cr, -1.8 * u, -1.8 * u);
+        cairo_move_to(cr, -4 * u, 1.8 * u);
+        cairo_line_to(cr, -1.8 * u, 1.8 * u);
+        // the socket, right: a half-round body open towards the plug, its cable
+        cairo_new_sub_path(cr);
+        cairo_arc(cr, 5.2 * u, 0, 3.6 * u, -M_PI / 2, M_PI / 2);
+        cairo_line_to(cr, 3.2 * u, 3.6 * u);
+        cairo_line_to(cr, 3.2 * u, -3.6 * u);
         cairo_close_path(cr);
-        cairo_fill(cr);
-        cairo_move_to(cr, 12 * u, 0);
-        cairo_line_to(cr, 14 * u, 0);
+        cairo_move_to(cr, 8.8 * u, 0);
+        cairo_line_to(cr, 11.5 * u, 0);
         cairo_stroke(cr);
         cairo_restore(cr);
     }
@@ -1488,7 +1491,7 @@ private:
                         cairo_stroke(cr);
                     } else
                         mini_editor(cr, mx, my, mw, mh);
-                    unplugged(cr, mx + mw - 18, my + mh - 14, 34);
+                    unplugged(cr, mx + mw - 10, my + mh - 8, 24);
                 }
                 if (name.find("Startup") != std::string::npos) {
                     text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
