@@ -174,9 +174,33 @@ bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, dou
 
 // a rotary knob at value v (0..1): track and value arc, flat face, pointer; a ring (big cutoff/LFO knobs) leaves its
 // centre transparent for the display below it and carries a handle dot instead of a face
-void knob(cairo_t *cr, double s, double v, bool bipolar, bool ring)
+// plain: a knob the original draws without a value ring (its standard, small and semitone knobs): a face with a
+// pointer and two end marks, no track and no value arc
+void knob(cairo_t *cr, double s, double v, bool bipolar, bool ring, bool plain = false)
 {
     const double c = s / 2, a0 = 0.75 * M_PI, sweep = 1.5 * M_PI; // 7:30 clockwise to 4:30
+    if (plain) {
+        const double rf = c - std::max(3.0, s * 0.13), ang = a0 + v * sweep;
+        set(cr, RIM);
+        cairo_arc(cr, c, c, rf + 1, 0, 2 * M_PI);
+        cairo_fill(cr);
+        set(cr, FACE);
+        cairo_arc(cr, c, c, rf, 0, 2 * M_PI);
+        cairo_fill(cr);
+        set(cr, TRACK); // where the travel ends
+        for (double e : {a0, a0 + sweep}) {
+            const double d = c - 1.5;
+            cairo_arc(cr, c + d * std::cos(e), c + d * std::sin(e), std::max(0.9, s * 0.028), 0, 2 * M_PI);
+            cairo_fill(cr);
+        }
+        set(cr, TEXT);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_set_line_width(cr, std::max(1.6, s * 0.055));
+        cairo_move_to(cr, c + rf * 0.25 * std::cos(ang), c + rf * 0.25 * std::sin(ang));
+        cairo_line_to(cr, c + rf * 0.85 * std::cos(ang), c + rf * 0.85 * std::sin(ang));
+        cairo_stroke(cr);
+        return;
+    }
     const double lw = ring ? std::max(4.0, s * 0.04) : std::max(2.0, s * 0.07);
     const double r = ring ? c - lw / 2 - 2 : c - lw / 2 - 1;
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -755,9 +779,14 @@ private:
         const Parameter *p = param(u.param);
         const bool bip = name.find("Bip") != std::string::npos || name.find("Semi") != std::string::npos ||
                          (p && p->min < 0 && p->max > 0);
+        // the original's knobs without a value ring, and ours that replace such ones (modernlayout)
+        static const std::set<std::string> plain_names = {"KNB_Standard.png", "KNB_Klein.png", "KNB_Semi.png",
+                                                          "KNB_Easy_Env.png", "KNB_Osc_Small.png"};
+        const bool plain = plain_names.count(name) > 0;
         const int n = 128;
-        strip(path(name), u.w, u.h, n,
-              [&](cairo_t *cr, int f) { knob(cr, u.w, (double)f / (n - 1), bip, u.type == "MaskedKnob"); }, alpha);
+        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+            knob(cr, u.w, (double)f / (n - 1), bip, u.type == "MaskedKnob", plain);
+        }, alpha);
     }
 
     void slider(const std::string &name, const Use &u, double alpha)

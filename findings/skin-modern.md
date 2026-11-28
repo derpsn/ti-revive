@@ -174,5 +174,8 @@ user's own editor layout only says where each control sits and what it controls.
   runs, see work/skin-baseline/genskin.sh OUT. Without --mini the drawn outline stays. GENERATE THE SKIN WITH
   genskin.sh from now on. Round 3 (user: the sign "more modern and gentle"): a smaller dark badge with a
   fine accent ring and the plug and socket in thin accent lines.
+- All pages reviewed once. After the first look in REAPER (user 2026-11-28): knobs the original draws without a
+  value ring (KNB_Standard, KNB_Klein, KNB_Semi; ours replacing them: KNB_Easy_Env, KNB_Osc_Small) are plain here
+  too - face, pointer, two end marks, no track, no accent arc; the indicator knobs (KNB_Ind_*, the rings) keep it.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
