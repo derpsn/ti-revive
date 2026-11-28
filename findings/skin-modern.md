@@ -102,5 +102,6 @@ user's own editor layout only says where each control sits and what it controls.
   26 x 23 px (were 15 x 28, "hard to hit"); displays and amplifier knobs lower under the titles.
   The Analog light is lit in analog mode (the layout's reversed bitmap BTN_Alu_LED_REV: its resting frame is the
   lit one). shots.sh also renders 03-filter-par and 03-filter-split (analog mode).
+  Round 2: envelope and key follow knobs higher, their labels were cut at the cards' lower edge.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
