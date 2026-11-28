@@ -14,6 +14,8 @@ struct LayoutPatch {
     std::string param; // its parameter path
     int x, y, w, h;    // the new rectangle, relative to the page container like the layout's own
     std::string back;  // a new bitmap name ("" = keep)
+    std::string was = "";  // if set: only an element with this bitmap name (a group container has no parameter)
+    std::string cond = ""; // if set: only an element whose show condition contains this
 };
 
 // applies every patch to the page's direct children of that type and parameter; returns how many controls changed

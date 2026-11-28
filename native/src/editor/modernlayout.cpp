@@ -25,7 +25,9 @@ int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
         pages(layout.elements, p.page, found);
         for (Element *page : found)
             for (auto &c : page->children)
-                if (c.type == p.type && c.get("Parameter") == p.param) {
+                if (c.type == p.type && c.get("Parameter") == p.param &&
+                    (p.was.empty() || c.get("NormalBack") == p.was) &&
+                    (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos)) {
                     c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
                     if (!p.back.empty())
                         c.attr["NormalBack"] = p.back;
@@ -41,6 +43,7 @@ const std::vector<LayoutPatch> &modern_patches()
     // cutoff ring with a larger response display), amp - and six equal knobs below
     static const std::string E = "BG_Page_Easy.png";
     static const std::string B = "BG_Page_Browser.png";
+    static const std::string O = "BG_Page_Osc.png";
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
         {E, "TextSlider", "Oscillators/Volume+Saturation", 41, 115, 34, 12, ""},
@@ -83,6 +86,19 @@ const std::vector<LayoutPatch> &modern_patches()
         {B, "HierarchicMenu", "Browser 1/Selected Bank", 19, 218, 386, 23, ""},
         {B, "DecButton", "Browser 1/Selected Bank", 413, 218, 22, 23, "BTN_Browser_Prev.png"},
         {B, "IncButton", "Browser 1/Selected Bank", 443, 218, 22, 23, "BTN_Browser_Next.png"},
+        // Osc (round 1): oscillator 2's FM / sync knobs sit in a titled panel high enough for their labels below
+        // them, the FM mode menu inside it
+        {O, "Container", "", 275, 136, 158, 100, "", "BG_Osc_FM.png"},
+        {O, "Container", "", 275, 136, 158, 100, "", "BG_Osc_HSaw_Sync.png"},
+        // the narrow Noise and Punch cards: a smaller knob below the title
+        {O, "Knob", "Noise Oscillator/Color", 286, 281, 38, 38, "KNB_Osc_Small.png"},
+        {O, "Knob", "Patch Common/Punch Intensity", 286, 367, 38, 38, "KNB_Osc_Small.png"},
+        {O, "Menu", "Oscillator 2/FM Mode", 288, 209, 117, 23, ""},
+        {O, "IncButton", "Oscillator 2/FM Mode", 402, 212, 17, 9, ""},
+        {O, "DecButton", "Oscillator 2/FM Mode", 402, 222, 17, 9, ""},
+        {O, "Menu", "Oscillator 2 Wavetable/FM Mode WaveTable", 288, 209, 117, 23, ""},
+        {O, "IncButton", "Oscillator 2 Wavetable/FM Mode WaveTable", 402, 212, 17, 9, ""},
+        {O, "DecButton", "Oscillator 2 Wavetable/FM Mode WaveTable", 402, 222, 17, 9, ""},
     };
     return p;
 }

@@ -266,6 +266,7 @@ std::string short_label(const std::string &param)
         {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
         {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
         {"Voice Saturation/Type", "Saturation"},
+        {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
         {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
         {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"}};
     auto p = paths.find(param);
@@ -275,10 +276,11 @@ std::string short_label(const std::string &param)
         {"Envelope Amount", "Env amt"},  {"Keyfollow", "Key flw"},          {"Resonance", "Reso"},
         {"Panorama", "Pan"},             {"Sustain Time", "Time"},          {"Semitone", "Semi"},
         {"FM Amount", "FM amt"},         {"FilterEnv > FM", "Env > FM"},    {"FilterEnv > Pitch", "Env > Osc 2"},
-        {"FilterEnv > SyncFrequency", "Env > Sync"}, {"CrossOscillatorSyncFrequency", "Sync freq"},
+        {"FilterEnv > SyncFrequency", "Env > Sync"}, {"CrossOscillatorSyncFrequency", "Sync"},
         {"Pulsewidth", "Pulse width"},   {"Phase Init", "Phase init"},      {"Portamento", "Porta"},
         {"Punch Intensity", "Intensity"}, {"Pan Spread", "Pan spread"},     {"LFO Phase", "LFO phase"},
-        {"Internal Detune", "Detune"},   {"WaveTableIndex", "Wave"},        {"FormantShift", "Formant"},
+        {"Internal Detune", "Detune"},   {"DetuneSpread", "Detune"},
+          {"WaveTableIndex", "Wave"},        {"FormantShift", "F-shift"},
         {"Interpolation", "Interp"},     {"Trigger Phase", "Trg phase"},    {"Dest Osc1", "Osc 1"},
         {"Dest Osc2", "Osc 2"},          {"Dest Pulsewidth", "PW 1+2"},     {"Dest Reso1+2", "Reso 1+2"},
         {"Dest Filtergain", "Filter gain"}, {"Dest Assign Amount", "Amount"}, {"Dest Cutoff1", "Filter 1"},
@@ -302,7 +304,8 @@ std::string short_label(const std::string &param)
         {"Output Select Control3", "Main out"}, {"KeyMode", "Key mode"},
         {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
         {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
-        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},                  {"FM Mode", "FM mode"},
+        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},
+        {"FM Mode", ""}, // its panel is titled FM
         {"FM Mode WaveTable", ""} /* the classic menu's "FM mode" label serves both */};
     auto it = names.find(n);
     return it != names.end() ? it->second : n;
@@ -316,7 +319,7 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 // pages already reworked one by one with the user (skin-modern.md): their cards carry the new title tabs
 const std::set<std::string> &reworked_pages()
 {
-    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png"};
+    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png"};
     return s;
 }
 
@@ -342,15 +345,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
         // one card per patch list, its toolbar line on top (the bank menu is its title)
         {"BG_Page_Browser.png", {{204, 48, 685, 208, ""}, {204, 259, 685, 208, ""}}},
         {"BG_Page_Osc.png",
-         {{204, 48, 256, 250, "Oscillator 1"},
-          {464, 48, 164, 250, "Oscillator common"},
-          {632, 48, 257, 250, "Oscillator 2"},
-          {204, 303, 256, 81, "Oscillator 3"},
-          {204, 388, 256, 79, "Unison"},
-          {464, 303, 66, 81, "Noise"},
-          {464, 388, 66, 79, "Punch"},
-          {534, 303, 355, 164, "Mixer"},
-          {470, 170, 152, 122, "", true}}},
+         {{204, 48, 252, 248, "Oscillator 1"},
+          {464, 48, 164, 248, "Common"},
+          {636, 48, 253, 248, "Oscillator 2"},
+          {204, 304, 252, 80, "Oscillator 3"},
+          {204, 392, 252, 75, "Unison"},
+          {464, 304, 66, 80, "Noise"},
+          {464, 392, 66, 75, "Punch"},
+          {538, 304, 351, 163, "Mixer"}}},
         {"BG_Page_Filter.png",
          {{204, 48, 254, 250, "Filter 1"},
           {464, 48, 164, 250, "Filter common"},
@@ -828,7 +830,7 @@ private:
                 size -= 0.5;
             if (indicator) {
                 if (on)
-                    fill_rrect(cr, 0, 0, w, h, std::min(w, h) / 2.0, ACCENT);
+                    fill_rrect(cr, 0, 0, w, 2, 1, ACCENT); // a line over the section's title, which stays readable
                 return;
             }
             if (u.param == "Remote Templates/Selected Knob") { // a front panel knob to pick: a knob face
@@ -1082,6 +1084,12 @@ private:
                     text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
                          true);
                 }
+            } else if (name == "BG_Osc_FM.png" || name == "BG_Osc_HSaw_Sync.png") {
+                // oscillator 2's modulation group: FM, or sync with a HyperSaw - a titled panel either way
+                const char *t = name == "BG_Osc_FM.png" ? "FM" : "SYNC";
+                fill_rrect(cr, u.x, u.y, u.w, u.h, 7, SUB);
+                spaced(cr, t, u.x + 9 + spaced_width(cr, t, 8.5, 0.8) / 2, u.y + 11, 8.5, DIM, 0.8);
+                titles_.push_back({u.x + 6.0, u.y + 1.0, spaced_width(cr, t, 8.5, 0.8) + 6, 12});
             } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
                 for (int i = 0; i < 32; i++) { // its 32 steps, faint, so the card shows what it is for
                     const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);
@@ -1176,6 +1184,12 @@ private:
             return rk->second;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
             return "Analog";
+        if (u.holder == "BG_Osc_HSaw_Sync.png") { // the same knobs modulate the sync instead of FM there
+            if (u.param == "Velocity Response/FM Amount")
+                return "Vel > Sync";
+            if (u.param.find("CrossOscillatorSyncFrequency") != std::string::npos)
+                return "Sync amt";
+        }
         return led(u) || labelled(u) ? short_label(u.param) : "";
     }
 
@@ -1223,7 +1237,8 @@ private:
                                    : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
             // inside the background it is drawn into, clear of the page's left edge
             bool free =
-                r.x >= hr[0] + 14 && r.y >= hr[1] && r.x + r.w <= hr[0] + hr[2] - 4 && r.y + r.h <= hr[1] + hr[3];
+                r.x >= hr[0] + (hr[0] == 192 ? 14 : 0) && r.y >= hr[1] && // 14: clear of a page's left edge
+                r.x + r.w <= hr[0] + hr[2] - 4 && r.y + r.h <= hr[1] + hr[3];
             for (const Placed &c : controls_) // only controls that can be visible together with this one
                 if (r.hits(c.r) && !(c.r.x == self.x && c.r.y == self.y) && together(c.chain, u.chain)) {
                     free = false;

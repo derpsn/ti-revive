@@ -80,5 +80,12 @@ user's own editor layout only says where each control sits and what it controls.
   a search box (magnifier + field as one box) as high as the menus; each list in its own card. The list itself
   (8 x 16 names, 11 px rows) is drawn by the renderer and keeps its size. Round 2: magnifier and field join with
   square edges, 8 px between all toolbar items.
+- Browser accepted ("look good"). Osc round 1 (2026-11-28): patches can address a group container by bitmap and
+  condition (test: modernlayout_moves_a_group_by_bitmap_and_condition); oscillator 2's FM / sync knobs in a titled
+  panel drawn in the container's own bitmap ("FM" / "SYNC"), labels below, FM mode menu inside; labels fixed from
+  the mode renders (HyperSaw: Detune, Sync, Sync amt, Vel > Sync; grain: F-shift, F-spread; a label next to a
+  container's left edge is allowed); cards with 8 px gaps and the reworked titles; lock indicators are a line over
+  the title; smaller knobs in the Noise and Punch cards. shots.sh renders the Osc page in all seven modes
+  (02-osc-wave, -hsaw, -wt, -pwm, -simple, -complex), also on the review page.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
