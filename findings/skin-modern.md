@@ -114,5 +114,7 @@ user's own editor layout only says where each control sits and what it controls.
   (source menu on the header line beside the title, per row the destination menu, then the amount slider; the
   original has the slider first); a trunk with an arrow into each row; a patch that renames a control's bitmap
   renames its disabled-state bitmap too (<name>_Trs.png, tested). shots.sh also renders 05-matrix-used.
+  Round 2 (user: content not vertically aligned; "sliders first and then combobox"): rows back in the original's
+  order, slider then destination menu; header and rows centred in the card's height.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

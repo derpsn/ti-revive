@@ -384,14 +384,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {576, 200, 313, 145, "LFO 2 modulation"},
           {204, 352, 444, 115, "LFO 3"},
           {656, 352, 233, 115, "LFO 3 modulation"}}},
-        // a slot per card: title and source on the header line, three destination rows below
+        // a slot per card: title and source on the header line, three rows (amount, destination) below
         {"BG_Page_Matrix.png",
-         {{204, 48, 338, 135, "Slot 1", false, 17}, {280, 75, 0, 0, "Source"},
-          {204, 190, 338, 135, "Slot 2", false, 17}, {280, 217, 0, 0, "Source"},
-          {204, 332, 338, 135, "Slot 3", false, 17}, {280, 359, 0, 0, "Source"},
-          {550, 48, 339, 135, "Slot 4", false, 17}, {626, 75, 0, 0, "Source"},
-          {550, 190, 339, 135, "Slot 5", false, 17}, {626, 217, 0, 0, "Source"},
-          {550, 332, 339, 135, "Slot 6", false, 17}, {626, 359, 0, 0, "Source"}}},
+         {{204, 48, 338, 135, "Slot 1", false, 9}, {280, 67, 0, 0, "Source"},
+          {204, 190, 338, 135, "Slot 2", false, 9}, {280, 209, 0, 0, "Source"},
+          {204, 332, 338, 135, "Slot 3", false, 9}, {280, 351, 0, 0, "Source"},
+          {550, 48, 339, 135, "Slot 4", false, 9}, {626, 67, 0, 0, "Source"},
+          {550, 190, 339, 135, "Slot 5", false, 9}, {626, 209, 0, 0, "Source"},
+          {550, 332, 339, 135, "Slot 6", false, 9}, {626, 351, 0, 0, "Source"}}},
         {"BG_Page_Arp.png", {{204, 48, 685, 86, "Arpeggiator"}, {204, 138, 685, 329, "Pattern editor"}}},
         {"BG_Page_FX.png",
          {{204, 48, 266, 102, "Characters"},
@@ -495,9 +495,9 @@ const std::map<std::string, std::vector<Line>> &page_lines()
         for (int dx : {0, 346})
             for (int dy : {0, 142, 284}) {
                 auto &v = l["BG_Page_Matrix.png"];
-                v.push_back({{{224 + dx, 94 + dy}, {224 + dx, 166 + dy}, {237 + dx, 166 + dy}}});
-                v.push_back({{{224 + dx, 114 + dy}, {237 + dx, 114 + dy}}});
-                v.push_back({{{224 + dx, 140 + dy}, {237 + dx, 140 + dy}}});
+                v.push_back({{{224 + dx, 86 + dy}, {224 + dx, 158 + dy}, {237 + dx, 158 + dy}}});
+                v.push_back({{{224 + dx, 106 + dy}, {237 + dx, 106 + dy}}});
+                v.push_back({{{224 + dx, 132 + dy}, {237 + dx, 132 + dy}}});
             }
         return l;
     }();
