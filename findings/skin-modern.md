@@ -107,6 +107,7 @@ user's own editor layout only says where each control sits and what it controls.
 - Filter accepted ("looks good"). LFO round 1 (2026-11-28): rate rings 100 px in rows 1-2 with a plain dark centre,
   card rows of equal height with 7 px gaps, knob rows and sliders placed so that every label ends inside its card,
   a clock on the tempo sync key, labels Mono (lit = Mono per value list "Val Name LFO PolyMode"; was "Poly Mode")
-  and Link (was "LFO1 Mod Link").
+  and Link (was "LFO1 Mod Link"). Round 2: the link is a chain key between the two knobs it links, a bracket from
+  each knob's label down to it.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

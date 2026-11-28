@@ -463,6 +463,11 @@ const std::map<std::string, std::vector<Line>> &page_lines()
         // Easy: the signal flows from card to card
         for (int x : {474, 774})
             l["BG_Page_Easy.png"].push_back({{{x - 2, 161}, {x + 3, 166}, {x - 2, 171}}, false});
+        // LFO 1 and 2: a bracket from the two linked knobs' labels down to the link key between them
+        for (int y : {0, 152}) {
+            l["BG_Page_LFO.png"].push_back({{{608, 131 + y}, {608, 141 + y}, {626, 141 + y}}, false});
+            l["BG_Page_LFO.png"].push_back({{{668, 131 + y}, {668, 141 + y}, {652, 141 + y}}, false});
+        }
         // REMOTE: the panel's keys and display (outlines only; the knobs are the page's controls)
         auto key = [&](int x, int y) {
             l["BG_Page_Remote.png"].push_back({{{x, y}, {x + 15, y}, {x + 15, y + 15}, {x, y + 15}, {x, y}}, false});
@@ -918,7 +923,9 @@ private:
         const bool shift = name.find("Arp_Shift") != std::string::npos;
         const bool search = name.find("Mag_Glass") != std::string::npos; // the browser's search key
         const bool clock = name.rfind("BTN_Clock", 0) == 0;              // an LFO's sync-to-tempo key: a clock
-        const std::string label = indicator || led || shift || search || clock ? "" : button_label(name, u, w);
+        const bool chain = name == "BTN_LFO_Link.png"; // links the two knobs it sits between (page_lines)
+        const std::string label =
+            indicator || led || shift || search || clock || chain ? "" : button_label(name, u, w);
         strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
@@ -984,6 +991,17 @@ private:
             } else
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
+            if (chain) { // a pill with two chain links, in the accent while the knobs are linked
+                fill_rrect(cr, 0, 0, w, h, h / 2.0, on ? ACCENT : FACE);
+                set(cr, on ? WHITE : DIM);
+                cairo_set_line_width(cr, 1.3);
+                const double lw = 8, lh = 5, cy = h / 2.0;
+                rrect(cr, w / 2.0 - lw + 1.5, cy - lh / 2, lw, lh, lh / 2);
+                cairo_stroke(cr);
+                rrect(cr, w / 2.0 - 1.5, cy - lh / 2, lw, lh, lh / 2);
+                cairo_stroke(cr);
+                return;
+            }
             if (clock) {
                 const double r = std::min(w, h) * 0.3, cx = w / 2.0, cy = h / 2.0;
                 set(cr, on ? ACCENT : fg);
