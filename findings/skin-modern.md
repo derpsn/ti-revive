@@ -121,5 +121,7 @@ user's own editor layout only says where each control sits and what it controls.
   (BG_Arp_User_Pattern.png; the layout shares one with the "switch to User" state), so the knob rows are named
   there (VEL above the bars, LEN below) without showing in the off state; bars 140 px high (were 128); Hold key
   as high as the menus; action keys (KickButton) have a key face.
+  Round 2 (user: "buttons and randomize should be on the bottom"; knob labels close to the panel's border): the
+  keys back in a row at the bottom (bars 118 px), Note length and Swing higher in the settings card.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -392,9 +392,9 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {550, 48, 339, 135, "Slot 4", false, 9}, {626, 67, 0, 0, "Source"},
           {550, 190, 339, 135, "Slot 5", false, 9}, {626, 209, 0, 0, "Source"},
           {550, 332, 339, 135, "Slot 6", false, 9}, {626, 351, 0, 0, "Source"}}},
-        // the pattern editor's keys sit in its header line: shift, then "Randomize" before its three keys
+        // the pattern editor's keys in a row at its bottom: shift, and "Randomize" before its three keys
         {"BG_Page_Arp.png",
-         {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {664, 151, 0, 0, "Randomize"}}},
+         {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {656, 445, 0, 0, "Randomize"}}},
         {"BG_Page_FX.png",
          {{204, 48, 266, 102, "Characters"},
           {204, 154, 266, 140, "Distortion"},
@@ -1273,8 +1273,8 @@ private:
                 titles_.push_back({u.x + 6.0, u.y + 1.0, spaced_width(cr, t, 8.5, 0.8) + 6, 12});
             } else if (name == "BG_Arp_User_Pattern.png") {
                 // the pattern editor in use: its staggered knob rows named in the gap before their second row
-                spaced(cr, "VEL", u.x + 15, u.y + 62, 7.5, FAINT, 0.6);
-                spaced(cr, "LEN", u.x + 15, u.y + 300, 7.5, FAINT, 0.6);
+                spaced(cr, "VEL", u.x + 16, u.y + 59, 7.5, FAINT, 0.6);
+                spaced(cr, "LEN", u.x + 16, u.y + 275, 7.5, FAINT, 0.6);
             } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
                 for (int i = 0; i < 32; i++) { // its 32 steps, faint, so the card shows what it is for
                     const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);
