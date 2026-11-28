@@ -275,6 +275,9 @@ std::string short_label(const std::string &param)
         {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
         {"Voice Saturation/Type", "Saturation"},
         {"Delay/Type", ""}, // the menu beside the card's title
+        // the original's wording, which is the other way round than the parameters' names: its first menu
+        // (Reverb, Feedback ...) is the TYPE, its second (Ambience ... Hall) the MODE
+        {"Reverb/Mode", "Type"},                         {"Reverb/Type", "Mode"},
         {"Delay/Tape Delay Ratio", "Ratio"},
         {"Oscillator 1/Mode", ""},                       {"Oscillator 2/Mode", ""}, // the card's title names them
         {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
