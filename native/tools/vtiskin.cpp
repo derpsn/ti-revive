@@ -1147,8 +1147,9 @@ private:
         const bool clock = name.rfind("BTN_Clock", 0) == 0;              // an LFO's sync-to-tempo key: a clock
         const bool chain = name == "BTN_LFO_Link.png"; // links the two knobs it sits between (page_lines)
         const bool speed = name == "BTN_FX_Chorus_Rotary_Speed.png"; // the rotary speaker: Slow (resting) / Fast
+        const bool speaker = name.rfind("BTN_PR_Channel_On", 0) == 0; // the Snow's part on / off: a speaker
         const std::string label =
-            indicator || led || shift || search || clock || chain || speed ? "" : button_label(name, u, w);
+            indicator || led || shift || search || clock || chain || speed || speaker ? "" : button_label(name, u, w);
         strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
@@ -1232,6 +1233,32 @@ private:
             } else
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
+            if (speaker) { // sounding: lit in the accent, as the original's lights up; muted: dim, struck through
+                fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), on ? ACCENT : SUB);
+                const double cx = w / 2.0 - 2, cy = h / 2.0;
+                set(cr, on ? WHITE : DIM);
+                cairo_move_to(cr, cx - 3.5, cy - 1.8);
+                cairo_line_to(cr, cx - 1, cy - 1.8);
+                cairo_line_to(cr, cx + 2, cy - 4.5);
+                cairo_line_to(cr, cx + 2, cy + 4.5);
+                cairo_line_to(cr, cx - 1, cy + 1.8);
+                cairo_line_to(cr, cx - 3.5, cy + 1.8);
+                cairo_close_path(cr);
+                cairo_fill(cr);
+                cairo_set_line_width(cr, 1.2);
+                cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+                if (on) {
+                    cairo_arc(cr, cx + 2.5, cy, 3.2, -0.9, 0.9);
+                    cairo_stroke(cr);
+                } else {
+                    cairo_move_to(cr, cx + 4, cy - 2.5);
+                    cairo_line_to(cr, cx + 8, cy + 2.5);
+                    cairo_move_to(cr, cx + 8, cy - 2.5);
+                    cairo_line_to(cr, cx + 4, cy + 2.5);
+                    cairo_stroke(cr);
+                }
+                return;
+            }
             if (speed) { // a switch of two halves, the current one lit ("Val Slow/Fast": low values are Slow)
                 fill_rrect(cr, 0, 0, w, h, 6, INSET);
                 fill_rrect(cr, on ? w / 2.0 : 2, 2, w / 2.0 - 2, h - 4, 4, ACCENT);
@@ -1312,7 +1339,8 @@ private:
         if (u.param.find("Current Patch") != std::string::npos || u.param.find("Template File") != std::string::npos)
             return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
                 // keys, set off from the dark name field they stand in: lighter, and brighter on the selected part
-                const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos;
+                const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos ||
+                                 name.rfind("BTN_PR_", 0) == 0; // the Snow's: full-size keys in every part
                 fill_rrect(cr, 0.5, 0, u.w - 1, u.h, 2.5, sel ? RIM : FACE);
                 text(cr, u.param.find("Save") != std::string::npos ? "Save" : "Load", u.w / 2.0,
                      u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), sel ? TEXT : DIM);
@@ -1566,6 +1594,23 @@ private:
                      u.y + u.h / 2.0 + 3.6, 10, DIM, 0, false);
             } else if (name.compare(0, 4, "TXT_") == 0) {
                 // the original's welcome and change texts: TI Revive has its own (no text here)
+            } else if (name.rfind("DSP_Channel_PR_BG", 0) == 0) {
+                // the Snow's part header: the patch name's dark field (accent edge on the selected part) and the
+                // output menu as a menu face with its chevron (the layout: name at 2,3 71x16, menu at 79,3 67x16)
+                fill_rrect(cr, u.x + 2, u.y + 2, 73, 18, 4, INSET);
+                if (name.find("_SEL") != std::string::npos) {
+                    rrect(cr, u.x + 2.5, u.y + 2.5, 72, 17, 4);
+                    set(cr, ACCENT, 0.6);
+                    cairo_set_line_width(cr, 1);
+                    cairo_stroke(cr);
+                }
+                fill_rrect(cr, u.x + 78, u.y + 2, 68, 18, 4, FACE);
+                set(cr, DIM);
+                cairo_set_line_width(cr, 1.2);
+                cairo_move_to(cr, u.x + 136, u.y + 9.5);
+                cairo_line_to(cr, u.x + 139, u.y + 12.5);
+                cairo_line_to(cr, u.x + 142, u.y + 9.5);
+                cairo_stroke(cr);
             } else if (name.rfind("DSP_Channel_BG", 0) == 0) {
                 // a part row's name field: a dark field in every row, with a fine accent edge on the selected part
                 // (it ends where the Load key begins: 62 px, the layout's name text is 60 wide)
@@ -1747,7 +1792,8 @@ private:
         // below, a size smaller below, above, left: labels stay on one side where they can; the Easy page's few
         // large controls get larger labels
         const double b = u.holder == "BG_Page_Easy.png" ? 11 : 9.5, sizes[] = {b, b - 1, b, b - 1, b};
-        for (int i = 0; i < 5; i++) {
+        const bool side = u.x < 192 && u.type == "HorizontalSlider"; // the Snow's part sliders: named at their left
+        for (int i = side ? 4 : 0; i < 5; i++) {
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
             // the delay's display box names its menus above them, like a header (the original's place for them)
             // (and the vocoder's mode menu: user review)

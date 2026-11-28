@@ -508,6 +508,8 @@ const std::vector<LayoutPatch> &modern_patches()
         {R, "SearchEdit", "Remote Templates/MIDI String", 247, 104, 408, 14, ""},
         {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 102, 18, 18, ""},
         {R, "SearchEdit", "Remote Templates/MIDI String Info", 208, 90, 376, 9, ""}, // above the string
+        // the Snow's part panel: the pan slider's neutral position is its centre - a bipolar slider's picture
+        {"BG_PR_4_Channels.png", "HorizontalSlider", "Patch Common/Panorama", 53, 62, 123, 12, "FDR_PR_Pan_Bip.png"},
     };
     return p;
 }

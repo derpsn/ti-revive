@@ -180,5 +180,8 @@ user's own editor layout only says where each control sits and what it controls.
   Part rows (TI): a dark name field in every row (accent edge on the selected part), Load / Save as lighter keys
   beside it (they ran together with the field). Pulse width: high part above and low part below a middle line, both
   filled, 50 .. 99 % (the original's range; ours said 100), the value in the corner under the high part.
+  Snow part panel: the header's name field and output menu as two fields, Load / Save as key faces, the part's
+  on / off key a speaker (lit when sounding), Pan and Volume named at the left, the pan slider bipolar (own
+  bitmap FDR_PR_Pan_Bip.png by a patch).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
