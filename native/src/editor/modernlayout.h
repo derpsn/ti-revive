@@ -9,16 +9,16 @@
 namespace vti {
 
 struct LayoutPatch {
-    std::string page;  // the page container's background (NormalBack), e.g. "BG_Page_Easy.png"
+    std::string page;  // the root: a container's background (NormalBack), a page ("BG_Page_Easy.png") or a group
     std::string type;  // the control's element name, e.g. "MaskedKnob"
     std::string param; // its parameter path
-    int x, y, w, h;    // the new rectangle, relative to the page container like the layout's own
+    int x, y, w, h;    // the new rectangle, relative to the element's own parent like the layout's own
     std::string back;  // a new bitmap name ("" = keep)
     std::string was = "";  // if set: only an element with this bitmap name (a group container has no parameter)
     std::string cond = ""; // if set: only an element whose show condition contains this
 };
 
-// applies every patch to the page's direct children of that type and parameter; returns how many controls changed
+// applies every patch to the elements below its root that it names, at any depth; returns how many changed
 int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches);
 
 // the Modern skin's patches (TI and Snow share the pages they touch)

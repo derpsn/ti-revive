@@ -112,3 +112,34 @@ TEST(modernlayout_joins_a_menu_and_its_keys)
     CHECK(c[3].get("NormalBack") == "DSP_Menu.png");            // no keys: as it was
     CHECK(c[4].x == 300 && c[4].get("NormalBack") == "Inc.png"); // a key without its menu: as it was
 }
+
+// a control inside nested groups is reached from the group named as the patch's root (here the oscillator's
+// parameter box two levels down); the root is any container with that bitmap, not only a page
+TEST(modernlayout_reaches_nested_controls_from_a_group)
+{
+    std::string xml = R"(<Editor><Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <Container NormalBack="BG_Classic.png" Condition="X/Osc 1/classic"><Size left="19" top="189" width="251" height="64"/>
+                <Container Condition="X/Osc 1/is Classic"><Size left="62" top="13" width="127" height="37"/>
+                    <Container NormalBack="BOX_Wave.png" Condition="X/Shape &lt; 64"><Size left="0" top="0" width="127" height="36"/>
+                        <Menu NormalBack="Klein.png" Parameter="X/Wave"><Size left="109" top="20" width="15" height="13"/></Menu>
+                    </Container>
+                </Container>
+            </Container>
+            <Menu NormalBack="Klein.png" Parameter="X/Wave"><Size left="1" top="2" width="15" height="13"/></Menu>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 2)
+        return;
+    LayoutPatch box{"BG_Classic.png", "Container", "", 0, 0, 236, 40, ""};
+    box.cond = "Shape < 64";
+    CHECK(apply_patches(l, {box, {"BG_Classic.png", "Menu", "X/Wave", 213, 13, 15, 13, ""}}) == 2);
+    const Element &mid = l.elements[0].children[0].children.at(0), &inner = mid.children.at(0);
+    CHECK(mid.w == 127);                                    // the group between: not named, not touched
+    CHECK(inner.w == 236 && inner.h == 40);                 // two levels below the root
+    CHECK(inner.children.at(0).x == 213 && inner.children.at(0).y == 13);
+    CHECK(l.elements[0].children[1].x == 1);                // the same control outside the root: untouched
+}

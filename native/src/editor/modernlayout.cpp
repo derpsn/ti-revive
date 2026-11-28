@@ -17,22 +17,35 @@ void pages(std::vector<Element> &in, const std::string &back, std::vector<Elemen
 
 } // namespace
 
+namespace {
+
+// the patch applied to everything below `in` that it names
+int patch_below(std::vector<Element> &in, const LayoutPatch &p)
+{
+    int n = 0;
+    for (auto &c : in) {
+        if (c.type == p.type && c.get("Parameter") == p.param && (p.was.empty() || c.get("NormalBack") == p.was) &&
+            (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos)) {
+            c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
+            if (!p.back.empty())
+                c.attr["NormalBack"] = p.back;
+            n++;
+        }
+        n += patch_below(c.children, p);
+    }
+    return n;
+}
+
+} // namespace
+
 int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
 {
     int n = 0;
     for (const auto &p : patches) {
         std::vector<Element *> found;
         pages(layout.elements, p.page, found);
-        for (Element *page : found)
-            for (auto &c : page->children)
-                if (c.type == p.type && c.get("Parameter") == p.param &&
-                    (p.was.empty() || c.get("NormalBack") == p.was) &&
-                    (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos)) {
-                    c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
-                    if (!p.back.empty())
-                        c.attr["NormalBack"] = p.back;
-                    n++;
-                }
+        for (Element *root : found)
+            n += patch_below(root->children, p);
     }
     return n;
 }
@@ -95,6 +108,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string E = "BG_Page_Easy.png";
     static const std::string B = "BG_Page_Browser.png";
     static const std::string O = "BG_Page_Osc.png";
+    static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
         {E, "TextSlider", "Oscillators/Volume+Saturation", 41, 115, 34, 12, ""},
@@ -148,6 +162,25 @@ const std::vector<LayoutPatch> &modern_patches()
         {O, "Menu", "Oscillator 2 Wavetable/FM Mode WaveTable", 287, 209, 117, 23, ""},
         // oscillator 2's mode menu starts right of the card's title, like oscillator 1's
         {O, "Menu", "Oscillator 2/Mode", 506, 24, 124, 23, ""},
+        // Osc round 3: the classic oscillators' box (wave select, pulse width, the HyperSaw's fields) over the
+        // card's width at its bottom, its contents on one centre line
+        {O, "Container", "", 20, 196, 236, 52, "", C, "Oscillator 1/uses Classic Display"},
+        {O, "Container", "", 452, 196, 236, 52, "", C, "Oscillator 2/uses Classic Display"},
+        {C, "Container", "", 0, 8, 236, 40, "", "", "is Classic Oscillator"},
+        {C, "Container", "", 0, 0, 236, 40, "", "", "Shape < 64"},
+        {C, "Container", "", 0, 0, 236, 40, "", "", "Shape > 63"},
+        {C, "Container", "", 0, 8, 236, 40, "", "DSP_BG_Mode_Par_HSaw.png"},
+        {C, "VerticalKnob", "Oscillator 1/WaveSelect", 6, 3, 64, 34, ""},
+        {C, "VerticalKnob", "Oscillator 2/WaveSelect", 6, 3, 64, 34, ""},
+        {C, "TextSlider", "Oscillator 1/WaveSelect", 78, 14, 120, 12, ""},
+        {C, "TextSlider", "Oscillator 2/WaveSelect", 78, 14, 120, 12, ""},
+        {C, "Menu", "Oscillator 1/WaveSelect", 212, 13, 15, 13, ""},
+        {C, "Menu", "Oscillator 2/WaveSelect", 212, 13, 15, 13, ""},
+        {C, "HorizontalKnob", "Oscillator 1/Pulsewidth", 72, 6, 158, 28, ""},
+        {C, "HorizontalKnob", "Oscillator 2/Pulsewidth", 72, 6, 158, 28, ""},
+        {C, "TextSlider", "Oscillator 1 HyperSaw/DetuneSpread", 58, 8, 56, 24, ""},
+        {C, "TextSlider", "Oscillator 2 HyperSaw/DetuneSpread", 58, 8, 56, 24, ""},
+        {C, "TextSlider", "Oscillator 2 HyperSaw/CrossOscillatorSyncFrequency", 172, 8, 56, 24, ""},
     };
     return p;
 }

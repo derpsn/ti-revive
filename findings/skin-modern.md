@@ -90,5 +90,9 @@ user's own editor layout only says where each control sits and what it controls.
   Osc round 2 (user: titles too close on osc 1/2, combobox and keys look divided, Noise/Punch tight): every menu
   with up/down keys is joined into one control on all pages (modernlayout join_menu_keys, tested; apply_modern =
   patches + join); osc 1/2 titles sit on the mode menu's line (Card.ty); Noise/Punch knobs 34 px with more room.
+  Osc round 3 (classic view accepted; wave select: selector over the whole width at the bottom, better vertical
+  alignment, the display circle "choppy"): patches reach nested elements from a root group (tested); the classic
+  box (wave select, pulse width, HyperSaw fields) spans the card with its contents on one centre line; the
+  DSP_BG_Osc_View bitmaps draw nothing, so the ring's ground is a clean circle in every mode.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -1136,6 +1136,9 @@ private:
                 // the original's welcome and change texts: TI Revive has its own (no text here)
             } else if (name.find("_NRM") != std::string::npos) {
                 // a part row that is not selected: no background
+            } else if (name.rfind("DSP_BG_Osc_View", 0) == 0) {
+                // the oscillator's display in its ring: the page's round inset is its ground (a box here would
+                // show its corners outside the circle)
             } else if (name.compare(0, 4, "DSP_") == 0 || name.find("_DSP_") != std::string::npos) {
                 fill_rrect(cr, u.x, u.y, u.w, u.h, 6, name.find("_SEL") != std::string::npos ? FACE : INSET);
                 if (name.find("Alert") != std::string::npos) {
