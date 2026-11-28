@@ -142,14 +142,22 @@ bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, dou
             pts.push_back({i / 12.0, 0.5 - 0.45 * std::sin(i / 12.0 * 2 * M_PI)});
     else if (kind.find("tri") != std::string::npos)
         pts = {{0, 0.5}, {0.25, 0.05}, {0.75, 0.95}, {1, 0.5}};
-    else if (kind.find("saw") != std::string::npos)
-        pts = {{0, 0.95}, {0.5, 0.05}, {0.5, 0.95}, {1, 0.05}};
+    else if (kind.find("saw") != std::string::npos) // one falling ramp, as the original's display draws it
+        pts = {{0, 0.95}, {0, 0.05}, {1, 0.95}};
     else if (kind.find("squ") != std::string::npos || kind.find("pul") != std::string::npos)
         pts = {{0, 0.95}, {0, 0.05}, {0.5, 0.05}, {0.5, 0.95}, {1, 0.95}};
-    else if (kind.find("s&h") != std::string::npos)
-        pts = {{0, 0.6}, {0.25, 0.6}, {0.25, 0.1}, {0.5, 0.1}, {0.5, 0.8}, {0.75, 0.8}, {0.75, 0.35}, {1, 0.35}};
-    else if (kind.find("s&g") != std::string::npos)
-        pts = {{0, 0.6}, {0.25, 0.1}, {0.5, 0.8}, {0.75, 0.35}, {1, 0.5}};
+    else if (kind.find("s&h") != std::string::npos || kind.find("s&g") != std::string::npos) {
+        // random levels: held as steps (sample & hold) or joined by lines (sample & glide)
+        static const double lv[] = {0.35, 0.8, 0.15, 0.6, 0.9, 0.3, 0.7, 0.1, 0.5};
+        const bool hold = kind.find("s&h") != std::string::npos;
+        for (int i = 0; i < 8; i++) {
+            pts.push_back({i / 8.0, lv[i]});
+            if (hold)
+                pts.push_back({(i + 1) / 8.0, lv[i]});
+        }
+        if (!hold)
+            pts.push_back({1, lv[8]});
+    }
     if (pts.empty())
         return false;
     set(cr, c);
@@ -1028,7 +1036,16 @@ private:
                 cairo_line_to(cr, cx + (left ? d : -d), cy + d);
                 cairo_close_path(cr);
                 cairo_fill(cr);
-            } else if (!shape.empty() && wave_glyph(cr, shape, (w - gw) / 2, 3, gw, gh, fg)) {
+            } else if (shape.rfind("Tri", 0) == 0) { // on a key a single peak: a full period reads like the sine
+                set(cr, fg);
+                cairo_set_line_width(cr, 1.2);
+                cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
+                cairo_move_to(cr, w / 2.0 - gh, h - 3.5);
+                cairo_line_to(cr, w / 2.0, 3.5);
+                cairo_line_to(cr, w / 2.0 + gh, h - 3.5);
+                cairo_stroke(cr);
+            } else if (!shape.empty() && shape.find('&') == std::string::npos && // S&H, S&G: by name, as the original
+                       wave_glyph(cr, shape, (w - gw) / 2, 3, gw, gh, fg)) {
             } else if (!label.empty())
                 text(cr, label, w / 2.0, h / 2.0 + size * 0.36, size, fg, 0, on);
             else if (u.type == "RadioButton") // too small for a word: an LFO shape gets its picture
