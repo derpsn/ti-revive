@@ -1597,19 +1597,20 @@ private:
             } else if (name.rfind("DSP_Channel_PR_BG", 0) == 0) {
                 // the Snow's part header: the patch name's dark field (accent edge on the selected part) and the
                 // output menu as a menu face with its chevron (the layout: name at 2,3 71x16, menu at 79,3 67x16)
-                fill_rrect(cr, u.x + 2, u.y + 2, 73, 18, 4, INSET);
+                // both fields 17 px high from y + 1: their middle is where the renderer's text stands (measured)
+                fill_rrect(cr, u.x + 2, u.y + 1, 73, 17, 4, INSET);
                 if (name.find("_SEL") != std::string::npos) {
-                    rrect(cr, u.x + 2.5, u.y + 2.5, 72, 17, 4);
+                    rrect(cr, u.x + 2.5, u.y + 1.5, 72, 16, 4);
                     set(cr, ACCENT, 0.6);
                     cairo_set_line_width(cr, 1);
                     cairo_stroke(cr);
                 }
-                fill_rrect(cr, u.x + 78, u.y + 2, 68, 18, 4, FACE);
+                fill_rrect(cr, u.x + 78, u.y + 1, 68, 17, 4, FACE);
                 set(cr, DIM);
                 cairo_set_line_width(cr, 1.2);
-                cairo_move_to(cr, u.x + 136, u.y + 9.5);
-                cairo_line_to(cr, u.x + 139, u.y + 12.5);
-                cairo_line_to(cr, u.x + 142, u.y + 9.5);
+                cairo_move_to(cr, u.x + 136, u.y + 8);
+                cairo_line_to(cr, u.x + 139, u.y + 11);
+                cairo_line_to(cr, u.x + 142, u.y + 8);
                 cairo_stroke(cr);
             } else if (name.rfind("DSP_Channel_BG", 0) == 0) {
                 // a part row's name field: a dark field in every row, with a fine accent edge on the selected part

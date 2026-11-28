@@ -182,6 +182,6 @@ user's own editor layout only says where each control sits and what it controls.
   filled, 50 .. 99 % (the original's range; ours said 100), the value in the corner under the high part.
   Snow part panel: the header's name field and output menu as two fields, Load / Save as key faces, the part's
   on / off key a speaker (lit when sounding), Pan and Volume named at the left, the pan slider bipolar (own
-  bitmap FDR_PR_Pan_Bip.png by a patch).
+  bitmap FDR_PR_Pan_Bip.png by a patch). The header's fields moved 1.5 px up to the text's middle (user note).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
