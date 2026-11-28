@@ -64,10 +64,11 @@ const std::vector<LayoutPatch> &modern_patches()
         {E, "TextSlider", "Soft Knobs/Name 2", 160, 368, 110, 14, ""},
         {E, "Knob", "Softknobs/Softknob 3", 318, 279, 64, 64, "KNB_Easy_Soft.png"},
         {E, "TextSlider", "Soft Knobs/Name 3", 295, 368, 110, 14, ""},
-        {E, "Knob", "Delay/Send", 439, 279, 64, 64, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Reverb/Send", 529, 279, 64, 64, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Chorus/Mix", 620, 279, 64, 64, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Chorus/Mix2", 620, 279, 64, 64, "KNB_Easy_Soft.png"},
+        // the effects have no name fields: knob and label sit in the middle of the space below the title
+        {E, "Knob", "Delay/Send", 439, 303, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Reverb/Send", 529, 303, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Chorus/Mix", 620, 303, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Chorus/Mix2", 620, 303, 64, 64, "KNB_Easy_Soft.png"},
     };
     return p;
 }

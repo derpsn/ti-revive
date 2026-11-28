@@ -74,6 +74,6 @@ user's own editor layout only says where each control sits and what it controls.
   top highlight. Easy round 3: the title is a banner over the card's whole width.
   Easy round 4 (on Fable; user: "still lacks a good UI/UX", banner "not fitting"): redesigned as the signal's
   way - Sources > Filter > Amp cards with flow chevrons, a 176 px cutoff ring with a larger response display,
-  six equal 64 px knobs below; no nested panels; titles = small caps behind a short accent mark (reworked pages).
+  six equal 64 px knobs below (effects centred in their card, round 5); no nested panels; titles = small caps behind a short accent mark (reworked pages).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
