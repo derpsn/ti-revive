@@ -115,6 +115,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string L = "BG_Page_LFO.png";
     static const std::string M = "BG_Page_Matrix.png";
     static const std::string A = "BG_Page_Arp.png";
+    static const std::string X = "BG_Page_FX.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -430,6 +431,14 @@ const std::vector<LayoutPatch> &modern_patches()
         {A, "Knob", "Arpeggiator User Pattern/Step 32 Velocity", 632, 44, 24, 24, ""},
         {A, "Button", "Arpeggiator User Pattern/Step 32 Bitfield", 635, 74, 19, 15, ""},
         {A, "Knob", "Arpeggiator User Pattern/Step 32 Length", 632, 260, 24, 24, ""},
+        // FX 1 (round 1): the two "intensity" containers in one place and the inactive tone knob on its twins'
+        // (their labels were drawn twice, 1-2 px apart), a wider Slow / Fast switch, the input menus higher
+        {X, "Container", "", 75, 126, 82, 79, "", "BG_Page_FX_DistortionIntensity.png"},
+        {X, "Knob", "Patch Distortion/Tone64", 24, 20, 43, 43, ""},
+        {X, "Button", "Chorus/Speed", 184, 31, 68, 24, ""},
+        {X, "Menu", "Input/Mode", 33, 286, 66, 13, ""},
+        {X, "Menu", "Input/Select", 114, 286, 67, 13, ""},
+        {X, "Menu", "Input/Atomizer", 196, 286, 67, 13, ""},
     };
     return p;
 }

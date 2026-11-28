@@ -123,5 +123,11 @@ user's own editor layout only says where each control sits and what it controls.
   as high as the menus; action keys (KickButton) have a key face.
   Round 2 (user: "buttons and randomize should be on the bottom"; knob labels close to the panel's border): the
   keys back in a row at the bottom (bars 118 px), Note length and Swing higher in the settings card.
+- Arp: round 2 shown. FX 1 round 1 (2026-11-28), from renders of seven combined states (chorus, filter bank and
+  distortion types; shots.sh 07-fx1-s1..s6): the distortion's first knob is named by its container (Drive /
+  Intensity / Cutoff; it read "Intensity" always), labels no longer doubled (two containers and a knob 1-2 px
+  apart, now in one place), the Filter panel comes with the two filter containers' bitmaps (was drawn for every
+  type), a Slow / Fast switch for the rotary speaker (value list "Val Slow/Fast": low = Slow), Vowel, LP - BP - HP,
+  a Stages caption; cards with 8 px gaps, the EQ's three bands as cards of their own.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

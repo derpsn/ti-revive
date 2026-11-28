@@ -301,7 +301,7 @@ std::string short_label(const std::string &param)
         {"Tape Delay Feedback", "FB"},   {"Tape Delay Center Frequency", "Center freq"},
         {"Tape Delay Bandwidth", "Bandwidth"}, {"Tape Delay Modulation", "Modulation"},
         {"Frequency", "Freq"},           {"Stereo Phase", "Stereo phase"},  {"Comb Frequency", "Freq"},
-        {"Filter Frequency", "Freq"},    {"Vowel Frequency", "Freq"},       {"Filter Type", "Type"},
+        {"Filter Frequency", "Freq"},    {"Vowel Frequency", "Vowel"},       {"Filter Type", "Type"},
         {"Low Gain", "Gain"},            {"Low Frequency", "Freq"},         {"Mid Gain", "Gain"},
         {"Mid Frequency", "Freq"},       {"Mid Q", "Q"},                    {"High Gain", "Gain"},
         {"High Frequency", "Freq"},      {"Carrier Center Frequency", "Center"},
@@ -332,7 +332,8 @@ const std::set<std::string> &reworked_pages()
 {
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
                                               "BG_Page_Filter.png", "BG_Page_LFO.png",
-                                              "BG_Page_Matrix.png", "BG_Page_Arp.png"};
+                                              "BG_Page_Matrix.png", "BG_Page_Arp.png",
+                                              "BG_Page_FX.png"};
     return s;
 }
 
@@ -395,20 +396,20 @@ const std::map<std::string, std::vector<Card>> &page_cards()
         // the pattern editor's keys in a row at its bottom: shift, and "Randomize" before its three keys
         {"BG_Page_Arp.png",
          {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {656, 445, 0, 0, "Randomize"}}},
+        // the EQ's bands are cards of their own; the distortion's filter panel comes with its container's bitmap
         {"BG_Page_FX.png",
-         {{204, 48, 266, 102, "Characters"},
-          {204, 154, 266, 140, "Distortion"},
-          {204, 298, 266, 66, "Input"},
-          {204, 368, 266, 99, "Envelope follower"},
-          {476, 48, 413, 102, "Chorus"},
-          {476, 154, 413, 104, "Phaser"},
-          {476, 262, 413, 102, "Filter bank"},
-          {476, 368, 413, 99, "EQ"},
-          {350, 170, 114, 82, "Filter", true},
-          {776, 170, 107, 82, "LFO", true},
-          {482, 386, 92, 77, "Low", true},
-          {604, 386, 146, 77, "Mid", true},
-          {780, 386, 98, 77, "High", true}}},
+         {{204, 48, 262, 98, "Characters"},
+          {204, 154, 262, 136, "Distortion"},
+          {204, 298, 262, 62, "Input"},
+          {204, 368, 262, 99, "Envelope follower"},
+          {474, 48, 415, 98, "Chorus"},
+          {474, 154, 415, 100, "Phaser"},
+          {474, 262, 415, 98, "Filter bank"},
+          {474, 368, 110, 99, "EQ low"},
+          {592, 368, 168, 99, "EQ mid"},
+          {768, 368, 121, 99, "EQ high"},
+          {776, 176, 107, 74, "LFO", true},
+          {543, 228, 0, 0, "Stages"}}},
         {"BG_Page_FX_2.png",
          {{204, 48, 685, 137, "Delay"},
           {204, 189, 685, 137, "Reverb"},
@@ -936,8 +937,9 @@ private:
         const bool search = name.find("Mag_Glass") != std::string::npos; // the browser's search key
         const bool clock = name.rfind("BTN_Clock", 0) == 0;              // an LFO's sync-to-tempo key: a clock
         const bool chain = name == "BTN_LFO_Link.png"; // links the two knobs it sits between (page_lines)
+        const bool speed = name == "BTN_FX_Chorus_Rotary_Speed.png"; // the rotary speaker: Slow (resting) / Fast
         const std::string label =
-            indicator || led || shift || search || clock || chain ? "" : button_label(name, u, w);
+            indicator || led || shift || search || clock || chain || speed ? "" : button_label(name, u, w);
         strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
@@ -1005,6 +1007,13 @@ private:
             } else
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
+            if (speed) { // a switch of two halves, the current one lit ("Val Slow/Fast": low values are Slow)
+                fill_rrect(cr, 0, 0, w, h, 6, INSET);
+                fill_rrect(cr, on ? w / 2.0 : 2, 2, w / 2.0 - 2, h - 4, 4, ACCENT);
+                text(cr, "Slow", w * 0.25 + 1, h / 2.0 + 3.3, 9, on ? DIM : WHITE, 0, !on);
+                text(cr, "Fast", w * 0.75 - 1, h / 2.0 + 3.3, 9, on ? WHITE : DIM, 0, on);
+                return;
+            }
             if (chain) { // a pill with two chain links, in the accent while the knobs are linked
                 fill_rrect(cr, 0, 0, w, h, h / 2.0, on ? ACCENT : FACE);
                 set(cr, on ? WHITE : DIM);
@@ -1265,6 +1274,12 @@ private:
                     text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
                          true);
                 }
+            } else if (name == "BG_Page_FX_DistortionFilter.png" || name == "BG_Page_FX_DistortionStomps.png") {
+                // a distortion with a filter after it (treble boost or tone, and high cut): a titled panel; the
+                // other types' second parameter stands alone, as in the original
+                fill_rrect(cr, u.x + 14, u.y + 6, u.w - 16, u.h - 8, 7, SUB);
+                spaced(cr, "FILTER", u.x + 23 + spaced_width(cr, "FILTER", 8.5, 0.8) / 2, u.y + 17, 8.5, DIM, 0.8);
+                titles_.push_back({u.x + 20.0, u.y + 7.0, spaced_width(cr, "FILTER", 8.5, 0.8) + 6, 12});
             } else if (name == "BG_Osc_FM.png" || name == "BG_Osc_HSaw_Sync.png") {
                 // oscillator 2's modulation group: FM, or sync with a HyperSaw - a titled panel either way
                 const char *t = name == "BG_Osc_FM.png" ? "FM" : "SYNC";
@@ -1381,6 +1396,13 @@ private:
             return rk->second;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
             return "Analog";
+        // the distortion's first parameter is one knob whose meaning follows the type: its container names it
+        if (u.holder == "BG_Page_FX_DistortionDrive.png")
+            return "Drive";
+        if (u.holder == "BG_Page_FX_DistortionCutoff.png")
+            return "Cutoff";
+        if (u.holder == "BG_Page_FX_FreqShifters_XFade.png" && u.param == "Filter Bank/Filter Type")
+            return "LP - BP - HP"; // a crossfade through the three, as the original marks around the knob
         if (u.holder == "BG_Osc_HSaw_Sync.png") { // the same knobs modulate the sync instead of FM there
             if (u.param == "Velocity Response/FM Amount")
                 return "Vel > Sync";
