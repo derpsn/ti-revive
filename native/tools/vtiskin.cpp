@@ -332,7 +332,7 @@ const std::set<std::string> &reworked_pages()
 {
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
                                               "BG_Page_Filter.png", "BG_Page_LFO.png",
-                                              "BG_Page_Matrix.png"};
+                                              "BG_Page_Matrix.png", "BG_Page_Arp.png"};
     return s;
 }
 
@@ -392,7 +392,9 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {550, 48, 339, 135, "Slot 4", false, 9}, {626, 67, 0, 0, "Source"},
           {550, 190, 339, 135, "Slot 5", false, 9}, {626, 209, 0, 0, "Source"},
           {550, 332, 339, 135, "Slot 6", false, 9}, {626, 351, 0, 0, "Source"}}},
-        {"BG_Page_Arp.png", {{204, 48, 685, 86, "Arpeggiator"}, {204, 138, 685, 329, "Pattern editor"}}},
+        // the pattern editor's keys sit in its header line: shift, then "Randomize" before its three keys
+        {"BG_Page_Arp.png",
+         {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {664, 151, 0, 0, "Randomize"}}},
         {"BG_Page_FX.png",
          {{204, 48, 266, 102, "Characters"},
           {204, 154, 266, 140, "Distortion"},
@@ -990,6 +992,8 @@ private:
             }
             // unselected keys stay visible on the card; the selected one is lighter and bold
             Col bg = on ? RIM : SUB, fg = on ? TEXT : DIM;
+            if (u.type == "KickButton") // an action key (shift, randomize): a key face, not a choice among others
+                bg = on ? RIM : FACE, fg = TEXT;
             if (tab || part || strong)
                 bg = on ? ACCENT : (tab ? CARD : part ? INSET : FACE), fg = on ? WHITE : (strong ? TEXT : DIM);
             if (search) { // the left end of the search box: the field's ground, square where the field joins
@@ -1267,6 +1271,10 @@ private:
                 fill_rrect(cr, u.x, u.y, u.w, u.h, 7, SUB);
                 spaced(cr, t, u.x + 9 + spaced_width(cr, t, 8.5, 0.8) / 2, u.y + 11, 8.5, DIM, 0.8);
                 titles_.push_back({u.x + 6.0, u.y + 1.0, spaced_width(cr, t, 8.5, 0.8) + 6, 12});
+            } else if (name == "BG_Arp_User_Pattern.png") {
+                // the pattern editor in use: its staggered knob rows named in the gap before their second row
+                spaced(cr, "VEL", u.x + 15, u.y + 62, 7.5, FAINT, 0.6);
+                spaced(cr, "LEN", u.x + 15, u.y + 300, 7.5, FAINT, 0.6);
             } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
                 for (int i = 0; i < 32; i++) { // its 32 steps, faint, so the card shows what it is for
                     const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);

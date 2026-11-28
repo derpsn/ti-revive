@@ -116,5 +116,10 @@ user's own editor layout only says where each control sits and what it controls.
   renames its disabled-state bitmap too (<name>_Trs.png, tested). shots.sh also renders 05-matrix-used.
   Round 2 (user: content not vertically aligned; "sliders first and then combobox"): rows back in the original's
   order, slider then destination menu; header and rows centred in the card's height.
+- Matrix: round 2 shown. Arp round 1 (2026-11-28): the pattern editor's shift and randomize keys moved into its
+  card's header line with the "Randomize" caption; the editor's background has its own bitmap name
+  (BG_Arp_User_Pattern.png; the layout shares one with the "switch to User" state), so the knob rows are named
+  there (VEL above the bars, LEN below) without showing in the off state; bars 140 px high (were 128); Hold key
+  as high as the menus; action keys (KickButton) have a key face.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
