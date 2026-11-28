@@ -131,5 +131,11 @@ user's own editor layout only says where each control sits and what it controls.
   a Stages caption; cards with 8 px gaps, the EQ's three bands as cards of their own.
   Round 2 (user: "the symbols on top right are wrong"): the chorus shape keys' disabled and pressed bitmaps end in
   _DIS / _PRS, which the label lookup did not strip, so SH and SG fell back to tiny glyphs while the chorus is off.
+- FX 1: round 2 shown. FX 2 round 1 (2026-11-28), from renders of the delay types (shots.sh 11-fx2-classic,
+  11-fx2-ratio): the delay's second panel is titled by its container (LFO for the classic delay, Filter for tape
+  delays; it read "Filter" always), Ratio labelled, the delay menu without its squeezed "Type" label, the big
+  rings labelled Send, the delay's and reverb's on / off lights beside their cards' titles (20 px, own bitmap),
+  the vocoder link as the chain key with a bracket; card rows of equal height. All panel titles on reworked pages
+  now stand at the panel's left.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

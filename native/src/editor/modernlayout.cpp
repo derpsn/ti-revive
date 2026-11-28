@@ -116,6 +116,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string M = "BG_Page_Matrix.png";
     static const std::string A = "BG_Page_Arp.png";
     static const std::string X = "BG_Page_FX.png";
+    static const std::string Y = "BG_Page_FX_2.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -439,6 +440,11 @@ const std::vector<LayoutPatch> &modern_patches()
         {X, "Menu", "Input/Mode", 33, 286, 66, 13, ""},
         {X, "Menu", "Input/Select", 114, 286, 67, 13, ""},
         {X, "Menu", "Input/Atomizer", 196, 286, 67, 13, ""},
+        // FX 2 (round 1): the delay's and reverb's on / off lights beside their cards' titles, the vocoder's link
+        // as the chain key between the two Q knobs it links
+        {Y, "Button", "FX/Delay Switch", 84, 7, 20, 20, "BTN_FX_Switch_LED.png"},
+        {Y, "Button", "FX/Reverb Switch", 94, 149, 20, 20, "BTN_FX_Switch_LED.png"},
+        {Y, "Button", "VirusControl Links/Vocoder Link", 509, 397, 24, 16, "BTN_LFO_Link.png"},
     };
     return p;
 }

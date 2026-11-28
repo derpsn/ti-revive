@@ -274,6 +274,8 @@ std::string short_label(const std::string &param)
         {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
         {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
         {"Voice Saturation/Type", "Saturation"},
+        {"Delay/Type", ""}, // the menu beside the card's title
+        {"Delay/Tape Delay Ratio", "Ratio"},
         {"Oscillator 1/Mode", ""},                       {"Oscillator 2/Mode", ""}, // the card's title names them
         {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
         {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
@@ -333,7 +335,7 @@ const std::set<std::string> &reworked_pages()
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
                                               "BG_Page_Filter.png", "BG_Page_LFO.png",
                                               "BG_Page_Matrix.png", "BG_Page_Arp.png",
-                                              "BG_Page_FX.png"};
+                                              "BG_Page_FX.png", "BG_Page_FX_2.png"};
     return s;
 }
 
@@ -410,14 +412,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {768, 368, 121, 99, "EQ high"},
           {776, 176, 107, 74, "LFO", true},
           {543, 228, 0, 0, "Stages"}}},
+        // the delay's right-hand panel (LFO or filter, by its type) comes with its container's bitmap
         {"BG_Page_FX_2.png",
-         {{204, 48, 685, 137, "Delay"},
-          {204, 189, 685, 137, "Reverb"},
-          {204, 330, 685, 137, "Vocoder"},
-          {606, 76, 276, 94, "Filter", true},
-          {670, 216, 212, 96, "Predelay", true},
-          {554, 360, 160, 98, "Carrier", true},
-          {716, 360, 166, 98, "Modulator", true}}},
+         {{204, 48, 685, 135, "Delay"},
+          {204, 190, 685, 135, "Reverb"},
+          {204, 332, 685, 135, "Vocoder"},
+          {670, 218, 212, 86, "Predelay", true},
+          {554, 362, 160, 100, "Carrier", true},
+          {716, 362, 166, 100, "Modulator", true}}},
         {"BG_Page_Common.png",
          {{204, 48, 342, 87, "Common"},
           {550, 48, 339, 87, "Output"},
@@ -481,6 +483,9 @@ const std::map<std::string, std::vector<Line>> &page_lines()
             l["BG_Page_LFO.png"].push_back({{{608, 131 + y}, {608, 141 + y}, {626, 141 + y}}, false});
             l["BG_Page_LFO.png"].push_back({{{668, 131 + y}, {668, 141 + y}, {652, 141 + y}}, false});
         }
+        // vocoder: the same bracket and key between the carrier's and the modulator's Q
+        l["BG_Page_FX_2.png"].push_back({{{683, 441}, {683, 450}, {700, 450}}, false});
+        l["BG_Page_FX_2.png"].push_back({{{743, 441}, {743, 450}, {726, 450}}, false});
         // REMOTE: the panel's keys and display (outlines only; the knobs are the page's controls)
         auto key = [&](int x, int y) {
             l["BG_Page_Remote.png"].push_back({{{x, y}, {x + 15, y}, {x + 15, y + 15}, {x, y + 15}, {x, y}}, false});
@@ -1228,8 +1233,10 @@ private:
                         const bool re = reworked_pages().count(name) > 0;
                         if (c.sub) {
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 7, SUB);
-                            if (re) // upper case, centred, like the card tabs
-                                spaced(cr, upper(c.title), c.x + c.w / 2.0, c.y + 13, 8.5, DIM, 0.8);
+                            if (re) { // upper case at the panel's left, like the card titles and the mode panels
+                                const std::string t = upper(c.title);
+                                spaced(cr, t, c.x + 9 + spaced_width(cr, t, 8.5, 0.8) / 2, c.y + 12, 8.5, DIM, 0.8);
+                            }
                             else
                                 text(cr, c.title, c.x + 8, c.y + 11, 9.5, DIM, -1, true);
                             if (*c.title) // control labels keep off it
@@ -1276,6 +1283,12 @@ private:
                     text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
                          true);
                 }
+            } else if (name == "BG_Delay_Classic.png" || name == "BG_Delay_Tape.png") {
+                // the delay's second group: the classic delay's LFO, a tape delay's filter - a titled panel
+                const char *t = name == "BG_Delay_Classic.png" ? "LFO" : "FILTER";
+                fill_rrect(cr, u.x + 120, u.y + 14, u.w - 122, 92, 7, SUB);
+                spaced(cr, t, u.x + 129 + spaced_width(cr, t, 8.5, 0.8) / 2, u.y + 25, 8.5, DIM, 0.8);
+                titles_.push_back({u.x + 126.0, u.y + 15.0, spaced_width(cr, t, 8.5, 0.8) + 6, 12});
             } else if (name == "BG_Page_FX_DistortionFilter.png" || name == "BG_Page_FX_DistortionStomps.png") {
                 // a distortion with a filter after it (treble boost or tone, and high cut): a titled panel; the
                 // other types' second parameter stands alone, as in the original
@@ -1398,6 +1411,9 @@ private:
             return rk->second;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
             return "Analog";
+        // on the FX 2 page the big rings are the sends of the delay and reverb their cards are named after
+        if (u.holder == "BG_Page_FX_2.png" && (u.param == "Delay/Send" || u.param == "Reverb/Send"))
+            return "Send";
         // the distortion's first parameter is one knob whose meaning follows the type: its container names it
         if (u.holder == "BG_Page_FX_DistortionDrive.png")
             return "Drive";
@@ -1423,6 +1439,8 @@ private:
         if (u.param.rfind("Browser", 0) == 0)
             return false;
         if (u.param == "Vocoder/Bands" && u.attr == "ControlFont") // a small value text, no field of its own
+            return true;
+        if (u.param == "Delay/Tape Delay Ratio") // a menu without a bitmap, alone in its display box
             return true;
         const std::string &bg = u.e->get("NormalBack");
         if (u.type == "Knob" || (u.type == "MaskedKnob" && u.w < 100))
