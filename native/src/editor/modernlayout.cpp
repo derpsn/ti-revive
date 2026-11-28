@@ -25,7 +25,8 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p)
     int n = 0;
     for (auto &c : in) {
         if (c.type == p.type && c.get("Parameter") == p.param && (p.was.empty() || c.get("NormalBack") == p.was) &&
-            (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos)) {
+            (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos) &&
+            (p.from_x < 0 || (c.x == p.from_x && c.y == p.from_y))) {
             c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
             if (!p.back.empty()) {
                 c.attr["NormalBack"] = p.back;
@@ -122,6 +123,8 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string X = "BG_Page_FX.png";
     static const std::string Y = "BG_Page_FX_2.png";
     static const std::string P = "BG_Page_Common.png";
+    static const std::string G = "BG_Page_Preferences.png"; // the Utility section's Config page
+    static const std::string R = "BG_Page_Remote.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -473,6 +476,32 @@ const std::vector<LayoutPatch> &modern_patches()
         {P, "Menu", "Soft Knobs/Name 2", 257, 381, 178, 23, ""},
         {P, "Menu", "Soft Knobs/Destination 3", 488, 333, 178, 23, ""},
         {P, "Menu", "Soft Knobs/Name 3", 488, 381, 178, 23, ""},
+        // Config (round 1): the two audio menus larger under their names, the versions block right below them
+        // (its texts have no names: addressed by where they stand)
+        {G, "Menu", "Global USB/Virus Control USB IO Configuration", 30, 55, 240, 20, ""},
+        {G, "Menu", "Global Surround/Output Control2", 300, 55, 240, 20, ""},
+        {G, "Menu", "Global Surround/Output Control3", 300, 55, 240, 20, ""},
+        {G, "URLButton", "VirusControl/Access Website", 45, 147, 260, 12, ""},
+        {G, "TextSlider", "Internal System Info/TIOS Version String", 200, 175, 150, 12, ""},
+        {G, "TextSlider", "Internal System Info/Virus TI Control Version String", 200, 189, 120, 12, ""},
+        {G, "TextSlider", "Internal System Info/Audio Driver Version String", 540, 147, 100, 12, ""},
+        {G, "TextSlider", "Internal System Info/Audio Library Version String", 540, 161, 100, 12, ""},
+        {G, "TextSlider", "Internal System Info/Audio Host Interface Version String", 540, 175, 100, 12, ""},
+        {G, "TextSlider", "Internal System Info/MIDI Driver Version String", 540, 189, 100, 12, ""},
+        []{ LayoutPatch p{G, "StaticText", "", 45, 175, 100, 12, ""}; p.from_x = 45, p.from_y = 372; return p; }(),
+        []{ LayoutPatch p{G, "StaticText", "", 45, 189, 150, 12, ""}; p.from_x = 45, p.from_y = 384; return p; }(),
+        []{ LayoutPatch p{G, "StaticText", "", 362, 147, 144, 12, ""}; p.from_x = 362, p.from_y = 348; return p; }(),
+        []{ LayoutPatch p{G, "StaticText", "", 362, 161, 144, 12, ""}; p.from_x = 362, p.from_y = 360; return p; }(),
+        []{ LayoutPatch p{G, "StaticText", "", 362, 175, 144, 12, ""}; p.from_x = 362, p.from_y = 372; return p; }(),
+        []{ LayoutPatch p{G, "StaticText", "", 362, 189, 144, 12, ""}; p.from_x = 362, p.from_y = 384; return p; }(),
+        // REMOTE (round 1): larger fields and keys for the template's name, the picked knob's name and MIDI string
+        {R, "SearchEdit", "Remote Templates/Template Name", 494, 25, 114, 14, ""},
+        {R, "HierarchicMenu", "Repository Actions/Load Template File", 616, 23, 34, 18, ""},
+        {R, "HierarchicMenu", "Repository Actions/Save Template File", 653, 23, 34, 18, ""},
+        {R, "SearchEdit", "Remote Templates/Knob Name", 73, 109, 78, 14, ""},
+        {R, "SearchEdit", "Remote Templates/MIDI String", 247, 109, 408, 14, ""},
+        {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 107, 18, 18, ""},
+        {R, "SearchEdit", "Remote Templates/MIDI String Info", 247, 124, 408, 10, ""}, // under the string
     };
     return p;
 }

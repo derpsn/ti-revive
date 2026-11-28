@@ -148,5 +148,10 @@ user's own editor layout only says where each control sits and what it controls.
   its control; a menu's stepper keys (DSP_Menu_Inc / _Dec) follow it when a patch moved the menu (join_menu_keys,
   tested); the surround slider's ends named Main and Second. The Snow's main out parameter has its own name
   ("pr Output Select Control2/3"): patched and labelled too (it stayed behind on the first render).
+- Common: round 1 shown. Utility round 1 (2026-11-28): a patch may address an element by where it stands in the
+  layout (from_x / from_y, tested; the Config page's info texts have no parameter or bitmap). Config: an Audio
+  card (both menus 240 x 20 under their names) and the Info card right below it (was at the page's bottom); the
+  lower part of the page stays empty - the page has no more settings. REMOTE: three cards (templates, the picked
+  knob's name and MIDI string, the front panel), larger name fields and Load / Save keys.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

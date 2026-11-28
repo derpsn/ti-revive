@@ -16,6 +16,7 @@ struct LayoutPatch {
     std::string back;  // a new bitmap name ("" = keep); a disabled-state bitmap becomes <name>_Trs.png
     std::string was = "";  // if set: only an element with this bitmap name (a group container has no parameter)
     std::string cond = ""; // if set: only an element whose show condition contains this
+    int from_x = -1, from_y = -1; // if set: only the element standing there in the layout (texts without a name)
 };
 
 // applies every patch to the elements below its root that it names, at any depth; returns how many changed

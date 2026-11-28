@@ -191,3 +191,24 @@ TEST(modernlayout_stepper_keys_follow_a_moved_menu)
     CHECK(c[4].x == 443 && c[4].get("NormalBack") == "BTN_Next.png"); // keys of their own, 8 px away: as they were
     CHECK(c[5].x == 413 && c[3].get("NormalBack") == "DSP_Menu.png");
 }
+
+// elements without a parameter or bitmap of their own (the Config page's info texts) are told apart by where they
+// stand in the layout: a patch may name that place
+TEST(modernlayout_addresses_an_element_by_its_place)
+{
+    std::string xml = R"(<Editor><Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <StaticText><Size left="45" top="372" width="100" height="12"/></StaticText>
+            <StaticText><Size left="45" top="384" width="150" height="12"/></StaticText>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 2)
+        return;
+    LayoutPatch p{"BG_Page_A.png", "StaticText", "", 45, 187, 150, 12, ""};
+    p.from_x = 45, p.from_y = 384;
+    CHECK(apply_patches(l, {p}) == 1);
+    CHECK(l.elements[0].children[0].y == 372 && l.elements[0].children[1].y == 187);
+}

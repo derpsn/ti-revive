@@ -347,7 +347,7 @@ const std::set<std::string> &reworked_pages()
                                               "BG_Page_Filter.png", "BG_Page_LFO.png",
                                               "BG_Page_Matrix.png", "BG_Page_Arp.png",
                                               "BG_Page_FX.png", "BG_Page_FX_2.png",
-                                              "BG_Page_Common.png"};
+                                              "BG_Page_Common.png", "BG_Page_Preferences.png"};
     return s;
 }
 
@@ -444,15 +444,20 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {666, 332, 223, 135, "Soft knob 3"},
           {568, 113, 0, 0, "Main"},
           {816, 113, 0, 0, "Second"}}},
+        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel in sections
+        // (as the original's picture of it; its keys are drawn as page lines)
         {"BG_Page_Remote.png",
-         {{204, 48, 685, 419, ""},
-          // the Virus' front panel in sections, as the original's picture of it (keys drawn as page lines)
-          {213, 184, 246, 118, "", true}, {463, 184, 180, 118, "", true}, {648, 184, 48, 275, "", true},
-          {700, 184, 182, 118, "", true}, {216, 322, 194, 138, "", true}, {458, 322, 144, 86, "", true},
+         {{204, 48, 685, 94, ""},
+          {204, 146, 685, 34, ""},
+          {204, 184, 685, 283, ""},
+          {213, 190, 246, 112, "", true}, {463, 190, 180, 112, "", true}, {648, 190, 48, 269, "", true},
+          {700, 190, 182, 112, "", true}, {216, 322, 194, 138, "", true}, {458, 322, 144, 86, "", true},
           {700, 322, 182, 66, "", true}, {700, 392, 182, 66, "", true},
-          {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
-          {322, 138, 0, 0, "MIDI string"}, {684, 58, 0, 0, "Template name"}, {684, 101, 0, 0, "MIDI channel"}}},
-        {"BG_Page_Preferences.png", {{204, 48, 685, 87, "Input / output"}, {204, 370, 685, 97, "Info"}}}};
+          {262, 152, 84, 18, "#"}, {436, 152, 414, 18, "#"}, {216, 156, 0, 0, "Knob"},
+          {360, 156, 0, 0, "MIDI string"}, {684, 54, 0, 0, "Template name"}, {684, 100, 0, 0, "MIDI channel"},
+          {684, 68, 118, 18, "#"}}},
+        // Config: the audio settings in one card, the versions in another right below it
+        {"BG_Page_Preferences.png", {{204, 48, 685, 104, "Audio"}, {204, 160, 685, 104, "Info"}}}};
     return m;
 }
 
@@ -1501,7 +1506,7 @@ private:
             // (and the vocoder's mode menu: user review)
             // and the Common page's controls, each under its name
             const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param == "Vocoder/Mode" ||
-                              u.holder == "BG_Page_Common.png";
+                              u.holder == "BG_Page_Common.png" || u.holder == "BG_Page_Preferences.png";
             const Rect below{cx - tw / 2, u.y + u.h + 1.0, tw, th}, above{cx - tw / 2, u.y - th - 1.0, tw, th};
             const Rect r = i < 2 ? (head ? above : below) : i < 4 ? (head ? below : above)
                                                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
