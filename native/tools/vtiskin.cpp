@@ -1378,9 +1378,10 @@ private:
                     continue;
             }
             if (field(*u)) { // a value field: its box lives in the background, like the original's
-                fill_rrect(cr, u->x, u->y + 2, u->w, u->h - 4, 5, INSET);
+                // 1 px above the element's middle: where the renderer's value text stands (seen at 8x, round 4)
+                fill_rrect(cr, u->x, u->y + 1, u->w, u->h - 4, 5, INSET);
                 // up / down marks at its right end: the value is stepped by dragging (the original's triangles)
-                const double mx = u->x + u->w - 7.5, my = u->y + u->h / 2.0;
+                const double mx = u->x + u->w - 7.5, my = u->y + u->h / 2.0 - 1;
                 set(cr, FAINT);
                 cairo_set_line_width(cr, 1.2);
                 cairo_move_to(cr, mx - 2.5, my - 2.5);
@@ -1484,7 +1485,8 @@ private:
         for (int i = 0; i < 5; i++) {
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
             // the delay's display box names its menus above them, like a header (the original's place for them)
-            const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0;
+            // (and the vocoder's mode menu: user review)
+            const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param == "Vocoder/Mode";
             const Rect below{cx - tw / 2, u.y + u.h + 1.0, tw, th}, above{cx - tw / 2, u.y - th - 1.0, tw, th};
             const Rect r = i < 2 ? (head ? above : below) : i < 4 ? (head ? below : above)
                                                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
