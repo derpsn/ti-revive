@@ -247,8 +247,6 @@ std::string short_label(const std::string &param)
         auto t = to.find(n);
         return t != to.end() ? t->second : "Vel";
     }
-    if (param.rfind("Softknobs/Softknob", 0) == 0) // the Easy page's soft knobs: their panel's title names them
-        return "";
     if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
         (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
         return "";
@@ -334,16 +332,13 @@ const std::map<std::string, std::vector<Card>> &page_cards()
 {
     static const std::map<std::string, std::vector<Card>> m = {
         {"BG_Page_Easy.png",
-         {{204, 48, 685, 282, "Easy edit"},
-          {214, 80, 270, 240, "Volume", true},
-          {490, 80, 300, 240, "Filter", true},
-          {796, 80, 85, 240, "Amp env", true},
-          {204, 336, 418, 131, "Soft knobs"},
-          {214, 366, 132, 95, "Soft knob 1", true},
-          {352, 366, 132, 95, "Soft knob 2", true},
-          {490, 366, 124, 95, "Soft knob 3", true},
-          {221, 428, 118, 20, "#"}, {359, 428, 118, 20, "#"}, {497, 428, 110, 20, "#"}, // the knobs' name fields
-          {628, 336, 261, 131, "Effects"}}},
+         // the signal's way as the layout: sources -> filter -> amp, the performance controls below
+         {{204, 48, 262, 234, "Sources"},
+          {482, 48, 284, 234, "Filter"},
+          {782, 48, 107, 234, "Amp"},
+          {204, 290, 406, 177, "Soft knobs"},
+          {216, 410, 110, 20, "#"}, {352, 410, 110, 20, "#"}, {487, 410, 110, 20, "#"}, // the knobs' name fields
+          {618, 290, 271, 177, "Effects"}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
           {464, 48, 164, 250, "Oscillator common"},
@@ -454,6 +449,9 @@ const std::map<std::string, std::vector<Line>> &page_lines()
         // velocity amounts point at what they modulate (envelope amount, resonance)
         for (int x : {426, 666}) // the envelope amount side has the +/- key on that axis
             l["BG_Page_Filter.png"].push_back({{{x, 194}, {x, 160}}}); // from the vel knob up to the label
+        // Easy: the signal flows from card to card
+        for (int x : {474, 774})
+            l["BG_Page_Easy.png"].push_back({{{x - 2, 161}, {x + 3, 166}, {x - 2, 171}}, false});
         // REMOTE: the panel's keys and display (outlines only; the knobs are the page's controls)
         auto key = [&](int x, int y) {
             l["BG_Page_Remote.png"].push_back({{{x, y}, {x + 15, y}, {x + 15, y + 15}, {x, y + 15}, {x, y}}, false});
@@ -1036,16 +1034,10 @@ private:
                         cairo_line_to(cr, c.x + c.w - 10, c.y + 1.5);
                         set(cr, WHITE, 0.06);
                         cairo_stroke(cr);
-                        if (re) { // a banner over the card's whole width in the accent: the title upper case, centred
+                        if (re) { // quiet small caps behind a short accent mark: the accent stays with the values
+                            fill_rrect(cr, c.x + 12, c.y + 10, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
-                            cairo_save(cr);
-                            rrect(cr, c.x, c.y, c.w, c.h, 10);
-                            cairo_clip(cr);
-                            cairo_rectangle(cr, c.x, c.y, c.w, 24);
-                            set(cr, ACCENT);
-                            cairo_fill(cr);
-                            cairo_restore(cr);
-                            spaced(cr, t, c.x + c.w / 2.0, c.y + 16.5, 10, WHITE, 1.2);
+                            spaced(cr, t, c.x + 21 + spaced_width(cr, t, 9, 1.4) / 2, c.y + 18.5, 9, DIM, 1.4);
                         } else
                             text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }

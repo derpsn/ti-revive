@@ -37,37 +37,37 @@ int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
 
 const std::vector<LayoutPatch> &modern_patches()
 {
-    // Easy: the volume, filter and envelope groups fill the top card with larger controls; soft knobs and effects
-    // below in panels of their own (user review 2026-11-28: "a lot of free space", "not so boring")
+    // Easy (user review 2026-11-28, round 4): the signal's way as the layout - sources, filter (the hero: a large
+    // cutoff ring with a larger response display), amp - and six equal knobs below
     static const std::string E = "BG_Page_Easy.png";
     static const std::vector<LayoutPatch> p = {
-        {E, "MaskedKnob", "Oscillators/Volume+Saturation", 29, 105, 80, 80, "KNB_Easy_Vol.png"},
-        {E, "TextSlider", "Oscillators/Volume+Saturation", 52, 139, 34, 12, ""},
-        {E, "MaskedKnob", "Suboscillator/Volume", 117, 105, 80, 80, "KNB_Easy_Vol.png"},
-        {E, "TextSlider", "Suboscillator/Volume", 140, 139, 34, 12, ""},
-        {E, "MaskedKnob", "Ring Modulator/Volume", 205, 105, 80, 80, "KNB_Easy_Vol.png"},
-        {E, "TextSlider", "Ring Modulator/Volume", 228, 139, 34, 12, ""},
-        {E, "MaskedKnob", "Filter 1/Cutoff", 310, 72, 150, 150, "KNB_Easy_Cutoff.png"},
-        {E, "LP4Response", "Filter 1/Cutoff", 345, 116, 81, 59, ""},
-        {E, "HP4Response", "Filter 1/Cutoff", 345, 116, 81, 59, ""},
-        {E, "BP4Response", "Filter 1/Cutoff", 345, 116, 81, 59, ""},
-        {E, "BS4Response", "Filter 1/Cutoff", 345, 116, 81, 55, ""},
-        {E, "VerticalKnob", "Filter 1/Mode", 364, 111, 42, 9, ""},
-        {E, "TextSlider", "Filter 1/Cutoff", 369, 175, 32, 12, ""},
-        {E, "MaskedKnob", "Filter 1/Resonance", 492, 107, 80, 80, "KNB_Easy_Vol.png"},
-        {E, "TextSlider", "Filter 1/Resonance", 515, 141, 34, 12, ""},
-        {E, "Knob", "Amp Envelope/Attack", 620, 72, 52, 52, "KNB_Easy_Env.png"},
-        {E, "Knob", "Amp Envelope/Decay", 620, 167, 52, 52, "KNB_Easy_Env.png"},
-        {E, "Knob", "Softknobs/Softknob 1", 65, 336, 46, 46, "KNB_Easy_Soft_Small.png"},
-        {E, "TextSlider", "Soft Knobs/Name 1", 33, 386, 110, 14, ""},
-        {E, "Knob", "Softknobs/Softknob 2", 203, 336, 46, 46, "KNB_Easy_Soft_Small.png"},
-        {E, "TextSlider", "Soft Knobs/Name 2", 171, 386, 110, 14, ""},
-        {E, "Knob", "Softknobs/Softknob 3", 337, 336, 46, 46, "KNB_Easy_Soft_Small.png"},
-        {E, "TextSlider", "Soft Knobs/Name 3", 309, 386, 110, 14, ""},
-        {E, "Knob", "Delay/Send", 457, 330, 52, 52, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Reverb/Send", 537, 330, 52, 52, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Chorus/Mix", 617, 330, 52, 52, "KNB_Easy_Soft.png"},
-        {E, "Knob", "Chorus/Mix2", 617, 330, 52, 52, "KNB_Easy_Soft.png"},
+        {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
+        {E, "TextSlider", "Oscillators/Volume+Saturation", 41, 115, 34, 12, ""},
+        {E, "MaskedKnob", "Suboscillator/Volume", 103, 81, 80, 80, "KNB_Easy_Vol.png"},
+        {E, "TextSlider", "Suboscillator/Volume", 126, 115, 34, 12, ""},
+        {E, "MaskedKnob", "Ring Modulator/Volume", 189, 81, 80, 80, "KNB_Easy_Vol.png"},
+        {E, "TextSlider", "Ring Modulator/Volume", 212, 115, 34, 12, ""},
+        {E, "MaskedKnob", "Filter 1/Cutoff", 298, 33, 176, 176, "KNB_Easy_Cutoff.png"},
+        {E, "LP4Response", "Filter 1/Cutoff", 334, 87, 104, 72, ""},
+        {E, "HP4Response", "Filter 1/Cutoff", 334, 87, 104, 72, ""},
+        {E, "BP4Response", "Filter 1/Cutoff", 334, 87, 104, 72, ""},
+        {E, "BS4Response", "Filter 1/Cutoff", 334, 87, 104, 68, ""},
+        {E, "VerticalKnob", "Filter 1/Mode", 356, 69, 60, 12, "FDR_Easy_Filter_Mode.png"},
+        {E, "TextSlider", "Filter 1/Cutoff", 370, 165, 32, 12, ""},
+        {E, "MaskedKnob", "Filter 1/Resonance", 484, 81, 80, 80, "KNB_Easy_Vol.png"},
+        {E, "TextSlider", "Filter 1/Resonance", 507, 115, 34, 12, ""},
+        {E, "Knob", "Amp Envelope/Attack", 617, 47, 52, 52, "KNB_Easy_Env.png"},
+        {E, "Knob", "Amp Envelope/Decay", 617, 133, 52, 52, "KNB_Easy_Env.png"},
+        {E, "Knob", "Softknobs/Softknob 1", 47, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "TextSlider", "Soft Knobs/Name 1", 24, 368, 110, 14, ""},
+        {E, "Knob", "Softknobs/Softknob 2", 183, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "TextSlider", "Soft Knobs/Name 2", 160, 368, 110, 14, ""},
+        {E, "Knob", "Softknobs/Softknob 3", 318, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "TextSlider", "Soft Knobs/Name 3", 295, 368, 110, 14, ""},
+        {E, "Knob", "Delay/Send", 439, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Reverb/Send", 529, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Chorus/Mix", 620, 279, 64, 64, "KNB_Easy_Soft.png"},
+        {E, "Knob", "Chorus/Mix2", 620, 279, 64, 64, "KNB_Easy_Soft.png"},
     };
     return p;
 }
