@@ -129,5 +129,7 @@ user's own editor layout only says where each control sits and what it controls.
   apart, now in one place), the Filter panel comes with the two filter containers' bitmaps (was drawn for every
   type), a Slow / Fast switch for the rotary speaker (value list "Val Slow/Fast": low = Slow), Vowel, LP - BP - HP,
   a Stages caption; cards with 8 px gaps, the EQ's three bands as cards of their own.
+  Round 2 (user: "the symbols on top right are wrong"): the chorus shape keys' disabled and pressed bitmaps end in
+  _DIS / _PRS, which the label lookup did not strip, so SH and SG fell back to tiny glyphs while the chorus is off.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -908,7 +908,9 @@ private:
                 return v;
         }
         std::string s = suffix(name), base = name;
-        static const std::set<std::string> states = {"NRM", "SEL", "Lock", "Trs", "On", "Off", "ON", "OFF", "Dis"};
+        // a bitmap name's state endings: not part of what the key is called (DIS / PRS: the chorus shape keys)
+        static const std::set<std::string> states = {"NRM", "SEL", "Lock", "Trs", "On",  "Off",
+                                                     "ON",  "OFF", "Dis",  "DIS", "PRS"};
         while (states.count(s) && base.rfind('_') != std::string::npos) {
             base = base.substr(0, base.rfind('_')) + ".png";
             s = suffix(base);
