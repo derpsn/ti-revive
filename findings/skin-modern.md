@@ -162,6 +162,8 @@ user's own editor layout only says where each control sits and what it controls.
   file: the knob faces and key outlines as before. The Snow has no REMOTE page (its utility view 0 is empty in the
   original too). Round 3 (user: "the dropdown buttons are wrong on usb audio mode"): the taller menu
   repeated its shared 13 px picture (two chevrons); it has a bitmap name of its own now, and a patch that renames
-  a tiled bitmap carries its tiling to the new name (tested).
+  a tiled bitmap carries its tiling to the new name (tested). Round 4 (Snow, user: "the controls are misaligned"): the
+  Snow's surround output is "Global Surround/pr Output Control2/3" (patched and labelled); its down key is 6 px
+  wider than its up key in the layout, a joined stepper makes both as wide as the upper one (tested).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -290,7 +290,9 @@ std::string short_label(const std::string &param)
         {"Oscillator 1/Mode", ""},                       {"Oscillator 2/Mode", ""}, // the card's title names them
         {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
         {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
-        {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"}};
+        {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"},
+        {"Global Surround/pr Output Control2", "Surround output"}, // the Snow's
+        {"Global Surround/pr Output Control3", "Surround output"}};
     auto p = paths.find(param);
     if (p != paths.end())
         return p->second;

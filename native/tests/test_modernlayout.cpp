@@ -93,7 +93,7 @@ TEST(modernlayout_joins_a_menu_and_its_keys)
         <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
             <Menu NormalBack="DSP_Menu.png" Parameter="X/Mode"><Size left="28" top="287" width="110" height="23"/></Menu>
             <IncButton NormalBack="Inc.png" Parameter="X/Mode"><Size left="136" top="289" width="17" height="9"/></IncButton>
-            <DecButton NormalBack="Dec.png" Parameter="X/Mode"><Size left="136" top="299" width="17" height="9"/></DecButton>
+            <DecButton NormalBack="Dec.png" Parameter="X/Mode"><Size left="136" top="299" width="23" height="9"/></DecButton>
             <Menu NormalBack="DSP_Menu.png" Parameter="X/Plain"><Size left="28" top="371" width="76" height="23"/></Menu>
             <IncButton NormalBack="Inc.png" Parameter="X/Far"><Size left="300" top="13" width="17" height="9"/></IncButton>
         </Container>
@@ -109,6 +109,7 @@ TEST(modernlayout_joins_a_menu_and_its_keys)
     CHECK(l.tiles.count("DSP_Menu_Keys_23.png") == 1 && l.tiles["DSP_Menu_Keys_23.png"].right == 20);
     CHECK(c[1].x == 138 && c[1].y == 287 && c[1].w == 17 && c[1].h == 12 && c[1].get("NormalBack") == "DSP_Key_Up_12.png");
     CHECK(c[2].x == 138 && c[2].y == 299 && c[2].h == 11 && c[2].get("NormalBack") == "DSP_Key_Down_11.png");
+    CHECK(c[2].w == c[1].w); // both keys as wide as the upper one
     CHECK(c[3].get("NormalBack") == "DSP_Menu.png");            // no keys: as it was
     CHECK(c[4].x == 300 && c[4].get("NormalBack") == "Inc.png"); // a key without its menu: as it was
 }

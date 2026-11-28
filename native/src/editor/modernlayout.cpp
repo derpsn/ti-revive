@@ -93,6 +93,7 @@ int join_in(std::vector<Element> &in, EditorLayout &layout)
         m.attr["NormalBack"] = now;
         const int top = (m.h + 1) / 2; // the upper key takes the odd pixel
         up->x = down->x = m.x + m.w;
+        down->w = up->w; // one stepper: the Snow's layout has a down key 6 px wider than its up key
         up->y = m.y, up->h = top;
         down->y = m.y + top, down->h = m.h - top;
         up->attr["NormalBack"] = "DSP_Key_Up_" + std::to_string(up->h) + ".png";
@@ -484,6 +485,8 @@ const std::vector<LayoutPatch> &modern_patches()
         {G, "Menu", "Global USB/Virus Control USB IO Configuration", 30, 55, 240, 20, "DSP_Menu_Config.png"},
         {G, "Menu", "Global Surround/Output Control2", 300, 55, 240, 20, ""},
         {G, "Menu", "Global Surround/Output Control3", 300, 55, 240, 20, ""},
+        {G, "Menu", "Global Surround/pr Output Control2", 300, 55, 240, 20, ""}, // the Snow's
+        {G, "Menu", "Global Surround/pr Output Control3", 300, 55, 240, 20, ""},
         {G, "URLButton", "VirusControl/Access Website", 45, 147, 260, 12, ""},
         {G, "TextSlider", "Internal System Info/TIOS Version String", 200, 175, 150, 12, ""},
         {G, "TextSlider", "Internal System Info/Virus TI Control Version String", 200, 189, 120, 12, ""},
