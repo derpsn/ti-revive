@@ -29,7 +29,7 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p)
             c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
             if (!p.back.empty()) {
                 c.attr["NormalBack"] = p.back;
-                if (!c.get("DisabledBack").empty()) // its disabled picture at the new size too ("_Trs", as the layout's)
+                if (!c.get("DisabledBack").empty()) // its disabled picture at the new size too ("_Trs")
                     c.attr["DisabledBack"] = p.back.substr(0, p.back.rfind('.')) + "_Trs.png";
             }
             n++;
