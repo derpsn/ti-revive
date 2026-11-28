@@ -96,5 +96,11 @@ user's own editor layout only says where each control sits and what it controls.
   DSP_BG_Osc_View bitmaps draw nothing, so the ring's ground is a clean circle in every mode. Round 4: the wave
   box's menu key is a 16 px square in the box's middle, its chevron centred ("the rest looks good").
   Round 5: the kind of oscillator (CLASSIC / HYPERSAW / WAVETABLE) stands in the ring's display again.
+- Osc accepted ("OSC page is good now"). Filter round 1 (2026-11-28): titles on the mode keys' line, 8 px card
+  gaps; the routing display is a block diagram per mode and the keybase a keyboard under a marker (what the
+  original's displays show, seen in vtirender renders of the user's files; drawn anew); envelope keys F/3/4 are
+  26 x 23 px (were 15 x 28, "hard to hit"); displays and amplifier knobs lower under the titles.
+  The Analog light is lit in analog mode (the layout's reversed bitmap BTN_Alu_LED_REV: its resting frame is the
+  lit one). shots.sh also renders 03-filter-par and 03-filter-split (analog mode).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

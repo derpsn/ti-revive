@@ -320,7 +320,8 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 // pages already reworked one by one with the user (skin-modern.md): their cards carry the new title tabs
 const std::set<std::string> &reworked_pages()
 {
-    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png"};
+    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
+                                              "BG_Page_Filter.png"};
     return s;
 }
 
@@ -357,12 +358,13 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {464, 389, 66, 78, "Punch"},
           {538, 304, 351, 163, "Mixer"}}},
         {"BG_Page_Filter.png",
-         {{204, 48, 254, 250, "Filter 1"},
-          {464, 48, 164, 250, "Filter common"},
-          {634, 48, 255, 250, "Filter 2"},
-          {204, 303, 254, 164, "Envelopes"},
-          {464, 303, 164, 164, "Amplifier"},
-          {634, 303, 255, 164, "Amp envelope"},
+         // filter 1 and 2: the title on one line with the mode keys
+         {{204, 48, 252, 248, "Filter 1", false, 17},
+          {464, 48, 164, 248, "Common"},
+          {636, 48, 253, 248, "Filter 2", false, 17},
+          {204, 304, 252, 163, "Envelopes"},
+          {464, 304, 164, 163, "Amplifier"},
+          {636, 304, 253, 163, "Amp envelope"},
           {472, 104, 148, 146, "", true}}},
         {"BG_Page_LFO.png",
          {{204, 48, 368, 150, "LFO 1"},
@@ -693,6 +695,10 @@ private:
         strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
             fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
             std::string s = r_.value_text(u.param, lo + f);
+            if (name == "DSP_Filter_Routing.png") // the signal's way through the filters, as a diagram
+                return routing(cr, u.w, u.h, f);
+            if (name == "FDR_KeyBase.png") // a keyboard under a fixed marker: the base note stands below it
+                return keybase(cr, u, lo, hi, lo + f);
             if (name == "FDR_Osc_PW.png") // the pulse itself, its high part as wide as the value says
                 return pulse(cr, u.w, u.h, 0.5 + 0.5 * f / std::max(1, hi - lo));
             // an LFO's basic shapes as pictures, its wavetables by name
@@ -725,6 +731,88 @@ private:
         cairo_line_to(cr, x1 + 0.5 - s * std::cos(a + 0.5), y1 + 0.5 - s * std::sin(a + 0.5));
         cairo_close_path(cr);
         cairo_fill(cr);
+    }
+
+    // a block of the routing diagram; `src` = a signal source (filled in the accent's tint)
+    static void block(cairo_t *cr, double x, double y, double w, double h, const char *t, bool src = false)
+    {
+        fill_rrect(cr, x, y, w, h, 3, src ? ACCENT : SUB, src ? 0.28 : 1);
+        rrect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 3);
+        set(cr, src ? ACCENT : RIM, src ? 0.7 : 1);
+        cairo_set_line_width(cr, 1);
+        cairo_stroke(cr);
+        text(cr, t, x + w / 2, y + h / 2 + 2.6, 7.5, TEXT);
+    }
+    static void flow(cairo_t *cr, double x0, double x1, double y)
+    {
+        set(cr, DIM);
+        cairo_set_line_width(cr, 1);
+        cairo_move_to(cr, x0, y + 0.5);
+        cairo_line_to(cr, x1 - 3, y + 0.5);
+        cairo_stroke(cr);
+        cairo_move_to(cr, x1, y + 0.5);
+        cairo_line_to(cr, x1 - 4, y - 2.5);
+        cairo_line_to(cr, x1 - 4, y + 3.5);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+    }
+    // the four filter routings as the original's display shows them (its renders, skin-modern.md): serial
+    // 4 and 6 pole with the saturation between the filters, parallel into the saturation, split by source
+    static void routing(cairo_t *cr, double w, double h, int mode)
+    {
+        const double bh = 15, my = (h - bh) / 2, cy = h / 2;
+        if (mode <= 1) {
+            const double bw = 32, g = (w - 3 * bw) / 4;
+            block(cr, g, my, bw, bh, mode ? "4 pole" : "2 pole");
+            flow(cr, g + bw + 1, 2 * g + bw - 1, cy);
+            block(cr, 2 * g + bw, my, bw, bh, "Sat");
+            flow(cr, 2 * g + 2 * bw + 1, 3 * g + 2 * bw - 1, cy);
+            block(cr, 3 * g + 2 * bw, my, bw, bh, "2 pole");
+        } else if (mode == 2) {
+            const double bw = 34, x0 = w / 2 - bw - 8, x1 = w / 2 + 8, r = 13;
+            block(cr, x0, cy - r - 1, bw, r, "2 pole");
+            block(cr, x0, cy + 1, bw, r, "2 pole");
+            flow(cr, x0 + bw + 1, x1 - 1, cy - r / 2 - 1);
+            flow(cr, x0 + bw + 1, x1 - 1, cy + r / 2 + 1);
+            block(cr, x1, cy - r - 1, 28, 2 * r + 2, "Sat");
+        } else {
+            const double r = 13, sw = 44, bw = 30, x0 = 3, x1 = x0 + sw + 8, x2 = x1 + bw + 8;
+            block(cr, x0, cy - r - 1, sw, r, "Osc 1 + Sub", true);
+            block(cr, x0, cy + 1, sw, r, "Osc 2 + Nse", true);
+            flow(cr, x0 + sw + 1, x1 - 1, cy - r / 2 - 1);
+            flow(cr, x0 + sw + 1, x1 - 1, cy + r / 2 + 1);
+            block(cr, x1, cy - r - 1, bw, r, "2 pole");
+            block(cr, x1, cy + 1, bw, r, "2 pole");
+            flow(cr, x1 + bw + 1, x2 - 1, cy - r / 2 - 1);
+            block(cr, x2, cy - r - 1, w - x2 - 3, r, "Sat");
+        }
+    }
+
+    // the key follow's base note: the keyboard moves under a marker in the middle, the Cs are named
+    void keybase(cairo_t *cr, const Use &u, int lo, int hi, int note) const
+    {
+        static const double at[12] = {0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6}; // in white keys, from C
+        static const bool black[12] = {false, true, false, true, false, false, true, false, true, false, true, false};
+        const double kw = 4, kh = u.h - 8, mid = u.w / 2.0;
+        auto x_of = [&](int n) { return mid + ((n / 12) * 7 + at[n % 12] - ((note / 12) * 7 + at[note % 12])) * kw; };
+        cairo_save(cr);
+        rrect(cr, 0, 0, u.w, u.h, 4);
+        cairo_clip(cr);
+        for (int n = std::max(lo, note - 30); n <= std::min(hi, note + 30); n++)
+            if (!black[n % 12]) {
+                cairo_rectangle(cr, x_of(n) - kw / 2 + 0.5, 1, kw - 1, kh - 1);
+                set(cr, n == note ? ACCENT : DIM, n == note ? 1 : 0.85);
+                cairo_fill(cr);
+                if (n % 12 == 0)
+                    text(cr, r_.value_text(u.param, n), x_of(n) - kw / 2 + 1, u.h - 1, 6, FAINT, -1);
+            }
+        for (int n = std::max(lo, note - 30); n <= std::min(hi, note + 30); n++)
+            if (black[n % 12]) {
+                cairo_rectangle(cr, x_of(n) - 1.25, 1, 2.5, kh * 0.6);
+                set(cr, n == note ? ACCENT : INSET);
+                cairo_fill(cr);
+            }
+        cairo_restore(cr);
     }
 
     static void pulse(cairo_t *cr, double w, double h, double duty)
@@ -788,6 +876,8 @@ private:
             return w >= 30 ? "Direct" : "D";
         if (u.param.find("Polarity") != std::string::npos)
             return "+/-";
+        if (u.param == "Envelope/Select") // which envelope the display shows: filter, 3 or 4
+            return u.on == 0 ? "F" : u.on == 1 ? "3" : "4";
         if (u.param == "Filters/Cutoff Link")
             return "Cutoff link";
         if (u.param.rfind("Remote", 0) == 0 || u.param.rfind("Knob", 0) == 0)
@@ -854,7 +944,9 @@ private:
                 return;
             }
             if (led) { // a round toggle (analog mode)
-                set(cr, on ? ACCENT : TRACK);
+                // the layout shows analog mode ON with a reversed bitmap whose resting frame is the lit one
+                const bool lit = name.find("_REV") != std::string::npos ? !on : on;
+                set(cr, lit ? ACCENT : TRACK);
                 cairo_arc(cr, w / 2.0, h / 2.0, std::min(w, h) / 2.0 - 4, 0, 2 * M_PI);
                 cairo_fill(cr);
                 return;

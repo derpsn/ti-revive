@@ -108,6 +108,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string E = "BG_Page_Easy.png";
     static const std::string B = "BG_Page_Browser.png";
     static const std::string O = "BG_Page_Osc.png";
+    static const std::string F = "BG_Page_Filter.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -181,6 +182,48 @@ const std::vector<LayoutPatch> &modern_patches()
         {C, "TextSlider", "Oscillator 1 HyperSaw/DetuneSpread", 58, 8, 56, 24, ""},
         {C, "TextSlider", "Oscillator 2 HyperSaw/DetuneSpread", 58, 8, 56, 24, ""},
         {C, "TextSlider", "Oscillator 2 HyperSaw/CrossOscillatorSyncFrequency", 172, 8, 56, 24, ""},
+        // Filter (round 1): the mode keys right of the card's title, larger envelope keys (hard to hit before),
+        // lower displays and amplifier knobs under the titles
+        {F, "Container", "", 100, 28, 134, 22, "", "", "Filter 1/Analog Mode Off"},
+        {F, "Container", "", 100, 28, 150, 25, "", "", "Filter 1/Analog Mode On"},
+        {F, "RadioButton", "Filter 2/Mode", 520, 28, 31, 15, "", "BTN_Filter_Mode_LP.png"},
+        {F, "RadioButton", "Filter 2/Mode", 552, 28, 31, 15, "", "BTN_Filter_Mode_HP.png"},
+        {F, "RadioButton", "Filter 2/Mode", 584, 28, 31, 15, "", "BTN_Filter_Mode_BP.png"},
+        {F, "RadioButton", "Filter 2/Mode", 616, 28, 31, 15, "", "BTN_Filter_Mode_BS.png"},
+        {F, "RadioButton", "Envelope/Select", 24, 287, 26, 23, "BTN_Filter_Env_Key_F.png", "BTN_Filter_Env_Filter.png"},
+        {F, "RadioButton", "Envelope/Select", 24, 311, 26, 23, "BTN_Filter_Env_Key_3.png", "BTN_Filter_Env_3.png"},
+        {F, "RadioButton", "Envelope/Select", 24, 335, 26, 24, "BTN_Filter_Env_Key_4.png", "BTN_Filter_Env_4.png"},
+        {F, "ADSTREnvelope", "Filter Envelope/Attack", 56, 287, 201, 72, ""},
+        {F, "ADSTREnvelope", "Envelope 3/Attack", 56, 287, 201, 72, ""},
+        {F, "ADSTREnvelope", "Envelope 4/Attack", 56, 287, 201, 72, ""},
+        {F, "ADSTREnvelope", "Amp Envelope/Attack", 452, 287, 225, 72, ""},
+        {F, "Knob", "Patch Common/Volume", 283, 288, 43, 43, ""},
+        {F, "Knob", "Patch Common/Panorama", 333, 288, 43, 43, ""},
+        {F, "Knob", "Delay/Send", 383, 288, 43, 43, ""},
+        {F, "Knob", "Velocity Response/Volume", 283, 348, 43, 43, ""},
+        {F, "Knob", "Velocity Response/Panorama", 333, 348, 43, 43, ""},
+        {F, "Knob", "Reverb/Send", 383, 348, 43, 43, ""},
+        // the envelope knobs a little closer: the rows end inside their cards
+        {F, "Knob", "Filter Envelope/Attack", 20, 368, 43, 43, ""},
+        {F, "Knob", "Filter Envelope/Decay", 69, 368, 43, 43, ""},
+        {F, "Knob", "Filter Envelope/Sustain", 118, 368, 43, 43, ""},
+        {F, "Knob", "Filter Envelope/Sustain Time", 167, 368, 43, 43, ""},
+        {F, "Knob", "Filter Envelope/Release", 216, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 3/Attack", 20, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 3/Decay", 69, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 3/Sustain", 118, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 3/Sustain Time", 167, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 3/Release", 216, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 4/Attack", 20, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 4/Decay", 69, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 4/Sustain", 118, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 4/Sustain Time", 167, 368, 43, 43, ""},
+        {F, "Knob", "Envelope 4/Release", 216, 368, 43, 43, ""},
+        {F, "Knob", "Amp Envelope/Attack", 448, 368, 43, 43, ""},
+        {F, "Knob", "Amp Envelope/Decay", 497, 368, 43, 43, ""},
+        {F, "Knob", "Amp Envelope/Sustain", 546, 368, 43, 43, ""},
+        {F, "Knob", "Amp Envelope/Sustain Time", 595, 368, 43, 43, ""},
+        {F, "Knob", "Amp Envelope/Release", 644, 368, 43, 43, ""},
     };
     return p;
 }
