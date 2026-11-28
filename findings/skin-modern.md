@@ -55,5 +55,11 @@ user's own editor layout only says where each control sits and what it controls.
   Volume, FM, Routing, distortion Filter, phaser LFO, EQ bands, delay Filter, Predelay, Carrier, Modulator, the
   Common fields; labels 9.5 px and shrinking to 8.5 before switching sides). The FM panel has no title: its knob
   labels must sit above (the wavetable menu blocks below), so the title waits for the layout patches (7).
+  Done 2026-11-28 as well: 2 (menus and their up/down keys as one control), 3 (waveform pictures on LFO and sub osc
+  keys and in the LFO display, a pulse width display 50-100 %, arp shift arrows, browser magnifier and Category),
+  4 (mixer, matrix and reso velocity lines; velocity labels name their target), 5 in part (round +/- with "+" at the
+  default Positive (value list "Val Name Envelope Polarity"), visible unselected keys, faint steps behind the arp
+  hint, the REMOTE panel sketched in sections with keys and knob pointers, Common soft knob panels, Config card full
+  width). Left: 5 bigger LFO rings and a fuller Config page (both need 7), the own No-Virus page; 6 and 7.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

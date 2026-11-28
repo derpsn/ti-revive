@@ -213,8 +213,14 @@ std::string short_label(const std::string &param)
 {
     const std::string group = param.substr(0, param.find('/'));
     const std::string n = param.substr(param.rfind('/') + 1);
-    if (group == "Velocity Response")
-        return n == "FM Amount" ? "Vel > FM" : "Vel";
+    if (group == "Velocity Response") { // where it goes, like the original's VEL>OSC1, unless an arrow shows it
+        static const std::map<std::string, std::string> to = {{"FM Amount", "Vel > FM"},
+                                                              {"Osc1 Shape", "Vel > Osc 1"},
+                                                              {"Osc2 Shape", "Vel > Osc 2"},
+                                                              {"Pulse Width", "Vel > PW"}};
+        auto t = to.find(n);
+        return t != to.end() ? t->second : "Vel";
+    }
     if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
         (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
         return "";
@@ -353,14 +359,20 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {204, 139, 342, 87, "Pitch bender"},
           {550, 139, 339, 87, "Category"},
           {204, 230, 685, 89, "Soft knobs"},
+          {214, 251, 222, 64, "", true}, {438, 251, 222, 64, "", true}, {662, 251, 222, 64, "", true},
           {212, 64, 84, 68, "", true}, {298, 64, 78, 68, "", true}, {378, 64, 160, 68, "", true},
           {212, 155, 84, 68, "", true}, {298, 155, 78, 68, "", true}, {378, 155, 160, 68, "", true},
           {556, 64, 158, 68, "", true}, {716, 64, 165, 68, "", true},
           {556, 155, 158, 68, "", true}, {716, 155, 165, 68, "", true}}},
         {"BG_Page_Remote.png",
-         {{204, 48, 685, 419, ""}, {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
+         {{204, 48, 685, 419, ""},
+          // the Virus' front panel in sections, as the original's picture of it (keys drawn as page lines)
+          {213, 184, 246, 118, "", true}, {463, 184, 180, 118, "", true}, {648, 184, 48, 275, "", true},
+          {700, 184, 182, 118, "", true}, {216, 322, 194, 138, "", true}, {458, 322, 144, 86, "", true},
+          {700, 322, 182, 66, "", true}, {700, 392, 182, 66, "", true},
+          {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
           {322, 138, 0, 0, "MIDI string"}, {684, 58, 0, 0, "Template name"}, {684, 101, 0, 0, "MIDI channel"}}},
-        {"BG_Page_Preferences.png", {{204, 48, 342, 87, "Input / output"}, {204, 370, 685, 97, "Info"}}}};
+        {"BG_Page_Preferences.png", {{204, 48, 685, 87, "Input / output"}, {204, 370, 685, 97, "Info"}}}};
     return m;
 }
 
@@ -377,6 +389,48 @@ const std::map<std::pair<int, int>, const char *> &remote_keys()
         {{700, 331}, "Attack"},     {{742, 331}, "Decay"},     {{783, 330}, "Sustain"},   {{825, 331}, "Release"},
         {{700, 405}, "Attack"},     {{741, 405}, "Decay"},     {{783, 405}, "Sustain"},   {{825, 405}, "Release"},
         {{463, 411}, "Value 1"},    {{508, 411}, "Value 2"},   {{554, 411}, "Value 3"}};
+    return m;
+}
+
+// connections the original draws between controls (frame coordinates): a polyline, an arrowhead at its end
+struct Line {
+    std::vector<std::pair<int, int>> pts;
+    bool arrow = true;
+};
+const std::map<std::string, std::vector<Line>> &page_lines()
+{
+    static const std::map<std::string, std::vector<Line>> m = [] {
+        std::map<std::string, std::vector<Line>> l;
+        // mixer: balance, osc 3 and sub osc feed the oscillator volume (with saturation)
+        l["BG_Page_Osc.png"] = {{{{680, 340}, {705, 340}}, false},
+                                {{{680, 385}, {705, 385}}, false},
+                                {{{680, 428}, {705, 428}, {705, 340}, {727, 340}}}};
+        // velocity amounts point at what they modulate (envelope amount, resonance)
+        for (int x : {426, 666}) // the envelope amount side has the +/- key on that axis
+            l["BG_Page_Filter.png"].push_back({{{x, 194}, {x, 160}}}); // from the vel knob up to the label
+        // REMOTE: the panel's keys and display (outlines only; the knobs are the page's controls)
+        auto key = [&](int x, int y) {
+            l["BG_Page_Remote.png"].push_back({{{x, y}, {x + 15, y}, {x + 15, y + 15}, {x, y + 15}, {x, y}}, false});
+        };
+        for (auto [x, y] : std::vector<std::pair<int, int>>{
+                 {220, 203}, {236, 203}, {275, 203}, {291, 203}, {323, 203}, {213, 263}, {229, 263}, {260, 263},
+                 {300, 263}, {350, 263}, {395, 263}, {470, 263}, {488, 263}, {506, 263}, {559, 263}, {577, 263},
+                 {744, 263}, {762, 263}, {808, 263}, {826, 263}, {844, 263}, {232, 349}, {248, 349}, {232, 413},
+                 {248, 413}, {365, 428}, {383, 428}, {415, 313}, {433, 313}, {415, 352}, {433, 352}, {415, 390},
+                 {433, 390}, {415, 428}, {433, 428}, {608, 313}, {626, 313}, {608, 352}, {626, 352}, {608, 390},
+                 {626, 390}, {608, 428}, {626, 428}})
+            key(x, y);
+        l["BG_Page_Remote.png"].push_back({{{470, 333}, {590, 333}, {590, 371}, {470, 371}, {470, 333}}, false});
+        // matrix: each slot's source feeds its three destinations
+        for (int dx : {0, 346})
+            for (int dy : {0, 141, 282}) {
+                auto &v = l["BG_Page_Matrix.png"];
+                v.push_back({{{364 + dx, 82 + dy}, {220 + dx, 82 + dy}, {220 + dx, 161 + dy}, {228 + dx, 161 + dy}}});
+                v.push_back({{{220 + dx, 116 + dy}, {228 + dx, 116 + dy}}});
+                v.push_back({{{220 + dx, 139 + dy}, {228 + dx, 139 + dy}}});
+            }
+        return l;
+    }();
     return m;
 }
 
@@ -597,6 +651,26 @@ private:
     }
 
     // the pulse width display: 50 % (square) at the lowest value up to 100 %, as the original shows it
+    static void line(cairo_t *cr, const Line &l)
+    {
+        set(cr, FAINT);
+        cairo_set_line_width(cr, 1.2);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+        for (size_t i = 0; i < l.pts.size(); i++)
+            (i ? cairo_line_to : cairo_move_to)(cr, l.pts[i].first + 0.5, l.pts[i].second + 0.5);
+        cairo_stroke(cr);
+        if (!l.arrow || l.pts.size() < 2)
+            return;
+        auto [x1, y1] = l.pts.back();
+        auto [x0, y0] = l.pts[l.pts.size() - 2];
+        const double a = std::atan2(y1 - y0, x1 - x0), s = 4.5;
+        cairo_move_to(cr, x1 + 0.5, y1 + 0.5);
+        cairo_line_to(cr, x1 + 0.5 - s * std::cos(a - 0.5), y1 + 0.5 - s * std::sin(a - 0.5));
+        cairo_line_to(cr, x1 + 0.5 - s * std::cos(a + 0.5), y1 + 0.5 - s * std::sin(a + 0.5));
+        cairo_close_path(cr);
+        cairo_fill(cr);
+    }
+
     static void pulse(cairo_t *cr, double w, double h, double duty)
     {
         const std::string value = std::to_string((int)std::lround(duty * 100)) + "%";
@@ -715,6 +789,12 @@ private:
                 set(cr, FACE);
                 cairo_arc(cr, w / 2.0, h / 2.0, c - 7, 0, 2 * M_PI);
                 cairo_fill(cr);
+                set(cr, on ? TEXT : DIM); // a pointer, like a knob at its centre position
+                cairo_set_line_width(cr, 2);
+                cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+                cairo_move_to(cr, w / 2.0, h / 2.0 - (c - 9));
+                cairo_line_to(cr, w / 2.0, h / 2.0 - (c - 9) * 0.35);
+                cairo_stroke(cr);
                 return;
             }
             if (led) { // a round toggle (analog mode)
@@ -723,7 +803,25 @@ private:
                 cairo_fill(cr);
                 return;
             }
-            Col bg = on ? FACE : INSET, fg = on ? TEXT : DIM;
+            if (u.param.find("Polarity") != std::string::npos) { // the envelope's +/- : a round key, as the original
+                // the "on" frame is the default, positive amount: "+"; inverted: "-" in the accent
+                const double r = std::min(w, h) / 2.0 - 1;
+                set(cr, on ? RIM : ACCENT);
+                cairo_arc(cr, w / 2.0, h / 2.0, r, 0, 2 * M_PI);
+                cairo_fill(cr);
+                set(cr, on ? TEXT : WHITE);
+                cairo_set_line_width(cr, 1.6);
+                cairo_move_to(cr, w / 2.0 - r * 0.45, h / 2.0);
+                cairo_line_to(cr, w / 2.0 + r * 0.45, h / 2.0);
+                if (on) {
+                    cairo_move_to(cr, w / 2.0, h / 2.0 - r * 0.45);
+                    cairo_line_to(cr, w / 2.0, h / 2.0 + r * 0.45);
+                }
+                cairo_stroke(cr);
+                return;
+            }
+            // unselected keys stay visible on the card; the selected one is lighter and bold
+            Col bg = on ? RIM : SUB, fg = on ? TEXT : DIM;
             if (tab || part || strong)
                 bg = on ? ACCENT : (tab ? CARD : part ? INSET : FACE), fg = on ? WHITE : (strong ? TEXT : DIM);
             fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
@@ -882,6 +980,10 @@ private:
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
                                10, CARD);
+                auto pl = page_lines().find(name);
+                if (pl != page_lines().end())
+                    for (auto &l : pl->second)
+                        line(cr, l);
                 if (name == "BG_Diagnostics.png") // the original's title, its picture left out
                     text(cr, "Diagnostics", u.x + 18, u.y + 15, 10.5, TEXT, -1, true);
                 if (name.find("Startup") != std::string::npos) {
@@ -890,6 +992,10 @@ private:
                          true);
                 }
             } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
+                for (int i = 0; i < 32; i++) { // its 32 steps, faint, so the card shows what it is for
+                    const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);
+                    fill_rrect(cr, u.x + 20 + i * bw + 1, u.y + u.h - 30 - bh, bw - 3, bh, 2, SUB);
+                }
                 text(cr, "Set Pattern to User to edit your own arpeggiator pattern", u.x + u.w / 2.0,
                      u.y + u.h / 2.0 + 3.6, 10, DIM, 0, false);
             } else if (name.compare(0, 4, "TXT_") == 0) {
