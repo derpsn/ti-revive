@@ -5,6 +5,7 @@
 //   vtiskin OUTDIR
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/editorrender.h"
 #include "model/remotedevice.h"
 #include <algorithm>
@@ -221,6 +222,8 @@ std::string short_label(const std::string &param)
         auto t = to.find(n);
         return t != to.end() ? t->second : "Vel";
     }
+    if (param.rfind("Softknobs/Softknob", 0) == 0) // the Easy page's soft knobs: their panel's title names them
+        return "";
     if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
         (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
         return "";
@@ -294,10 +297,16 @@ const std::map<std::string, std::vector<Card>> &page_cards()
 {
     static const std::map<std::string, std::vector<Card>> m = {
         {"BG_Page_Easy.png",
-         {{204, 48, 685, 272, "Easy edit"},
-          {214, 104, 316, 160, "Volume", true},
-          {204, 326, 418, 141, "Soft knobs"},
-          {628, 326, 261, 141, "Effects"}}},
+         {{204, 48, 685, 282, "Easy edit"},
+          {214, 76, 270, 244, "Volume", true},
+          {490, 76, 300, 244, "Filter", true},
+          {796, 76, 85, 244, "Amp envelope", true},
+          {204, 336, 418, 131, "Soft knobs"},
+          {214, 358, 132, 101, "Soft knob 1", true},
+          {352, 358, 132, 101, "Soft knob 2", true},
+          {490, 358, 124, 101, "Soft knob 3", true},
+          {221, 426, 118, 20, "#"}, {359, 426, 118, 20, "#"}, {497, 426, 110, 20, "#"}, // the knobs' name fields
+          {628, 336, 261, 131, "Effects"}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
           {464, 48, 164, 250, "Oscillator common"},
@@ -1122,8 +1131,9 @@ private:
         const double cx = u.x + u.w / 2.0;
         const Rect self{(double)u.x, (double)u.y, (double)u.w, (double)u.h};
         const auto hr = holder_rect_.count(u.holder) ? holder_rect_[u.holder] : std::array<double, 4>{0, 0, 9999, 9999};
-        // below, a size smaller below, above, left: labels stay on one side where they can
-        const double sizes[] = {9.5, 8.5, 9.5, 8.5, 9.5};
+        // below, a size smaller below, above, left: labels stay on one side where they can; the Easy page's few
+        // large controls get larger labels
+        const double b = u.holder == "BG_Page_Easy.png" ? 11 : 9.5, sizes[] = {b, b - 1, b, b - 1, b};
         for (int i = 0; i < 5; i++) {
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
             const Rect r = i < 2   ? Rect{cx - tw / 2, u.y + u.h + 1.0, tw, th}
@@ -1176,6 +1186,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "vtiskin: %s\n", err.c_str());
             return 1;
         }
+        apply_patches(layout, modern_patches()); // the skin's own placement: its bitmaps at their new sizes
         Conditions cond(dev, ed);
         EditorRenderer r(layout, cond, dev, ed);
         Skin(argv[1], layout, cond, r).write_all(done);

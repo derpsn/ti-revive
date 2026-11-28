@@ -61,5 +61,12 @@ user's own editor layout only says where each control sits and what it controls.
   default Positive (value list "Val Name Envelope Polarity"), visible unselected keys, faint steps behind the arp
   hint, the REMOTE panel sketched in sections with keys and knob pointers, Common soft knob panels, Config card full
   width). Left: 5 bigger LFO rings and a fuller Config page (both need 7), the own No-Virus page; 6 and 7.
+- Page by page from 2026-11-28 (user: follow the notes word by word, the layout need not follow the original).
+  Layout patches (7) exist: src/editor/modernlayout (tests: test_modernlayout), applied once when an instance loads
+  with the skin on (plug-in, vtirender) and always in vtiskin; the editor takes the skin decision from the instance,
+  so layout and bitmaps match. Easy done: Volume / Filter / Amp envelope panels with larger controls (80 px rings,
+  150 px cutoff), soft knobs in panels with name fields, larger effect knobs, 11 px labels.
+  VTI_SKIN_MODERN=0 now switches the skin off even with skin-modern.on (vtirender's original-look renders were
+  Modern after the switch file was set; baseline re-rendered).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

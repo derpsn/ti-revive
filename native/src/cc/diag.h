@@ -50,8 +50,8 @@ bool option_applies_at_once(const std::string &name);
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// the Modern skin prototype: skin-modern.on in plugin_dir() or $VTI_SKIN_MODERN, read when an editor opens (no
-// Options page switch yet). Its bitmaps (made by tools/vtiskin) are in plugin_dir()/skin-modern, or $VTI_SKIN_DIR;
+// the Modern skin prototype: skin-modern.on in plugin_dir() or $VTI_SKIN_MODERN ("0" = off), read when a plug-in
+// instance loads (no Options page switch yet). Its bitmaps (made by tools/vtiskin) are in plugin_dir()/skin-modern, or $VTI_SKIN_DIR;
 // skin_file is empty for a name it does not have.
 bool skin_modern();
 std::vector<uint8_t> skin_file(const std::string &name);

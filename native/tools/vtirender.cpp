@@ -4,6 +4,7 @@
 // --state takes a plug-in state (formats.md, or vtihost's VTISTATE file) for the device values of the parts.
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/editorrender.h"
 #include "cc/diag.h"
 #include "device/memsync.h"
@@ -147,6 +148,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "vtirender: %s\n", err.c_str());
         return 1;
     }
+    if (cc::skin_modern())
+        apply_patches(layout, modern_patches());
     Conditions cond(dev, ed);
     int part = 0;
     bool outline = false;

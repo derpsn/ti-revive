@@ -65,6 +65,25 @@ TEST(diag_switch_and_paths)
     (void)broker_log_tail(5); // the user journal: read-only, may be empty (CI)
 }
 
+// the Modern skin prototype: skin-modern.on, or $VTI_SKIN_MODERN; "0" switches it off even with the file there
+// (vtirender's renders of the original look on a machine where the skin is on)
+TEST(diag_skin_modern_switch)
+{
+    Home h("vtester");
+    const char *old = getenv("VTI_SKIN_MODERN");
+    const std::string keep = old ? old : "";
+    unsetenv("VTI_SKIN_MODERN");
+    CHECK(!skin_modern());
+    fs::create_directories(h.dir / ".local/share/virus-ti-native");
+    std::ofstream(h.dir / ".local/share/virus-ti-native/skin-modern.on").put('\n');
+    CHECK(skin_modern());
+    setenv("VTI_SKIN_MODERN", "0", 1);
+    CHECK(!skin_modern());
+    setenv("VTI_SKIN_MODERN", "1", 1);
+    CHECK(skin_modern());
+    old ? setenv("VTI_SKIN_MODERN", keep.c_str(), 1) : unsetenv("VTI_SKIN_MODERN");
+}
+
 // the Control Center's options (nerd mode): flag files in the plug-in's folder, read when a plug-in instance starts
 TEST(diag_plugin_options)
 {

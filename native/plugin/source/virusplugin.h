@@ -9,6 +9,7 @@
 #include "access/library.h"
 #include "device/audioin.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/lcdhover.h"
 #include "editor/infopage.h"
 #include "editor/setuptips.h"
@@ -455,6 +456,7 @@ public:
     // editor support (viruseditor.cpp)
     const AccessFiles &files() const { return *files_; }
     const EditorLayout &layout() const { return layout_; }
+    bool modern_skin() const { return modern_skin_; } // decided once at load: the layout and bitmaps match
     // the editor's open and close in the log: REAPER's crash after a render needs the editor open (E287)
     void editor_event(const char *what)
     {
@@ -755,6 +757,7 @@ private:
     std::unique_ptr<AccessFiles> files_;
     const DeviceType type_; // TI or Snow plug-in (E361)
     EditorLayout layout_;
+    bool modern_skin_ = false; // the Modern skin prototype: its layout patches are applied to layout_
     std::vector<float> osc_waves_;
     bool osc_waves_read_ = false;
     std::unique_ptr<Conditions> cond_;

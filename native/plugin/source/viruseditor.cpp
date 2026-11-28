@@ -1077,7 +1077,7 @@ public:
         : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), bitmaps_)
     {
-        canvas_.modern = vti::cc::skin_modern();
+        canvas_.modern = plugin->modern_skin();
         g_dark_menus = canvas_.modern;
         if (canvas_.modern)
             renderer_.graph = EditorRenderer::modern_graph();
