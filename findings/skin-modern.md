@@ -27,5 +27,10 @@ user's own editor layout only says where each control sits and what it controls.
 - 1087 unit tests pass (Linux). vtiskin itself has no tests yet.
 - The user: "there are still a lot of bugs left" - list not given yet; next: go through the pages interactively and
   against the original state by state, or work from the user's list.
+- 2026-11-28: main (0.8.45) merged in. Foundation for the bug hunt: every page and variant rendered with vtirender,
+  original and Modern, TI and Snow, plus side-by-side sheets: `work/skin-baseline/` (git-ignored, Access look;
+  `compare/{ti,snow}/`; regenerate with `work/skin-baseline/shots.sh OUT SKINDIR` after `vtiskin SKINDIR`).
+  Page values: SelectedPage 0-7, 9, 11 (8 and 10 render empty); "Patch Utility" = Selected Section 1 with
+  SelectedUtilityPage 0/1. Default parameter values, not a live patch; popups and the info window not covered.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
