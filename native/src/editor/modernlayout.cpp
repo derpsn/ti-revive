@@ -203,9 +203,10 @@ const std::vector<LayoutPatch> &modern_patches()
         {F, "Knob", "Velocity Response/Volume", 283, 348, 43, 43, ""},
         {F, "Knob", "Velocity Response/Panorama", 333, 348, 43, 43, ""},
         {F, "Knob", "Reverb/Send", 383, 348, 43, 43, ""},
-        // the envelope knobs a little closer and higher: rows and labels end inside their cards; key follow too
-        {F, "Knob", "Filter 1/Keyfollow", 105, 192, 43, 43, ""},
-        {F, "Knob", "Filter 2/Keyfollow", 561, 192, 43, 43, ""},
+        // the envelope knobs a little closer and higher: rows and labels end inside their cards; key follow
+        // too, centred under its filter's ring
+        {F, "Knob", "Filter 1/Keyfollow", 123, 192, 43, 43, ""},
+        {F, "Knob", "Filter 2/Keyfollow", 543, 192, 43, 43, ""},
         {F, "HorizontalSlider", "Filters/Balance", 288, 214, 133, 22, ""},
         {F, "Knob", "Filter Envelope/Attack", 20, 362, 43, 43, ""},
         {F, "Knob", "Filter Envelope/Decay", 69, 362, 43, 43, ""},
