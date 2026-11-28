@@ -1,7 +1,8 @@
 // vtiskin - the Modern skin (prototype, design concept 5): a new bitmap for every bitmap name the user's editor layout
 // uses, drawn here from the control's type, size, parameter and position, written to a folder. The plug-in and
-// vtirender load them in place of the Access bitmaps when the skin is on (skin-modern.on). No Access pixel is read:
-// the layout only says where each control sits and what it controls.
+// vtirender load them in place of the Access bitmaps when the skin is on (skin-modern.on). The layout only says
+// where each control sits and what it controls; one Access picture is read, on the user's machine, for the REMOTE
+// page's front panel (recoloured_panel) - the output folder is never part of the repository.
 //   vtiskin OUTDIR
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
@@ -13,6 +14,7 @@
 #include <cairo.h>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -444,17 +446,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {666, 332, 223, 135, "Soft knob 3"},
           {568, 113, 0, 0, "Main"},
           {816, 113, 0, 0, "Second"}}},
-        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel in sections
-        // (as the original's picture of it; its keys are drawn as page lines)
+        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel: the user's
+        // own picture of it, recoloured (Skin::panel), or without the file a sketch in sections with its keys
         {"BG_Page_Remote.png",
-         {{204, 48, 685, 94, ""},
-          {204, 146, 685, 34, ""},
-          {204, 184, 685, 283, ""},
-          {213, 190, 246, 112, "", true}, {463, 190, 180, 112, "", true}, {648, 190, 48, 269, "", true},
-          {700, 190, 182, 112, "", true}, {216, 322, 194, 138, "", true}, {458, 322, 144, 86, "", true},
-          {700, 322, 182, 66, "", true}, {700, 392, 182, 66, "", true},
-          {262, 152, 84, 18, "#"}, {436, 152, 414, 18, "#"}, {216, 156, 0, 0, "Knob"},
-          {360, 156, 0, 0, "MIDI string"}, {684, 54, 0, 0, "Template name"}, {684, 100, 0, 0, "MIDI channel"},
+         {{204, 48, 685, 93, ""},
+          {204, 144, 685, 24, ""},
+          {211, 170, 671, 296, ""},
+          {262, 148, 84, 16, "#"}, {436, 148, 414, 16, "#"}, {216, 151, 0, 0, "Knob"},
+          {360, 151, 0, 0, "MIDI string"}, {684, 54, 0, 0, "Template name"}, {684, 100, 0, 0, "MIDI channel"},
           {684, 68, 118, 18, "#"}}},
         // Config: the audio settings in one card, the versions in another right below it
         {"BG_Page_Preferences.png", {{204, 48, 685, 104, "Audio"}, {204, 160, 685, 104, "Info"}}}};
@@ -530,8 +529,58 @@ const std::map<std::string, std::vector<Line>> &page_lines()
     return m;
 }
 
+// The REMOTE page's picture of the Virus' front panel, from the user's own Access file, in the skin's dark palette
+// (user decision 2026-11-28: the panel must be 1:1, it is the hardware's layout). Read when the skin is generated,
+// on the user's machine; nothing of it is in the repository. nullptr without the file: the page gets a sketch.
+cairo_surface_t *recoloured_panel(const std::vector<uint8_t> &png)
+{
+    if (png.empty())
+        return nullptr;
+    struct Reader {
+        const std::vector<uint8_t> *d;
+        size_t pos;
+    } rd{&png, 0};
+    cairo_surface_t *src = cairo_image_surface_create_from_png_stream(
+        [](void *c, unsigned char *out, unsigned int n) {
+            auto *r = (Reader *)c;
+            if (r->pos + n > r->d->size())
+                return CAIRO_STATUS_READ_ERROR;
+            memcpy(out, r->d->data() + r->pos, n);
+            r->pos += n;
+            return CAIRO_STATUS_SUCCESS;
+        },
+        &rd);
+    if (cairo_surface_status(src) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(src);
+        return nullptr;
+    }
+    const int w = cairo_image_surface_get_width(src), h = cairo_image_surface_get_height(src);
+    cairo_surface_t *out = cairo_image_surface_create(CAIRO_FORMAT_RGB24, w, h);
+    cairo_t *cr = cairo_create(out);
+    cairo_set_source_surface(cr, src, 0, 0);
+    cairo_paint(cr);
+    cairo_destroy(cr);
+    cairo_surface_destroy(src);
+    cairo_surface_flush(out);
+    unsigned char *px = cairo_image_surface_get_data(out);
+    const int stride = cairo_image_surface_get_stride(out);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            unsigned char *q = px + y * stride + x * 4; // B G R x
+            // its light ground becomes the card's dark, its dark lines and texts light: lightness turned round
+            const double l = (0.114 * q[0] + 0.587 * q[1] + 0.299 * q[2]) / 255.0;
+            const double t = std::pow(std::clamp((0.97 - l) / 0.75, 0.0, 1.0), 1.25);
+            q[0] = (unsigned char)std::lround(255 * (CARD.b + t * (TEXT.b - CARD.b)));
+            q[1] = (unsigned char)std::lround(255 * (CARD.g + t * (TEXT.g - CARD.g)));
+            q[2] = (unsigned char)std::lround(255 * (CARD.r + t * (TEXT.r - CARD.r)));
+        }
+    cairo_surface_mark_dirty(out);
+    return out;
+}
+
 class Skin {
 public:
+    cairo_surface_t *panel = nullptr; // recoloured_panel(), set before write_all
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
         : dir_(dir), layout_(layout), cond_(cond), r_(r)
     {
@@ -975,6 +1024,22 @@ private:
                     fill_rrect(cr, 0, 0, w, 2, 1, ACCENT); // a line over the section's title, which stays readable
                 return;
             }
+            if (u.param == "Remote Templates/Selected Knob" && panel) {
+                // over the panel's picture, which has the knob: only the mark of the picked one, corner brackets
+                if (!on)
+                    return;
+                set(cr, ACCENT);
+                cairo_set_line_width(cr, 2);
+                const double m = 1.5, a = std::min(w, h) * 0.28;
+                for (int k = 0; k < 4; k++) {
+                    const double x = k % 2 ? w - m : m, y = k / 2 ? h - m : m;
+                    cairo_move_to(cr, x + (k % 2 ? -a : a), y);
+                    cairo_line_to(cr, x, y);
+                    cairo_line_to(cr, x, y + (k / 2 ? -a : a));
+                }
+                cairo_stroke(cr);
+                return;
+            }
             if (u.param == "Remote Templates/Selected Knob") { // a front panel knob to pick: a knob face
                 const double c = std::min(w, h) / 2.0;
                 set(cr, on ? ACCENT : TRACK);
@@ -1290,8 +1355,17 @@ private:
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
                                10, CARD);
+                const bool pic = name == "BG_Page_Remote.png" && panel;
+                if (pic) { // inside its dark frame line: frame x 213..879, y 172..463
+                    cairo_save(cr);
+                    rrect(cr, 213, 172, 667, 292, 5);
+                    cairo_clip(cr);
+                    cairo_set_source_surface(cr, panel, u.x, u.y);
+                    cairo_paint(cr);
+                    cairo_restore(cr);
+                }
                 auto pl = page_lines().find(name);
-                if (pl != page_lines().end())
+                if (pl != page_lines().end() && !pic)
                     for (auto &l : pl->second)
                         line(cr, l);
                 if (name == "BG_Diagnostics.png") // the original's title, its picture left out
@@ -1438,6 +1512,8 @@ private:
     std::string label_of(const Use &u) const
     {
         auto rk = remote_keys().find({u.x, u.y});
+        if (u.param == "Remote Templates/Selected Knob" && panel)
+            return ""; // the picture names its knobs
         if (u.param == "Remote Templates/Selected Knob" && rk != remote_keys().end())
             return rk->second;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
@@ -1561,7 +1637,11 @@ int main(int argc, char **argv)
         apply_modern(layout); // the skin's own placement: its bitmaps at their new sizes
         Conditions cond(dev, ed);
         EditorRenderer r(layout, cond, dev, ed);
-        Skin(argv[1], layout, cond, r).write_all(done);
+        Skin skin(argv[1], layout, cond, r);
+        skin.panel = recoloured_panel(files->get("BG_Page_Remote.png"));
+        skin.write_all(done);
+        if (skin.panel)
+            cairo_surface_destroy(skin.panel);
     }
     printf("%zu bitmaps -> %s\n", done.size(), argv[1]);
     return 0;

@@ -498,10 +498,10 @@ const std::vector<LayoutPatch> &modern_patches()
         {R, "SearchEdit", "Remote Templates/Template Name", 494, 25, 114, 14, ""},
         {R, "HierarchicMenu", "Repository Actions/Load Template File", 616, 23, 34, 18, ""},
         {R, "HierarchicMenu", "Repository Actions/Save Template File", 653, 23, 34, 18, ""},
-        {R, "SearchEdit", "Remote Templates/Knob Name", 73, 109, 78, 14, ""},
-        {R, "SearchEdit", "Remote Templates/MIDI String", 247, 109, 408, 14, ""},
-        {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 107, 18, 18, ""},
-        {R, "SearchEdit", "Remote Templates/MIDI String Info", 247, 124, 408, 10, ""}, // under the string
+        {R, "SearchEdit", "Remote Templates/Knob Name", 73, 104, 78, 14, ""},
+        {R, "SearchEdit", "Remote Templates/MIDI String", 247, 104, 408, 14, ""},
+        {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 102, 18, 18, ""},
+        {R, "SearchEdit", "Remote Templates/MIDI String Info", 208, 90, 376, 9, ""}, // above the string
     };
     return p;
 }

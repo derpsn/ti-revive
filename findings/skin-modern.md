@@ -6,7 +6,8 @@ file is the side project's state (the round's HANDOFF.md stays untouched on this
 ## Goal
 
 A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/artifact/JykvmPXdB8WSpnXDNmB1kf, the
-"Modern" artboard): the original's layout and every feature, our own artwork. Rule 1: no Access pixel is used; the
+"Modern" artboard): the original's layout and every feature, our own artwork. Rule 1: no Access pixel is used (one
+exception since 2026-11-28, generated locally: the REMOTE panel, see below); the
 user's own editor layout only says where each control sits and what it controls.
 
 ## How it works
@@ -153,5 +154,12 @@ user's own editor layout only says where each control sits and what it controls.
   card (both menus 240 x 20 under their names) and the Info card right below it (was at the page's bottom); the
   lower part of the page stays empty - the page has no more settings. REMOTE: three cards (templates, the picked
   knob's name and MIDI string, the front panel), larger name fields and Load / Save keys.
+  Round 2 (user: the panel "needs to be really 1:1", it is the hardware's layout; decided: recolour the user's own
+  picture): vtiskin reads BG_Page_Remote.png from the user's Access files when the skin is generated, turns its
+  lightness round into the dark palette and paints the panel area (frame 213..879 x 172..463) into the page; the
+  knob keys draw only the picked knob's brackets. THE ONE EXCEPTION to "no Access pixel is used" in this skin: the
+  generated bitmap stays on the user's machine (plug-in folder), nothing of it is in the repository. Without the
+  file: the knob faces and key outlines as before. The Snow has no REMOTE page (its utility view 0 is empty in the
+  original too).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
