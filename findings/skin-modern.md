@@ -165,5 +165,9 @@ user's own editor layout only says where each control sits and what it controls.
   a tiled bitmap carries its tiling to the new name (tested). Round 4 (Snow, user: "the controls are misaligned"): the
   Snow's surround output is "Global Surround/pr Output Control2/3" (patched and labelled); its down key is 6 px
   wider than its up key in the layout, a joined stepper makes both as wide as the upper one (tested).
+- Utility accepted (TI); Snow Config round 4 shown. Diagnostics / "No Virus" round 1 (2026-11-28, user: our own
+  screen of the plug-in there, as the original has its own, with a disconnect sign): vtiskin draws a small editor
+  (Easy page, greyed) with an unplugged-cable badge in the accent, on every diagnostics page (one background). The
+  texts on the right are the layout's own (the original's wording), drawn by the renderer.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

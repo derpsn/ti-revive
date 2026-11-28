@@ -807,6 +807,99 @@ private:
     }
 
     // the pulse width display: 50 % (square) at the lowest value up to 100 %, as the original shows it
+    // a small drawing of this skin's editor (the Easy page), switched off: where the original shows a picture of its
+    // own plug-in on the diagnostics pages. Our own drawing, no bitmap.
+    static void mini_editor(cairo_t *cr, double x, double y, double w, double h)
+    {
+        auto ring = [&](double cx, double cy, double r, double lw, bool arc) {
+            cairo_set_line_width(cr, lw);
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+            set(cr, TRACK);
+            cairo_arc(cr, cx, cy, r, 0.75 * M_PI, 2.25 * M_PI);
+            cairo_stroke(cr);
+            if (arc) { // what would be the accent, dimmed: the editor is not live
+                set(cr, FAINT);
+                cairo_arc(cr, cx, cy, r, 0.75 * M_PI, 1.7 * M_PI);
+                cairo_stroke(cr);
+            }
+        };
+        fill_rrect(cr, x + 3, y + 5, w, h, 9, hex(0x08090b)); // a soft shadow
+        fill_rrect(cr, x, y, w, h, 9, BG);
+        rrect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 9);
+        set(cr, RIM);
+        cairo_set_line_width(cr, 1);
+        cairo_stroke(cr);
+        text(cr, "TI", x + 10, y + 16, 10, FAINT, -1, true);
+        text(cr, "Revive", x + 10 + text_width(cr, "TI ", 10, true), y + 16, 10, DIM, -1, true);
+        fill_rrect(cr, x + 92, y + 6, w - 100, 14, 5, CARD); // the page tabs
+        fill_rrect(cr, x + 95, y + 8, 28, 10, 4, FAINT);
+        for (int i = 1; i < 10; i++)
+            fill_rrect(cr, x + 95 + i * 29.5 + 6, y + 11.5, 16, 3, 1.5, TRACK);
+        fill_rrect(cr, x + 6, y + 26, 80, h - 50, 6, CARD); // the part list
+        for (int i = 0; i < 16; i++) {
+            fill_rrect(cr, x + 10, y + 30 + i * 11.2, 8, 7, 2, i ? TRACK : FAINT);
+            fill_rrect(cr, x + 22, y + 32.5 + i * 11.2, 50, 2, 1, TRACK);
+        }
+        const double px = x + 92, pw = w - 100, top = y + 26, th = (h - 50) * 0.56;
+        fill_rrect(cr, px, top, pw * 0.37, th, 6, CARD); // sources, filter, amp
+        fill_rrect(cr, px + pw * 0.39, top, pw * 0.42, th, 6, CARD);
+        fill_rrect(cr, px + pw * 0.83, top, pw * 0.17, th, 6, CARD);
+        for (int i = 0; i < 3; i++)
+            ring(px + pw * (0.07 + i * 0.115), top + th * 0.55, 13, 2.5, i == 0);
+        ring(px + pw * 0.54, top + th * 0.52, 30, 4, true);
+        ring(px + pw * 0.73, top + th * 0.55, 13, 2.5, false);
+        ring(px + pw * 0.915, top + th * 0.33, 8, 2, false);
+        ring(px + pw * 0.915, top + th * 0.72, 8, 2, true);
+        const double by = top + th + 5, bh = h - 50 - th - 5;
+        fill_rrect(cr, px, by, pw * 0.6, bh, 6, CARD); // soft knobs, effects
+        fill_rrect(cr, px + pw * 0.62, by, pw * 0.38, bh, 6, CARD);
+        for (int i = 0; i < 3; i++) {
+            ring(px + pw * (0.1 + i * 0.2), by + bh * 0.4, 9, 2, false);
+            fill_rrect(cr, px + pw * (0.03 + i * 0.2), by + bh * 0.72, pw * 0.14, 7, 2, INSET);
+            ring(px + pw * (0.69 + i * 0.12), by + bh * 0.5, 9, 2, false);
+        }
+        fill_rrect(cr, x + 6, y + h - 20, w - 12, 14, 5, CARD); // the bottom bar
+    }
+
+    // "not connected": a plug and its socket apart, on a badge in the accent
+    static void unplugged(cairo_t *cr, double cx, double cy, double r)
+    {
+        set(cr, BG);
+        cairo_arc(cr, cx, cy, r + 4, 0, 2 * M_PI);
+        cairo_fill(cr);
+        set(cr, ACCENT);
+        cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+        cairo_fill(cr);
+        cairo_save(cr);
+        cairo_translate(cr, cx, cy);
+        cairo_rotate(cr, -M_PI / 4);
+        const double u = r / 17.0;
+        set(cr, WHITE);
+        cairo_set_line_width(cr, 2.6 * u);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        // the plug, left: its cable, its body, two pins towards the socket
+        cairo_move_to(cr, -13 * u, 0);
+        cairo_line_to(cr, -9 * u, 0);
+        cairo_stroke(cr);
+        rrect(cr, -9 * u, -4.5 * u, 4.5 * u, 9 * u, 1.5 * u);
+        cairo_fill(cr);
+        cairo_move_to(cr, -4 * u, -2.3 * u);
+        cairo_line_to(cr, -1.6 * u, -2.3 * u);
+        cairo_move_to(cr, -4 * u, 2.3 * u);
+        cairo_line_to(cr, -1.6 * u, 2.3 * u);
+        cairo_stroke(cr);
+        // the socket, right: its body open towards the plug, its cable
+        cairo_arc(cr, 7.5 * u, 0, 4.5 * u, -M_PI / 2, M_PI / 2);
+        cairo_line_to(cr, 4 * u, 4.5 * u);
+        cairo_line_to(cr, 4 * u, -4.5 * u);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+        cairo_move_to(cr, 12 * u, 0);
+        cairo_line_to(cr, 14 * u, 0);
+        cairo_stroke(cr);
+        cairo_restore(cr);
+    }
+
     static void line(cairo_t *cr, const Line &l)
     {
         set(cr, FAINT);
@@ -1370,8 +1463,13 @@ private:
                 if (pl != page_lines().end() && !pic)
                     for (auto &l : pl->second)
                         line(cr, l);
-                if (name == "BG_Diagnostics.png") // the original's title, its picture left out
-                    text(cr, "Diagnostics", u.x + 18, u.y + 15, 10.5, TEXT, -1, true);
+                if (name == "BG_Diagnostics.png") { // the original's title; in its picture's place our own editor
+                    fill_rrect(cr, u.x + 20, u.y + 13, 3, 10, 1.5, ACCENT);
+                    spaced(cr, "DIAGNOSTICS", u.x + 29 + spaced_width(cr, "DIAGNOSTICS", 9, 1.4) / 2, u.y + 21.5, 9,
+                           DIM, 1.4);
+                    mini_editor(cr, u.x + 56, u.y + 92, 400, 232);
+                    unplugged(cr, u.x + 56 + 400 - 18, u.y + 92 + 232 - 14, 34);
+                }
                 if (name.find("Startup") != std::string::npos) {
                     text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
                     text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, TEXT, -1,
