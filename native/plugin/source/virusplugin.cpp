@@ -1442,7 +1442,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     if (ed_.load(files->get(df.editordevice), err) && layout_.load(files->get(df.editor), err)) {
         cond_ = std::make_unique<Conditions>(dev_, ed_);
         if ((modern_skin_ = vti::cc::skin_modern()))
-            apply_patches(layout_, modern_patches());
+            apply_modern(layout_);
         lock_sections_ = SectionLock::sections(ed_);
     }
     else

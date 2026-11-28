@@ -149,7 +149,7 @@ int main(int argc, char **argv)
         return 1;
     }
     if (cc::skin_modern())
-        apply_patches(layout, modern_patches());
+        apply_modern(layout);
     Conditions cond(dev, ed);
     int part = 0;
     bool outline = false;

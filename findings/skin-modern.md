@@ -87,5 +87,8 @@ user's own editor layout only says where each control sits and what it controls.
   container's left edge is allowed); cards with 8 px gaps and the reworked titles; lock indicators are a line over
   the title; smaller knobs in the Noise and Punch cards. shots.sh renders the Osc page in all seven modes
   (02-osc-wave, -hsaw, -wt, -pwm, -simple, -complex), also on the review page.
+  Osc round 2 (user: titles too close on osc 1/2, combobox and keys look divided, Noise/Punch tight): every menu
+  with up/down keys is joined into one control on all pages (modernlayout join_menu_keys, tested; apply_modern =
+  patches + join); osc 1/2 titles sit on the mode menu's line (Card.ty); Noise/Punch knobs 34 px with more room.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

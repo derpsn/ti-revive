@@ -37,6 +37,57 @@ int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
     return n;
 }
 
+namespace {
+
+bool is_menu(const Element &e) { return e.type == "Menu" || e.type == "HierarchicMenu"; }
+
+// the key of this type that belongs to the menu: same parameter, at the menu's right edge, beside it
+Element *key_of(std::vector<Element> &in, const Element &m, const char *type)
+{
+    for (auto &k : in)
+        if (k.type == type && k.get("Parameter") == m.get("Parameter") && k.x >= m.x + m.w - 6 &&
+            k.x <= m.x + m.w + 6 && k.y < m.y + m.h && k.y + k.h > m.y)
+            return &k;
+    return nullptr;
+}
+
+int join_in(std::vector<Element> &in, EditorLayout &layout)
+{
+    int n = 0;
+    for (auto &m : in) {
+        if (!m.children.empty())
+            n += join_in(m.children, layout);
+        if (!is_menu(m) || m.get("Parameter").empty())
+            continue;
+        Element *up = key_of(in, m, "IncButton"), *down = key_of(in, m, "DecButton");
+        if (!up || !down)
+            continue;
+        const std::string was = m.get("NormalBack"), now = "DSP_Menu_Keys_" + std::to_string(m.h) + ".png";
+        auto t = layout.tiles.find(was);
+        if (t != layout.tiles.end())
+            layout.tiles[now] = t->second;
+        m.attr["NormalBack"] = now;
+        const int top = (m.h + 1) / 2; // the upper key takes the odd pixel
+        up->x = down->x = m.x + m.w;
+        up->y = m.y, up->h = top;
+        down->y = m.y + top, down->h = m.h - top;
+        up->attr["NormalBack"] = "DSP_Key_Up_" + std::to_string(up->h) + ".png";
+        down->attr["NormalBack"] = "DSP_Key_Down_" + std::to_string(down->h) + ".png";
+        n++;
+    }
+    return n;
+}
+
+} // namespace
+
+int join_menu_keys(EditorLayout &layout) { return join_in(layout.elements, layout); }
+
+void apply_modern(EditorLayout &layout)
+{
+    apply_patches(layout, modern_patches());
+    join_menu_keys(layout);
+}
+
 const std::vector<LayoutPatch> &modern_patches()
 {
     // Easy (user review 2026-11-28, round 4): the signal's way as the layout - sources, filter (the hero: a large
@@ -91,14 +142,12 @@ const std::vector<LayoutPatch> &modern_patches()
         {O, "Container", "", 275, 136, 158, 100, "", "BG_Osc_FM.png"},
         {O, "Container", "", 275, 136, 158, 100, "", "BG_Osc_HSaw_Sync.png"},
         // the narrow Noise and Punch cards: a smaller knob below the title
-        {O, "Knob", "Noise Oscillator/Color", 286, 281, 38, 38, "KNB_Osc_Small.png"},
-        {O, "Knob", "Patch Common/Punch Intensity", 286, 367, 38, 38, "KNB_Osc_Small.png"},
-        {O, "Menu", "Oscillator 2/FM Mode", 288, 209, 117, 23, ""},
-        {O, "IncButton", "Oscillator 2/FM Mode", 402, 212, 17, 9, ""},
-        {O, "DecButton", "Oscillator 2/FM Mode", 402, 222, 17, 9, ""},
-        {O, "Menu", "Oscillator 2 Wavetable/FM Mode WaveTable", 288, 209, 117, 23, ""},
-        {O, "IncButton", "Oscillator 2 Wavetable/FM Mode WaveTable", 402, 212, 17, 9, ""},
-        {O, "DecButton", "Oscillator 2 Wavetable/FM Mode WaveTable", 402, 222, 17, 9, ""},
+        {O, "Knob", "Noise Oscillator/Color", 288, 286, 34, 34, "KNB_Osc_Small.png"},
+        {O, "Knob", "Patch Common/Punch Intensity", 288, 371, 34, 34, "KNB_Osc_Small.png"},
+        {O, "Menu", "Oscillator 2/FM Mode", 287, 209, 117, 23, ""}, // its keys follow (join_menu_keys)
+        {O, "Menu", "Oscillator 2 Wavetable/FM Mode WaveTable", 287, 209, 117, 23, ""},
+        // oscillator 2's mode menu starts right of the card's title, like oscillator 1's
+        {O, "Menu", "Oscillator 2/Mode", 506, 24, 124, 23, ""},
     };
     return p;
 }

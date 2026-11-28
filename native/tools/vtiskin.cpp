@@ -266,6 +266,7 @@ std::string short_label(const std::string &param)
         {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
         {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
         {"Voice Saturation/Type", "Saturation"},
+        {"Oscillator 1/Mode", ""},                       {"Oscillator 2/Mode", ""}, // the card's title names them
         {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
         {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
         {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"}};
@@ -328,6 +329,7 @@ struct Card {
     int x, y, w, h;
     const char *title;
     bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
+    int ty = 0;       // the title this much lower: on one line with the card's first control (reworked pages)
 };
 // cards and titles per page, in frame coordinates, in the original's arrangement (concept 5); a page without an
 // entry gets one card
@@ -345,13 +347,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
         // one card per patch list, its toolbar line on top (the bank menu is its title)
         {"BG_Page_Browser.png", {{204, 48, 685, 208, ""}, {204, 259, 685, 208, ""}}},
         {"BG_Page_Osc.png",
-         {{204, 48, 252, 248, "Oscillator 1"},
+         // oscillator 1 and 2: the title on one line with the mode menu
+         {{204, 48, 252, 248, "Osc 1", false, 17},
           {464, 48, 164, 248, "Common"},
-          {636, 48, 253, 248, "Oscillator 2"},
-          {204, 304, 252, 80, "Oscillator 3"},
-          {204, 392, 252, 75, "Unison"},
-          {464, 304, 66, 80, "Noise"},
-          {464, 392, 66, 75, "Punch"},
+          {636, 48, 253, 248, "Osc 2", false, 17},
+          {204, 304, 252, 77, "Oscillator 3"},
+          {204, 389, 252, 78, "Unison"},
+          {464, 304, 66, 77, "Noise"},
+          {464, 389, 66, 78, "Punch"},
           {538, 304, 351, 163, "Mixer"}}},
         {"BG_Page_Filter.png",
          {{204, 48, 254, 250, "Filter 1"},
@@ -936,7 +939,7 @@ private:
         auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
         const int right = t != layout_.tiles.end() ? t->second.right : 0;
         const bool tiled = t != layout_.tiles.end();
-        const bool keys = menu_keys_.count(name) && menu_keys_.at(name);
+        const bool keys = (menu_keys_.count(name) && menu_keys_.at(name)) || name.rfind("DSP_Menu_Keys_", 0) == 0;
         const bool category = name.rfind("BTN_Category", 0) == 0; // the browser's category filter: named
         strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
             fill_rrect(cr, 0, 0, u.w, u.h, 4, FACE);
@@ -959,6 +962,36 @@ private:
 
     void arrow(const std::string &name, const Use &u, bool up)
     {
+        if (name.rfind("DSP_Key_", 0) == 0) // the right end of a joined menu (modernlayout join_menu_keys)
+            return strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+                const double w = u.w, h = u.h, r = 4;
+                cairo_new_sub_path(cr);
+                if (up) { // round only at the control's outer corner
+                    cairo_move_to(cr, 0, 0);
+                    cairo_arc(cr, w - r, r, r, -M_PI / 2, 0);
+                    cairo_line_to(cr, w, h);
+                    cairo_line_to(cr, 0, h);
+                } else {
+                    cairo_move_to(cr, 0, 0);
+                    cairo_line_to(cr, w, 0);
+                    cairo_arc(cr, w - r, h - r, r, 0, M_PI / 2);
+                    cairo_line_to(cr, 0, h);
+                }
+                cairo_close_path(cr);
+                set(cr, f ? RIM : FACE);
+                cairo_fill(cr);
+                set(cr, CARD); // fine dividers: a stepper segment of the same control
+                cairo_rectangle(cr, 0, 0, 1, h);
+                cairo_rectangle(cr, 1, up ? h - 0.5 : 0, w - 1, 0.5);
+                cairo_fill(cr);
+                const double cx = w / 2.0 + 0.5, cy = h / 2.0 + (up ? 1 : -1);
+                set(cr, f ? TEXT : DIM);
+                cairo_set_line_width(cr, 1.2);
+                cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
+                cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
+                cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
+                cairo_stroke(cr);
+            });
         if (name.rfind("BTN_Browser_", 0) == 0) // a key of its own: previous (up the list) / next
             return strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
                 const bool prev = name.find("Prev") != std::string::npos;
@@ -1064,9 +1097,11 @@ private:
                         cairo_stroke(cr);
                         // quiet small caps behind a short accent mark: the accent stays with the values
                         if (re && *c.title) {
-                            fill_rrect(cr, c.x + 12, c.y + 10, 3, 10, 1.5, ACCENT);
+                            const int in = c.w < 80 ? 7 : 12; // a narrow card (Noise, Punch): less inset
+                            fill_rrect(cr, c.x + in, c.y + 10 + c.ty, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
-                            spaced(cr, t, c.x + 21 + spaced_width(cr, t, 9, 1.4) / 2, c.y + 18.5, 9, DIM, 1.4);
+                            spaced(cr, t, c.x + in + 9 + spaced_width(cr, t, 9, 1.4) / 2, c.y + 18.5 + c.ty, 9, DIM,
+                                   1.4);
                         } else if (!re)
                             text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
@@ -1283,7 +1318,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "vtiskin: %s\n", err.c_str());
             return 1;
         }
-        apply_patches(layout, modern_patches()); // the skin's own placement: its bitmaps at their new sizes
+        apply_modern(layout); // the skin's own placement: its bitmaps at their new sizes
         Conditions cond(dev, ed);
         EditorRenderer r(layout, cond, dev, ed);
         Skin(argv[1], layout, cond, r).write_all(done);

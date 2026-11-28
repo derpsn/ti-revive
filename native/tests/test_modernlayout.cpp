@@ -83,3 +83,32 @@ TEST(modernlayout_moves_a_group_by_bitmap_and_condition)
     CHECK(c[1].y == 130 && c[1].h == 65);                                // the same bitmap, another condition
     CHECK(c[2].x == 1 && c[2].h == 4);                                   // the same condition, another bitmap
 }
+
+// a menu with up / down keys at its right edge becomes one control: the keys as high as the menu and flush with
+// it, bitmaps of their own (the menu's keeps its tiling); menus without keys and keys elsewhere stay
+TEST(modernlayout_joins_a_menu_and_its_keys)
+{
+    std::string xml = R"(<Editor><Bitmaps><bmp1 Name="DSP_Menu.png" Tile="true"><TileInsetRect left="4" top="3" right="20" bottom="3"/></bmp1></Bitmaps>
+      <Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <Menu NormalBack="DSP_Menu.png" Parameter="X/Mode"><Size left="28" top="287" width="110" height="23"/></Menu>
+            <IncButton NormalBack="Inc.png" Parameter="X/Mode"><Size left="136" top="289" width="17" height="9"/></IncButton>
+            <DecButton NormalBack="Dec.png" Parameter="X/Mode"><Size left="136" top="299" width="17" height="9"/></DecButton>
+            <Menu NormalBack="DSP_Menu.png" Parameter="X/Plain"><Size left="28" top="371" width="76" height="23"/></Menu>
+            <IncButton NormalBack="Inc.png" Parameter="X/Far"><Size left="300" top="13" width="17" height="9"/></IncButton>
+        </Container>
+      </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 5)
+        return;
+    CHECK(join_menu_keys(l) == 1);
+    const auto &c = l.elements[0].children;
+    CHECK(c[0].x == 28 && c[0].w == 110 && c[0].get("NormalBack") == "DSP_Menu_Keys_23.png");
+    CHECK(l.tiles.count("DSP_Menu_Keys_23.png") == 1 && l.tiles["DSP_Menu_Keys_23.png"].right == 20);
+    CHECK(c[1].x == 138 && c[1].y == 287 && c[1].w == 17 && c[1].h == 12 && c[1].get("NormalBack") == "DSP_Key_Up_12.png");
+    CHECK(c[2].x == 138 && c[2].y == 299 && c[2].h == 11 && c[2].get("NormalBack") == "DSP_Key_Down_11.png");
+    CHECK(c[3].get("NormalBack") == "DSP_Menu.png");            // no keys: as it was
+    CHECK(c[4].x == 300 && c[4].get("NormalBack") == "Inc.png"); // a key without its menu: as it was
+}
