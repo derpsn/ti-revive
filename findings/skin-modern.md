@@ -177,5 +177,8 @@ user's own editor layout only says where each control sits and what it controls.
 - All pages reviewed once. After the first look in REAPER (user 2026-11-28): knobs the original draws without a
   value ring (KNB_Standard, KNB_Klein, KNB_Semi; ours replacing them: KNB_Easy_Env, KNB_Osc_Small) are plain here
   too - face, pointer, two end marks, no track, no accent arc; the indicator knobs (KNB_Ind_*, the rings) keep it.
+  Part rows (TI): a dark name field in every row (accent edge on the selected part), Load / Save as lighter keys
+  beside it (they ran together with the field). Pulse width: high part above and low part below a middle line, both
+  filled, 50 .. 99 % (the original's range; ours said 100), the value in the corner under the high part.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

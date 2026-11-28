@@ -825,7 +825,7 @@ private:
             if (name == "FDR_KeyBase.png") // a keyboard under a fixed marker: the base note stands below it
                 return keybase(cr, u, lo, hi, lo + f);
             if (name == "FDR_Osc_PW.png") // the pulse itself, its high part as wide as the value says
-                return pulse(cr, u.w, u.h, 0.5 + 0.5 * f / std::max(1, hi - lo));
+                return pulse(cr, u.w, u.h, 0.5 + 0.49 * f / std::max(1, hi - lo)); // 50 .. 99 %, as the original
             // an LFO's basic shapes as pictures, its wavetables by name
             if (name.find("Waves") != std::string::npos &&
                 wave_glyph(cr, s, u.w * 0.15, u.h * 0.2, u.w * 0.7, u.h * 0.6, ACCENT))
@@ -837,7 +837,6 @@ private:
         }, alpha);
     }
 
-    // the pulse width display: 50 % (square) at the lowest value up to 100 %, as the original shows it
     // a small drawing of this skin's editor (the Easy page), switched off: where the original shows a picture of its
     // own plug-in on the diagnostics pages. Our own drawing, no bitmap.
     static void mini_editor(cairo_t *cr, double x, double y, double w, double h)
@@ -1036,27 +1035,34 @@ private:
         cairo_restore(cr);
     }
 
+    // the pulse width display as the original draws it: the high part above the middle line as wide as the duty,
+    // the low part below it for the rest, both filled; the percentage in the free corner under the high part
     static void pulse(cairo_t *cr, double w, double h, double duty)
     {
         const std::string value = std::to_string((int)std::lround(duty * 100)) + "%";
-        const double x0 = 6, x1 = w - 6, top = 4, bottom = h - 4, xs = x0 + (x1 - x0) * duty;
-        cairo_move_to(cr, x0, bottom);
-        cairo_line_to(cr, x0, top);
-        cairo_line_to(cr, xs, top);
-        cairo_line_to(cr, xs, bottom);
-        cairo_line_to(cr, x1, bottom);
-        set(cr, ACCENT, 0.18);
-        cairo_rectangle(cr, x0, top, xs - x0, bottom - top);
+        const double x0 = 6.5, x1 = w - 6.5, top = 3.5, bottom = h - 3.5, mid = std::round(h / 2) + 0.5;
+        const double xs = std::round(x0 + (x1 - x0) * duty) + 0.5;
+        set(cr, ACCENT, 0.22);
+        cairo_rectangle(cr, x0, top, xs - x0, mid - top);
+        cairo_rectangle(cr, xs, mid, x1 - xs, bottom - mid);
         cairo_fill(cr);
-        cairo_move_to(cr, x0, bottom);
+        set(cr, ACCENT);
+        cairo_set_line_width(cr, 1.2);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
+        cairo_move_to(cr, x0, mid);
         cairo_line_to(cr, x0, top);
         cairo_line_to(cr, xs, top);
         cairo_line_to(cr, xs, bottom);
         cairo_line_to(cr, x1, bottom);
-        set(cr, ACCENT);
-        cairo_set_line_width(cr, 1.5);
+        cairo_line_to(cr, x1, mid);
         cairo_stroke(cr);
-        text(cr, value, x0 + 3, bottom - 2, std::min(8.5, h - 5), TEXT, -1); // in the high part, like the original
+        set(cr, ACCENT, 0.45); // the middle line both parts stand on
+        cairo_set_line_width(cr, 1);
+        cairo_move_to(cr, x0, mid);
+        cairo_line_to(cr, x1, mid);
+        cairo_stroke(cr);
+        const double size = std::min(8.5, bottom - mid - 1); // centred in the lower half's height
+        text(cr, value, x0 + 3, mid + (bottom - mid) / 2 + size * 0.36, size, TEXT, -1);
     }
 
     void meter(const std::string &name, const Use &u)
@@ -1305,9 +1311,11 @@ private:
         // the part row's load / save menus and the REMOTE page's template file menus
         if (u.param.find("Current Patch") != std::string::npos || u.param.find("Template File") != std::string::npos)
             return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
-                fill_rrect(cr, 0, 0, u.w, u.h, 2, FACE);
+                // keys, set off from the dark name field they stand in: lighter, and brighter on the selected part
+                const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos;
+                fill_rrect(cr, 0.5, 0, u.w - 1, u.h, 2.5, sel ? RIM : FACE);
                 text(cr, u.param.find("Save") != std::string::npos ? "Save" : "Load", u.w / 2.0,
-                     u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), DIM);
+                     u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), sel ? TEXT : DIM);
             });
         auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
         const int right = t != layout_.tiles.end() ? t->second.right : 0;
@@ -1558,8 +1566,19 @@ private:
                      u.y + u.h / 2.0 + 3.6, 10, DIM, 0, false);
             } else if (name.compare(0, 4, "TXT_") == 0) {
                 // the original's welcome and change texts: TI Revive has its own (no text here)
+            } else if (name.rfind("DSP_Channel_BG", 0) == 0) {
+                // a part row's name field: a dark field in every row, with a fine accent edge on the selected part
+                // (it ends where the Load key begins: 62 px, the layout's name text is 60 wide)
+                const double fw = std::min(62.0, (double)u.w);
+                fill_rrect(cr, u.x, u.y, fw, u.h, 3, INSET);
+                if (name.find("_SEL") != std::string::npos) {
+                    rrect(cr, u.x + 0.5, u.y + 0.5, fw - 1, u.h - 1, 3);
+                    set(cr, ACCENT, 0.6);
+                    cairo_set_line_width(cr, 1);
+                    cairo_stroke(cr);
+                }
             } else if (name.find("_NRM") != std::string::npos) {
-                // a part row that is not selected: no background
+                // (other not-selected backgrounds: none)
             } else if (name.rfind("DSP_BG_Osc_View", 0) == 0) {
                 // the oscillator's display in its ring: the page's round inset is its ground (a box here would
                 // show its corners outside the circle); the kind of oscillator on top, as the original names it there
