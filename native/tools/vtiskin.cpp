@@ -588,6 +588,11 @@ private:
             if (name == "DSP_Filter.png")
                 return;
             fill_rrect(cr, 0, 0, u.w, u.h, 6, INSET);
+            if (name == "DSP_BG_Edit.png") { // the search box's field: square where the magnifier key joins it
+                cairo_rectangle(cr, 0, 0, 6, u.h);
+                set(cr, INSET);
+                cairo_fill(cr);
+            }
             if (t == "PatchBrowser") // the program numbers: the renderer draws only the names, at x 21 + col * 84
                 for (int p = 0; p < 128; p++)
                     text(cr, std::to_string(p), 18 + (p / 16) * 84, 1 + (p % 16) * 11 + 8, 8, FAINT, 1);

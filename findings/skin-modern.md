@@ -78,6 +78,7 @@ user's own editor layout only says where each control sits and what it controls.
   no nested panels; titles = small caps behind a short accent mark (reworked pages).
 - Browser round 1 (2026-11-28): one toolbar line per list - bank menu, previous/next keys of their own, Category and
   a search box (magnifier + field as one box) as high as the menus; each list in its own card. The list itself
-  (8 x 16 names, 11 px rows) is drawn by the renderer and keeps its size.
+  (8 x 16 names, 11 px rows) is drawn by the renderer and keeps its size. Round 2: magnifier and field join with
+  square edges, 8 px between all toolbar items.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

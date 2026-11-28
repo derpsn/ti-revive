@@ -71,17 +71,18 @@ const std::vector<LayoutPatch> &modern_patches()
         {E, "Knob", "Chorus/Mix", 620, 303, 64, 64, "KNB_Easy_Soft.png"},
         {E, "Knob", "Chorus/Mix2", 620, 303, 64, 64, "KNB_Easy_Soft.png"},
         // Browser (round 1): one toolbar line per list - bank menu, previous / next keys, and for the upper list the
-        // category filter and a search box as high as the menus; the bitmaps only this page uses keep their names
+        // category filter and a search box as high as the menus, 8 px between all of them; the bitmaps only this
+        // page uses keep their names
         {B, "PatchBrowser", "Browser 0/Selected Bank", 19, 32, 671, 178, ""},
-        {B, "HierarchicMenu", "Browser 0/Selected Bank", 19, 7, 390, 23, ""},
-        {B, "DecButton", "Browser 0/Selected Bank", 417, 7, 22, 23, "BTN_Browser_Prev.png"},
-        {B, "IncButton", "Browser 0/Selected Bank", 441, 7, 22, 23, "BTN_Browser_Next.png"},
+        {B, "HierarchicMenu", "Browser 0/Selected Bank", 19, 7, 386, 23, ""},
+        {B, "DecButton", "Browser 0/Selected Bank", 413, 7, 22, 23, "BTN_Browser_Prev.png"},
+        {B, "IncButton", "Browser 0/Selected Bank", 443, 7, 22, 23, "BTN_Browser_Next.png"},
         {B, "Menu", "Repository Actions/Category Filter", 473, 7, 76, 23, ""},
         {B, "RadioButton", "Repository Actions/Search", 557, 7, 23, 23, ""},
         {B, "SearchEdit", "Repository Actions/Search", 580, 7, 110, 23, ""},
-        {B, "HierarchicMenu", "Browser 1/Selected Bank", 19, 218, 390, 23, ""},
-        {B, "DecButton", "Browser 1/Selected Bank", 417, 218, 22, 23, "BTN_Browser_Prev.png"},
-        {B, "IncButton", "Browser 1/Selected Bank", 441, 218, 22, 23, "BTN_Browser_Next.png"},
+        {B, "HierarchicMenu", "Browser 1/Selected Bank", 19, 218, 386, 23, ""},
+        {B, "DecButton", "Browser 1/Selected Bank", 413, 218, 22, 23, "BTN_Browser_Prev.png"},
+        {B, "IncButton", "Browser 1/Selected Bank", 443, 218, 22, 23, "BTN_Browser_Next.png"},
     };
     return p;
 }
