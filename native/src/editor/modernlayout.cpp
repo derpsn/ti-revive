@@ -109,6 +109,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string B = "BG_Page_Browser.png";
     static const std::string O = "BG_Page_Osc.png";
     static const std::string F = "BG_Page_Filter.png";
+    static const std::string L = "BG_Page_LFO.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -228,6 +229,45 @@ const std::vector<LayoutPatch> &modern_patches()
         {F, "Knob", "Amp Envelope/Sustain", 546, 362, 43, 43, ""},
         {F, "Knob", "Amp Envelope/Sustain Time", 595, 362, 43, 43, ""},
         {F, "Knob", "Amp Envelope/Release", 644, 362, 43, 43, ""},
+        // LFO (round 1): larger rate rings in the middle of their cards' height, the second knob row and the
+        // sliders high enough for their labels, the modulation rows clear of the titles
+        {L, "MaskedKnob", "LFO 1/Rate", 24, 34, 100, 100, "KNB_LFO_Rate_Big.png"},
+        {L, "MaskedKnob", "LFO 1 Clock/Divider", 24, 34, 100, 100, "KNB_LFO_Rate_Big.png"},
+        {L, "TextSlider", "LFO 1/Rate", 56, 78, 36, 12, ""},
+        {L, "TextSlider", "LFO 1 Clock/Divider", 58, 78, 32, 12, ""},
+        {L, "Knob", "LFO 1/Keyfollow", 134, 22, 43, 43, ""},
+        {L, "Knob", "LFO 1/Trigger Phase", 134, 84, 43, 43, ""},
+        {L, "HorizontalSlider", "LFO 1/Contour", 181, 110, 133, 22, ""},
+        {L, "Button", "LFO 1/Envelope Mode", 334, 98, 29, 29, ""},
+        {L, "Knob", "LFO 1/Dest Osc1", 395, 29, 43, 43, ""},
+        {L, "Knob", "LFO 1/Dest Osc2", 455, 29, 43, 43, ""},
+        {L, "Knob", "LFO 1/Dest Pulsewidth", 515, 29, 43, 43, ""},
+        {L, "Knob", "LFO 1/Dest Reso1+2", 575, 29, 43, 43, ""},
+        {L, "Knob", "LFO 1/Dest Filtergain", 635, 29, 43, 43, ""},
+        {L, "Button", "VirusControl Links/LFO1 Mod Link", 432, 66, 29, 29, ""},
+        {L, "Knob", "LFO 1/Dest Assign Amount", 485, 89, 43, 43, ""},
+        {L, "Menu", "LFO 1/Dest Assign Target", 538, 99, 142, 23, ""},
+        {L, "MaskedKnob", "LFO 2/Rate", 24, 186, 100, 100, "KNB_LFO_Rate_Big.png"},
+        {L, "MaskedKnob", "LFO 2 Clock/Divider", 24, 186, 100, 100, "KNB_LFO_Rate_Big.png"},
+        {L, "TextSlider", "LFO 2/Rate", 56, 230, 36, 12, ""},
+        {L, "TextSlider", "LFO 2 Clock/Divider", 58, 230, 32, 12, ""},
+        {L, "Knob", "LFO 2/Keyfollow", 134, 174, 43, 43, ""},
+        {L, "Knob", "LFO 2/Trigger Phase", 134, 236, 43, 43, ""},
+        {L, "HorizontalSlider", "LFO 2/Contour", 181, 262, 133, 22, ""},
+        {L, "Button", "LFO 2/Envelope Mode", 334, 250, 29, 29, ""},
+        {L, "Knob", "LFO 2/Dest Cutoff1", 395, 181, 43, 43, ""},
+        {L, "Knob", "LFO 2/Dest Cutoff2", 455, 181, 43, 43, ""},
+        {L, "Knob", "LFO 2/Dest Shape1+2", 515, 181, 43, 43, ""},
+        {L, "Knob", "LFO 2/Dest Panorama", 575, 181, 43, 43, ""},
+        {L, "Knob", "LFO 2/Dest FM Amount", 635, 181, 43, 43, ""},
+        {L, "Button", "VirusControl Links/LFO2 Mod Link", 432, 218, 29, 29, ""},
+        {L, "Knob", "LFO 2/Dest Assign Amount", 485, 241, 43, 43, ""},
+        {L, "Menu", "LFO 2/Dest Assign Target", 538, 251, 142, 23, ""},
+        {L, "MaskedKnob", "LFO 3/Rate", 32, 332, 83, 83, ""},
+        {L, "MaskedKnob", "LFO 3 Clock/Divider", 32, 332, 83, 83, ""},
+        {L, "TextSlider", "LFO 3/Rate", 56, 368, 36, 12, ""},
+        {L, "TextSlider", "LFO 3 Clock/Divider", 58, 368, 32, 12, ""},
+        {L, "Knob", "LFO 3/Keyfollow", 134, 349, 43, 43, ""},
     };
     return p;
 }

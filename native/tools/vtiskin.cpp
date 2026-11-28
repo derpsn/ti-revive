@@ -306,6 +306,8 @@ std::string short_label(const std::string &param)
         {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
         {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
         {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},
+        {"Poly Mode", "Mono"}, // lit = Mono (value list "Val Name LFO PolyMode": 0 Poly, 1 Mono), the original's label
+        {"LFO1 Mod Link", "Link"},       {"LFO2 Mod Link", "Link"},
         {"FM Mode", ""}, // its panel is titled FM
         {"FM Mode WaveTable", ""} /* the classic menu's "FM mode" label serves both */};
     auto it = names.find(n);
@@ -321,7 +323,7 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 const std::set<std::string> &reworked_pages()
 {
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
-                                              "BG_Page_Filter.png"};
+                                              "BG_Page_Filter.png", "BG_Page_LFO.png"};
     return s;
 }
 
@@ -367,12 +369,12 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {636, 304, 253, 163, "Amp envelope"},
           {472, 104, 148, 146, "", true}}},
         {"BG_Page_LFO.png",
-         {{204, 48, 368, 150, "LFO 1"},
-          {576, 48, 313, 150, "LFO 1 modulation"},
-          {204, 202, 368, 150, "LFO 2"},
-          {576, 202, 313, 150, "LFO 2 modulation"},
-          {204, 356, 448, 111, "LFO 3"},
-          {656, 356, 233, 111, "LFO 3 modulation"}}},
+         {{204, 48, 364, 145, "LFO 1"},
+          {576, 48, 313, 145, "LFO 1 modulation"},
+          {204, 200, 364, 145, "LFO 2"},
+          {576, 200, 313, 145, "LFO 2 modulation"},
+          {204, 352, 444, 115, "LFO 3"},
+          {656, 352, 233, 115, "LFO 3 modulation"}}},
         {"BG_Page_Matrix.png",
          {{204, 48, 342, 137, "Slot 1"},
           {550, 48, 339, 137, "Slot 4"},
@@ -915,7 +917,8 @@ private:
                                       : "";
         const bool shift = name.find("Arp_Shift") != std::string::npos;
         const bool search = name.find("Mag_Glass") != std::string::npos; // the browser's search key
-        const std::string label = indicator || led || shift || search ? "" : button_label(name, u, w);
+        const bool clock = name.rfind("BTN_Clock", 0) == 0;              // an LFO's sync-to-tempo key: a clock
+        const std::string label = indicator || led || shift || search || clock ? "" : button_label(name, u, w);
         strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
@@ -981,7 +984,16 @@ private:
             } else
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
-            if (search) {
+            if (clock) {
+                const double r = std::min(w, h) * 0.3, cx = w / 2.0, cy = h / 2.0;
+                set(cr, on ? ACCENT : fg);
+                cairo_set_line_width(cr, 1.4);
+                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+                cairo_move_to(cr, cx, cy - r * 0.62);
+                cairo_line_to(cr, cx, cy);
+                cairo_line_to(cr, cx + r * 0.5, cy + r * 0.25);
+                cairo_stroke(cr);
+            } else if (search) {
                 const double r = std::min(w, h) * 0.22, cx = w / 2.0 - r * 0.3, cy = h / 2.0 - r * 0.3;
                 set(cr, fg);
                 cairo_set_line_width(cr, 1.5);
@@ -1262,11 +1274,14 @@ private:
         for (const Use *u : it->second) {
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;
-            if (u->type == "MaskedKnob" && u->w >= 100) {
+            const bool lfo = holder == "BG_Page_LFO.png"; // the rate rings: a plain dark centre for the value
+            if (u->type == "MaskedKnob" && (u->w >= 100 || lfo)) {
                 const double cx = u->x + u->w / 2.0, cy = u->y + u->h / 2.0, r = u->w / 2.0 - 10;
                 set(cr, INSET);
                 cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
                 cairo_fill(cr);
+                if (lfo)
+                    continue;
                 set(cr, LINE);
                 cairo_set_line_width(cr, 1);
                 cairo_move_to(cr, cx - r + 6, cy);
