@@ -169,5 +169,9 @@ user's own editor layout only says where each control sits and what it controls.
   screen of the plug-in there, as the original has its own, with a disconnect sign): vtiskin draws a small editor
   (Easy page, greyed) with an unplugged-cable badge in the accent, on every diagnostics page (one background). The
   texts on the right are the layout's own (the original's wording), drawn by the renderer.
+  Round 2 (user: "the real easy page rendering of the plugin like the original"): `vtiskin OUT --mini EASY.png`
+  embeds vtirender's picture of the Easy page in this skin (our own artwork throughout), scaled to 430 px; two
+  runs, see work/skin-baseline/genskin.sh OUT. Without --mini the drawn outline stays. GENERATE THE SKIN WITH
+  genskin.sh from now on.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

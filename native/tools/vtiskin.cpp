@@ -4,6 +4,7 @@
 // where each control sits and what it controls; one Access picture is read, on the user's machine, for the REMOTE
 // page's front panel (recoloured_panel) - the output folder is never part of the repository.
 //   vtiskin OUTDIR
+//   VTI_SKIN_MODERN=1 VTI_SKIN_DIR=OUTDIR vtirender EASY.png && vtiskin OUTDIR --mini EASY.png   (diagnostics picture)
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
 #include "editor/modernlayout.h"
@@ -583,6 +584,7 @@ cairo_surface_t *recoloured_panel(const std::vector<uint8_t> &png)
 class Skin {
 public:
     cairo_surface_t *panel = nullptr; // recoloured_panel(), set before write_all
+    cairo_surface_t *mini = nullptr;  // --mini: a render of this skin's Easy page for the diagnostics pages
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
         : dir_(dir), layout_(layout), cond_(cond), r_(r)
     {
@@ -1467,8 +1469,26 @@ private:
                     fill_rrect(cr, u.x + 20, u.y + 13, 3, 10, 1.5, ACCENT);
                     spaced(cr, "DIAGNOSTICS", u.x + 29 + spaced_width(cr, "DIAGNOSTICS", 9, 1.4) / 2, u.y + 21.5, 9,
                            DIM, 1.4);
-                    mini_editor(cr, u.x + 56, u.y + 92, 400, 232);
-                    unplugged(cr, u.x + 56 + 400 - 18, u.y + 92 + 232 - 14, 34);
+                    const double mx = u.x + 40, my = u.y + 84, mw = 430, mh = mw * 513.0 / 907.0;
+                    if (mini) { // a real picture of this skin's editor (--mini), as the original shows its own
+                        fill_rrect(cr, mx + 3, my + 5, mw, mh, 7, hex(0x08090b));
+                        cairo_save(cr);
+                        rrect(cr, mx, my, mw, mh, 7);
+                        cairo_clip(cr);
+                        cairo_translate(cr, mx, my);
+                        cairo_scale(cr, mw / cairo_image_surface_get_width(mini),
+                                    mh / cairo_image_surface_get_height(mini));
+                        cairo_set_source_surface(cr, mini, 0, 0);
+                        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+                        cairo_paint(cr);
+                        cairo_restore(cr);
+                        rrect(cr, mx + 0.5, my + 0.5, mw - 1, mh - 1, 7);
+                        set(cr, RIM);
+                        cairo_set_line_width(cr, 1);
+                        cairo_stroke(cr);
+                    } else
+                        mini_editor(cr, mx, my, mw, mh);
+                    unplugged(cr, mx + mw - 18, my + mh - 14, 34);
                 }
                 if (name.find("Startup") != std::string::npos) {
                     text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
@@ -1713,7 +1733,7 @@ private:
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: vtiskin OUTDIR\n");
+        fprintf(stderr, "usage: vtiskin OUTDIR [--mini EASY.png]\n");
         return 2;
     }
     std::string err;
@@ -1723,6 +1743,16 @@ int main(int argc, char **argv)
         return 1;
     }
     std::filesystem::create_directories(argv[1]);
+    // --mini FILE: vtirender's picture of the Easy page in this skin (a second run: the first makes the bitmaps
+    // that picture is drawn with); without it the diagnostics pages show a drawn outline of the editor
+    cairo_surface_t *mini = nullptr;
+    if (argc >= 4 && !strcmp(argv[2], "--mini")) {
+        mini = cairo_image_surface_create_from_png(argv[3]);
+        if (cairo_surface_status(mini) != CAIRO_STATUS_SUCCESS) {
+            fprintf(stderr, "vtiskin: cannot read %s\n", argv[3]);
+            return 1;
+        }
+    }
     std::set<std::string> done;
     // the TI's editor first, then the Snow's (editorPR.xml): names they share keep the TI's picture
     for (DeviceType type : {DeviceType::TI, DeviceType::Snow}) {
@@ -1739,10 +1769,13 @@ int main(int argc, char **argv)
         EditorRenderer r(layout, cond, dev, ed);
         Skin skin(argv[1], layout, cond, r);
         skin.panel = recoloured_panel(files->get("BG_Page_Remote.png"));
+        skin.mini = mini;
         skin.write_all(done);
         if (skin.panel)
             cairo_surface_destroy(skin.panel);
     }
+    if (mini)
+        cairo_surface_destroy(mini);
     printf("%zu bitmaps -> %s\n", done.size(), argv[1]);
     return 0;
 }
