@@ -68,5 +68,8 @@ user's own editor layout only says where each control sits and what it controls.
   150 px cutoff), soft knobs in panels with name fields, larger effect knobs, 11 px labels.
   VTI_SKIN_MODERN=0 now switches the skin off even with skin-modern.on (vtirender's original-look renders were
   Modern after the switch file was set; baseline re-rendered).
+  Easy round 2 (user notes: title padding, orange, upper case, centred; filter like an oscilloscope; nicer cards):
+  reworked pages (vtiskin reworked_pages) get centred accent title tabs and upper-case panel titles; every big ring
+  shows an oscilloscope graticule; every card a soft top-to-bottom gradient with a fine top highlight.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

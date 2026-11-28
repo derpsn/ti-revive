@@ -28,7 +28,8 @@ struct Col {
 };
 constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0}; }
 // the dark palette of concept 5; SUB and EDGE give the cards the original's grouping contrast
-const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), SUB = hex(0x25292f), EDGE = hex(0x2b3037), INSET = hex(0x14161a),
+const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SUB = hex(0x25292f), EDGE = hex(0x2b3037),
+          INSET = hex(0x14161a),
           LINE = hex(0x252930), TEXT = hex(0xeceef1), DIM = hex(0xa3a9b3), FAINT = hex(0x6c737e), TRACK = hex(0x30353c),
           FACE = hex(0x2c3036), RIM = hex(0x3a3f47), ACCENT = hex(0xff5a36), WHITE = hex(0xffffff);
 const char *SANS = "Sans", *MONO = "DejaVu Sans Mono";
@@ -65,6 +66,30 @@ void text(cairo_t *cr, const std::string &s, double x, double y, double size, Co
     set(cr, c);
     cairo_move_to(cr, std::round(tx), y);
     cairo_show_text(cr, s.c_str());
+}
+
+// upper case with a little letter spacing, centred on x (the reworked pages' titles)
+std::string upper(std::string s)
+{
+    for (auto &ch : s)
+        ch = (char)toupper((unsigned char)ch);
+    return s;
+}
+double spaced_width(cairo_t *cr, const std::string &s, double size, double gap);
+void spaced(cairo_t *cr, const std::string &s, double cx, double y, double size, Col c, double gap)
+{
+    double x = cx - spaced_width(cr, s, size, gap) / 2;
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, size);
+    set(cr, c);
+    for (char ch : s) {
+        const char one[2] = {ch, 0};
+        cairo_text_extents_t ex;
+        cairo_text_extents(cr, one, &ex);
+        cairo_move_to(cr, std::round(x), y);
+        cairo_show_text(cr, one);
+        x += ex.x_advance + gap;
+    }
 }
 
 double text_width(cairo_t *cr, const std::string &s, double size, bool bold = false)
@@ -285,6 +310,18 @@ std::string short_label(const std::string &param)
     return it != names.end() ? it->second : n;
 }
 
+double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
+{
+    return text_width(cr, s, size, true) + gap * (s.empty() ? 0 : s.size() - 1);
+}
+
+// pages already reworked one by one with the user (skin-modern.md): their cards carry the new title tabs
+const std::set<std::string> &reworked_pages()
+{
+    static const std::set<std::string> s = {"BG_Page_Easy.png"};
+    return s;
+}
+
 // a card with its title, or (w == 0) a caption alone
 struct Card {
     int x, y, w, h;
@@ -298,14 +335,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
     static const std::map<std::string, std::vector<Card>> m = {
         {"BG_Page_Easy.png",
          {{204, 48, 685, 282, "Easy edit"},
-          {214, 76, 270, 244, "Volume", true},
-          {490, 76, 300, 244, "Filter", true},
-          {796, 76, 85, 244, "Amp envelope", true},
+          {214, 80, 270, 240, "Volume", true},
+          {490, 80, 300, 240, "Filter", true},
+          {796, 80, 85, 240, "Amp env", true},
           {204, 336, 418, 131, "Soft knobs"},
-          {214, 358, 132, 101, "Soft knob 1", true},
-          {352, 358, 132, 101, "Soft knob 2", true},
-          {490, 358, 124, 101, "Soft knob 3", true},
-          {221, 426, 118, 20, "#"}, {359, 426, 118, 20, "#"}, {497, 426, 110, 20, "#"}, // the knobs' name fields
+          {214, 366, 132, 95, "Soft knob 1", true},
+          {352, 366, 132, 95, "Soft knob 2", true},
+          {490, 366, 124, 95, "Soft knob 3", true},
+          {221, 428, 118, 20, "#"}, {359, 428, 118, 20, "#"}, {497, 428, 110, 20, "#"}, // the knobs' name fields
           {628, 336, 261, 131, "Effects"}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
@@ -972,19 +1009,40 @@ private:
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 4, INSET);
                             continue;
                         }
+                        const bool re = reworked_pages().count(name) > 0;
                         if (c.sub) {
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 7, SUB);
-                            text(cr, c.title, c.x + 8, c.y + 11, 9.5, DIM, -1, true);
+                            if (re) // upper case, centred, like the card tabs
+                                spaced(cr, upper(c.title), c.x + c.w / 2.0, c.y + 13, 8.5, DIM, 0.8);
+                            else
+                                text(cr, c.title, c.x + 8, c.y + 11, 9.5, DIM, -1, true);
                             if (*c.title) // control labels keep off it
                                 titles_.push_back({c.x + 6.0, c.y + 2.0, text_width(cr, c.title, 9.5, true) + 4, 12});
                             continue;
                         }
-                        fill_rrect(cr, c.x, c.y, c.w, c.h, 10, CARD);
+                        // a soft light from above: lighter at the top, a fine highlight on the upper edge
+                        cairo_pattern_t *g = cairo_pattern_create_linear(0, c.y, 0, c.y + c.h);
+                        cairo_pattern_add_color_stop_rgb(g, 0, CARD_TOP.r, CARD_TOP.g, CARD_TOP.b);
+                        cairo_pattern_add_color_stop_rgb(g, 1, CARD.r, CARD.g, CARD.b);
+                        rrect(cr, c.x, c.y, c.w, c.h, 10);
+                        cairo_set_source(cr, g);
+                        cairo_fill(cr);
+                        cairo_pattern_destroy(g);
                         rrect(cr, c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1, 10);
                         set(cr, EDGE);
                         cairo_set_line_width(cr, 1);
                         cairo_stroke(cr);
-                        text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
+                        cairo_move_to(cr, c.x + 10, c.y + 1.5);
+                        cairo_line_to(cr, c.x + c.w - 10, c.y + 1.5);
+                        set(cr, WHITE, 0.06);
+                        cairo_stroke(cr);
+                        if (re) { // a centred tab in the accent: the title upper case, with room around it
+                            const std::string t = upper(c.title);
+                            const double tw = spaced_width(cr, t, 10, 1.2) + 28;
+                            fill_rrect(cr, c.x + (c.w - tw) / 2, c.y + 6, tw, 19, 9.5, ACCENT);
+                            spaced(cr, t, c.x + c.w / 2.0, c.y + 19.5, 10, WHITE, 1.2);
+                        } else
+                            text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
@@ -1038,17 +1096,38 @@ private:
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;
             if (u->type == "MaskedKnob" && u->w >= 100) {
+                // the filter display's ground: an oscilloscope graticule, fine divisions and stronger axes
                 const double cx = u->x + u->w / 2.0, cy = u->y + u->h / 2.0, r = u->w / 2.0 - 10;
-                set(cr, INSET);
+                cairo_save(cr);
                 cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
-                cairo_fill(cr);
-                set(cr, LINE);
+                cairo_clip(cr);
+                set(cr, INSET);
+                cairo_paint(cr);
+                const double step = r / 5;
                 cairo_set_line_width(cr, 1);
-                cairo_move_to(cr, cx - r + 6, cy);
-                cairo_line_to(cr, cx + r - 6, cy);
-                cairo_move_to(cr, cx, cy - r + 6);
-                cairo_line_to(cr, cx, cy + r - 6);
+                set(cr, LINE);
+                for (int i = -5; i <= 5; i++) {
+                    cairo_move_to(cr, std::round(cx + i * step) + 0.5, cy - r);
+                    cairo_line_to(cr, std::round(cx + i * step) + 0.5, cy + r);
+                    cairo_move_to(cr, cx - r, std::round(cy + i * step) + 0.5);
+                    cairo_line_to(cr, cx + r, std::round(cy + i * step) + 0.5);
+                }
                 cairo_stroke(cr);
+                set(cr, RIM);
+                cairo_move_to(cr, cx - r, std::round(cy) + 0.5);
+                cairo_line_to(cr, cx + r, std::round(cy) + 0.5);
+                cairo_move_to(cr, std::round(cx) + 0.5, cy - r);
+                cairo_line_to(cr, std::round(cx) + 0.5, cy + r);
+                cairo_stroke(cr);
+                for (int i = -10; i <= 10; i++) { // minor ticks on the axes
+                    const double t = cx + i * step / 2, v = cy + i * step / 2;
+                    cairo_move_to(cr, std::round(t) + 0.5, cy - 2);
+                    cairo_line_to(cr, std::round(t) + 0.5, cy + 3);
+                    cairo_move_to(cr, cx - 2, std::round(v) + 0.5);
+                    cairo_line_to(cr, cx + 3, std::round(v) + 0.5);
+                }
+                cairo_stroke(cr);
+                cairo_restore(cr);
                 continue;
             }
             // a control shown under extra conditions, or on a background two containers share (chorus Off/Classic,
