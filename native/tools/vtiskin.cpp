@@ -1036,11 +1036,16 @@ private:
                         cairo_line_to(cr, c.x + c.w - 10, c.y + 1.5);
                         set(cr, WHITE, 0.06);
                         cairo_stroke(cr);
-                        if (re) { // a centred tab in the accent: the title upper case, with room around it
+                        if (re) { // a banner over the card's whole width in the accent: the title upper case, centred
                             const std::string t = upper(c.title);
-                            const double tw = spaced_width(cr, t, 10, 1.2) + 28;
-                            fill_rrect(cr, c.x + (c.w - tw) / 2, c.y + 6, tw, 19, 9.5, ACCENT);
-                            spaced(cr, t, c.x + c.w / 2.0, c.y + 19.5, 10, WHITE, 1.2);
+                            cairo_save(cr);
+                            rrect(cr, c.x, c.y, c.w, c.h, 10);
+                            cairo_clip(cr);
+                            cairo_rectangle(cr, c.x, c.y, c.w, 24);
+                            set(cr, ACCENT);
+                            cairo_fill(cr);
+                            cairo_restore(cr);
+                            spaced(cr, t, c.x + c.w / 2.0, c.y + 16.5, 10, WHITE, 1.2);
                         } else
                             text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
@@ -1096,38 +1101,17 @@ private:
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;
             if (u->type == "MaskedKnob" && u->w >= 100) {
-                // the filter display's ground: an oscilloscope graticule, fine divisions and stronger axes
                 const double cx = u->x + u->w / 2.0, cy = u->y + u->h / 2.0, r = u->w / 2.0 - 10;
-                cairo_save(cr);
-                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
-                cairo_clip(cr);
                 set(cr, INSET);
-                cairo_paint(cr);
-                const double step = r / 5;
-                cairo_set_line_width(cr, 1);
+                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+                cairo_fill(cr);
                 set(cr, LINE);
-                for (int i = -5; i <= 5; i++) {
-                    cairo_move_to(cr, std::round(cx + i * step) + 0.5, cy - r);
-                    cairo_line_to(cr, std::round(cx + i * step) + 0.5, cy + r);
-                    cairo_move_to(cr, cx - r, std::round(cy + i * step) + 0.5);
-                    cairo_line_to(cr, cx + r, std::round(cy + i * step) + 0.5);
-                }
+                cairo_set_line_width(cr, 1);
+                cairo_move_to(cr, cx - r + 6, cy);
+                cairo_line_to(cr, cx + r - 6, cy);
+                cairo_move_to(cr, cx, cy - r + 6);
+                cairo_line_to(cr, cx, cy + r - 6);
                 cairo_stroke(cr);
-                set(cr, RIM);
-                cairo_move_to(cr, cx - r, std::round(cy) + 0.5);
-                cairo_line_to(cr, cx + r, std::round(cy) + 0.5);
-                cairo_move_to(cr, std::round(cx) + 0.5, cy - r);
-                cairo_line_to(cr, std::round(cx) + 0.5, cy + r);
-                cairo_stroke(cr);
-                for (int i = -10; i <= 10; i++) { // minor ticks on the axes
-                    const double t = cx + i * step / 2, v = cy + i * step / 2;
-                    cairo_move_to(cr, std::round(t) + 0.5, cy - 2);
-                    cairo_line_to(cr, std::round(t) + 0.5, cy + 3);
-                    cairo_move_to(cr, cx - 2, std::round(v) + 0.5);
-                    cairo_line_to(cr, cx + 3, std::round(v) + 0.5);
-                }
-                cairo_stroke(cr);
-                cairo_restore(cr);
                 continue;
             }
             // a control shown under extra conditions, or on a background two containers share (chorus Off/Classic,

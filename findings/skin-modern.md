@@ -70,6 +70,7 @@ user's own editor layout only says where each control sits and what it controls.
   Modern after the switch file was set; baseline re-rendered).
   Easy round 2 (user notes: title padding, orange, upper case, centred; filter like an oscilloscope; nicer cards):
   reworked pages (vtiskin reworked_pages) get centred accent title tabs and upper-case panel titles; every big ring
-  shows an oscilloscope graticule; every card a soft top-to-bottom gradient with a fine top highlight.
+  showed an oscilloscope graticule (reverted in round 3: "doesn't fit"); every card a soft gradient with a fine
+  top highlight. Easy round 3: the title is a banner over the card's whole width.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
