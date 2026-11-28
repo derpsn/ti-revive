@@ -1471,9 +1471,11 @@ private:
         const double b = u.holder == "BG_Page_Easy.png" ? 11 : 9.5, sizes[] = {b, b - 1, b, b - 1, b};
         for (int i = 0; i < 5; i++) {
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
-            const Rect r = i < 2   ? Rect{cx - tw / 2, u.y + u.h + 1.0, tw, th}
-                           : i < 4 ? Rect{cx - tw / 2, u.y - th - 1.0, tw, th}
-                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
+            // the delay's display box names its menus above them, like a header (the original's place for them)
+            const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0;
+            const Rect below{cx - tw / 2, u.y + u.h + 1.0, tw, th}, above{cx - tw / 2, u.y - th - 1.0, tw, th};
+            const Rect r = i < 2 ? (head ? above : below) : i < 4 ? (head ? below : above)
+                                                                  : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
             // inside the background it is drawn into, clear of the page's left edge
             bool free =
                 r.x >= hr[0] + (hr[0] == 192 ? 14 : 0) && r.y >= hr[1] && // 14: clear of a page's left edge
