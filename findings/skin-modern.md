@@ -160,6 +160,8 @@ user's own editor layout only says where each control sits and what it controls.
   knob keys draw only the picked knob's brackets. THE ONE EXCEPTION to "no Access pixel is used" in this skin: the
   generated bitmap stays on the user's machine (plug-in folder), nothing of it is in the repository. Without the
   file: the knob faces and key outlines as before. The Snow has no REMOTE page (its utility view 0 is empty in the
-  original too).
+  original too). Round 3 (user: "the dropdown buttons are wrong on usb audio mode"): the taller menu
+  repeated its shared 13 px picture (two chevrons); it has a bitmap name of its own now, and a patch that renames
+  a tiled bitmap carries its tiling to the new name (tested).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

@@ -20,7 +20,7 @@ void pages(std::vector<Element> &in, const std::string &back, std::vector<Elemen
 namespace {
 
 // the patch applied to everything below `in` that it names
-int patch_below(std::vector<Element> &in, const LayoutPatch &p)
+int patch_below(std::vector<Element> &in, const LayoutPatch &p, EditorLayout &layout)
 {
     int n = 0;
     for (auto &c : in) {
@@ -29,13 +29,16 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p)
             (p.from_x < 0 || (c.x == p.from_x && c.y == p.from_y))) {
             c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
             if (!p.back.empty()) {
+                auto t = layout.tiles.find(c.get("NormalBack")); // a tiled picture stays tiled under its new name
+                if (t != layout.tiles.end())
+                    layout.tiles[p.back] = t->second;
                 c.attr["NormalBack"] = p.back;
                 if (!c.get("DisabledBack").empty()) // its disabled picture at the new size too ("_Trs")
                     c.attr["DisabledBack"] = p.back.substr(0, p.back.rfind('.')) + "_Trs.png";
             }
             n++;
         }
-        n += patch_below(c.children, p);
+        n += patch_below(c.children, p, layout);
     }
     return n;
 }
@@ -49,7 +52,7 @@ int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
         std::vector<Element *> found;
         pages(layout.elements, p.page, found);
         for (Element *root : found)
-            n += patch_below(root->children, p);
+            n += patch_below(root->children, p, layout);
     }
     return n;
 }
@@ -478,7 +481,7 @@ const std::vector<LayoutPatch> &modern_patches()
         {P, "Menu", "Soft Knobs/Name 3", 488, 381, 178, 23, ""},
         // Config (round 1): the two audio menus larger under their names, the versions block right below them
         // (its texts have no names: addressed by where they stand)
-        {G, "Menu", "Global USB/Virus Control USB IO Configuration", 30, 55, 240, 20, ""},
+        {G, "Menu", "Global USB/Virus Control USB IO Configuration", 30, 55, 240, 20, "DSP_Menu_Config.png"},
         {G, "Menu", "Global Surround/Output Control2", 300, 55, 240, 20, ""},
         {G, "Menu", "Global Surround/Output Control3", 300, 55, 240, 20, ""},
         {G, "URLButton", "VirusControl/Access Website", 45, 147, 260, 12, ""},

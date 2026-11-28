@@ -212,3 +212,21 @@ TEST(modernlayout_addresses_an_element_by_its_place)
     CHECK(apply_patches(l, {p}) == 1);
     CHECK(l.elements[0].children[0].y == 372 && l.elements[0].children[1].y == 187);
 }
+
+// a tiled bitmap (a menu's) renamed by a patch keeps its tiling under the new name: drawn once at the new size
+// instead of the old picture repeated (the Config page's menu showed two chevrons)
+TEST(modernlayout_a_renamed_bitmap_keeps_its_tiling)
+{
+    std::string xml = R"(<Editor><Bitmaps><bmp1 Name="DSP_Menu_3.png" Tile="true"><TileInsetRect left="4" top="3" right="16" bottom="3"/></bmp1></Bitmaps>
+      <Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <Menu NormalBack="DSP_Menu_3.png" Parameter="X/Mode"><Size left="42" top="49" width="130" height="13"/></Menu>
+        </Container>
+      </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    CHECK(apply_patches(l, {{"BG_Page_A.png", "Menu", "X/Mode", 30, 55, 240, 20, "DSP_Menu_Tall.png"}}) == 1);
+    CHECK(l.tiles.count("DSP_Menu_Tall.png") == 1 && l.tiles["DSP_Menu_Tall.png"].right == 16);
+    CHECK(l.tiles.count("DSP_Menu_3.png") == 1); // the other menus still use it
+}
