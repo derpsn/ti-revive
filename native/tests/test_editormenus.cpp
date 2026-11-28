@@ -165,12 +165,11 @@ TEST(editormenus_links)
     CHECK(std::string(issues_url()) == "https://github.com/derpsn/ti-revive/issues");
 }
 
-// right-click where there is no control: Undo/Redo with what they take back, Panic, then the editor sizes (the
-// menu this click had before)
-TEST(editormenus_edit_menu_undo_redo_and_sizes)
+// right-click where there is no control: Undo/Redo with what they take back, Panic last; the editor sizes this
+// menu had until the window's resize handle replaced them are gone, and nothing is checked
+TEST(editormenus_edit_menu_undo_redo_no_sizes)
 {
     EditMenuState s;
-    s.zoom = 1.5;
     s.undo = "Cutoff (Part 1)";
     s.connected = true;
     BuiltMenu m = edit_menu(s);
@@ -178,15 +177,10 @@ TEST(editormenus_edit_menu_undo_redo_and_sizes)
     CHECK(m.items[0].text == "Undo Cutoff (Part 1)" && m.items[0].enabled && m.actions[0] == MenuAction::Undo);
     CHECK(m.items[1].text == "Redo" && !m.items[1].enabled && m.actions[1] == MenuAction::Redo);
     CHECK(m.items[index_of(m, MenuAction::Panic)].enabled);
-    int sizes = 0;
-    for (size_t i = 0; i < m.actions.size(); i++)
-        if (m.actions[i] == MenuAction::Size) {
-            CHECK(m.items[i].text == "Size " + std::to_string(kEditorSizes[m.args[i]].percent) + " %");
-            sizes++;
-        }
-    CHECK(sizes == (int)(sizeof kEditorSizes / sizeof kEditorSizes[0]));
-    CHECK(m.action_at(m.checked) == MenuAction::Size && kEditorSizes[m.args[m.checked]].percent == 150);
-    CHECK(m.arg_at(m.checked) == m.args[m.checked] && m.arg_at(-1) == 0);
+    for (size_t i = 0; i < m.items.size(); i++)
+        CHECK(m.items[i].text.rfind("Size ", 0) != 0);
+    CHECK(m.actions.back() == MenuAction::Panic && m.checked == -1);
+    CHECK(m.arg_at(-1) == 0);
 }
 
 TEST(editormenus_edit_menu_nothing_to_undo)
@@ -197,12 +191,9 @@ TEST(editormenus_edit_menu_nothing_to_undo)
     CHECK(m.items[0].text == "Undo" && !m.items[0].enabled);
     CHECK(m.items[1].text == "Redo Load watercop (Part 2)" && m.items[1].enabled);
     CHECK(!m.items[index_of(m, MenuAction::Panic)].enabled); // not connected
-    s.zoom = 1.3; // no size entry fits: none checked
-    CHECK(edit_menu(s).checked == -1);
 }
 
-// Compare for the selected part, after Undo/Redo; its text says which way it goes (the menu has one check mark,
-// the size's)
+// Compare for the selected part, after Undo/Redo; its text says which way it goes (the menu has no check mark)
 TEST(editormenus_edit_menu_compare)
 {
     EditMenuState s;
@@ -253,21 +244,8 @@ TEST(editormenus_defaults_and_enabled_entries)
     e.part = 0;
     BuiltMenu em = edit_menu(e);
     for (size_t k = 0; k < em.actions.size(); k++)
-        if (em.actions[k] == MenuAction::Randomize || em.actions[k] == MenuAction::Size)
+        if (em.actions[k] == MenuAction::Randomize)
             CHECK(em.items[k].enabled);
-}
-
-// a size counts as the current one only within 0.01 of it (the tolerance absorbs rounding); 0.01 away it is not
-TEST(editormenus_edit_menu_size_tolerance)
-{
-    EditMenuState s;
-    s.zoom = kEditorSizes[0].zoom + 0.01;
-    CHECK(edit_menu(s).checked == -1);
-    s.zoom = kEditorSizes[1].zoom - 0.01;
-    CHECK(edit_menu(s).checked == -1);
-    s.zoom = kEditorSizes[1].zoom + 0.005;
-    BuiltMenu m = edit_menu(s);
-    CHECK(m.arg_at(m.checked) == 1);
 }
 
 // a click past the menu's ends stands for nothing; the vectors' spare capacity holds a marker so that a read past
@@ -275,8 +253,8 @@ TEST(editormenus_edit_menu_size_tolerance)
 TEST(editormenus_action_and_arg_out_of_range)
 {
     BuiltMenu m;
-    m.add(MenuAction::Size, "Size 175 %", true, 3);
-    m.add(MenuAction::Size, "Size 200 %", true, 4);
+    m.add(MenuAction::Randomize, "Randomize A", true, 3);
+    m.add(MenuAction::Randomize, "Randomize B", true, 4);
     m.actions.push_back(MenuAction::Panic);
     m.actions.pop_back();
     m.args.push_back(7);

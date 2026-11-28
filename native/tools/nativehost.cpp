@@ -251,6 +251,7 @@ int main(int argc, char **argv)
     std::string cid; // --cid: the class to load, else the first audio class
     int wav_bus = 0; // the output bus that is measured and written (0 = Out 1)
     int live_notes = 0; // --live: Event::kIsLive on the --notes
+    int resize_w = 0, resize_h = 0;
     bool notes = false, editor = false, editor2 = false, stress = false, stress_notes = true, stress_params = true, scan = false;
     double stress_stop = 1e9;
     double transport_at = -1, loop_bars = 0; // --transport / --loop: a playing DAW transport for process()
@@ -391,6 +392,10 @@ int main(int argc, char **argv)
             editor = true;
         else if (!strcmp(argv[i], "--editor2"))
             editor2 = true;
+        else if (!strcmp(argv[i], "--resize") && i + 2 < argc) { // drag the editor's window to W H, like a DAW
+            resize_w = atoi(argv[++i]);
+            resize_h = atoi(argv[++i]);
+        }
         else if (!strcmp(argv[i], "--scan")) // what a DAW's plug-in scan does: initialize, query, terminate
             scan = true;
         else if ((!strcmp(argv[i], "--click") || !strcmp(argv[i], "--drag") || !strcmp(argv[i], "--shot") ||
@@ -540,6 +545,18 @@ int main(int argc, char **argv)
         printf("editor %dx%d attached -> %d\n", r.getWidth(), r.getHeight(),
                (int)view->attached((void *)(uintptr_t)win, kPlatformTypeX11EmbedWindowID));
         map_children(dpy, win);
+        if (resize_w > 0) { // what a DAW does when the user drags the window: ask, resize, tell
+            ViewRect want(0, 0, resize_w, resize_h);
+            const int can = view->canResize() == kResultTrue;
+            const int ok = view->checkSizeConstraint(&want) == kResultTrue;
+            XResizeWindow(dpy, win, want.getWidth(), want.getHeight());
+            XFlush(dpy);
+            const int sized = view->onSize(&want) == kResultTrue;
+            ViewRect now{};
+            view->getSize(&now);
+            printf("resize %dx%d: canResize %d constraint %d -> %dx%d onSize %d size now %dx%d\n", resize_w, resize_h,
+                   can, ok, want.getWidth(), want.getHeight(), sized, now.getWidth(), now.getHeight());
+        }
         return true;
     };
     if (editor && ctl && !open_editor(ctl, view, win))

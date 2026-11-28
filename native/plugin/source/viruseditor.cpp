@@ -1091,6 +1091,10 @@ public:
         renderer_.osc_waves = plugin_->osc_waves();
         // device changes (knobs on the Virus, automation) repaint the view
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) {
+            if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the sharp images now
+                rescale_pending_ = false;
+                invalid();
+            }
             if (!remove_later_.empty()) // text edits that ended outside event handling (remove_edit)
                 if (auto *f = getFrame()) {
                     for (auto *te : remove_later_)
@@ -1337,6 +1341,10 @@ public:
         double scale = ctx->getScaleFactor() * (tm.m11 == tm.m22 && tm.m12 == 0 && tm.m21 == 0 ? tm.m11 : 1.0);
         if (env_no_hidpi() || scale < 1.01)
             scale = 1;
+        // while the user drags the window's edge the size changes with every step: keep the images made for the
+        // last settled scale (drawn stretched) and make the sharp ones once the drag has ended (the view's timer)
+        if (scale != canvas_.scale && editor_->resize_settling())
+            rescale_pending_ = true, scale = canvas_.scale;
         if (scale != canvas_.scale) {
             canvas_.set_scale(scale);
             statics_.clear();
@@ -1935,6 +1943,7 @@ public:
             remove_later_.push_back(te);
     }
     std::vector<CTextEdit *> remove_later_;
+    bool rescale_pending_ = false; // the window was resized: the sharp images are made when the drag has ended
 
     // a library file dropped on the browser becomes a personal library (TI Revive's own addition, E357)
     SharedPointer<IDropTarget> getDropTarget() override
@@ -3082,7 +3091,7 @@ private:
     }
     std::vector<std::string> manual_paths_; // the manuals found when the "?" menu last opened, by kManual*
 
-    // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Size: index in kEditorSizes)
+    // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Randomize: its amount)
     void menu_action(vti::MenuAction a, int arg)
     {
         std::string err;
@@ -3136,11 +3145,6 @@ private:
         case vti::MenuAction::Randomize:
             plugin_->randomize(plugin_->selected_part(), arg);
             break;
-        case vti::MenuAction::Size: // the zoom changes the frame: after the menu's session has ended
-            if (arg >= 0 && arg < (int)(sizeof vti::kEditorSizes / sizeof vti::kEditorSizes[0]))
-                if (auto *f = getFrame())
-                    after_event(f, [this, arg]() { editor_->set_user_zoom(vti::kEditorSizes[arg].zoom); });
-            break;
         case vti::MenuAction::None:
             break;
         }
@@ -3184,7 +3188,6 @@ private:
         st.undo = plugin_->undo_label();
         st.redo = plugin_->redo_label();
         st.connected = plugin_->virus_connected();
-        st.zoom = editor_->user_zoom();
         st.part = plugin_->selected_part();
         st.comparing = st.part >= 0 && plugin_->comparing(st.part);
         vti::BuiltMenu m = vti::edit_menu(st);
@@ -3249,11 +3252,12 @@ static double load_zoom()
             z = 1.0;
         fclose(f);
     }
-    return z >= 0.5 && z <= 4.0 ? z : 1.0;
+    return z >= vti::kMinEditorZoom && z <= vti::kMaxEditorZoom ? z : 1.0;
 }
 
 VirusEditor::VirusEditor(VirusPlugin *plugin) : VSTGUIEditor(plugin), plugin_(plugin), user_zoom_(load_zoom())
 {
+    saved_zoom_ = user_zoom_;
     apply_zoom(); // no frame yet: only the size the host asks for before open()
 }
 
@@ -3282,16 +3286,37 @@ Steinberg::tresult PLUGIN_API VirusEditor::setContentScaleFactor(ScaleFactor fac
     return Steinberg::kResultTrue;
 }
 
-void VirusEditor::set_user_zoom(double z)
+// the size the user left the window at, for the next editor (written when the editor closes, not per drag step)
+void VirusEditor::save_zoom()
 {
-    if (z == user_zoom_)
+    if (user_zoom_ == saved_zoom_ || getenv("VTI_NATIVE_ZOOM")) // a test's size is never the user's
         return;
-    user_zoom_ = z;
-    apply_zoom();
     if (FILE *f = vti::u8fopen(zoom_file(), "w")) {
-        fprintf(f, "%g\n", z);
+        fprintf(f, "%g\n", user_zoom_);
         fclose(f);
+        saved_zoom_ = user_zoom_;
     }
+}
+
+vti::EditorFit VirusEditor::fit(const Steinberg::ViewRect &r) const
+{
+    return vti::fit_editor(r.getWidth(), r.getHeight(), rect.getWidth(), rect.getHeight(), plugin_->layout().width,
+                           plugin_->layout().height, content_scale_);
+}
+
+// the host asks while the user drags the window: the nearest size with the layout's proportions
+Steinberg::tresult PLUGIN_API VirusEditor::checkSizeConstraint(Steinberg::ViewRect *r)
+{
+    if (!r)
+        return Steinberg::kInvalidArgument;
+    const vti::EditorFit f = fit(*r);
+    r->right = r->left + f.w, r->bottom = r->top + f.h;
+    return Steinberg::kResultTrue;
+}
+
+bool VirusEditor::resize_settling() const
+{
+    return std::chrono::steady_clock::now() - last_resize_ < std::chrono::milliseconds(300);
 }
 
 bool VirusEditor::beforeSizeChange(const CRect &newSize, const CRect &)
@@ -3309,6 +3334,14 @@ Steinberg::tresult PLUGIN_API VirusEditor::onSize(Steinberg::ViewRect *newSize)
 {
     bool was = resizing_;
     resizing_ = true;
+    if (!was && newSize && frame) { // the host's own resize (the window's handle): the editor fills the new size
+        const vti::EditorFit f = fit(*newSize);
+        if (f.zoom != user_zoom_) {
+            user_zoom_ = f.zoom;
+            last_resize_ = std::chrono::steady_clock::now();
+            frame->setZoom(zoom());
+        }
+    }
     auto r = VSTGUIEditor::onSize(newSize);
     resizing_ = was;
     return r;
@@ -3382,6 +3415,7 @@ Steinberg::tresult PLUGIN_API VirusEditor::removed()
 void PLUGIN_API VirusEditor::close()
 {
     if (frame) {
+        save_zoom();
         plugin_->editor_closed(); // open host edits end now (no more timer ticks)
 #if SMTG_OS_LINUX
         keep_runloop(); // first: the menu frames and the frame unregister their handlers through the adapter that

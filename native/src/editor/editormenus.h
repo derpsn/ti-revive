@@ -15,19 +15,12 @@ namespace vti {
 // where bug reports go (the "?" menu's "Report a Problem")
 inline const char *issues_url() { return "https://github.com/derpsn/ti-revive/issues"; }
 
-enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, Size };
-
-// the editor sizes of the right-click menu (the original has no such setting)
-struct EditorSize {
-    double zoom;
-    int percent;
-};
-inline constexpr EditorSize kEditorSizes[] = {{1.0, 100}, {1.25, 125}, {1.5, 150}, {1.75, 175}, {2.0, 200}};
+enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize };
 
 struct BuiltMenu {
     std::vector<PopupItem> items;
     std::vector<MenuAction> actions; // one per item; None for separators
-    std::vector<int> args;           // one per item: the action's argument (Size: index in kEditorSizes)
+    std::vector<int> args;           // one per item: the action's argument (Randomize: index of its amount)
     int checked = -1;                // the entry with the check mark, -1 for none
     MenuAction action_at(int i) const { return i >= 0 && i < (int)actions.size() ? actions[i] : MenuAction::None; }
     int arg_at(int i) const { return i >= 0 && i < (int)args.size() ? args[i] : 0; }
@@ -82,7 +75,6 @@ inline BuiltMenu help_menu(const HelpMenuState &s)
 struct EditMenuState {
     std::string undo, redo; // what Undo / Redo would take back or do again ("" = nothing)
     bool connected = false;
-    double zoom = 1.0;      // the editor's size now
     int part = -1;          // the selected part (Compare), -1 = none
     bool comparing = false; // that part compares now
 };
@@ -103,13 +95,7 @@ inline BuiltMenu edit_menu(const EditMenuState &s)
                   true, i);
     }
     m.line();
-    m.add(MenuAction::Panic, "Panic (All Notes Off)", s.connected);
-    m.line();
-    for (int i = 0; i < (int)(sizeof kEditorSizes / sizeof kEditorSizes[0]); i++) {
-        if (s.zoom > kEditorSizes[i].zoom - 0.01 && s.zoom < kEditorSizes[i].zoom + 0.01)
-            m.checked = (int)m.items.size();
-        m.add(MenuAction::Size, "Size " + std::to_string(kEditorSizes[i].percent) + " %", true, i);
-    }
+    m.add(MenuAction::Panic, "Panic (All Notes Off)", s.connected); // (the editor's size: the window's handle)
     return m;
 }
 

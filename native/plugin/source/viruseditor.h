@@ -3,9 +3,11 @@
 // click. Menus, text edits and the custom displays follow (R4).
 #pragma once
 #include "editor/editorrender.h"
+#include "editor/editorsize.h"
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "public.sdk/source/vst/vstguieditor.h"
 #include "vstgui/lib/cview.h"
+#include <chrono>
 #include <map>
 #include <memory>
 
@@ -14,7 +16,8 @@ namespace vti {
 class VirusPlugin;
 
 // Size: the original layout (907 x 513) times the display scale the host reports (Windows/Linux: e.g. 1.5 at
-// 150 %; macOS: 1, it scales itself) times the user's choice (right-click menu: 100..200 %, kept per user).
+// 150 %; macOS: 1, it scales itself) times the user's zoom: the window can be resized by its handle (100..300 %,
+// proportions kept, editorsize.h); the zoom is kept per user for the next editor.
 class VirusEditor : public Steinberg::Vst::VSTGUIEditor, public Steinberg::IPlugViewContentScaleSupport {
 public:
     explicit VirusEditor(VirusPlugin *plugin);
@@ -25,13 +28,14 @@ public:
 
     // IPlugViewContentScaleSupport: the host's display scale
     Steinberg::tresult PLUGIN_API setContentScaleFactor(ScaleFactor factor) override;
-    // only our own size steps (the menu), no free resizing by dragging
-    Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultFalse; }
+    // free resizing by the host window's handle, with the layout's proportions
+    Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultTrue; }
+    Steinberg::tresult PLUGIN_API checkSizeConstraint(Steinberg::ViewRect *rect) override;
     Steinberg::tresult PLUGIN_API onSize(Steinberg::ViewRect *newSize) override;
     bool beforeSizeChange(const VSTGUI::CRect &newSize, const VSTGUI::CRect &oldSize) override;
 
     double user_zoom() const { return user_zoom_; }
-    void set_user_zoom(double z); // from the editor's menu; saved for the next editor
+    bool resize_settling() const; // a host resize within the last 300 ms: the user is still dragging
     double content_scale() const { return content_scale_; } // the host's display scale
 
     DELEGATE_REFCOUNT(Steinberg::Vst::VSTGUIEditor)
@@ -41,6 +45,10 @@ private:
     VirusPlugin *plugin_;
     double user_zoom_ = 1.0, content_scale_ = 1.0;
     bool resizing_ = false; // inside our own resize request
+    double saved_zoom_ = 1.0; // what the ui-zoom file holds
+    std::chrono::steady_clock::time_point last_resize_{};
+    void save_zoom();
+    EditorFit fit(const Steinberg::ViewRect &r) const;
     double zoom() const { return user_zoom_ * content_scale_; }
     void apply_zoom();
 };

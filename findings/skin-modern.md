@@ -183,5 +183,13 @@ user's own editor layout only says where each control sits and what it controls.
   Snow part panel: the header's name field and output menu as two fields, Load / Save as key faces, the part's
   on / off key a speaker (lit when sounding), Pan and Volume named at the left, the pan slider bipolar (own
   bitmap FDR_PR_Pan_Bip.png by a patch). The header's fields moved 1.5 px up to the text's middle (user note).
+- Resize by the window's handle (user 2026-11-28; plug-in code, both looks): `canResize` true,
+  `checkSizeConstraint` and `onSize` use editor/editorsize.h (tests: test_editorsize; 100-300 %, proportions kept,
+  the dragged edge leads); the "Size ... %" entries left the right-click menu (MenuAction::Size, kEditorSizes
+  gone); ui-zoom is written on close, never by a run with VTI_NATIVE_ZOOM (my first test runs overwrote the
+  user's ui-zoom with 3; reset to 1). Tested: vtitests, ctest 10/10, nativehost `--resize W H` under Xvfb
+  (new option: asks and tells like a DAW) at four sizes, one screenshot at 150 %. NOT tested: REAPER or any DAW,
+  Windows, macOS (VST3 and the AU wrapper), a host that ignores checkSizeConstraint. ON MERGE: README "Editor
+  size" paragraph and the site's "Editor sizes from 100 to 200 %" line still describe the menu.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
