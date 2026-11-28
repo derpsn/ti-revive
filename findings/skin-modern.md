@@ -110,5 +110,9 @@ user's own editor layout only says where each control sits and what it controls.
   and Link (was "LFO1 Mod Link"). Round 2: the link is a chain key between the two knobs it links, a bracket from
   each knob's label down to it. Round 3: shape pictures as the original's display draws them (the sawtooth one
   falling ramp, S&H held random steps, S&G random glides); the S&H and S&G keys carry their names.
+- LFO: no further notes after round 3. Matrix round 1 (2026-11-28): a slot reads source -> destination -> amount
+  (source menu on the header line beside the title, per row the destination menu, then the amount slider; the
+  original has the slider first); a trunk with an arrow into each row; a patch that renames a control's bitmap
+  renames its disabled-state bitmap too (<name>_Trs.png, tested). shots.sh also renders 05-matrix-used.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

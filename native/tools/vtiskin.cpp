@@ -255,8 +255,8 @@ std::string short_label(const std::string &param)
         auto t = to.find(n);
         return t != to.end() ? t->second : "Vel";
     }
-    if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
-        (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
+    // the matrix: its cards' header lines and arrows say what is what
+    if (group == "Arpeggiator User Pattern" || group == "Remote Templates" || group.rfind("Assign Slot", 0) == 0)
         return "";
     static const std::map<std::string, std::string> paths = {
         {"Oscillators/Volume+Saturation", "Osc volume"}, {"Filters/Balance", "Filter balance"},
@@ -331,7 +331,8 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 const std::set<std::string> &reworked_pages()
 {
     static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
-                                              "BG_Page_Filter.png", "BG_Page_LFO.png"};
+                                              "BG_Page_Filter.png", "BG_Page_LFO.png",
+                                              "BG_Page_Matrix.png"};
     return s;
 }
 
@@ -383,13 +384,14 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {576, 200, 313, 145, "LFO 2 modulation"},
           {204, 352, 444, 115, "LFO 3"},
           {656, 352, 233, 115, "LFO 3 modulation"}}},
+        // a slot per card: title and source on the header line, three destination rows below
         {"BG_Page_Matrix.png",
-         {{204, 48, 342, 137, "Slot 1"},
-          {550, 48, 339, 137, "Slot 4"},
-          {204, 189, 342, 137, "Slot 2"},
-          {550, 189, 339, 137, "Slot 5"},
-          {204, 330, 342, 137, "Slot 3"},
-          {550, 330, 339, 137, "Slot 6"}}},
+         {{204, 48, 338, 135, "Slot 1", false, 17}, {280, 75, 0, 0, "Source"},
+          {204, 190, 338, 135, "Slot 2", false, 17}, {280, 217, 0, 0, "Source"},
+          {204, 332, 338, 135, "Slot 3", false, 17}, {280, 359, 0, 0, "Source"},
+          {550, 48, 339, 135, "Slot 4", false, 17}, {626, 75, 0, 0, "Source"},
+          {550, 190, 339, 135, "Slot 5", false, 17}, {626, 217, 0, 0, "Source"},
+          {550, 332, 339, 135, "Slot 6", false, 17}, {626, 359, 0, 0, "Source"}}},
         {"BG_Page_Arp.png", {{204, 48, 685, 86, "Arpeggiator"}, {204, 138, 685, 329, "Pattern editor"}}},
         {"BG_Page_FX.png",
          {{204, 48, 266, 102, "Characters"},
@@ -489,13 +491,13 @@ const std::map<std::string, std::vector<Line>> &page_lines()
                  {626, 390}, {608, 428}, {626, 428}})
             key(x, y);
         l["BG_Page_Remote.png"].push_back({{{470, 333}, {590, 333}, {590, 371}, {470, 371}, {470, 333}}, false});
-        // matrix: each slot's source feeds its three destinations
+        // matrix: a trunk from each slot's title down its card, an arrow into each destination row
         for (int dx : {0, 346})
-            for (int dy : {0, 141, 282}) {
+            for (int dy : {0, 142, 284}) {
                 auto &v = l["BG_Page_Matrix.png"];
-                v.push_back({{{364 + dx, 82 + dy}, {220 + dx, 82 + dy}, {220 + dx, 161 + dy}, {228 + dx, 161 + dy}}});
-                v.push_back({{{220 + dx, 116 + dy}, {228 + dx, 116 + dy}}});
-                v.push_back({{{220 + dx, 139 + dy}, {228 + dx, 139 + dy}}});
+                v.push_back({{{224 + dx, 94 + dy}, {224 + dx, 166 + dy}, {237 + dx, 166 + dy}}});
+                v.push_back({{{224 + dx, 114 + dy}, {237 + dx, 114 + dy}}});
+                v.push_back({{{224 + dx, 140 + dy}, {237 + dx, 140 + dy}}});
             }
         return l;
     }();

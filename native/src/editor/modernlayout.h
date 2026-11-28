@@ -13,7 +13,7 @@ struct LayoutPatch {
     std::string type;  // the control's element name, e.g. "MaskedKnob"
     std::string param; // its parameter path
     int x, y, w, h;    // the new rectangle, relative to the element's own parent like the layout's own
-    std::string back;  // a new bitmap name ("" = keep)
+    std::string back;  // a new bitmap name ("" = keep); a disabled-state bitmap becomes <name>_Trs.png
     std::string was = "";  // if set: only an element with this bitmap name (a group container has no parameter)
     std::string cond = ""; // if set: only an element whose show condition contains this
 };

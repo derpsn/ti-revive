@@ -143,3 +143,25 @@ TEST(modernlayout_reaches_nested_controls_from_a_group)
     CHECK(inner.children.at(0).x == 213 && inner.children.at(0).y == 13);
     CHECK(l.elements[0].children[1].x == 1);                // the same control outside the root: untouched
 }
+
+// a control with a bitmap for its disabled state (a matrix slider while its slot is off): a new bitmap name gives
+// the disabled one the matching name, so both are drawn at the new size
+TEST(modernlayout_renames_the_disabled_bitmap_too)
+{
+    std::string xml = R"(<Editor><Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <HorizontalSlider NormalBack="FDR_113_Bip.png" DisabledBack="FDR_113_Bip_Trs.png" Parameter="X/Amount"><Size left="38" top="61" width="133" height="22"/></HorizontalSlider>
+            <Knob NormalBack="KNB.png" Parameter="X/Knob"><Size left="1" top="2" width="43" height="43"/></Knob>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 2)
+        return;
+    CHECK(apply_patches(l, {{"BG_Page_A.png", "HorizontalSlider", "X/Amount", 218, 58, 120, 22, "FDR_New_Bip.png"},
+                            {"BG_Page_A.png", "Knob", "X/Knob", 5, 5, 30, 30, "KNB_New.png"}}) == 2);
+    const auto &c = l.elements[0].children;
+    CHECK(c[0].get("NormalBack") == "FDR_New_Bip.png" && c[0].get("DisabledBack") == "FDR_New_Bip_Trs.png");
+    CHECK(c[1].get("NormalBack") == "KNB_New.png" && c[1].get("DisabledBack").empty()); // none before, none after
+}

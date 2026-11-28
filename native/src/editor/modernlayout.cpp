@@ -27,8 +27,11 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p)
         if (c.type == p.type && c.get("Parameter") == p.param && (p.was.empty() || c.get("NormalBack") == p.was) &&
             (p.cond.empty() || c.get("Condition").find(p.cond) != std::string::npos)) {
             c.x = p.x, c.y = p.y, c.w = p.w, c.h = p.h;
-            if (!p.back.empty())
+            if (!p.back.empty()) {
                 c.attr["NormalBack"] = p.back;
+                if (!c.get("DisabledBack").empty()) // its disabled picture at the new size too ("_Trs", as the layout's)
+                    c.attr["DisabledBack"] = p.back.substr(0, p.back.rfind('.')) + "_Trs.png";
+            }
             n++;
         }
         n += patch_below(c.children, p);
@@ -110,6 +113,7 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string O = "BG_Page_Osc.png";
     static const std::string F = "BG_Page_Filter.png";
     static const std::string L = "BG_Page_LFO.png";
+    static const std::string M = "BG_Page_Matrix.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
@@ -268,6 +272,50 @@ const std::vector<LayoutPatch> &modern_patches()
         {L, "TextSlider", "LFO 3/Rate", 56, 368, 36, 12, ""},
         {L, "TextSlider", "LFO 3 Clock/Divider", 58, 368, 32, 12, ""},
         {L, "Knob", "LFO 3/Keyfollow", 134, 349, 43, 43, ""},
+        // Matrix (round 1): a slot reads source -> destination -> amount: the source menu on the header line, each
+        // row its destination menu, then the amount slider (the original has the slider first)
+        {M, "Menu", "Assign Slot 1/Source", 130, 24, 208, 23, ""},
+        {M, "Menu", "Assign Slot 1/Destination 1", 48, 58, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 1/Amount 1", 218, 58, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 1/Destination 2", 48, 84, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 1/Amount 2", 218, 84, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 1/Destination 3", 48, 110, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 1/Amount 3", 218, 110, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 2/Source", 130, 166, 208, 23, ""},
+        {M, "Menu", "Assign Slot 2/Destination 1", 48, 200, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 2/Amount 1", 218, 200, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 2/Destination 2", 48, 226, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 2/Amount 2", 218, 226, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 2/Destination 3", 48, 252, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 2/Amount 3", 218, 252, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 3/Source", 130, 308, 208, 23, ""},
+        {M, "Menu", "Assign Slot 3/Destination 1", 48, 342, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 3/Amount 1", 218, 342, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 3/Destination 2", 48, 368, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 3/Amount 2", 218, 368, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 3/Destination 3", 48, 394, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 3/Amount 3", 218, 394, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 4/Source", 476, 24, 208, 23, ""},
+        {M, "Menu", "Assign Slot 4/Destination 1", 394, 58, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 4/Amount 1", 564, 58, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 4/Destination 2", 394, 84, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 4/Amount 2", 564, 84, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 4/Destination 3", 394, 110, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 4/Amount 3", 564, 110, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 5/Source", 476, 166, 208, 23, ""},
+        {M, "Menu", "Assign Slot 5/Destination 1", 394, 200, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 5/Amount 1", 564, 200, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 5/Destination 2", 394, 226, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 5/Amount 2", 564, 226, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 5/Destination 3", 394, 252, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 5/Amount 3", 564, 252, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 6/Source", 476, 308, 208, 23, ""},
+        {M, "Menu", "Assign Slot 6/Destination 1", 394, 342, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 6/Amount 1", 564, 342, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 6/Destination 2", 394, 368, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 6/Amount 2", 564, 368, 120, 22, "FDR_Matrix_Bip.png"},
+        {M, "Menu", "Assign Slot 6/Destination 3", 394, 394, 160, 23, ""},
+        {M, "HorizontalSlider", "Assign Slot 6/Amount 3", 564, 394, 120, 22, "FDR_Matrix_Bip.png"},
     };
     return p;
 }
