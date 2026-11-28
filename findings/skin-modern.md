@@ -40,5 +40,20 @@ user's own editor layout only says where each control sits and what it controls.
   Seen in vtirender only, not yet in a DAW.
 - Left from the sheets: the REMOTE panel shows only its 31 keys (the original's buttons and LEDs are painted, not
   controls; a panel sketch would be design work); some labels shorter than the original's; Randomize caption missing.
+- 2026-11-28 user review (review page claude.ai/artifact/EN2wNusUBESwfKo4BbkkNa, notes in its db, TI only). Decided
+  (user): pictures first, then a small layout patch table for controls that must move or grow. Plan:
+  1. cards: grouping contrast like the original, sub-panels with titles (Volume, FM, delay Filter, Common parts),
+     one new title style for all cards, bigger label text;
+  2. one combobox style (menu + up/down) with larger targets;
+  3. pictures where the original has them: LFO and osc waveforms, arp keys, search icon, pulse width display;
+  4. lines and arrows: mixer, Vel > Osc, envelope amounts, matrix source -> destinations;
+  5. pages: round +/- , even envelope keys, LFO rings bigger and centred, arp card when off, Common finished, the
+     whole Virus panel on REMOTE with knob markers, a fuller Config page, own No-Virus page later;
+  6. 2x bitmaps for HiDPI (vtiskin draws at 2x, the plug-in loads them when zoomed);
+  7. layout patches: bigger LFO knobs, envelope keys, browser top bar, search field size.
+  Done: 1 (darker page, cards with a fine edge and bigger titles, sub-panels after the original's inner groups:
+  Volume, FM, Routing, distortion Filter, phaser LFO, EQ bands, delay Filter, Predelay, Carrier, Modulator, the
+  Common fields; labels 9.5 px and shrinking to 8.5 before switching sides). The FM panel has no title: its knob
+  labels must sit above (the wavetable menu blocks below), so the title waits for the layout patches (7).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

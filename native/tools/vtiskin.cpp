@@ -26,10 +26,10 @@ struct Col {
     double r, g, b;
 };
 constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0}; }
-// the dark palette of concept 5
-const Col BG = hex(0x121417), CARD = hex(0x1c1f23), INSET = hex(0x14161a), LINE = hex(0x252930), TEXT = hex(0xeceef1),
-          DIM = hex(0xa3a9b3), FAINT = hex(0x6c737e), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
-          ACCENT = hex(0xff5a36), WHITE = hex(0xffffff);
+// the dark palette of concept 5; SUB and EDGE give the cards the original's grouping contrast
+const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), SUB = hex(0x25292f), EDGE = hex(0x2b3037), INSET = hex(0x14161a),
+          LINE = hex(0x252930), TEXT = hex(0xeceef1), DIM = hex(0xa3a9b3), FAINT = hex(0x6c737e), TRACK = hex(0x30353c),
+          FACE = hex(0x2c3036), RIM = hex(0x3a3f47), ACCENT = hex(0xff5a36), WHITE = hex(0xffffff);
 const char *SANS = "Sans", *MONO = "DejaVu Sans Mono";
 
 void set(cairo_t *cr, Col c, double a = 1) { cairo_set_source_rgba(cr, c.r, c.g, c.b, a); }
@@ -212,7 +212,7 @@ std::string short_label(const std::string &param)
     const std::string group = param.substr(0, param.find('/'));
     const std::string n = param.substr(param.rfind('/') + 1);
     if (group == "Velocity Response")
-        return "Vel";
+        return n == "FM Amount" ? "Vel > FM" : "Vel";
     if (group == "Arpeggiator User Pattern" || group == "Remote Templates" ||
         (group.rfind("Assign Slot", 0) == 0 && n != "Source"))
         return "";
@@ -278,6 +278,7 @@ std::string short_label(const std::string &param)
 struct Card {
     int x, y, w, h;
     const char *title;
+    bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
 };
 // cards and titles per page, in frame coordinates, in the original's arrangement (concept 5); a page without an
 // entry gets one card
@@ -285,7 +286,10 @@ const std::map<std::string, std::vector<Card>> &page_cards()
 {
     static const std::map<std::string, std::vector<Card>> m = {
         {"BG_Page_Easy.png",
-         {{204, 48, 685, 272, "Easy edit"}, {204, 326, 418, 141, "Soft knobs"}, {628, 326, 261, 141, "Effects"}}},
+         {{204, 48, 685, 272, "Easy edit"},
+          {214, 104, 316, 160, "Volume", true},
+          {204, 326, 418, 141, "Soft knobs"},
+          {628, 326, 261, 141, "Effects"}}},
         {"BG_Page_Osc.png",
          {{204, 48, 256, 250, "Oscillator 1"},
           {464, 48, 164, 250, "Oscillator common"},
@@ -294,14 +298,16 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {204, 388, 256, 79, "Unison"},
           {464, 303, 66, 81, "Noise"},
           {464, 388, 66, 79, "Punch"},
-          {534, 303, 355, 164, "Mixer"}}},
+          {534, 303, 355, 164, "Mixer"},
+          {470, 170, 152, 122, "", true}}},
         {"BG_Page_Filter.png",
          {{204, 48, 254, 250, "Filter 1"},
           {464, 48, 164, 250, "Filter common"},
           {634, 48, 255, 250, "Filter 2"},
           {204, 303, 254, 164, "Envelopes"},
           {464, 303, 164, 164, "Amplifier"},
-          {634, 303, 255, 164, "Amp envelope"}}},
+          {634, 303, 255, 164, "Amp envelope"},
+          {472, 104, 148, 146, "", true}}},
         {"BG_Page_LFO.png",
          {{204, 48, 368, 150, "LFO 1"},
           {576, 48, 313, 150, "LFO 1 modulation"},
@@ -326,22 +332,29 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {476, 154, 413, 104, "Phaser"},
           {476, 262, 413, 102, "Filter bank"},
           {476, 368, 413, 99, "EQ"},
-          {486, 385, 0, 0, "Low"},
-          {610, 385, 0, 0, "Mid"},
-          {786, 385, 0, 0, "High"}}},
+          {350, 170, 114, 82, "Filter", true},
+          {776, 170, 107, 82, "LFO", true},
+          {482, 386, 92, 77, "Low", true},
+          {604, 386, 146, 77, "Mid", true},
+          {780, 386, 98, 77, "High", true}}},
         {"BG_Page_FX_2.png",
          {{204, 48, 685, 137, "Delay"},
           {204, 189, 685, 137, "Reverb"},
           {204, 330, 685, 137, "Vocoder"},
-          {680, 223, 0, 0, "Predelay"},
-          {560, 366, 0, 0, "Carrier"},
-          {720, 366, 0, 0, "Modulator"}}},
+          {606, 76, 276, 94, "Filter", true},
+          {670, 216, 212, 96, "Predelay", true},
+          {554, 360, 160, 98, "Carrier", true},
+          {716, 360, 166, 98, "Modulator", true}}},
         {"BG_Page_Common.png",
          {{204, 48, 342, 87, "Common"},
           {550, 48, 339, 87, "Output"},
           {204, 139, 342, 87, "Pitch bender"},
           {550, 139, 339, 87, "Category"},
-          {204, 230, 685, 89, "Soft knobs"}}},
+          {204, 230, 685, 89, "Soft knobs"},
+          {212, 64, 84, 64, "", true}, {298, 64, 78, 64, "", true}, {378, 64, 160, 64, "", true},
+          {212, 155, 84, 64, "", true}, {298, 155, 78, 64, "", true}, {378, 155, 160, 64, "", true},
+          {556, 64, 158, 64, "", true}, {716, 64, 165, 64, "", true},
+          {556, 155, 158, 64, "", true}, {716, 155, 165, 64, "", true}}},
         {"BG_Page_Remote.png",
          {{204, 48, 685, 419, ""}, {213, 146, 650, 16, "#"}, {222, 138, 0, 0, "Knob name"},
           {322, 138, 0, 0, "MIDI string"}, {684, 58, 0, 0, "Template name"}, {684, 101, 0, 0, "MIDI channel"}}},
@@ -761,8 +774,19 @@ private:
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 4, INSET);
                             continue;
                         }
+                        if (c.sub) {
+                            fill_rrect(cr, c.x, c.y, c.w, c.h, 7, SUB);
+                            text(cr, c.title, c.x + 8, c.y + 11, 9.5, DIM, -1, true);
+                            if (*c.title) // control labels keep off it
+                                titles_.push_back({c.x + 6.0, c.y + 2.0, text_width(cr, c.title, 9.5, true) + 4, 12});
+                            continue;
+                        }
                         fill_rrect(cr, c.x, c.y, c.w, c.h, 10, CARD);
-                        text(cr, c.title, c.x + 10, c.y + 12, 10.5, TEXT, -1, true);
+                        rrect(cr, c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1, 10);
+                        set(cr, EDGE);
+                        cairo_set_line_width(cr, 1);
+                        cairo_stroke(cr);
+                        text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
@@ -802,7 +826,8 @@ private:
         if (it == holders_.end())
             return;
         std::set<std::pair<int, int>> seen;
-        std::vector<Rect> placed;
+        std::vector<Rect> placed = titles_;
+        titles_.clear();
         for (const Use *u : it->second) {
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;
@@ -846,6 +871,7 @@ private:
         std::string chain;
     };
     std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
+    std::vector<Rect> titles_;     // the sub-panel titles of the background being drawn
 
     static bool led(const Use &u)
     {
@@ -895,15 +921,19 @@ private:
     // a label below the control, else above, else left of it: wherever it covers no other control or label
     void place_label(cairo_t *cr, const std::string &s, const Use &u, std::vector<Rect> &placed)
     {
-        const double tw = text_width(cr, s, 9), th = 10, cx = u.x + u.w / 2.0;
+        const double cx = u.x + u.w / 2.0;
         const Rect self{(double)u.x, (double)u.y, (double)u.w, (double)u.h};
-        const Rect tries[] = {{cx - tw / 2, u.y + u.h + 1.0, tw, th},
-                              {cx - tw / 2, u.y - th - 1.0, tw, th},
-                              {u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th}};
         const auto hr = holder_rect_.count(u.holder) ? holder_rect_[u.holder] : std::array<double, 4>{0, 0, 9999, 9999};
-        for (const Rect &r : tries) {
+        // below, a size smaller below, above, left: labels stay on one side where they can
+        const double sizes[] = {9.5, 8.5, 9.5, 8.5, 9.5};
+        for (int i = 0; i < 5; i++) {
+            const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
+            const Rect r = i < 2   ? Rect{cx - tw / 2, u.y + u.h + 1.0, tw, th}
+                           : i < 4 ? Rect{cx - tw / 2, u.y - th - 1.0, tw, th}
+                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
             // inside the background it is drawn into, clear of the page's left edge
-            bool free = r.x >= hr[0] + 14 && r.y >= hr[1] && r.x + r.w <= hr[0] + hr[2] - 4 && r.y + r.h <= hr[1] + hr[3];
+            bool free =
+                r.x >= hr[0] + 14 && r.y >= hr[1] && r.x + r.w <= hr[0] + hr[2] - 4 && r.y + r.h <= hr[1] + hr[3];
             for (const Placed &c : controls_) // only controls that can be visible together with this one
                 if (r.hits(c.r) && !(c.r.x == self.x && c.r.y == self.y) && together(c.chain, u.chain)) {
                     free = false;
@@ -915,7 +945,7 @@ private:
                 free = free && !r.hits(p);
             if (!free)
                 continue;
-            text(cr, s, r.x, r.y + 8, 9, DIM, -1);
+            text(cr, s, r.x, r.y + size - 1, size, DIM, -1);
             placed.push_back(r);
             return;
         }
