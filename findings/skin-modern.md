@@ -46,6 +46,22 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
+- **NEXT DESIGN ROUND: bigger small text (user 2026-11-29, after Windows + Mac "work great"; the user asks a
+  Fable session for design ideas).** Too small: the part list (patch names, Load/Save, M/D), knob values (+43,
+  124), the soft knobs' ">Para" fields, the LCD in the bottom bar. Readable: card titles and knob labels (drawn
+  as text in the page pictures). Screenshot: work/skin-baseline/mac-ableton-20261129.png (git-ignored; Ableton,
+  macOS 27.2.1, Retina, editor at 100 %). WHY a new approach is needed: all small text goes through
+  EditorRenderer::text (editorrender.cpp:72), which places glyphs in the original's fixed 6 x 10 px grid (bitmap
+  font strip, 96 glyphs); the skin only redraws each glyph (Skin::font: 9 px MONO in a 6 px cell), so the grid
+  caps size and spacing. Load/Save and M/D are key drawings (Skin::menu/button, ~8 px in their keys). Options to
+  weigh (not decided): (a) a Canvas text call the Modern skin answers with whole strings in a real font sized to
+  the field (proportional sans, e.g. 9-11 px; the Access look keeps the glyph grid) - the clean way, touches the
+  renderer and both canvases (VSTGUI + vtirender); (b) wider cells / bigger glyphs inside the grid - cheap but
+  still monospaced and clipped by field widths from the layout; (c) layout patches (modernlayout) that give the
+  part list and value fields more room, e.g. a taller row or a slimmer part column; (d) a larger default editor
+  size for the skin (125-150 %), which scales everything and needs no text work. Constraints: the layout's
+  field rectangles (from the user's Access editor XML) say where text sits; 10-char patch names must fit the
+  name field (~75 px at 100 %); everything stays drawn live (no PNG); help mode and hit areas follow the layout.
 - **On merge:** README "Editor size" (and line 243 "next to the editor sizes") and the site's "Editor sizes from
   100 to 200 %" still describe the size menu: now the window's handle (100-300 %), the right-click entry "Editor
   Back to 100 % Size", popup menus at the editor's size. Section locks: the help text was updated for both looks.
