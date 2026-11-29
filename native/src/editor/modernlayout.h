@@ -35,6 +35,27 @@ int join_menu_keys(EditorLayout &layout);
 // all of the Modern skin's layout changes, in their order: the patches, then the joined menus
 void apply_modern(EditorLayout &layout);
 
+// The TI's part list as an accordion (user 2026-11-29): the selected part is a card with everything at a readable
+// size, the other parts are slim lines, and resting on a line shows that part's card beside the list. apply_modern
+// replaces the 16 rows of BG_Channels.png by a line and a card per part, in a layer of their own that is the
+// layout's last element (drawn over the pages; marked PartList="true"). place_part_list moves them for a state;
+// what is not shown is parked above the frame (never drawn, never hit). The Snow keeps its panel.
+struct PartList {
+    static constexpr int X = 13, Y = 52, W = 177; // the list in the frame, as the original's rows
+    static constexpr int LINE = 20, CARD = 116;   // 15 lines + 1 card = the original's 16 rows of 26 px
+    static constexpr int FLY_X = 194, PARKED = -10000;
+    int n = 16;             // parts in the list
+    int sel = 0, prev = -1; // the selected part; the one before it while the change is animated (-1: none)
+    double t = 1;           // 0..1 of that animation
+    int fly = -1;           // the part whose card shows beside the list (-1: none)
+    int top(int part) const;         // the y of the part's line or card in the list (part n: the list's end)
+    int fly_top() const;             // the y of the card beside the list: at its line, inside the list's height
+    int line_at(int x, int y) const; // the part whose slim line is under the point (-1: none, also on the card)
+    bool on_fly(int x, int y) const; // the point is on the card beside the list
+};
+// false: this layout has no such part list (the Snow, the original look)
+bool place_part_list(EditorLayout &layout, const PartList &state);
+
 // a card with its title, or (w == 0) a caption alone
 struct Card {
     int x, y, w, h;

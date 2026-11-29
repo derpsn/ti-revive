@@ -1116,13 +1116,16 @@ class EditorCanvasView : public CView, public IControlListener, public TextEditL
                         public IMouseObserver {
 public:
     EditorCanvasView(VirusPlugin *plugin, const CRect &r, VirusEditor *editor)
-        : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
+        : CView(r), plugin_(plugin), editor_(editor), own_layout_(plugin->layout()),
+          renderer_(own_layout_, plugin->conditions(), plugin->device(), plugin->editor_device()),
           picture_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
+        rows_.sel = std::clamp(plugin_->ui_value(plugin_->layout().frame_parameter, -1), 0, rows_.n - 1);
+        rows_on_ = canvas_.modern && vti::place_part_list(own_layout_, rows_); // false: the Snow, the original look
         if (canvas_.modern) {
-            vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
+            vector_ = std::make_unique<vti::ModernVector>(own_layout_, plugin->conditions(), renderer_);
             canvas_.vector = vector_.get();
             // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
             // picture whatever the Virus holds; live, so sharp at every size
@@ -1221,7 +1224,7 @@ public:
                     meter_rects_ = renderer_.meter_rects();
                 CRect area; // part n listens on channel n (the plug-in's fixed multi)
                 for (auto &m : meter_rects_)
-                    if (m[0] >= 0 && m[0] < 16 && (changed & (1 << m[0]))) {
+                    if (m[0] >= 0 && m[0] < 16 && m[2] >= 0 && (changed & (1 << m[0]))) { // m[2] < 0: parked
                         const CRect rc(m[1], m[2], m[1] + m[3], m[2] + m[4]);
                         if (area.isEmpty())
                             area = rc;
@@ -1233,7 +1236,58 @@ public:
             }
         }, 50);
         // paced redraws (framepace.h, #37 E607): the areas waiting for the next frame go out once the pacer allows
-        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) { flush_dirty(); }, 16);
+        frame_timer_ = makeOwned<CVSTGUITimer>(
+            [this](CVSTGUITimer *) {
+                tick_rows();
+                flush_dirty();
+            },
+            16);
+    }
+
+    // The Modern skin's part list (modernlayout PartList; user 2026-11-29): the selected part's card opens and the
+    // one before closes over 160 ms, whoever changed the part (a click, the host, the Virus); the line the mouse
+    // rests on for 120 ms shows its card beside the list, until the mouse has been off line and card for 150 ms
+    // (not while a drag or a menu of that card is under way). Runs on the 16 ms frame timer.
+    void tick_rows()
+    {
+        if (!rows_on_)
+            return;
+        const long long now = now_ms();
+        vti::PartList next = rows_;
+        const int sel = plugin_->ui_value(plugin_->layout().frame_parameter, -1);
+        if (sel != next.sel && sel >= 0 && sel < next.n) {
+            next.prev = next.sel, next.sel = sel, next.t = 0, rows_t0_ = now;
+            if (next.fly == sel)
+                next.fly = -1;
+        }
+        if (next.prev >= 0) {
+            next.t = (now - rows_t0_) / 160.0;
+            if (next.t >= 1)
+                next.t = 1, next.prev = -1;
+        }
+        const bool busy = drag_.element || (getFrame() && getFrame()->getModalView());
+        if (rows_rest_ >= 0 && rows_rest_ != next.fly && now - rows_rest_since_ >= 120)
+            next.fly = rows_rest_;
+        else if (next.fly >= 0 && rows_left_ && now - rows_left_ >= 150 && !busy)
+            next.fly = -1;
+        if (next.sel == rows_.sel && next.prev == rows_.prev && next.t == rows_.t && next.fly == rows_.fly)
+            return;
+        rows_ = next;
+        vti::place_part_list(own_layout_, rows_);
+        meter_rects_.clear(); // the meters moved with their rows
+        invalid();            // a full repaint: it also records where the controls are now (deps_)
+    }
+    // where the mouse is (no button held): the line it rests on, and when it left the line and the card
+    void rows_hover(const CPoint &p)
+    {
+        if (!rows_on_)
+            return;
+        const int x = (int)std::floor(p.x), y = (int)std::floor(p.y);
+        const int line = info_ != vti::InfoStart::None || help_ ? -1 : rows_.line_at(x, y);
+        if (line != rows_rest_)
+            rows_rest_ = line, rows_rest_since_ = now_ms();
+        const bool on = rows_.on_fly(x, y) || (line >= 0 && line == rows_.fly);
+        rows_left_ = on ? 0 : rows_left_ ? rows_left_ : now_ms();
     }
 
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
@@ -1300,7 +1354,7 @@ public:
     }
     // IMouseObserver: every mouse event of the frame (frame coordinates, before its zoom transform)
     void onMouseEntered(CView *, CFrame *) override {}
-    void onMouseExited(CView *, CFrame *) override {}
+    void onMouseExited(CView *, CFrame *) override { rows_hover(CPoint(-1, -1)); }
     void onMouseEvent(MouseEvent &event, CFrame *frame) override
     {
         if (event.type != EventType::MouseMove || event.buttonState.isLeft())
@@ -1309,6 +1363,7 @@ public:
         CPoint p = static_cast<MousePositionEvent &>(event).mousePosition; // already through the frame's zoom
         p.offset(-getViewSize().left, -getViewSize().top);
         lcd_hover(p);
+        rows_hover(p);
         if (!help_)
             return;
         if (env_debug())
@@ -3335,6 +3390,13 @@ private:
         show_list(std::move(items), checked, 0, where,
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
+    // this editor's own copy of the layout: the Modern skin's part list moves in it (tick_rows), per editor window
+    EditorLayout own_layout_;
+    vti::PartList rows_;
+    bool rows_on_ = false;
+    long long rows_t0_ = 0;                        // when the running change of the selected part began
+    int rows_rest_ = -1;                           // the line under the mouse, since rows_rest_since_
+    long long rows_rest_since_ = 0, rows_left_ = 0; // rows_left_: when the mouse left line and card (0: on them)
     EditorRenderer renderer_;
     EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults
     bool in_picture_ = false;

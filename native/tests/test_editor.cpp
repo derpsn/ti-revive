@@ -319,6 +319,21 @@ TEST(editor_render_text)
     CHECK(c.texts.empty()); // this canvas does not draw text itself: the glyph grid
 }
 
+// a container marked Clip="true" clips its children to its rectangle (the Modern skin's part cards grow and shrink)
+TEST(editor_container_clips_its_children_when_marked)
+{
+    Rig g;
+    g.r->render(g.canvas);
+    const int before = g.canvas.clips;
+    g.canvas.clear();
+    CHECK(!g.layout.elements.empty());
+    if (g.layout.elements.empty())
+        return;
+    g.layout.elements[0].attr["Clip"] = "true";
+    g.r->render(g.canvas);
+    CHECK(g.canvas.clips == before + 1 && g.canvas.depth == 0);
+}
+
 // a canvas that draws a font's strings itself (the Modern skin's real typeface) gets every text whole, with the
 // field's rectangle and alignment, and no glyph of the font is blitted
 TEST(editor_render_text_whole_strings)

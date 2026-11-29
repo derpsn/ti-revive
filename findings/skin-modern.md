@@ -46,7 +46,27 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
-- **TEXT ROUND 1 BUILT 2026-11-29, WAITS FOR THE USER'S LOOK (REAPER, Linux; build installed in ~/.vst3):** the
+- **PART LIST ACCORDION BUILT 2026-11-29, WAITS FOR THE USER'S LOOK (REAPER, Linux; installed in ~/.vst3).** The
+  user on text round 1's part rows: "it does not look good"; new idea, mock-ups claude.ai/artifact/2zh9QMXMGqErV1efffdr3m,
+  variant B chosen ("feels better"): the selected part is a card (116 px: name in a 20 px field, Load / Save with
+  symbol and word, volume slider with value, pan with value, Mute, Direct), the other 15 are lines (20 px: number,
+  name, an accent M when muted, a small level); a click opens a line's card over 160 ms while the old one closes;
+  the line the mouse rests on for 120 ms shows its card BESIDE the list (over the page), gone 150 ms after the
+  mouse left line and card (not during a drag or an open menu). How: modernlayout `PartList` +
+  `build_part_list` (apply_modern replaces the 16 rows of BG_Channels.png by a line and a card per part in a
+  layer that is the layout's last element) + `place_part_list` (what is not shown is parked at y -10000). The
+  part's RadioButton is the ground of line and card (pictures PRT_Min_NN / PRT_Card_NN, modernskin `part_key`),
+  so nothing static moves and the static layer cache stays. The renderer clips a container marked Clip="true".
+  The editor keeps ITS OWN COPY of the layout (`own_layout_`; two editor windows do not share hover) and runs
+  `tick_rows` on the 16 ms frame timer; vtirender places by the selected part (VTIRENDER_FLY=N shows a card
+  beside the list). Mute lit = Part Enable 0 (read from the parameter's name and the help text "Part on/off",
+  not checked on the Virus). The round-1 symbol-key row patches are gone; the Snow keeps its panel.
+  Tests: modernlayout_part_list_* (3), editor_container_clips_its_children_when_marked; vtitests 1148, ctest
+  12/12 without gui_duplicate_editors. Seen: vtirender, nativehost under Xvfb at 200 % without a device (hover,
+  click, a frame mid-animation). NOT seen: a DAW, the real Virus (names, meters moving, mute state), Windows,
+  macOS, drag and drop of names between parts, the help mode on the new list, a host changing the part.
+  Each animation frame is a full repaint (it also refreshes deps_): not measured on a slow machine.
+- **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part rows were replaced by the accordion above):** the
   user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
   (a) `Canvas::draw_text`: the renderer hands a font's whole string to the canvas; a font's Drawing carries a
   `text` recipe (modernskin.inc `field_text`: the skin's Sans, 10 px in fields up to 10 px high, else up to

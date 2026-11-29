@@ -308,6 +308,12 @@ int main(int argc, char **argv)
     cairo_paint(cr);
     PngCache png{*files, {}};
     CairoCanvas canvas(cr, png);
+    // the Modern skin's part list (TI): the selected part's card, the others as lines; VTIRENDER_FLY=N also shows
+    // part N's card beside the list (as when the mouse rests on its line)
+    PartList rows;
+    rows.sel = values(layout.frame_parameter, -1);
+    rows.fly = getenv("VTIRENDER_FLY") ? atoi(getenv("VTIRENDER_FLY")) : -1;
+    place_part_list(layout, rows);
     EditorRenderer r(layout, cond, dev, ed);
     if (cc::skin_modern())
         r.graph = EditorRenderer::modern_graph();

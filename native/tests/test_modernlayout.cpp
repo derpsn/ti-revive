@@ -232,47 +232,114 @@ TEST(modernlayout_a_renamed_bitmap_keeps_its_tiling)
     CHECK(l.tiles.count("DSP_Menu_3.png") == 1); // the other menus still use it
 }
 
-// the TI's part rows (user 2026-11-29: bigger Load / Save keys with a symbol, as high as the pan knob): Load and
-// Save are square keys on the knob's centre line, Mute and Direct together as high as they, and the name and the
-// volume slider end before the keys
-TEST(modernlayout_part_row_keys_as_high_as_the_pan_knob)
+// The TI's part list as an accordion (user 2026-11-29): a slim line and a full card per part in a layer of their own;
+// the selected part shows its card, the others their line; what is not shown is parked above the frame.
+static EditorLayout part_panel(int rows)
 {
     std::string xml = R"(<Editor><Frame width="907" height="516">
-        <Container NormalBack="BG_Channels.png"><Size left="0" top="45" width="192" height="426"/>
-            <PatchContainer><Size left="13" top="7" width="177" height="24"/>
-                <Container NormalBack="DSP_Channel_BG_SEL.png"><Size left="40" top="0" width="108" height="10"/>
-                    <NameEdit Parameter="Single Patch Name/Name"><Size left="2" top="0" width="60" height="10"/></NameEdit>
-                    <PatchSaveMenu Parameter="Repository Actions/Current Patch Save Action" NormalBack="BTN_Channel_Save_SEL.png"><Size left="86" top="0" width="22" height="9"/></PatchSaveMenu>
-                    <HierarchicMenu Parameter="Repository Actions/Current Patch" NormalBack="BTN_Channel_Load_SEL.png"><Size left="63" top="0" width="22" height="9"/></HierarchicMenu>
-                </Container>
-                <VUSlider Parameter="Internal MIDI Standard Parameters/07 Volume" NormalBack="BG_VU_Meter.png"><Size left="39" top="10" width="110" height="12"/></VUSlider>
-                <Knob Parameter="Patch Common/Panorama" NormalBack="KNB_Klein.png"><Size left="150" top="0" width="24" height="24"/></Knob>
-                <Button Parameter="Multi Part Bits/Part Enable" NormalBack="BTN_Channel_Mute.png"><Size left="22" top="0" width="17" height="10"/></Button>
-                <Button Parameter="VirusControl/Direct Monitoring" NormalBack="BTN_Channel_DirectM.png"><Size left="22" top="11" width="17" height="10"/></Button>
-            </PatchContainer>
-        </Container>
-    </Frame></Editor>)";
+        <Container NormalBack="BG_Channels.png" Condition="X/Show Part Panel"><Size left="0" top="45" width="192" height="426"/>)";
+    for (int i = 0; i < rows; i++) {
+        const std::string n = std::to_string(i), top = std::to_string(7 + 26 * i);
+        xml += R"(<PatchContainer><Size left="13" top=")" + top + R"(" width="177" height="24"/>
+            <Container NormalBack="DSP_Channel_BG_SEL.png"><Size left="40" top="0" width="108" height="10"/>
+                <NameEdit Parameter="Single Patch Name/Name" ControlFont="FNT.png" Part=")" + n + R"("><Size left="2" top="0" width="60" height="10"/></NameEdit>
+                <PatchSaveMenu Parameter="Repository Actions/Current Patch Save Action" NormalBack="BTN_Channel_Save_SEL.png" Part=")" + n + R"("><Size left="86" top="0" width="22" height="9"/></PatchSaveMenu>
+                <HierarchicMenu Parameter="Repository Actions/Current Patch" NormalBack="BTN_Channel_Load_SEL.png" Part=")" + n + R"("><Size left="63" top="0" width="22" height="9"/></HierarchicMenu>
+            </Container>
+            <VUSlider Parameter="Internal MIDI Standard Parameters/07 Volume" NormalBack="BG_VU_Meter.png" NormalHandle="VU_H.png" Part=")" + n + R"("><Size left="39" top="10" width="110" height="12"/></VUSlider>
+            <Knob Parameter="Patch Common/Panorama" NormalBack="KNB_Klein.png" Part=")" + n + R"("><Size left="150" top="0" width="24" height="24"/></Knob>
+            <RadioButton Parameter="Multi Parameters/Panel Part" NormalBack="BTN_Channel_0)" + std::to_string(i + 1) + R"(.png" OnValue=")" + n + R"("><Size left="0" top="0" width="21" height="21"/></RadioButton>
+            <Button Parameter="Multi Part Bits/Part Enable" NormalBack="BTN_Channel_Mute.png" Part=")" + n + R"("><Size left="22" top="0" width="17" height="10"/></Button>
+        </PatchContainer>)";
+    }
+    xml += "</Container></Frame></Editor>";
     EditorLayout l;
     std::string err;
     CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
-    if (l.elements.size() != 1 || l.elements[0].children.size() != 1)
-        return;
     apply_modern(l);
-    const Element &row = l.elements[0].children[0];
-    CHECK(row.children.size() == 5 && row.children[0].children.size() == 3);
-    if (row.children.size() != 5 || row.children[0].children.size() != 3)
+    return l;
+}
+
+// the layer: last in the layout (drawn over the pages), shown with the part panel, a line and a card per part
+static const Element *part_layer(const EditorLayout &l)
+{
+    return !l.elements.empty() && l.elements.back().get("PartList") == "true" ? &l.elements.back() : nullptr;
+}
+
+TEST(modernlayout_part_list_line_and_card_per_part)
+{
+    EditorLayout l = part_panel(3);
+    const Element *layer = part_layer(l);
+    CHECK(layer && layer->children.size() == 6 && layer->get("Condition") == "X/Show Part Panel");
+    CHECK(l.elements.size() == 2 && l.elements[0].children.empty()); // the old rows left the panel
+    if (!layer || layer->children.size() != 6)
         return;
-    const Element &box = row.children[0], &name = box.children[0], &save = box.children[1], &load = box.children[2];
-    const Element &vol = row.children[1], &pan = row.children[2], &mute = row.children[3], &direct = row.children[4];
-    const int mid = pan.y * 2 + pan.h; // twice the knob's centre line, in the row
-    for (const Element *k : {&save, &load}) {
-        CHECK(k->w == 18 && k->h == 18);
-        CHECK((box.y + k->y) * 2 + k->h == mid);
-        CHECK(box.x + k->x + k->w <= pan.x);
+    const int P = PartList::PARKED;
+    // part 1 selected at the start: its card, the others' lines below it
+    CHECK(layer->children[1].y == PartList::Y && layer->children[1].h == PartList::CARD && layer->children[0].y == P);
+    CHECK(layer->children[2].y == PartList::Y + PartList::CARD && layer->children[3].y == P);
+    CHECK(layer->children[4].y == PartList::Y + PartList::CARD + PartList::LINE);
+    // a line: the part's key over its whole width, last (it takes the click), the rest only shown
+    const Element &line = layer->children[2];
+    CHECK(line.w == PartList::W && line.h == PartList::LINE && line.children.size() >= 2);
+    CHECK(line.children.back().type == "RadioButton" && line.children.back().w == PartList::W &&
+          line.children.back().get("NormalBack") == "PRT_Min_02.png");
+    for (size_t i = 0; i + 1 < line.children.size(); i++)
+        CHECK(line.children[i].get("Enabled") == "false" && line.children[i].get("Part") == "1");
+    // a card: clipped (it grows and shrinks), the part's key as its ground, first; every control of the row in it
+    const Element &card = layer->children[3];
+    CHECK(card.get("Clip") == "true" && card.children.front().type == "RadioButton" &&
+          card.children.front().h == PartList::CARD && card.children.front().get("NormalBack") == "PRT_Card_02.png");
+    int name = 0, menus = 0, values = 0, knob = 0, vu = 0;
+    for (auto &c : card.children) {
+        name += c.type == "NameEdit", menus += c.type == "HierarchicMenu" || c.type == "PatchSaveMenu";
+        values += c.type == "TextSlider", knob += c.type == "Knob", vu += c.type == "VUSlider";
+        CHECK(c.x >= 0 && c.y >= 0 && c.x + c.w <= PartList::W && c.y + c.h <= PartList::CARD);
+        CHECK(c.type == "RadioButton" || c.get("Part") == "1");
     }
-    CHECK(load.x + load.w <= save.x);                                   // Load, then Save
-    CHECK(name.x + name.w <= load.x && vol.x + vol.w <= box.x + load.x); // name and slider end before the keys
-    CHECK(box.y + name.y + name.h <= vol.y);                             // the name above the slider
-    CHECK(mute.y * 2 + (direct.y + direct.h - mute.y) == mid && direct.y + direct.h - mute.y == 18);
-    CHECK(mute.y + mute.h <= direct.y);
+    CHECK(name == 1 && menus == 2 && values == 2 && knob == 1 && vu == 1);
+}
+
+TEST(modernlayout_part_list_follows_the_selection)
+{
+    EditorLayout l = part_panel(3);
+    const Element *layer = part_layer(l);
+    if (!layer || layer->children.size() != 6)
+        return;
+    PartList s;
+    s.n = 3, s.sel = 2;
+    CHECK(place_part_list(l, s));
+    const auto &c = layer->children;
+    CHECK(c[0].y == PartList::Y && c[2].y == PartList::Y + PartList::LINE && c[5].y == PartList::Y + 2 * PartList::LINE);
+    CHECK(c[1].y == PartList::PARKED && c[3].y == PartList::PARKED && c[4].y == PartList::PARKED);
+    CHECK(s.line_at(PartList::X + 5, PartList::Y + 3) == 0 && s.line_at(PartList::X + 5, PartList::Y + 25) == 1);
+    CHECK(s.line_at(PartList::X + 5, PartList::Y + 45) == -1); // the selected part's card is no line
+    CHECK(s.line_at(PartList::X - 1, PartList::Y + 3) == -1 && s.line_at(PartList::X + 5, PartList::Y - 1) == -1);
+    // half way from part 1 to part 3: both are cards, together as high as a card and a line; nothing is lost
+    s.prev = 0, s.t = 0.5;
+    CHECK(place_part_list(l, s));
+    CHECK(c[1].y == PartList::Y && c[1].h > PartList::LINE && c[1].h < PartList::CARD && c[0].y == PartList::PARKED);
+    CHECK(c[5].y > PartList::PARKED && c[1].h + c[5].h == PartList::CARD + PartList::LINE);
+    CHECK(c[2].y == PartList::Y + c[1].h && c[5].y == c[2].y + PartList::LINE);
+    EditorLayout none; // a layout without the part list (the Snow)
+    CHECK(!place_part_list(none, s));
+}
+
+// resting on a line shows that part's card beside the list, inside the list's height; the list itself stays
+TEST(modernlayout_part_list_card_beside_the_list)
+{
+    EditorLayout l = part_panel(3);
+    const Element *layer = part_layer(l);
+    if (!layer || layer->children.size() != 6)
+        return;
+    PartList s;
+    s.n = 3, s.sel = 0, s.fly = 2;
+    CHECK(place_part_list(l, s));
+    const auto &c = layer->children;
+    CHECK(c[4].y == PartList::Y + PartList::CARD + PartList::LINE);            // its line stays
+    CHECK(c[5].x == PartList::FLY_X && c[5].h == PartList::CARD);              // its card beside the list
+    CHECK(c[5].y == PartList::Y + 2 * PartList::LINE && c[5].y == s.fly_top()); // not below the list's end
+    CHECK(s.on_fly(PartList::FLY_X + 3, s.fly_top() + 3) && !s.on_fly(PartList::FLY_X - 1, s.fly_top() + 3));
+    s.fly = -1;
+    CHECK(place_part_list(l, s) && c[5].y == PartList::PARKED && c[5].x == PartList::X && !s.on_fly(200, 100));
 }

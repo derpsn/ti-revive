@@ -1,6 +1,8 @@
 // modernlayout.cpp - see modernlayout.h
 #include "editor/modernlayout.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 namespace vti {
 
@@ -278,6 +280,181 @@ void place_headers(std::vector<Element> &in, int ox, int oy, const std::string &
 
 } // namespace
 
+namespace {
+
+const Element *find_control(const Element &e, const char *type, const char *param)
+{
+    if (e.type == type && e.get("Parameter") == param)
+        return &e;
+    for (auto &c : e.children)
+        if (const Element *f = find_control(c, type, param))
+            return f;
+    return nullptr;
+}
+
+Element *find_back(std::vector<Element> &in, const std::string &back)
+{
+    for (auto &e : in) {
+        if (e.get("NormalBack") == back)
+            return &e;
+        if (Element *f = find_back(e.children, back))
+            return f;
+    }
+    return nullptr;
+}
+
+// a copy of the control `src` at a new place; `back`: a picture of its own (it has another size than the row's,
+// and the original's pressed / disabled pictures are for that size). Not enabled = shown only, clicks pass through.
+Element put(const Element &src, int x, int y, int w, int h, const std::string &back, bool enabled = true)
+{
+    Element e = src;
+    e.children.clear();
+    e.x = x, e.y = y, e.w = w, e.h = h;
+    if (!back.empty()) {
+        e.attr["NormalBack"] = back;
+        e.attr.erase("PressedBack"), e.attr.erase("DisabledBack");
+        if (!e.get("NormalHandle").empty())
+            e.attr["NormalHandle"] = back.substr(0, back.rfind('.')) + "_H.png";
+    }
+    if (!enabled)
+        e.attr["Enabled"] = "false";
+    return e;
+}
+
+// the value of `of`'s parameter as text, in the font of the part's name
+Element value_text(const Element &of, const Element &name, int x, int y, int w, int h, const char *align)
+{
+    Element e;
+    e.type = "TextSlider";
+    e.attr["Parameter"] = of.get("Parameter"), e.attr["ControlFont"] = name.get("ControlFont"), e.attr["Align"] = align;
+    if (!of.get("Part").empty())
+        e.attr["Part"] = of.get("Part");
+    e.x = x, e.y = y, e.w = w, e.h = h;
+    return e;
+}
+
+// see PartList (modernlayout.h). A row that lacks one of the controls stays as it is.
+void build_part_list(EditorLayout &layout)
+{
+    Element *panel = find_back(layout.elements, "BG_Channels.png");
+    if (!panel)
+        return;
+    Element layer;
+    layer.type = "Container";
+    layer.attr["PartList"] = "true";
+    if (!panel->get("Condition").empty())
+        layer.attr["Condition"] = panel->get("Condition");
+    layer.w = layout.width, layer.h = layout.height;
+    std::vector<Element> keep;
+    int n = 0;
+    for (const Element &row : panel->children) {
+        const Element *radio = find_control(row, "RadioButton", "Multi Parameters/Panel Part");
+        const Element *name = find_control(row, "NameEdit", "Single Patch Name/Name");
+        const Element *load = find_control(row, "HierarchicMenu", "Repository Actions/Current Patch");
+        const Element *save = find_control(row, "PatchSaveMenu", "Repository Actions/Current Patch Save Action");
+        const Element *vu = find_control(row, "VUSlider", "Internal MIDI Standard Parameters/07 Volume");
+        const Element *pan = find_control(row, "Knob", "Patch Common/Panorama");
+        const Element *mute = find_control(row, "Button", "Multi Part Bits/Part Enable");
+        const Element *direct = find_control(row, "Button", "VirusControl/Direct Monitoring");
+        const Element *lock = find_control(row, "Button", "LockView/Part Lock Indicator");
+        if (!radio || !name || !load || !save || !vu || !pan || !mute) {
+            keep.push_back(row);
+            continue;
+        }
+        char nn[16];
+        snprintf(nn, sizeof nn, "%02d.png", n + 1);
+        Element line = row, card = row; // the row's own attributes (its part)
+        line.children.clear(), card.children.clear();
+        line.x = card.x = PartList::X, line.y = card.y = PartList::PARKED;
+        line.w = card.w = PartList::W, line.h = PartList::LINE, card.h = PartList::CARD;
+        card.attr["Clip"] = "true"; // it grows and shrinks while the selection changes
+        // the line: name, mute mark and level are only shown; the part's key lies over them and takes the click
+        line.children.push_back(put(*name, 26, 4, 98, 12, "", false));
+        line.children.push_back(put(*mute, 127, 5, 10, 10, "PRT_Min_Mute.png", false));
+        line.children.push_back(put(*vu, 141, 7, 30, 6, "PRT_Min_VU.png", false));
+        line.children.push_back(put(*radio, 0, 0, PartList::W, PartList::LINE, std::string("PRT_Min_") + nn));
+        // the card: the part's key is its ground (number, name field, the words Vol and Pan), four rows of controls
+        card.children.push_back(put(*radio, 0, 0, PartList::W, PartList::CARD, std::string("PRT_Card_") + nn));
+        card.children.push_back(put(*name, 35, 6, 132, 20, ""));
+        card.children.push_back(put(*load, 6, 32, 81, 20, "PRT_Load.png"));
+        card.children.push_back(put(*save, 90, 32, 81, 20, "PRT_Save.png"));
+        card.children.push_back(put(*vu, 30, 61, 112, 12, "PRT_VU.png"));
+        card.children.push_back(value_text(*vu, *name, 145, 59, 26, 16, "Middle Right"));
+        card.children.push_back(put(*pan, 28, 82, 24, 24, ""));
+        card.children.push_back(value_text(*pan, *name, 54, 86, 30, 16, "Middle Left"));
+        card.children.push_back(put(*mute, 92, 85, 38, 18, "PRT_Mute.png"));
+        if (direct)
+            card.children.push_back(put(*direct, 133, 85, 38, 18, "PRT_Direct.png"));
+        if (lock)
+            card.children.push_back(put(*lock, 173, 6, 3, 20, ""));
+        layer.children.push_back(std::move(line));
+        layer.children.push_back(std::move(card));
+        n++;
+    }
+    if (!n)
+        return;
+    panel->children = std::move(keep);
+    layout.elements.push_back(std::move(layer)); // last: `panel` is gone from here
+    PartList start;
+    start.n = n;
+    place_part_list(layout, start);
+}
+
+// the rows' heights between two selections: one shrinks while the other grows (smoothstep)
+double part_height(const PartList &s, int part)
+{
+    if (s.prev < 0 || s.prev == s.sel)
+        return part == s.sel ? PartList::CARD : PartList::LINE;
+    const double t = std::clamp(s.t, 0.0, 1.0), e = t * t * (3 - 2 * t), grow = PartList::CARD - PartList::LINE;
+    return PartList::LINE + grow * (part == s.sel ? e : part == s.prev ? 1 - e : 0);
+}
+
+} // namespace
+
+int PartList::top(int part) const
+{
+    double y = Y;
+    for (int i = 0; i < part && i < n; i++)
+        y += part_height(*this, i);
+    return (int)std::lround(y);
+}
+
+int PartList::fly_top() const { return std::clamp(top(fly), Y, Y + (n - 1) * LINE); }
+
+int PartList::line_at(int x, int y) const
+{
+    if (x < X || x >= X + W || y < Y)
+        return -1;
+    for (int i = 0; i < n; i++)
+        if (y < top(i + 1))
+            return top(i + 1) - top(i) > LINE ? -1 : i;
+    return -1;
+}
+
+bool PartList::on_fly(int x, int y) const
+{
+    return fly >= 0 && x >= FLY_X && x < FLY_X + W && y >= fly_top() && y < fly_top() + CARD;
+}
+
+bool place_part_list(EditorLayout &layout, const PartList &s)
+{
+    if (layout.elements.empty() || layout.elements.back().get("PartList") != "true")
+        return false;
+    auto &c = layout.elements.back().children;
+    for (int i = 0; i * 2 + 1 < (int)c.size(); i++) {
+        Element &line = c[(size_t)i * 2], &card = c[(size_t)i * 2 + 1];
+        const int y = s.top(i), h = s.top(i + 1) - y;
+        const bool open = h > PartList::LINE; // selected, or growing / shrinking
+        line.y = open ? PartList::PARKED : y;
+        card.x = PartList::X, card.y = PartList::PARKED, card.h = PartList::CARD;
+        if (open)
+            card.y = y, card.h = h;
+        else if (i == s.fly)
+            card.x = PartList::FLY_X, card.y = s.fly_top();
+    }
+    return true;
+}
+
 void apply_modern(EditorLayout &layout)
 {
     apply_patches(layout, modern_patches());
@@ -285,6 +462,7 @@ void apply_modern(EditorLayout &layout)
     std::vector<Box> others;
     controls(layout.elements, 0, 0, "", others);
     place_headers(layout.elements, 0, 0, "", others);
+    build_part_list(layout);
 }
 
 const std::vector<LayoutPatch> &modern_patches()
@@ -304,13 +482,6 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string G = "BG_Page_Preferences.png"; // the Utility section's Config page
     static const std::string R = "BG_Page_Remote.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
-    static const std::string T = "BG_Channels.png"; // the TI's part list
-    // a TI part row's name box, by its type and bitmap (it has no parameter)
-    auto box = [](const char *type, const char *was) {
-        LayoutPatch b{T, type, "", 41, 1, 107, 20, ""};
-        b.was = was;
-        return b;
-    };
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
         {E, "TextSlider", "Oscillators/Volume+Saturation", 41, 115, 34, 12, ""},
@@ -689,19 +860,6 @@ const std::vector<LayoutPatch> &modern_patches()
         {R, "SearchEdit", "Remote Templates/MIDI String", 247, 104, 408, 14, ""},
         {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 102, 18, 18, ""},
         {R, "SearchEdit", "Remote Templates/MIDI String Info", 208, 90, 376, 9, ""}, // above the string
-        // the TI's part rows (user 2026-11-29: bigger Load / Save keys with a symbol, as high as the pan knob):
-        // everything on the knob's centre line (12 px into the 24 px row). The name's box (a Container or a
-        // PatchContainer, selected or not) also holds the keys: 20 px high, the name field its first 12 px, Load
-        // and Save 18 x 18 at its right; Mute and Direct together 18 px; the volume slider under the name,
-        // ending where the keys begin (it lost 43 px)
-        box("Container", "DSP_Channel_BG_SEL.png"), box("PatchContainer", "DSP_Channel_BG_SEL.png"),
-        box("Container", "DSP_Channel_BG_NRM.png"), box("PatchContainer", "DSP_Channel_BG_NRM.png"),
-        {T, "NameEdit", "Single Patch Name/Name", 3, 0, 61, 12, ""},
-        {T, "HierarchicMenu", "Repository Actions/Current Patch", 69, 2, 18, 18, ""},
-        {T, "PatchSaveMenu", "Repository Actions/Current Patch Save Action", 89, 2, 18, 18, ""},
-        {T, "VUSlider", "Internal MIDI Standard Parameters/07 Volume", 41, 13, 67, 10, ""},
-        {T, "Button", "Multi Part Bits/Part Enable", 22, 3, 17, 9, ""},
-        {T, "Button", "VirusControl/Direct Monitoring", 22, 12, 17, 9, ""},
         // the Snow's part panel: the pan slider's neutral position is its centre - a bipolar slider's picture
         {"BG_PR_4_Channels.png", "HorizontalSlider", "Patch Common/Panorama", 53, 62, 123, 12, "FDR_PR_Pan_Bip.png"},
         // the classic delay's mode menu: wide enough for "Ping Pong 4:3" in the 6 px font beside its chevron (user,

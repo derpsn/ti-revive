@@ -836,8 +836,14 @@ void EditorRenderer::draw(Canvas &c, const Element &e, int ox, int oy, int inher
     }
     }
     dep_rect_ = {};
+    // Clip="true" (the Modern skin's part cards, which grow and shrink): the children stay inside the element
+    const bool clip = !e.children.empty() && e.get("Clip") == "true";
+    if (clip)
+        c.push_clip(x, y, e.w, e.h);
     for (auto &ch : e.children)
         draw(c, ch, x, y, own_part(e) >= 0 ? own_part(e) : inherited);
+    if (clip)
+        c.pop_clip();
 }
 
 static bool is_menu(const Element &e)
