@@ -1,23 +1,27 @@
 // skincairo.h - the cairo calls the Modern skin's drawing code uses (src/editor/modernskin.inc), on VSTGUI's own
 // drawing (CDrawContext, CGraphicsPath): the plug-in draws the skin live on every platform, without libcairo.
-// Everything here has internal linkage (anonymous namespace of the including file): no clash with the libcairo
-// that VSTGUI itself links on Linux. Not a cairo port: only what the skin calls, with cairo's meaning.
-// Stage 1 (controls): paths, fill, stroke, colours, line styles, transforms, text. Gradients and pictures are
-// placeholders until the backgrounds are drawn live (stage 2).
+// Only one file includes it (modernvector.cpp); C++ names, so no clash with the libcairo VSTGUI links on Linux.
+// Not a cairo port: only what the skin calls, with cairo's meaning.
+// Paths are kept as our own commands and turned into a CGraphicsPath when drawn: a VSTGUI path belongs to the
+// drawing device it was made for, and a recorded drawing (cairo_t::rec) is drawn again into later ones.
+// Stage 2 (backgrounds): linear gradients and cairo_paint are real; clips and pictures are still stand-ins.
 #pragma once
 #include "vstgui/lib/cdrawcontext.h"
 #include "vstgui/lib/cfont.h"
+#include "vstgui/lib/cgradient.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include "vstgui/lib/cgraphicstransform.h"
 #include "vstgui/lib/clinestyle.h"
 #include <cmath>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
-struct cairo_surface_t; // pictures: not in the live drawing yet
-struct cairo_pattern_t {
-    double r = 0, g = 0, b = 0;
+struct cairo_surface_t; // pictures: not in the live drawing
+struct cairo_pattern_t { // a linear gradient
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    std::vector<std::pair<double, VSTGUI::CColor>> stops;
 };
 struct cairo_text_extents_t {
     double x_advance = 0;
@@ -28,50 +32,120 @@ enum { CAIRO_LINE_CAP_BUTT = 0, CAIRO_LINE_CAP_ROUND = 1 };
 enum { CAIRO_LINE_JOIN_MITER = 0, CAIRO_LINE_JOIN_ROUND = 1 };
 enum { CAIRO_FILTER_BEST = 0 };
 
+struct cairo_path_cmd {
+    enum Kind { Move, Line, Arc, Rect, Ellipse, Close } k;
+    double a = 0, b = 0, c = 0, d = 0, e = 0; // Move/Line x y; Arc xc yc r a1 a2 (degrees); Rect/Ellipse x y w h
+};
+struct cairo_state {
+    VSTGUI::CGraphicsTransform tm;
+    VSTGUI::CColor color{0, 0, 0, 255};
+    std::shared_ptr<cairo_pattern_t> pattern; // set: fills use the gradient
+    double line_width = 2;
+    int cap = CAIRO_LINE_CAP_BUTT, join = CAIRO_LINE_JOIN_MITER;
+    std::string face = "Sans";
+    bool bold = false;
+    double font_size = 10;
+};
+// one fill, stroke or text, as drawn: recorded drawings are lists of these
+struct cairo_op {
+    enum Kind { Fill, Stroke, Text } k;
+    std::vector<cairo_path_cmd> path;
+    cairo_state s;
+    std::string text;
+    double x = 0, y = 0; // the text's baseline start
+};
+
 struct cairo_t {
-    struct State {
-        VSTGUI::CGraphicsTransform tm;
-        VSTGUI::CColor color{0, 0, 0, 255};
-        double line_width = 2;
-        int cap = CAIRO_LINE_CAP_BUTT, join = CAIRO_LINE_JOIN_MITER;
-        std::string face = "Sans";
-        bool bold = false;
-        double font_size = 10;
-    };
     VSTGUI::CDrawContext *ctx = nullptr;
-    double alpha = 1; // the whole drawing's (the disabled look)
-    State s;
-    std::vector<State> saved;
-    VSTGUI::SharedPointer<VSTGUI::CGraphicsPath> path;
+    double alpha = 1; // the whole drawing's (the disabled look, inactive controls)
+    cairo_state s;
+    std::vector<cairo_state> saved;
+    std::vector<cairo_path_cmd> path;
     bool has_point = false; // the path has a current point (cairo: a line joins it to an arc's start)
     double px = 0, py = 0;  // that point: where text starts
-
-    VSTGUI::CGraphicsPath *p()
-    {
-        if (!path)
-            path = VSTGUI::owned(ctx->createGraphicsPath());
-        return path;
-    }
-    void done() { path = nullptr, has_point = false; }
-    VSTGUI::CFontRef font()
-    {
-        static std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>> fonts;
-        const std::string key = s.face + (s.bold ? "/b/" : "/n/") + std::to_string((int)std::lround(s.font_size * 4));
-        auto it = fonts.find(key);
-        if (it == fonts.end()) {
-#if SMTG_OS_LINUX
-            const std::string family = s.face; // fontconfig names, as the skin was designed with
-#else
-            const std::string family = s.face.find("Mono") != std::string::npos
-                                           ? "Courier New"
-                                           : VSTGUI::kSystemFont->getName().getString();
-#endif
-            const int style = s.bold ? VSTGUI::kBoldFace : VSTGUI::kNormalFace;
-            it = fonts.emplace(key, VSTGUI::makeOwned<VSTGUI::CFontDesc>(family.c_str(), s.font_size, style)).first;
-        }
-        return it->second;
-    }
+    VSTGUI::CGraphicsTransform origin; // the picture's top left: what cairo_paint fills, pw x ph from there
+    double pw = 0, ph = 0;
+    std::vector<cairo_op> *rec = nullptr; // set: drawing is recorded (alpha 1, from origin) instead of drawn
 };
+
+inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
+{
+    static std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>> fonts;
+    const std::string key = s.face + (s.bold ? "/b/" : "/n/") + std::to_string((int)std::lround(s.font_size * 4));
+    auto it = fonts.find(key);
+    if (it == fonts.end()) {
+#if SMTG_OS_LINUX
+        const std::string family = s.face; // fontconfig names, as the skin was designed with
+#else
+        const std::string family =
+            s.face.find("Mono") != std::string::npos ? "Courier New" : VSTGUI::kSystemFont->getName().getString();
+#endif
+        const int style = s.bold ? VSTGUI::kBoldFace : VSTGUI::kNormalFace;
+        it = fonts.emplace(key, VSTGUI::makeOwned<VSTGUI::CFontDesc>(family.c_str(), s.font_size, style)).first;
+    }
+    return it->second;
+}
+
+// draws a recorded or a just-made op through `base` (applied after the op's own transform), colours times alpha
+inline void cairo_draw_op(VSTGUI::CDrawContext *ctx, const cairo_op &op, const VSTGUI::CGraphicsTransform &base,
+                          double alpha)
+{
+    auto fade = [alpha](VSTGUI::CColor c) {
+        c.alpha = (uint8_t)std::lround(c.alpha * alpha);
+        return c;
+    };
+    VSTGUI::CGraphicsTransform tm = base * op.s.tm;
+    if (op.k == cairo_op::Text) {
+        ctx->setFont(cairo_font(op.s));
+        ctx->setFontColor(fade(op.s.color));
+        VSTGUI::CDrawContext::Transform t(*ctx, tm);
+        ctx->drawString(op.text.c_str(), VSTGUI::CPoint(op.x, op.y), true);
+        return;
+    }
+    auto p = VSTGUI::owned(ctx->createGraphicsPath());
+    if (!p)
+        return;
+    for (const auto &c : op.path)
+        switch (c.k) {
+        case cairo_path_cmd::Move: p->beginSubpath(VSTGUI::CPoint(c.a, c.b)); break;
+        case cairo_path_cmd::Line: p->addLine(VSTGUI::CPoint(c.a, c.b)); break;
+        case cairo_path_cmd::Close: p->closeSubpath(); break;
+        case cairo_path_cmd::Rect: p->addRect(VSTGUI::CRect(c.a, c.b, c.a + c.c, c.b + c.d)); break;
+        case cairo_path_cmd::Ellipse: p->addEllipse(VSTGUI::CRect(c.a, c.b, c.a + c.c, c.b + c.d)); break;
+        case cairo_path_cmd::Arc:
+            p->addArc(VSTGUI::CRect(c.a - c.c, c.b - c.c, c.a + c.c, c.b + c.c), c.d, c.e, true);
+            break;
+        }
+    if (op.k == cairo_op::Fill && op.s.pattern && !op.s.pattern->stops.empty()) {
+        VSTGUI::GradientColorStopMap stops;
+        for (const auto &st : op.s.pattern->stops)
+            stops.emplace(st.first, fade(st.second));
+        auto g = VSTGUI::owned(VSTGUI::CGradient::create(stops));
+        const auto &pt = *op.s.pattern;
+        ctx->fillLinearGradient(p, *g, VSTGUI::CPoint(pt.x0, pt.y0), VSTGUI::CPoint(pt.x1, pt.y1), false, &tm);
+    } else if (op.k == cairo_op::Fill) {
+        ctx->setFillColor(fade(op.s.color));
+        ctx->drawGraphicsPath(p, VSTGUI::CDrawContext::kPathFilled, &tm);
+    } else {
+        ctx->setFrameColor(fade(op.s.color));
+        ctx->setLineWidth(op.s.line_width);
+        ctx->setLineStyle(VSTGUI::CLineStyle(
+            op.s.cap == CAIRO_LINE_CAP_ROUND ? VSTGUI::CLineStyle::kLineCapRound : VSTGUI::CLineStyle::kLineCapButt,
+            op.s.join == CAIRO_LINE_JOIN_ROUND ? VSTGUI::CLineStyle::kLineJoinRound
+                                               : VSTGUI::CLineStyle::kLineJoinMiter));
+        ctx->drawGraphicsPath(p, VSTGUI::CDrawContext::kPathStroked, &tm);
+    }
+}
+
+// the path ends in a fill, stroke or text: drawn now, or recorded
+inline void cairo_emit(cairo_t *cr, cairo_op op)
+{
+    if (cr->rec)
+        cr->rec->push_back(std::move(op));
+    else
+        cairo_draw_op(cr->ctx, op, VSTGUI::CGraphicsTransform(), cr->alpha);
+    cr->path.clear(), cr->has_point = false;
+}
 
 inline void cairo_save(cairo_t *cr) { cr->saved.push_back(cr->s); }
 inline void cairo_restore(cairo_t *cr)
@@ -92,10 +166,11 @@ inline void cairo_rotate(cairo_t *cr, double a)
 {
     cr->s.tm = cr->s.tm * VSTGUI::CGraphicsTransform().rotate(a * 180.0 / M_PI);
 }
+inline uint8_t cairo_byte(double v) { return (uint8_t)std::lround(255 * std::min(1.0, std::max(0.0, v))); }
 inline void cairo_set_source_rgba(cairo_t *cr, double r, double g, double b, double a)
 {
-    auto c = [](double v) { return (uint8_t)std::lround(255 * std::min(1.0, std::max(0.0, v))); };
-    cr->s.color = VSTGUI::CColor(c(r), c(g), c(b), c(a * cr->alpha));
+    cr->s.color = VSTGUI::CColor(cairo_byte(r), cairo_byte(g), cairo_byte(b), cairo_byte(a));
+    cr->s.pattern = nullptr;
 }
 inline void cairo_set_line_width(cairo_t *cr, double w) { cr->s.line_width = w; }
 inline void cairo_set_line_cap(cairo_t *cr, int cap) { cr->s.cap = cap; }
@@ -104,24 +179,24 @@ inline void cairo_set_line_join(cairo_t *cr, int join) { cr->s.join = join; }
 inline void cairo_new_sub_path(cairo_t *cr) { cr->has_point = false; }
 inline void cairo_move_to(cairo_t *cr, double x, double y)
 {
-    cr->p()->beginSubpath(VSTGUI::CPoint(x, y));
+    cr->path.push_back({cairo_path_cmd::Move, x, y});
     cr->has_point = true, cr->px = x, cr->py = y;
 }
 inline void cairo_line_to(cairo_t *cr, double x, double y)
 {
     if (!cr->has_point)
         return cairo_move_to(cr, x, y);
-    cr->p()->addLine(VSTGUI::CPoint(x, y));
+    cr->path.push_back({cairo_path_cmd::Line, x, y});
     cr->px = x, cr->py = y;
 }
 inline void cairo_close_path(cairo_t *cr)
 {
-    if (cr->path)
-        cr->path->closeSubpath();
+    if (!cr->path.empty())
+        cr->path.push_back({cairo_path_cmd::Close});
 }
 inline void cairo_rectangle(cairo_t *cr, double x, double y, double w, double h)
 {
-    cr->p()->addRect(VSTGUI::CRect(x, y, x + w, y + h));
+    cr->path.push_back({cairo_path_cmd::Rect, x, y, w, h});
     cr->has_point = false;
 }
 // angles in radians, growing clockwise on the screen, like cairo's
@@ -130,48 +205,35 @@ inline void cairo_arc(cairo_t *cr, double xc, double yc, double r, double a1, do
     // no size: only its point. (A rounded bar of width 0 has corners of radius 0; VSTGUI's cairo path scales by the
     // arc's size, and a scale of 0 puts the whole drawing surface into cairo's error state: nothing more is drawn
     // into the window until a resize makes a new one - the editor looked hung after the Osc page's sliders.)
-    if (!(r > 1e-3)) {
-        if (cr->has_point)
-            cr->p()->addLine(VSTGUI::CPoint(xc, yc));
-        else
-            cr->p()->beginSubpath(VSTGUI::CPoint(xc, yc));
-        cr->has_point = true, cr->px = xc, cr->py = yc;
-        return;
-    }
-    const VSTGUI::CRect box(xc - r, yc - r, xc + r, yc + r);
+    if (!(r > 1e-3))
+        return cairo_line_to(cr, xc, yc);
     if (a2 - a1 >= 2 * M_PI - 1e-6) { // a whole circle: its own figure (a 360 degree arc is nothing on Direct2D)
-        cr->p()->addEllipse(box);
+        cr->path.push_back({cairo_path_cmd::Ellipse, xc - r, yc - r, 2 * r, 2 * r});
         cr->has_point = false;
         return;
     }
-    const double sx = xc + r * std::cos(a1), sy = yc + r * std::sin(a1);
-    if (cr->has_point)
-        cr->p()->addLine(VSTGUI::CPoint(sx, sy));
-    else
-        cr->p()->beginSubpath(VSTGUI::CPoint(sx, sy));
-    cr->p()->addArc(box, a1 * 180.0 / M_PI, a2 * 180.0 / M_PI, true);
-    cr->has_point = true, cr->px = xc + r * std::cos(a2), cr->py = yc + r * std::sin(a2);
+    cairo_line_to(cr, xc + r * std::cos(a1), yc + r * std::sin(a1));
+    cr->path.push_back({cairo_path_cmd::Arc, xc, yc, r, a1 * 180.0 / M_PI, a2 * 180.0 / M_PI});
+    cr->px = xc + r * std::cos(a2), cr->py = yc + r * std::sin(a2);
 }
 inline void cairo_fill(cairo_t *cr)
 {
-    if (cr->path) {
-        cr->ctx->setFillColor(cr->s.color);
-        cr->ctx->drawGraphicsPath(cr->path, VSTGUI::CDrawContext::kPathFilled, &cr->s.tm);
-    }
-    cr->done();
+    if (cr->path.empty())
+        return void(cr->has_point = false);
+    cairo_emit(cr, {cairo_op::Fill, std::move(cr->path), cr->s, {}});
 }
 inline void cairo_stroke(cairo_t *cr)
 {
-    if (cr->path) {
-        cr->ctx->setFrameColor(cr->s.color);
-        cr->ctx->setLineWidth(cr->s.line_width);
-        cr->ctx->setLineStyle(VSTGUI::CLineStyle(
-            cr->s.cap == CAIRO_LINE_CAP_ROUND ? VSTGUI::CLineStyle::kLineCapRound : VSTGUI::CLineStyle::kLineCapButt,
-            cr->s.join == CAIRO_LINE_JOIN_ROUND ? VSTGUI::CLineStyle::kLineJoinRound
-                                                : VSTGUI::CLineStyle::kLineJoinMiter));
-        cr->ctx->drawGraphicsPath(cr->path, VSTGUI::CDrawContext::kPathStroked, &cr->s.tm);
-    }
-    cr->done();
+    if (cr->path.empty())
+        return void(cr->has_point = false);
+    cairo_emit(cr, {cairo_op::Stroke, std::move(cr->path), cr->s, {}});
+}
+// the whole picture (cairo: the whole clip, which is the picture here)
+inline void cairo_paint(cairo_t *cr)
+{
+    cairo_state s = cr->s;
+    s.tm = cr->origin;
+    cairo_emit(cr, {cairo_op::Fill, {{cairo_path_cmd::Rect, 0, 0, cr->pw, cr->ph}}, s, {}});
 }
 
 inline void cairo_select_font_face(cairo_t *cr, const char *face, int, int weight)
@@ -181,30 +243,28 @@ inline void cairo_select_font_face(cairo_t *cr, const char *face, int, int weigh
 inline void cairo_set_font_size(cairo_t *cr, double size) { cr->s.font_size = size; }
 inline void cairo_text_extents(cairo_t *cr, const char *text, cairo_text_extents_t *ex)
 {
-    cr->ctx->setFont(cr->font());
+    cr->ctx->setFont(cairo_font(cr->s));
     ex->x_advance = cr->ctx->getStringWidth(text);
 }
 inline void cairo_show_text(cairo_t *cr, const char *text) // at the current point, which is its baseline's start
 {
-    cr->ctx->setFont(cr->font());
-    cr->ctx->setFontColor(cr->s.color);
-    {
-        VSTGUI::CDrawContext::Transform t(*cr->ctx, cr->s.tm);
-        cr->ctx->drawString(text, VSTGUI::CPoint(cr->px, cr->py), true);
-    }
-    cr->done();
+    cairo_emit(cr, {cairo_op::Text, {}, cr->s, text, cr->px, cr->py});
 }
 
-// --- not in the live drawing yet (stage 2: backgrounds): harmless stand-ins so the shared code compiles ---
-inline void cairo_clip(cairo_t *cr) { cr->done(); }
-inline void cairo_paint(cairo_t *) {}
-inline cairo_pattern_t *cairo_pattern_create_linear(double, double, double, double) { return new cairo_pattern_t; }
-inline void cairo_pattern_add_color_stop_rgb(cairo_pattern_t *p, double, double r, double g, double b)
+// gradients: kept by the state that sets them (cairo counts references; the skin destroys right after setting)
+inline cairo_pattern_t *cairo_pattern_create_linear(double x0, double y0, double x1, double y1)
 {
-    p->r = r, p->g = g, p->b = b;
+    return new cairo_pattern_t{x0, y0, x1, y1, {}};
 }
-inline void cairo_set_source(cairo_t *cr, cairo_pattern_t *p) { cairo_set_source_rgba(cr, p->r, p->g, p->b, 1); }
+inline void cairo_pattern_add_color_stop_rgb(cairo_pattern_t *p, double at, double r, double g, double b)
+{
+    p->stops.push_back({at, VSTGUI::CColor(cairo_byte(r), cairo_byte(g), cairo_byte(b), 255)});
+}
+inline void cairo_set_source(cairo_t *cr, cairo_pattern_t *p) { cr->s.pattern = std::make_shared<cairo_pattern_t>(*p); }
 inline void cairo_pattern_destroy(cairo_pattern_t *p) { delete p; }
+
+// --- not in the live drawing (clips: the key follow display, stage 3; pictures stay PNG): harmless stand-ins ---
+inline void cairo_clip(cairo_t *cr) { cr->path.clear(), cr->has_point = false; }
 inline void cairo_pattern_set_filter(cairo_pattern_t *, int) {}
 inline cairo_pattern_t *cairo_get_source(cairo_t *) { return nullptr; }
 inline void cairo_set_source_surface(cairo_t *, cairo_surface_t *, double, double) {}

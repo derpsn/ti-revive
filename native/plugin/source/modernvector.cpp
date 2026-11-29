@@ -31,7 +31,29 @@ namespace vti {
 
 struct ModernVector::Image {
     Drawing d;
+    // a single picture (backgrounds, menus) is recorded at its first use and replayed: a page's label placement is
+    // far too much work for every repaint. Strips (knobs, keys) draw their frame each time.
+    mutable std::vector<cairo_op> ops;
+    mutable bool recorded = false;
 };
+
+// draw(cr) with (0, 0) at (ox, oy), the picture pw x ph, clipped to `clip`
+template <class F>
+static void live(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip, double alpha, double ox, double oy, double pw,
+                 double ph, F draw)
+{
+    VSTGUI::ConcatClip c(*ctx, clip);
+    // smooth edges at fractions of a pixel: the editor's bitmap drawing leaves the context without anti-aliasing
+    const VSTGUI::CDrawMode mode = ctx->getDrawMode();
+    ctx->setDrawMode(VSTGUI::kAntiAliasing | VSTGUI::kNonIntegralMode);
+    cairo_t cr;
+    cr.ctx = ctx;
+    cr.alpha = alpha;
+    cairo_translate(&cr, ox, oy);
+    cr.origin = cr.s.tm, cr.pw = pw, cr.ph = ph;
+    draw(&cr);
+    ctx->setDrawMode(mode);
+}
 
 struct ModernVector::Impl {
     std::unique_ptr<Skin> skin; // the recipes draw through it: it lives as long as they do
@@ -43,7 +65,7 @@ ModernVector::ModernVector(const EditorLayout &layout, const Conditions &cond, c
     : impl_(std::make_unique<Impl>())
 {
     impl_->skin = std::make_unique<Skin>("", layout, cond, renderer);
-    impl_->skin->live_only = true; // stage 1: only what is drawn live makes a recipe
+    impl_->skin->live_only = true; // only what is drawn live makes a recipe (Skin::make)
     g_drawing_sink = [this](Drawing d) {
         auto img = std::make_unique<Image>();
         const std::string name = d.name;
@@ -71,16 +93,29 @@ void ModernVector::blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int s
                         double alpha) const
 {
     const int frame = std::clamp(sy / i->d.h, 0, i->d.frames - 1);
-    VSTGUI::ConcatClip clip(*ctx, VSTGUI::CRect(dx, dy, dx + w, dy + h));
-    // smooth edges at fractions of a pixel: the editor's bitmap drawing leaves the context without anti-aliasing
-    const VSTGUI::CDrawMode mode = ctx->getDrawMode();
-    ctx->setDrawMode(VSTGUI::kAntiAliasing | VSTGUI::kNonIntegralMode);
-    cairo_t cr;
-    cr.ctx = ctx;
-    cr.alpha = alpha * i->d.alpha;
-    cairo_translate(&cr, dx - sx, dy - (sy - frame * i->d.h)); // the picture's top left
-    i->d.draw(&cr, frame);
-    ctx->setDrawMode(mode);
+    live(ctx, VSTGUI::CRect(dx, dy, dx + w, dy + h), alpha * i->d.alpha, dx - sx, dy - (sy - frame * i->d.h), i->d.w,
+         i->d.h, [&](cairo_t *cr) {
+             if (i->d.frames > 1)
+                 return i->d.draw(cr, frame);
+             if (!i->recorded) { // from the origin at alpha 1: replayed at any place and alpha
+                 cairo_t rec;
+                 rec.ctx = ctx, rec.pw = i->d.w, rec.ph = i->d.h, rec.rec = &i->ops;
+                 i->d.draw(&rec, 0);
+                 i->recorded = true;
+             }
+             for (const auto &op : i->ops)
+                 cairo_draw_op(ctx, op, cr->origin, cr->alpha);
+         });
+}
+
+bool ModernVector::draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, int y, int w, int h,
+                              double alpha) const
+{
+    if (!i->d.sized || w <= 0 || h <= 0)
+        return false;
+    live(ctx, VSTGUI::CRect(x, y, x + w, y + h), alpha * i->d.alpha, x, y, w, h,
+         [&](cairo_t *cr) { i->d.sized(cr, w, h); });
+    return true;
 }
 
 } // namespace vti

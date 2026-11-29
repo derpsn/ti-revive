@@ -92,6 +92,7 @@ struct Drawing {
     int w = 0, h = 0, frames = 0;
     std::function<void(cairo_t *, int)> draw;
     double alpha = 1;
+    std::function<void(cairo_t *, double, double)> sized; // set: one picture for any w x h (tiled menus)
 };
 std::function<void(Drawing)> g_drawing_sink; // set: strip() hands every drawing over instead of writing a file
 
@@ -100,7 +101,7 @@ template <class F> void strip(const std::string &path, int w, int h, int frames,
     if (w <= 0 || h <= 0 || frames <= 0)
         return;
     if (g_drawing_sink)
-        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha});
+        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha, {}});
 #ifndef VTI_SKIN_VECTOR
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h * frames);
     cairo_t *cr = cairo_create(s);
@@ -126,6 +127,16 @@ template <class F> void strip(const std::string &path, int w, int h, int frames,
     cairo_surface_write_to_png(s, path.c_str());
     cairo_surface_destroy(s);
 #endif
+}
+
+// a picture of w x h that can be drawn at any size, draw(cr, w, h): the tool writes it at w x h, the plug-in draws
+// it at the control's size instead of tiling it
+template <class F> void sized(const std::string &path, int w, int h, F draw)
+{
+    if (g_drawing_sink && w > 0 && h > 0)
+        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); },
+                               1, draw});
+    strip(path, w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); });
 }
 
 // a small picture of an LFO shape named by its value text (Sine, Triangle, Saw, Square/Pulse, S&H, S&G)
@@ -683,7 +694,9 @@ private:
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
-        if (live_only) { // stage 1: knobs and rings, sliders, keys - drawn live by the plug-in; the rest stays PNG
+        // stages 1 and 2: knobs and rings, sliders, keys, menus, backgrounds (cards, panels, titles, labels) - drawn
+        // live by the plug-in; the rest stays PNG, the REMOTE panel and the diagnostics picture for good
+        if (live_only) {
             if (u.attr == "ControlFont" || u.attr == "DisabledFont" || u.attr == "NormalHandle" ||
                 name.find("Progress") != std::string::npos)
                 return;
@@ -697,6 +710,11 @@ private:
                 return button(name, u, alpha, u.attr == "PressedBack");
             if (t == "IncButton" || t == "DecButton")
                 return arrow(name, u, t == "IncButton");
+            if (t == "Menu" || t == "HierarchicMenu" || t == "PatchSaveMenu")
+                return menu(name, u);
+            if (t.find("Container") != std::string::npos && name != "BG_Page_Remote.png" &&
+                name != "BG_Diagnostics.png")
+                return container(name, u);
             return;
         }
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
@@ -1341,8 +1359,9 @@ private:
 
     void menu(const std::string &name, const Use &u)
     {
+        // the plug-in keeps these drawings: everything they use is captured by value
         if (u.param == "VirusControl/Help Menu")
-            return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+            return strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) {
                 set(cr, RIM);
                 cairo_arc(cr, u.w / 2.0, u.h / 2.0, u.w / 2.0 - 1, 0, 2 * M_PI);
                 cairo_set_line_width(cr, 1);
@@ -1351,7 +1370,7 @@ private:
             });
         // the part row's load / save menus and the REMOTE page's template file menus
         if (u.param.find("Current Patch") != std::string::npos || u.param.find("Template File") != std::string::npos)
-            return strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+            return strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) {
                 // keys, set off from the dark name field they stand in: lighter, and brighter on the selected part
                 const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos ||
                                  name.rfind("BTN_PR_", 0) == 0; // the Snow's: full-size keys in every part
@@ -1364,16 +1383,16 @@ private:
         const bool tiled = t != layout_.tiles.end();
         const bool keys = (menu_keys_.count(name) && menu_keys_.at(name)) || name.rfind("DSP_Menu_Keys_", 0) == 0;
         const bool category = name.rfind("BTN_Category", 0) == 0; // the browser's category filter: named
-        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
-            fill_rrect(cr, 0, 0, u.w, u.h, 4, FACE);
+        auto draw = [=](cairo_t *cr, double w, double h) {
+            fill_rrect(cr, 0, 0, w, h, 4, FACE);
             if (keys) // the up/down keys continue it on the right: square corners there
-                cairo_rectangle(cr, u.w - 4, 0, 4, u.h), set(cr, FACE), cairo_fill(cr);
+                cairo_rectangle(cr, w - 4, 0, 4, h), set(cr, FACE), cairo_fill(cr);
             if (category) // a word instead of the chevron, as the original's key
-                return text(cr, "Category", u.w / 2.0, u.h / 2.0 + 3.3, 9,
+                return text(cr, "Category", w / 2.0, h / 2.0 + 3.3, 9,
                             name.find("_OFF") != std::string::npos ? DIM : TEXT, 0);
             if (right >= 8 || !tiled) {
                 // a small menu key is all chevron: in its middle; otherwise near the right end
-                const double cx = u.w <= 20 ? u.w / 2.0 : u.w - std::max(6.0, right / 2.0), cy = u.h / 2.0;
+                const double cx = w <= 20 ? w / 2.0 : w - std::max(6.0, right / 2.0), cy = h / 2.0;
                 set(cr, DIM);
                 cairo_set_line_width(cr, 1.2);
                 cairo_move_to(cr, cx - 3, cy - 1.5);
@@ -1381,7 +1400,10 @@ private:
                 cairo_line_to(cr, cx + 3, cy - 1.5);
                 cairo_stroke(cr);
             }
-        });
+        };
+        if (tiled)
+            return sized(path(name), u.w, u.h, draw);
+        strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) { draw(cr, u.w, u.h); });
     }
 
     void arrow(const std::string &name, const Use &u, bool up)
@@ -1460,7 +1482,7 @@ private:
     // the controls they hold
     void container(const std::string &name, const Use &u)
     {
-        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+        strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) { // by value: the plug-in keeps the drawing
             cairo_translate(cr, -u.x, -u.y); // draw in frame coordinates
             auto paint_bg = [&] {
                 set(cr, BG);
@@ -1663,12 +1685,12 @@ private:
     // sliders (once per position)
     void decorate(cairo_t *cr, const std::string &holder)
     {
+        std::vector<Rect> placed; // this background's sub-panel titles, also when it holds no controls: the next
+        placed.swap(titles_);     // background drawn (in any order in the plug-in) starts without them
         auto it = holders_.find(holder);
         if (it == holders_.end())
             return;
         std::set<std::pair<int, int>> seen;
-        std::vector<Rect> placed = titles_;
-        titles_.clear();
         for (const Use *u : it->second) {
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;

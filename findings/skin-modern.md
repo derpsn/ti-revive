@@ -13,12 +13,11 @@ rounds: change, render, update the comparison page, wait for their notes (memory
   editor resizes by the host window's handle (100-300 %, size menu gone). The Modern skin is being moved from
   PNG strips to live drawing: STAGE 1 IS IN (knobs, rings, sliders, keys, the menus' up/down keys) and the user
   confirmed in REAPER on Linux that pages switch and knobs look right.
-- **Next: stage 2** of the vector pipeline (section "VECTOR PIPELINE" below): cards, panels, titles, labels and
-  the tiled menus drawn live. Needed for it: in `native/plugin/source/skincairo.h` real `cairo_clip`,
-  `cairo_paint`, linear gradients and pictures (now stand-ins); Skin::make's `live_only` branch widened to
-  containers and menus; their draw lambdas capture by value (`[=]`, they are stored); tiled bitmaps are blitted
-  in parts (9-part tiling) - draw the whole control clipped to the part. Then stage 3: displays, fonts, the
-  rest; then the PNG generator and its folder go. The REMOTE panel and the diagnostics picture stay pictures.
+- **Stage 2 is in (2026-11-29), waiting for the user's look in REAPER**: backgrounds (cards with their
+  gradient, panels, titles, labels) and menus are drawn live too (section "VECTOR PIPELINE"). Next: **stage 3**:
+  displays and fields (needs a real rectangular `cairo_clip` in skincairo.h for the key follow display), the
+  6 px font, value displays, meters, progress; then the PNG generator and its folder go. The REMOTE panel and the
+  diagnostics picture stay pictures (Skin::make leaves them out of `live_only`).
 - **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
   the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
   `ctest -R gui_pages` after every change to the live drawing.
@@ -263,5 +262,17 @@ user's own editor layout only says where each control sits and what it controls.
   surface. skincairo.h: an arc without size is only its point. Test: gui_pages_after_resize (tests/gui_test.sh
   pages + gui_pages.py: resize to 150 %, click eight tabs, the lit tab must follow; fails without the guard).
   The pacer cap and the sharpening change stay (both right on their own).
+  Stage 2 DONE 2026-11-29: containers (except BG_Page_Remote, BG_Diagnostics) and menus in Skin::make's
+  live_only branch, their lambdas by value. skincairo.h keeps paths as its own commands (a VSTGUI path belongs to
+  one drawing device) and draws fill/stroke/text ops; linear gradients via fillLinearGradient, cairo_paint fills
+  the picture. Single pictures (frames == 1) are RECORDED at first use (ops from the origin, alpha 1) and
+  replayed through the blit's transform and alpha: a page's label placement is far too much work per repaint.
+  Tiled menus are `sized()` drawings: Canvas::draw_sized draws them whole at the control's size instead of
+  9-part tiles (no clip seams at fractional zoom; the "Category" word stays centred). decorate() now always takes
+  the sub-panel titles of its own background (in the plug-in backgrounds are drawn in any order). The tool's 434
+  PNGs stayed byte-identical. Tested: ctest 10/10 without gui_duplicate_editors, nativehost under Xvfb at 150 %
+  with and without VTI_SKIN_PNG (Osc, Filter, Matrix, Easy by eye: same shapes, sharp; labels in VSTGUI's text
+  rendering, a little wider than cairo's). NOT tested: REAPER, Windows, macOS; repaint cost of a replayed page not
+  measured (a few hundred ops per dirty region).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

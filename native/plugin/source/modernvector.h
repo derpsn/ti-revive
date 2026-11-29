@@ -22,6 +22,8 @@ public:
     // the w x h region at (sx, sy) of the strip to (dx, dy), like Canvas::blit
     void blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int sy, int dx, int dy, int w, int h,
               double alpha) const;
+    // a drawing made for any size (tiled menus) drawn at w x h at (x, y); false: not one, blit its tiles
+    bool draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, int y, int w, int h, double alpha) const;
 
 private:
     struct Impl;

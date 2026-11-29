@@ -351,6 +351,11 @@ public:
             return vector->height((const vti::ModernVector::Image *)i);
         return (int)((CBitmap *)i)->getHeight();
     }
+    bool draw_sized(void *img, int x, int y, int w, int h, double alpha) override
+    {
+        return vector && vector->owns(img) &&
+               vector->draw_sized((const vti::ModernVector::Image *)img, ctx, x, y, w, h, alpha);
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
         if (vector && vector->owns(img))

@@ -109,6 +109,8 @@ void EditorRenderer::image(Canvas &c, const std::string &name, void *img, int sy
         c.blit(img, 0, sy, x, y, std::min(w, iw), std::min(h, fh), alpha);
         return;
     }
+    if (c.draw_sized(img, x, y, w, h, alpha))
+        return;
     const auto &in = t->second;
     // source columns/rows: [0,l) [l, iw-r) [iw-r, iw); destination middle filled by repeating the source middle
     int sx[3] = {0, in.left, iw - in.right}, sw[3] = {in.left, iw - in.left - in.right, in.right};
