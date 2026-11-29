@@ -79,6 +79,9 @@ bool AccessFiles::load_pe(const std::string &dll, std::string &error, const char
         size_t so = base + (nm & 0x7fffffffu);
         uint16_t len = 0;
         rd(d, so, len);
+        // the real names are file names; a name of 65535 characters at every entry made the walk take minutes
+        // (audit 2026-11-29 #18). A longer one is cut, so it matches no type and no file we look for
+        len = std::min<uint16_t>(len, 256);
         std::string s;
         for (uint16_t k = 0; k < len; k++) {
             uint16_t c = 0;
@@ -104,6 +107,8 @@ bool AccessFiles::load_pe(const std::string &dll, std::string &error, const char
         }
         return v;
     };
+    // many entries may name the same bytes: no more copied in all than a real DLL is big several times over (15 MB)
+    size_t room = size_t{256} << 20;
     for (auto [tname, tent] : entries(base)) {
         std::string type = dir_name(tname);
         if ((type != "XML" && type != "PNG") || !(tent & 0x80000000u))
@@ -117,8 +122,9 @@ bool AccessFiles::load_pe(const std::string &dll, std::string &error, const char
             uint32_t drva = 0, dsz = 0;
             rd(d, base + langs[0].second, drva), rd(d, base + langs[0].second + 4, dsz);
             size_t off = r2o(drva);
-            if (!off || off + dsz > d.size())
+            if (!off || off + dsz > d.size() || dsz > room)
                 continue;
+            room -= dsz;
             std::string name = lower(dir_name(nname));
             files_[name].assign(d.begin() + (long)off, d.begin() + (long)(off + dsz));
         }
@@ -434,6 +440,7 @@ std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::str
         cands.push_back(prefix + "/drive_c/Program Files/" + common);
 #endif
     std::string last = "no Access Virus TI installation found", x86;
+    bool said = false; // the error of the first place that exists stays: that is the one the user chose or installed
     for (auto c : cands) {
         fs::path p = u8path(c);
         std::error_code ec;
@@ -444,7 +451,12 @@ std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::str
         else if (fs::is_directory(p, ec) && fs::exists(p / "Virus Control.bundle", ec))
             p = p / "Virus Control.bundle" / "Contents" / "Resources";
         std::unique_ptr<AccessFiles> a(new AccessFiles);
-        bool ok = fs::is_directory(p, ec) ? a->load_dir(u8str(p), last) : a->load_pe(u8str(p), last);
+        std::string why;
+        bool ok = fs::is_directory(p, ec) ? a->load_dir(u8str(p), why) : a->load_pe(u8str(p), why);
+        if (!ok && !said) {
+            last = why;
+            said = fs::exists(u8path(c), ec);
+        }
         if (ok && a->pe32_) { // only the 64-bit DLL: the 32-bit one's tables lie elsewhere (E345); keep the reason
             if (x86.empty())
                 x86 = u8str(p) + " is the 32-bit Virus Control.dll; TI Revive needs the 64-bit one from the "

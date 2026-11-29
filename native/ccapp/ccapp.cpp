@@ -609,7 +609,8 @@ private:
             if (!vti::load_library_file(in, lib, files ? files->default_page_b() : std::vector<uint8_t>()) ||
                 lib.dumps.empty())
                 return set(&Shared::status, "No Virus TI patches in " + in);
-            bool to_syx = vti::u8path(in).extension() != ".syx";
+            // any spelling of the extension: BANK.SYX was taken for a .mid and written as .syx again (audit 2026-11-29 #3)
+            bool to_syx = vti::ascii_lower(vti::u8str(vti::u8path(in).extension())) != ".syx";
             auto save = owned(CNewFileSelector::create(frame_, CNewFileSelector::kSelectSaveFile));
             if (!save)
                 return;
@@ -629,8 +630,9 @@ private:
                     lib.path = out;
                     ok = vti::save_library(lib, e);
                 }
-                set(&Shared::status, ok ? std::to_string(lib.dumps.size()) + " patches saved: " + out
-                                        : "Not saved: " + e);
+                // a library keeps empty slots between its programs: those are no patches
+                const auto n = std::count_if(lib.dumps.begin(), lib.dumps.end(), [](auto &d) { return !d.empty(); });
+                set(&Shared::status, ok ? std::to_string(n) + " patches saved: " + out : "Not saved: " + e);
             });
             if (!saved)
                 no_dialog();

@@ -5863,6 +5863,16 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
     if (out_)
         out_->log("Virus TI native: setState %zu bytes, %zu records, part 1 \"%s\"\n", d.size(), recs.size(),
                   part1_name(recs).c_str());
+    // a project has a few hundred records, at most a few thousand with every parameter of every part touched. Far
+    // more (16 MB of 3-byte records are two million messages) would flood the Virus: handled as unreadable
+    // (audit 2026-11-29 #16)
+    constexpr size_t kMaxRecords = 32768;
+    if (recs.size() > kMaxRecords) {
+        if (out_)
+            out_->log("Virus TI native: setState with %zu records (more than %zu): not a state of ours\n", recs.size(),
+                      kMaxRecords);
+        recs.clear();
+    }
     if (recs.empty()) {
         // R8-5: unreadable (truncated, damaged): the next save writes it back as it came instead of our state, until
         // something is edited
@@ -5896,7 +5906,12 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
     // a truncated project: without a part's dump every edit and patch load of that part was dropped silently
     if (int add = add_missing_part_dumps(recs, default_); add && out_)
         out_->log("Virus TI native: the project has no patch for %d part(s): those start from the default\n", add);
+    // part dumps of an older format: upgraded as the Virus does on receipt, so the editor shows what it plays and
+    // later edits of the newer fields (Input Mode, unison, envelopes 3/4 ...) reach it (E174)
+    if (int up = upgrade_state_dumps(recs); up && out_)
+        out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", up);
     {
+        // after the upgrade: against the older form an untouched part counted as changed (audit 2026-11-29 #23)
         std::lock_guard<std::mutex> lk(compare_mu_);
         compare_.clear(); // the project's patches are the parts' references
         for (int p = 0; p < 16; p++)
@@ -5904,10 +5919,6 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
                 if (is_part_dump(r, p))
                     compare_.set_reference(p, r);
     }
-    // part dumps of an older format: upgraded as the Virus does on receipt, so the editor shows what it plays and
-    // later edits of the newer fields (Input Mode, unison, envelopes 3/4 ...) reach it (E174)
-    if (int up = upgrade_state_dumps(recs); up && out_)
-        out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", up);
     for (auto &r : recs) { // the Virus this project used when several are connected (#45, getState)
         std::string path;
         int part, value;

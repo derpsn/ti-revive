@@ -377,8 +377,15 @@ public:
     {
         if (!running_)
             return ASE_SPNotAdvancing;
-        split64(samples_.load(), pos->hi, pos->lo);
-        split64(stamp_ns_.load(), ts->hi, ts->lo);
+        uint32_t seq;
+        uint64_t frame, stamp;
+        do { // the pair of one buffer: again while the clock thread is between its two stores
+            seq = pair_seq_.load();
+            frame = samples_.load();
+            stamp = stamp_ns_.load();
+        } while ((seq & 1) || seq != pair_seq_.load());
+        split64(frame, pos->hi, pos->lo);
+        split64(stamp, ts->hi, ts->lo);
         return ASE_OK;
     }
     ASIOError getChannelInfo(ASIOChannelInfo *info) override
@@ -458,6 +465,7 @@ private:
     std::atomic<unsigned> run_{0}; // the clock thread that may go on: a stop() and start() inside a callback starts another
     std::thread thread_;
     std::atomic<uint64_t> samples_{0}, stamp_ns_{0};
+    std::atomic<uint32_t> pair_seq_{0}; // odd while the clock thread writes the two above
     long index_ = 0;
     int64_t pos_ = -1; // next ring frame handed to the host
     // review A25: the clock thread does no file I/O; its log lines go through one slot to log_thread_ (diag.on only),
@@ -563,8 +571,13 @@ private:
                             d[i] = vti::asio_in32(raw[(size_t)i * vti::AudioIn::IN_CHANNELS + b.channelNum]);
                     }
                 uint64_t t = now_ns();
-                samples_ = done; // getSamplePosition: this buffer's first frame and its time, as one pair
+                // getSamplePosition: this buffer's first frame and its time, as one pair. Odd while the two are
+                // written, so a reader between the stores does not take one buffer's frame with the other's time
+                // (audit 2026-11-29 #20)
+                pair_seq_++;
+                samples_ = done;
                 stamp_ns_ = t;
+                pair_seq_++;
                 if (st_last && t - st_last > gap_max)
                     gap_max = t - st_last;
                 st_last = t;
