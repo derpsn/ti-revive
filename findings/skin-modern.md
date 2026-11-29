@@ -191,5 +191,18 @@ user's own editor layout only says where each control sits and what it controls.
   (new option: asks and tells like a DAW) at four sizes, one screenshot at 150 %. NOT tested: REAPER or any DAW,
   Windows, macOS (VST3 and the AU wrapper), a host that ignores checkSizeConstraint. ON MERGE: README "Editor
   size" paragraph and the site's "Editor sizes from 100 to 200 %" line still describe the menu.
+- VECTOR PIPELINE (user 2026-11-29: resized, the skin's PNGs are blurry; decided: the Modern skin is drawn live
+  by the plug-in, the original look stays as it is). Design:
+  - the skin's drawing code moves from tools/vtiskin.cpp to src/editor/modernskin.inc, compiled twice: by the tool
+    with <cairo.h> (PNG output, until retired) and by the plug-in (plugin/source/modernvector.cpp) with a shim
+    that provides the used cairo calls on VSTGUI (CGraphicsPath, CDrawContext, internal linkage: no clash with the
+    libcairo VSTGUI links on Linux);
+  - Skin no longer writes strips itself: `strip()` hands {name, w, h, frames, draw(cr, frame), alpha} to a sink;
+    the tool's sink renders PNGs, the plug-in's keeps the recipes;
+  - the plug-in's canvas returns a recipe handle from image(name) and draws it in blit() (frame = sy / h, clipped
+    to the destination), through the context's transform: sharp at every zoom, no filmstrips;
+  - stages: 1 knobs, rings, sliders, keys (not tiled); 2 cards, panels, titles, labels, tiled menus; 3 displays
+    and the rest, then the PNG generator goes. Not converted = its PNG as before. The REMOTE panel and the
+    diagnostics picture stay pictures.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
