@@ -69,11 +69,8 @@ int main(int argc, char **argv)
         Conditions cond(dev, ed);
         EditorRenderer r(layout, cond, dev, ed);
         Skin skin(argv[1], layout, cond, r);
-        skin.panel = recoloured_panel(files->get("BG_Page_Remote.png"));
         skin.mini = mini;
         skin.write_all(done);
-        if (skin.panel)
-            cairo_surface_destroy(skin.panel);
     }
     if (mini)
         cairo_surface_destroy(mini);

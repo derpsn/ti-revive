@@ -37,6 +37,17 @@ void fill_rrect(cairo_t *cr, double x, double y, double w, double h, double r, C
     cairo_fill(cr);
 }
 
+// where text starts: on a whole pixel in the tool's PNGs (crisp at 1x); the plug-in draws at any zoom, where
+// rounding in 1x units would make the letter spacing uneven
+double text_x(double x)
+{
+#ifdef VTI_SKIN_VECTOR
+    return x;
+#else
+    return std::round(x);
+#endif
+}
+
 // text with its baseline at y; align -1 left, 0 centre, 1 right of x
 void text(cairo_t *cr, const std::string &s, double x, double y, double size, Col c, int align = 0, bool bold = false,
           const char *face = SANS)
@@ -47,7 +58,7 @@ void text(cairo_t *cr, const std::string &s, double x, double y, double size, Co
     cairo_text_extents(cr, s.c_str(), &ex);
     double tx = align < 0 ? x : align > 0 ? x - ex.x_advance : x - ex.x_advance / 2;
     set(cr, c);
-    cairo_move_to(cr, std::round(tx), y);
+    cairo_move_to(cr, text_x(tx), y);
     cairo_show_text(cr, s.c_str());
 }
 
@@ -69,7 +80,7 @@ void spaced(cairo_t *cr, const std::string &s, double cx, double y, double size,
         const char one[2] = {ch, 0};
         cairo_text_extents_t ex;
         cairo_text_extents(cr, one, &ex);
-        cairo_move_to(cr, std::round(x), y);
+        cairo_move_to(cr, text_x(x), y);
         cairo_show_text(cr, one);
         x += ex.x_advance + gap;
     }
@@ -478,8 +489,7 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {666, 332, 223, 135, "Soft knob 3"},
           {568, 113, 0, 0, "Main"},
           {816, 113, 0, 0, "Second"}}},
-        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel: the user's
-        // own picture of it, recoloured (Skin::panel), or without the file a sketch in sections with its keys
+        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel (remote_panel)
         {"BG_Page_Remote.png",
          {{204, 48, 685, 93, ""},
           {204, 144, 685, 24, ""},
@@ -492,20 +502,223 @@ const std::map<std::string, std::vector<Card>> &page_cards()
     return m;
 }
 
-// the REMOTE page's keys stand for the Virus' front panel knobs: their names by key position (frame coordinates;
-// the panel's own knob names, as the original's REMOTE page shows them)
-const std::map<std::pair<int, int>, const char *> &remote_keys()
+// The REMOTE page's picture of the Virus' front panel, drawn: the same sections, knobs, keys, LEDs, captions and
+// display as the original's picture of the device, each where it stands there (measured on the user's own picture,
+// 2026-11-29), in the Modern skin's colours. No Access logo; the device's name in our own type.
+// Panel coordinates: (0, 0) is frame (213, 169), 667 x 292.
+// a grey of the panel: how light it is on the original's scale (0-255), between the card and the text colour
+Col panel_grey(double level)
 {
-    static const std::map<std::pair<int, int>, const char *> m = {
-        {{417, 192}, "Rate"},       {{463, 192}, "Shape"},     {{510, 192}, "Wave sel"},  {{556, 192}, "Semitone"},
-        {{601, 192}, "Detune"},     {{650, 191}, "Osc bal"},   {{699, 192}, "Cutoff"},    {{741, 192}, "Reso"},
-        {{783, 192}, "Env amt"},    {{825, 191}, "Filter bal"}, {{601, 255}, "FM amt"},   {{650, 255}, "Sub osc"},
-        {{700, 255}, "Cutoff 2"},   {{268, 338}, "Send"},      {{313, 338}, "Time / clr"}, {{359, 338}, "FB / damp"},
-        {{267, 405}, "Type / mix"}, {{313, 405}, "Int"},       {{650, 343}, "Osc vol"},   {{650, 405}, "Noise vol"},
-        {{700, 331}, "Attack"},     {{742, 331}, "Decay"},     {{783, 330}, "Sustain"},   {{825, 331}, "Release"},
-        {{700, 405}, "Attack"},     {{741, 405}, "Decay"},     {{783, 405}, "Sustain"},   {{825, 405}, "Release"},
-        {{463, 411}, "Value 1"},    {{508, 411}, "Value 2"},   {{554, 411}, "Value 3"}};
-    return m;
+    const double t = std::clamp((level - 30) / 208.0, 0.0, 1.0);
+    return {CARD.r + t * (TEXT.r - CARD.r), CARD.g + t * (TEXT.g - CARD.g), CARD.b + t * (TEXT.b - CARD.b)};
+}
+
+void remote_panel(cairo_t *cr)
+{
+    auto grey = [&](double level) { set(cr, panel_grey(level)); };
+    auto vgrad = [&](std::initializer_list<std::pair<double, double>> stops) { // y -> level, top to bottom
+        cairo_pattern_t *g = cairo_pattern_create_linear(0, stops.begin()->first, 0, (stops.end() - 1)->first);
+        const double y0 = stops.begin()->first, y1 = (stops.end() - 1)->first;
+        for (auto &st : stops) {
+            const Col c = panel_grey(st.second);
+            cairo_pattern_add_color_stop_rgb(g, (st.first - y0) / (y1 - y0), c.r, c.g, c.b);
+        }
+        cairo_set_source(cr, g);
+        cairo_pattern_destroy(g);
+    };
+    // the panel: a light rim, the dark ground, a highlight along the top edge
+    fill_rrect(cr, 0, 0, 667, 292, 5, panel_grey(50));
+    rrect(cr, 3, 3, 661, 286, 4);
+    vgrad({{3, 86}, {5, 70}, {8, 40}, {12, 31}, {230, 31}, {289, 38}});
+    cairo_fill(cr);
+
+    // sections: an outline 2 px wide, a lighter tab on top
+    // a folder tab: rounded on top, its right side slanting out by `slant` down to the section's edge
+    auto tab = [&](double x0, double x1, double y0, double y1, double level, double slant) {
+        cairo_new_sub_path(cr);
+        cairo_move_to(cr, x0, y1 + 2);
+        cairo_arc(cr, x0 + 2, y0 + 2, 2, M_PI, 1.5 * M_PI);
+        cairo_arc(cr, x1 - 2, y0 + 2, 2, 1.5 * M_PI, 1.75 * M_PI);
+        cairo_line_to(cr, x1 + slant, y1);
+        cairo_line_to(cr, x1 + slant, y1 + 2);
+        cairo_close_path(cr);
+        grey(level);
+        cairo_fill(cr);
+    };
+    auto section = [&](const std::vector<std::pair<double, double>> &pts, bool filled) {
+        // corners rounded by 3 where two straight edges meet at a right angle
+        cairo_new_sub_path(cr);
+        for (auto &pt : pts)
+            cairo_line_to(cr, pt.first, pt.second);
+        cairo_close_path(cr);
+        if (filled) {
+            vgrad({{16, 64}, {70, 58}, {150, 59}, {290, 68}});
+            cairo_fill(cr);
+            cairo_new_sub_path(cr);
+            for (auto &pt : pts)
+                cairo_line_to(cr, pt.first, pt.second);
+            cairo_close_path(cr);
+        }
+        grey(100);
+        cairo_set_line_width(cr, 2);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+        cairo_stroke(cr);
+    };
+    auto box = [&](double x0, double y0, double x1, double y1) { // a rectangle's outline with rounded corners
+        std::vector<std::pair<double, double>> v;
+        const double r = 3;
+        for (int k = 0; k <= 6; k++) // corner arcs as short polylines (a path of points)
+            v.push_back({x1 - r + r * std::sin(k * M_PI / 12), y0 + r - r * std::cos(k * M_PI / 12)});
+        for (int k = 0; k <= 6; k++)
+            v.push_back({x1 - r + r * std::cos(k * M_PI / 12), y1 - r + r * std::sin(k * M_PI / 12)});
+        for (int k = 0; k <= 6; k++)
+            v.push_back({x0 + r - r * std::sin(k * M_PI / 12), y1 - r + r * std::cos(k * M_PI / 12)});
+        for (int k = 0; k <= 6; k++)
+            v.push_back({x0 + r - r * std::cos(k * M_PI / 12), y0 + r - r * std::sin(k * M_PI / 12)});
+        return v;
+    };
+    // the oscillators, LFOs and their keys (top left): its left edge steps down past the volume knob
+    tab(63, 92, 8, 16, 102, 2.5), tab(120, 159, 8, 16, 102, 2.5), tab(259, 298, 8, 16, 102, 2.5);
+    tab(5, 25, 76, 84, 104, 1);
+    {
+        auto v = box(6, 16, 431, 140);
+        std::vector<std::pair<double, double>> a; // the top right, right and bottom of the box, then the step
+        for (size_t i = 0; i < 21; i++)
+            a.push_back(v[i]);
+        a.insert(a.end(), {{6, 84}, {47.5, 84}, {50.3, 82.8}, {51.4, 80}, {62.7, 16}});
+        section(a, true);
+    }
+    tab(437, 466, 8, 16, 100, 2.5), section(box(437, 16, 481, 289), false); // the mixer column: dark inside
+    tab(487, 516, 8, 16, 102, 2.5), section(box(487, 16, 661, 140), true);  // filters
+    tab(487, 536, 147, 155, 96, 6), section(box(487, 155, 661, 215), true); // filter envelope
+    tab(487, 542, 222, 230, 96, 6), section(box(487, 230, 661, 289), true); // amp envelope
+    tab(5, 33, 147, 155, 102, 2); // effects: the bottom right steps up beside the five LEDs and their keys
+    {
+        auto v = box(6, 155, 194, 289);
+        std::vector<std::pair<double, double>> a;
+        for (size_t i = 0; i < 7; i++) // top right corner
+            a.push_back(v[i]);
+        a.insert(a.end(), {{194, 235}, {191, 238}, {148, 238}, {144.8, 240.5}, {136.6, 286}, {134, 289}});
+        for (size_t i = 15; i < 28; i++) // bottom left and top left corners
+            a.push_back(v[i]);
+        section(a, true);
+    }
+    // dividers inside the top left section and the line under its top LEDs
+    grey(98);
+    for (double x : {111.0, 248.0})
+        cairo_rectangle(cr, x, 16, 3, 123);
+    cairo_rectangle(cr, 59, 88, 3, 51);
+    cairo_rectangle(cr, 112, 28, 74, 1);
+    cairo_fill(cr);
+    // light bars: behind captions and LED rows, and the small slots above keys
+    grey(96);
+    for (auto r : std::vector<std::array<double, 4>>{{255, 63, 171, 9}, {532, 63, 79, 9}, {255, 77, 68, 9},
+                                                     {611, 87, 45, 9}, {17, 158, 166, 9}, {17, 225, 166, 9},
+                                                     {66, 88, 18, 9}, {118, 88, 18, 9}, {168, 88, 18, 9},
+                                                     {220, 88, 18, 9}})
+        cairo_rectangle(cr, r[0], r[1], r[2], r[3]);
+    cairo_fill(cr);
+
+    // the display: its frame, the screen, the device's name under it
+    rrect(cr, 246.5, 154.5, 140, 84, 4);
+    grey(112);
+    cairo_set_line_width(cr, 1);
+    cairo_stroke(cr);
+    fill_rrect(cr, 256, 174, 121, 38, 2, panel_grey(49));
+    cairo_save(cr); // the name as wide as on the device: our bold type stretched to x 281..333
+    cairo_translate(cr, 281, 229);
+    cairo_scale(cr, 52 / text_width(cr, "VIRUS", 10.5, true), 1);
+    text(cr, "VIRUS", 0, 0, 10.5, panel_grey(80), -1, true);
+    cairo_restore(cr);
+    cairo_rectangle(cr, 336, 219, 1, 11);
+    grey(76);
+    cairo_fill(cr);
+    text(cr, "TI", 340, 229, 11, panel_grey(70), -1, false);
+
+    // keys: 18 px squares, light on the dark ground outside the sections
+    static const int keys[][2] = {
+        {66, 41},   {85, 41},   {118, 41},  {137, 41},  {168, 41},  {18, 102},  {37, 102},  {66, 102},  {118, 102},
+        {168, 102}, {220, 102}, {255, 102}, {274, 102}, {293, 102}, {345, 102}, {364, 102}, {531, 102}, {550, 102},
+        {595, 102}, {614, 102}, {633, 102}, {201, 151}, {220, 151}, {394, 151}, {413, 151}, {18, 187},  {37, 187},
+        {201, 192}, {220, 192}, {394, 192}, {413, 192}, {201, 228}, {220, 228}, {394, 228}, {413, 228}, {18, 253},
+        {37, 253},  {151, 263}, {170, 263}, {201, 263}, {220, 263}, {394, 263}, {413, 263}};
+    cairo_set_line_width(cr, 1);
+    for (auto &k : keys) {
+        const bool ground = (k[1] > 140 && k[0] >= 195 && k[0] < 440) || k[0] == 151 || k[0] == 170;
+        fill_rrect(cr, k[0] + 0.5, k[1] + 0.5, 17, 17, 1.5, panel_grey(ground ? 49 : 82));
+        rrect(cr, k[0] + 0.5, k[1] + 0.5, 17, 17, 1.5);
+        grey(ground ? 112 : 140);
+        cairo_stroke(cr);
+    }
+    // LEDs: small rings
+    static const int leds[][2] = {
+        {127, 23},  {146, 23},  {165, 23},  {192, 28},  {127, 34},  {146, 34},  {192, 38},  {192, 48},  {192, 58},
+        {192, 68},  {90, 81},   {120, 81},  {142, 81},  {170, 81},  {192, 81},  {223, 81},  {264, 81},  {283, 81},
+        {302, 81},  {574, 81},  {26, 91},   {45, 91},   {90, 91},   {142, 91},  {192, 91},  {540, 91},  {574, 91},
+        {588, 91},  {617, 91},  {636, 91},  {283, 92},  {302, 92},  {353, 92},  {372, 92},  {90, 101},  {142, 101},
+        {192, 101}, {574, 101}, {588, 101}, {328, 110}, {90, 111},  {142, 111}, {192, 111}, {574, 111}, {588, 111},
+        {90, 121},  {142, 121}, {192, 121}, {574, 121}, {588, 121}, {90, 131},  {142, 131}, {192, 131}, {22, 162},
+        {54, 162},  {90, 162},  {118, 162}, {148, 162}, {45, 176},  {209, 183}, {228, 183}, {403, 183}, {422, 183},
+        {22, 229},  {54, 229},  {90, 229},  {118, 229}, {148, 229}, {45, 242},  {153, 254}, {161, 254}, {169, 254},
+        {177, 254}, {185, 254}};
+    for (auto &l : leds) {
+        const bool ground = (l[1] > 140 && l[0] > 195 && l[0] < 440) || l[1] == 254;
+        cairo_arc(cr, l[0] + 0.5, l[1] + 0.5, 2.5, 0, 2 * M_PI); // a dark hole with a light ring
+        grey(ground ? 31 : 58);
+        cairo_fill(cr);
+        cairo_arc(cr, l[0] + 0.5, l[1] + 0.5, 2, 0, 2 * M_PI);
+        grey(ground ? 100 : 125);
+        cairo_stroke(cr);
+    }
+
+    // knobs: a light knurled rim, the body, a slot from the top to the middle (where they point at their centre)
+    struct Knob {
+        double x, y;
+        const char *caption;
+        double cap_y; // the caption's baseline
+        bool ground;  // on the dark ground (mixer column, values): a darker body
+    };
+    static const Knob knobs[] = {
+        {225, 42, "RATE", 70, false},       {271, 42, "SHAPE", 70, false},      {317, 42, "WAVE SEL", 70, false},
+        {363, 42, "SEMITONE", 70, false},   {409, 42, "DETUNE", 70, false},     {458, 42, "OSC BAL", 70, true},
+        {507, 42, "CUTOFF", 70, false},     {549, 42, "RESO", 70, false},       {591, 42, "ENV AMT", 70, false},
+        {633, 42, "FILTER BAL", 70, false}, {409, 105, "FM AMT", 133, false},   {458, 105, "SUB OSC", 133, true},
+        {507, 105, "CUTOFF 2", 133, false}, {507, 181, "ATTACK", 209, false},   {549, 181, "DECAY", 209, false},
+        {591, 181, "SUSTAIN", 209, false},  {633, 181, "RELEASE", 209, false},  {75, 189, "SEND", 217, false},
+        {121, 189, "TIME / CLR", 217, false}, {167, 189, "FB / DAMP", 217, false}, {458, 194, "OSC VOL", 222, true},
+        {75, 255, "TYPE / MIX", 283, false}, {121, 255, "INT", 283, false},     {458, 255, "NOISE VOL", 283, true},
+        {507, 255, "ATTACK", 283, false},   {549, 255, "DECAY", 283, false},    {591, 255, "SUSTAIN", 283, false},
+        {633, 255, "RELEASE", 283, false},  {271, 261, "VALUE 1", 289, true},   {316, 261, "VALUE 2", 289, true},
+        {361, 261, "VALUE 3", 289, true},   {26, 42, "", 0, true}};
+    for (const Knob &k : knobs) {
+        const bool dim = !*k.caption; // the master volume: not a REMOTE knob, drawn faint
+        const double cx = k.x + 0.5, cy = k.y, ground = k.ground ? 31 : 61;
+        cairo_arc(cr, cx, cy, 11, 0, 2 * M_PI);
+        grey(dim ? 52 : k.ground ? 63 : 96);
+        cairo_fill(cr);
+        cairo_arc(cr, cx, cy, 11.6, 0, 2 * M_PI);
+        grey(dim ? 137 : 238);
+        cairo_set_line_width(cr, 1.9);
+        cairo_stroke(cr);
+        // the knurl: short cuts in the rim
+        grey(dim ? 40 : k.ground ? 31 : 61);
+        cairo_set_line_width(cr, 1.3);
+        for (int n = 1; n < 16; n++) {
+            const double a = n * M_PI / 8;
+            cairo_move_to(cr, cx + 13.0 * std::sin(a), cy - 13.0 * std::cos(a));
+            cairo_line_to(cr, cx + 11.3 * std::sin(a), cy - 11.3 * std::cos(a));
+        }
+        cairo_stroke(cr);
+        // the slot: the ground showing through, its edges light
+        rrect(cr, cx - 2.5, cy - 13, 5, 16, 2.5);
+        grey(dim ? 92 : k.ground ? 156 : 177);
+        cairo_fill(cr);
+        rrect(cr, cx - 1.5, cy - 13, 3, 15, 1.5);
+        grey(ground);
+        cairo_fill(cr);
+        if (!dim)
+            spaced(cr, k.caption, cx, k.cap_y, 7.2, panel_grey(205), 0.2);
+    }
 }
 
 // connections the original draws between controls (frame coordinates): a polyline, an arrowhead at its end
@@ -535,19 +748,6 @@ const std::map<std::string, std::vector<Line>> &page_lines()
         // vocoder: the same bracket and key between the carrier's and the modulator's Q
         l["BG_Page_FX_2.png"].push_back({{{683, 441}, {683, 450}, {700, 450}}, false});
         l["BG_Page_FX_2.png"].push_back({{{743, 441}, {743, 450}, {726, 450}}, false});
-        // REMOTE: the panel's keys and display (outlines only; the knobs are the page's controls)
-        auto key = [&](int x, int y) {
-            l["BG_Page_Remote.png"].push_back({{{x, y}, {x + 15, y}, {x + 15, y + 15}, {x, y + 15}, {x, y}}, false});
-        };
-        for (auto [x, y] : std::vector<std::pair<int, int>>{
-                 {220, 203}, {236, 203}, {275, 203}, {291, 203}, {323, 203}, {213, 263}, {229, 263}, {260, 263},
-                 {300, 263}, {350, 263}, {395, 263}, {470, 263}, {488, 263}, {506, 263}, {559, 263}, {577, 263},
-                 {744, 263}, {762, 263}, {808, 263}, {826, 263}, {844, 263}, {232, 349}, {248, 349}, {232, 413},
-                 {248, 413}, {365, 428}, {383, 428}, {415, 313}, {433, 313}, {415, 352}, {433, 352}, {415, 390},
-                 {433, 390}, {415, 428}, {433, 428}, {608, 313}, {626, 313}, {608, 352}, {626, 352}, {608, 390},
-                 {626, 390}, {608, 428}, {626, 428}})
-            key(x, y);
-        l["BG_Page_Remote.png"].push_back({{{470, 333}, {590, 333}, {590, 371}, {470, 371}, {470, 333}}, false});
         // matrix: a trunk from each slot's title down its card, an arrow into each destination row
         for (int dx : {0, 346})
             for (int dy : {0, 142, 284}) {
@@ -561,62 +761,10 @@ const std::map<std::string, std::vector<Line>> &page_lines()
     return m;
 }
 
-#ifndef VTI_SKIN_VECTOR // pictures are read and recoloured by the tool only
-// The REMOTE page's picture of the Virus' front panel, from the user's own Access file, in the skin's dark palette
-// (user decision 2026-11-28: the panel must be 1:1, it is the hardware's layout). Read when the skin is generated,
-// on the user's machine; nothing of it is in the repository. nullptr without the file: the page gets a sketch.
-cairo_surface_t *recoloured_panel(const std::vector<uint8_t> &png)
-{
-    if (png.empty())
-        return nullptr;
-    struct Reader {
-        const std::vector<uint8_t> *d;
-        size_t pos;
-    } rd{&png, 0};
-    cairo_surface_t *src = cairo_image_surface_create_from_png_stream(
-        [](void *c, unsigned char *out, unsigned int n) {
-            auto *r = (Reader *)c;
-            if (r->pos + n > r->d->size())
-                return CAIRO_STATUS_READ_ERROR;
-            memcpy(out, r->d->data() + r->pos, n);
-            r->pos += n;
-            return CAIRO_STATUS_SUCCESS;
-        },
-        &rd);
-    if (cairo_surface_status(src) != CAIRO_STATUS_SUCCESS) {
-        cairo_surface_destroy(src);
-        return nullptr;
-    }
-    const int w = cairo_image_surface_get_width(src), h = cairo_image_surface_get_height(src);
-    cairo_surface_t *out = cairo_image_surface_create(CAIRO_FORMAT_RGB24, w, h);
-    cairo_t *cr = cairo_create(out);
-    cairo_set_source_surface(cr, src, 0, 0);
-    cairo_paint(cr);
-    cairo_destroy(cr);
-    cairo_surface_destroy(src);
-    cairo_surface_flush(out);
-    unsigned char *px = cairo_image_surface_get_data(out);
-    const int stride = cairo_image_surface_get_stride(out);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            unsigned char *q = px + y * stride + x * 4; // B G R x
-            // its light ground becomes the card's dark, its dark lines and texts light: lightness turned round
-            const double l = (0.114 * q[0] + 0.587 * q[1] + 0.299 * q[2]) / 255.0;
-            const double t = std::pow(std::clamp((0.97 - l) / 0.75, 0.0, 1.0), 1.25);
-            q[0] = (unsigned char)std::lround(255 * (CARD.b + t * (TEXT.b - CARD.b)));
-            q[1] = (unsigned char)std::lround(255 * (CARD.g + t * (TEXT.g - CARD.g)));
-            q[2] = (unsigned char)std::lround(255 * (CARD.r + t * (TEXT.r - CARD.r)));
-        }
-    cairo_surface_mark_dirty(out);
-    return out;
-}
-
-#endif
 
 class Skin {
 public:
     bool live_only = false; // the plug-in's live drawing: only the drawings it draws itself are made (Skin::make)
-    cairo_surface_t *panel = nullptr; // recoloured_panel(), set before write_all
     cairo_surface_t *mini = nullptr;  // --mini: a render of this skin's Easy page for the diagnostics pages
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
         : dir_(dir), layout_(layout), cond_(cond), r_(r)
@@ -694,9 +842,8 @@ private:
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
-        // the plug-in draws everything live except two pictures: the REMOTE panel (the user's own, recoloured)
-        // and the diagnostics page's picture of the editor - those stay PNG
-        if (live_only && (name == "BG_Page_Remote.png" || name == "BG_Diagnostics.png"))
+        // the plug-in draws everything live except the diagnostics page's picture of the editor: that stays PNG
+        if (live_only && name == "BG_Diagnostics.png")
             return;
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
             return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
@@ -1173,8 +1320,8 @@ private:
                     fill_rrect(cr, 0, 0, w, 2, 1, ACCENT); // a line over the section's title, which stays readable
                 return;
             }
-            if (u.param == "Remote Templates/Selected Knob" && panel) {
-                // over the panel's picture, which has the knob: only the mark of the picked one, corner brackets
+            if (u.param == "Remote Templates/Selected Knob") {
+                // over the panel drawing, which has the knob: only the mark of the picked one, corner brackets
                 if (!on)
                     return;
                 set(cr, ACCENT);
@@ -1186,23 +1333,6 @@ private:
                     cairo_line_to(cr, x, y);
                     cairo_line_to(cr, x, y + (k / 2 ? -a : a));
                 }
-                cairo_stroke(cr);
-                return;
-            }
-            if (u.param == "Remote Templates/Selected Knob") { // a front panel knob to pick: a knob face
-                const double c = std::min(w, h) / 2.0;
-                set(cr, on ? ACCENT : TRACK);
-                cairo_set_line_width(cr, 2.5);
-                cairo_arc(cr, w / 2.0, h / 2.0, c - 3, 0, 2 * M_PI);
-                cairo_stroke(cr);
-                set(cr, FACE);
-                cairo_arc(cr, w / 2.0, h / 2.0, c - 7, 0, 2 * M_PI);
-                cairo_fill(cr);
-                set(cr, on ? TEXT : DIM); // a pointer, like a knob at its centre position
-                cairo_set_line_width(cr, 2);
-                cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-                cairo_move_to(cr, w / 2.0, h / 2.0 - (c - 9));
-                cairo_line_to(cr, w / 2.0, h / 2.0 - (c - 9) * 0.35);
                 cairo_stroke(cr);
                 return;
             }
@@ -1537,17 +1667,14 @@ private:
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
                                10, CARD);
-                const bool pic = name == "BG_Page_Remote.png" && panel;
-                if (pic) { // inside its dark frame line: frame x 213..879, y 172..463
+                if (name == "BG_Page_Remote.png") { // frame x 213..879, y 169..460
                     cairo_save(cr);
-                    rrect(cr, 213, 172, 667, 292, 5);
-                    cairo_clip(cr);
-                    cairo_set_source_surface(cr, panel, u.x, u.y);
-                    cairo_paint(cr);
+                    cairo_translate(cr, 213, 169);
+                    remote_panel(cr);
                     cairo_restore(cr);
                 }
                 auto pl = page_lines().find(name);
-                if (pl != page_lines().end() && !pic)
+                if (pl != page_lines().end())
                     for (auto &l : pl->second)
                         line(cr, l);
                 if (name == "BG_Diagnostics.png") { // the original's title; in its picture's place our own editor
@@ -1745,11 +1872,8 @@ private:
     // the label a control gets in its background ("" = none)
     std::string label_of(const Use &u) const
     {
-        auto rk = remote_keys().find({u.x, u.y});
-        if (u.param == "Remote Templates/Selected Knob" && panel)
-            return ""; // the picture names its knobs
-        if (u.param == "Remote Templates/Selected Knob" && rk != remote_keys().end())
-            return rk->second;
+        if (u.param == "Remote Templates/Selected Knob")
+            return ""; // the panel drawing names its knobs
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
             return "Analog";
         // on the FX 2 page the big rings are the sends of the delay and reverb their cards are named after

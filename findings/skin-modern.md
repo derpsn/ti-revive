@@ -14,10 +14,15 @@ rounds: change, render, update the comparison page, wait for their notes (memory
   PNG strips to live drawing: STAGE 1 IS IN (knobs, rings, sliders, keys, the menus' up/down keys) and the user
   confirmed in REAPER on Linux that pages switch and knobs look right.
 - **Stages 2 and 3 are in (2026-11-29), waiting for the user's look in REAPER**: the plug-in draws the whole
-  Modern skin live (section "VECTOR PIPELINE"); only the REMOTE panel and the diagnostics picture still come
-  from the skin folder (Skin::make leaves them out of `live_only`). Next (needs the user's decision): how those
-  two pictures are made without vtiskin (the plug-in recolours the user's REMOTE panel itself, or a drawn panel),
-  then the PNG generator and its folder go; vtirender and the review sheets still use the tool's PNGs.
+  Modern skin live (section "VECTOR PIPELINE"); only the diagnostics picture still comes from the skin folder.
+- **The REMOTE panel is our own drawing now (2026-11-29, user: "we draw our own but it should be 1:1 like the
+  original, it represents the device")**: `remote_panel()` in modernskin.inc draws the Virus front panel with
+  every section, tab, knob, key, LED, caption and the display where the original's picture has them (measured
+  on the user's own picture with scratch scripts: keys/LEDs/knobs found by their pixel pattern, edges by row and
+  column scans, captions by their bounding boxes; checked by overlaying both, mean difference 6.9 of 255). Left
+  out on purpose: the Access logo in the mixer column; "VIRUS | TI" in our own type. Waiting for the user's
+  look. Next: the diagnostics picture, then the PNG generator and its folder go (vtirender and the review sheets
+  still use the tool's PNGs).
 - **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
   the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
   `ctest -R gui_pages` after every change to the live drawing.
@@ -44,9 +49,8 @@ rounds: change, render, update the comparison page, wait for their notes (memory
 ## Goal
 
 A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/artifact/JykvmPXdB8WSpnXDNmB1kf, the
-"Modern" artboard): the original's layout and every feature, our own artwork. Rule 1: no Access pixel is used (one
-exception since 2026-11-28, generated locally: the REMOTE panel, see below); the
-user's own editor layout only says where each control sits and what it controls.
+"Modern" artboard): the original's layout and every feature, our own artwork. Rule 1: no Access pixel is used (the REMOTE panel was the user's recoloured picture from
+2026-11-28 to 2026-11-29; now our own drawing of it); the user's own editor layout only says where each control sits and what it controls.
 
 ## How it works
 
@@ -274,6 +278,10 @@ user's own editor layout only says where each control sits and what it controls.
   with and without VTI_SKIN_PNG (Osc, Filter, Matrix, Easy by eye: same shapes, sharp; labels in VSTGUI's text
   rendering, a little wider than cairo's). NOT tested: REAPER, Windows, macOS; repaint cost of a replayed page not
   measured (a few hundred ops per dirty region).
+  VSTGUI's cairo backend IGNORES fillLinearGradient's transform argument (cairographicscontext.cpp
+  fillLinearGradient): skincairo.h pushes the transform on the context for gradient fills. The page cards only
+  looked right because their transform is the identity; the REMOTE panel (translated) showed dark boxes in every
+  redraw region. Text in the plug-in is no longer rounded to 1x pixels (text_x): uneven letter spacing at zoom.
   Stage 3 DONE 2026-11-29: live_only now makes every drawing except BG_Page_Remote and BG_Diagnostics (the 6 px
   font, handles, progress, value displays, meters, display fields); all stored lambdas by value. skincairo.h:
   cairo_clip is a rectangle (the clip path's bounds; Clip/Unclip ops, cairo_restore undoes the clips since its

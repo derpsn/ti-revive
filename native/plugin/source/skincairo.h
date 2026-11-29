@@ -152,7 +152,9 @@ inline void cairo_draw_op(cairo_t *out, const cairo_op &op, const VSTGUI::CGraph
             stops.emplace(st.first, fade(st.second));
         auto g = VSTGUI::owned(VSTGUI::CGradient::create(stops));
         const auto &pt = *op.s.pattern;
-        ctx->fillLinearGradient(p, *g, VSTGUI::CPoint(pt.x0, pt.y0), VSTGUI::CPoint(pt.x1, pt.y1), false, &tm);
+        // through the context's own transform: VSTGUI's cairo backend ignores fillLinearGradient's transform argument
+        VSTGUI::CDrawContext::Transform t(*ctx, tm);
+        ctx->fillLinearGradient(p, *g, VSTGUI::CPoint(pt.x0, pt.y0), VSTGUI::CPoint(pt.x1, pt.y1), false, nullptr);
     } else if (op.k == cairo_op::Fill) {
         ctx->setFillColor(fade(op.s.color));
         ctx->drawGraphicsPath(p, VSTGUI::CDrawContext::kPathFilled, &tm);
