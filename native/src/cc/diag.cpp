@@ -10,6 +10,12 @@
 #include <filesystem>
 #include <fstream>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX // std::max below, not the windows.h macro
+#endif
+#include <windows.h>
+#endif
 
 namespace vti::cc {
 
@@ -263,6 +269,13 @@ std::string anonymize(const std::string &text)
     // both spellings: TI Revive's own lines are UTF-8, the broker (C) writes the ANSI code page
     homes = {u8env("USERPROFILE"), getenv("USERPROFILE") ? getenv("USERPROFILE") : ""};
     users = {u8env("USERNAME"), getenv("USERNAME") ? getenv("USERNAME") : ""};
+    // Windows hands out %TEMP% in the 8.3 form for a long profile name or one with a space
+    // (the profile folder as its first six letters and ~1): the broker log's path showed the start of the name
+    // (audit 2026-11-29 #15)
+    wchar_t brief[MAX_PATH];
+    const DWORD n = GetShortPathNameW(u8path(homes[0]).c_str(), brief, MAX_PATH);
+    if (n > 0 && n < MAX_PATH)
+        homes.push_back(u8str(fs::path(brief)));
 #else
     homes = {u8env("HOME")};
     users = {u8env("USER")};

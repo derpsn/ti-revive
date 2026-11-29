@@ -5,6 +5,7 @@
 #include "access/library.h"
 #include "check.h"
 #include "device/answerwatch.h"
+#include "device/sendguard.h"
 #include "editor/editorrender.h"
 #include "model/remotedevice.h"
 #include "model/sectionlock.h"
@@ -130,6 +131,14 @@ TEST(access_init_messages_show_configuring_like_the_original)
     // state keeps it with bytes 25..40 and the checksum zeroed, but the Virus gets the table as it is)
     auto multi = files()->init_multi();
     CHECK_EQ(multi.size(), 267u);
+    // the state path's allow list (audit 2026-11-29 #1) must know the plug-in's own multi and init patch
+    CHECK(vti::state_sysex_known(multi.data(), multi.size()));
+    auto single = files()->init_single(); // as the default state holds it: addressed to a part's edit buffer
+    CHECK_EQ(single.size(), 524u);
+    if (single.size() == 524) {
+        single[7] = 0, single[8] = 3;
+        CHECK(vti::state_sysex_known(single.data(), single.size()));
+    }
     auto with = dev().init_messages(0x10, multi);
     CHECK_EQ(with.size(), msgs.size() + 1);
     if (with.size() == msgs.size() + 1) {

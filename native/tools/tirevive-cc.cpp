@@ -125,10 +125,11 @@ static int info(bool raw)
         printf("Virus OS     %s\n", vti::tios_from_flash(fl).empty() ? "(not found)" : vti::tios_from_flash(fl).c_str());
     for (int i = 0; raw && i < n; i += 16) {
         printf("  %06x ", (unsigned)(i < 96 ? 0xFF7FA0 + i : 0x800000 + i - 96));
-        for (int k = 0; k < 16; k++)
+        const int row = std::min(16, n - i); // a reply that is no multiple of 16 bytes: a short last row
+        for (int k = 0; k < row; k++)
             printf(" %02x", fl[i + k]);
         printf("  |");
-        for (int k = 0; k < 16; k++)
+        for (int k = 0; k < row; k++)
             putchar(fl[i + k] >= 32 && fl[i + k] < 127 ? fl[i + k] : '.');
         printf("|\n");
     }

@@ -129,6 +129,43 @@ std::vector<uint8_t> startup_multi(const std::vector<uint8_t> &fixed, const std:
     return m;
 }
 
+ProjectLoad prepare_project(std::vector<std::vector<uint8_t>> &recs, const std::vector<std::vector<uint8_t>> &defaults,
+                            int parts)
+{
+    ProjectLoad l;
+    l.atomizer = drop_input_atomizer(recs);                  // R8-6: removed at load like the original
+    l.other_parts = parts < 16 ? keep_parts(recs, parts) : 0; // R8-3: a Snow has 4 parts
+    mark_project_dumps(recs);                                // R8-4
+    l.clock = drop_system_clock_globals(recs);               // E445: gone here, so the next save is clean too
+    l.added = add_missing_part_dumps(recs, defaults);        // a truncated project (audit #22)
+    l.upgraded = upgrade_state_dumps(recs);                  // E174
+    return l;
+}
+
+std::vector<std::vector<uint8_t>> records_to_send(const std::vector<std::vector<uint8_t>> &state,
+                                                  const std::vector<uint8_t> &init_multi, int usb_io)
+{
+    std::vector<std::vector<uint8_t>> recs;
+    for (auto &r : state) {
+        // R8-2: the stored multi is not sent; like the original at connect (0x180070520) the fixed start-up table
+        // goes out with the project's per-part Detune and Output Select, again here only when they differ from it
+        // (the start-up messages sent the table unchanged, E321), so a default project sends what it did before
+        if (!init_multi.empty() && r.size() > 6 && r[0] == 0xF0 && r[6] == 0x11) {
+            if (auto m = startup_multi(init_multi, r); m != init_multi)
+                recs.push_back(std::move(m));
+            continue;
+        }
+        if (!r.empty() && r[0] != 0xFF && // not the original's Parameter Mapping record (R8-6), no MIDI
+            !(r.size() > 2 && r[0] == 0xF0 && r[1] == 0x7D)) { // nor our editor-only records
+            recs.push_back(r);
+            auto &m = recs.back(); // a project's USB IO configuration: this computer's setting wins
+            if (m.size() == 11 && m[0] == 0xF0 && m[6] == 0x73 && m[7] == 0x00 && m[8] == 0x09)
+                m[9] = (uint8_t)usb_io;
+        }
+    }
+    return recs;
+}
+
 void multi_routing_values(const MidiMessage &t, const std::vector<uint8_t> &multi,
                           std::map<int, std::map<std::string, int>> &parts)
 {

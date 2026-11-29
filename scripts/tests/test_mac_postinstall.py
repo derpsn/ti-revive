@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 POSTINSTALL = os.path.join(HERE, "..", "..", "src", "installer-mac", "scripts", "postinstall")
 
 
-def run(console_user, libusb, bootstrap_fails=False):
+def run(console_user, libusb, bootstrap_fails=False, home=None):
     """Run postinstall from a temp folder (with the libusb marker if `libusb`); return (exit code, command log).
     rm, mkdir and touch are stubbed too, so the script never deletes anything of this machine."""
     d = tempfile.mkdtemp()
@@ -30,7 +30,11 @@ def run(console_user, libusb, bootstrap_fails=False):
         stubs = {"stat": f'echo "{console_user}"', "id": 'echo 501',
                  "launchctl": f'echo "launchctl $*" >> "{log}"; {fail}',
                  "killall": "true", "pkill": "true", "sleep": "true", "chown": "true", "chmod": "true",
-                 "install": "true", "find": "true", "rm": "true", "mkdir": "true", "touch": "true"}
+                 "install": "true", "find": "true", "mkdir": "true",
+                 # what the account database says the home folder is (none: the command fails, as for no user)
+                 "dscl": f'echo "NFSHomeDirectory: {home}"' if home else "false"}
+        for name in ("rm", "touch", "chown"):  # logged: where the script would delete, create and hand over
+            stubs[name] = f'echo "{name} $*" >> "{log}"'
         for name, body in stubs.items():
             p = os.path.join(bin_, name)
             with open(p, "w") as f:
@@ -58,6 +62,25 @@ class MacPostinstall(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(out.count("launchctl bootstrap system"), 2)
         self.assertIn("could not start", out)
+
+    # audit 2026-11-29 #9: the home folder is not always /Users/<short name>
+    def test_per_user_paths_follow_the_real_home_folder(self):
+        code, out = run("user", libusb=True, home="/Volumes/Data/people/user")
+        self.assertEqual(code, 0)
+        self.assertIn("/Volumes/Data/people/user/Library/Audio/Plug-Ins/VST3/TI Revive.vst3", out)
+        self.assertIn("touch /Volumes/Data/people/user/Library/Application Support/virus-ti-native/mac-usb-audio.on", out)
+        self.assertNotIn("/Users/user", out)
+
+    def test_without_an_answer_the_home_folder_is_the_usual_one(self):
+        code, out = run("user", libusb=True)
+        self.assertEqual(code, 0)
+        self.assertIn("touch /Users/user/Library/Application Support/virus-ti-native/mac-usb-audio.on", out)
+
+    # audit 2026-11-29 #29: root hands over what it made, never a tree and never through a link
+    def test_no_tree_is_handed_over(self):
+        code, out = run("user", libusb=True)
+        self.assertNotIn("chown -R", out)
+        self.assertIn("chown -h user /Users/user/Library/Application Support/virus-ti-native ", out)
 
     def test_libusb_bootstrap_success(self):
         code, out = run("alice", libusb=True)

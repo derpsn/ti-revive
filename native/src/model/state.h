@@ -46,6 +46,21 @@ int keep_parts(std::vector<std::vector<uint8_t>> &recs, int n);
 // (185+p) of a project's stored multi and a fresh checksum, as 0x180070520 writes them at connect; `fixed` unchanged
 // when `stored` is no 267-byte multi dump
 std::vector<uint8_t> startup_multi(const std::vector<uint8_t> &fixed, const std::vector<uint8_t> &stored);
+// What loading a project does to its records, in the order VirusPlugin::setState needs (audit 2026-11-29 #17: the
+// steps above, as one unit with a test): Input/Atomizer records out, the parts the device does not have out (`parts`
+// below 16), the patches marked as a project's, the clock report out, missing part dumps from `defaults`, then old
+// dump formats upgraded - last, so that everything after it (the Compare references) sees the current format.
+struct ProjectLoad {
+    int atomizer = 0, other_parts = 0, clock = 0, added = 0, upgraded = 0; // how many records each step touched
+};
+ProjectLoad prepare_project(std::vector<std::vector<uint8_t>> &recs, const std::vector<std::vector<uint8_t>> &defaults,
+                            int parts);
+// The records of a state that go to the Virus (VirusPlugin::send_state), in their order: not the empty record, the
+// original's Parameter Mapping record (0xFF, R8-6) or our editor-only records (F0 7D); the stored multi is replaced by
+// startup_multi(init_multi, it) and left out when that changes nothing about the fixed one (E321; an empty
+// `init_multi` sends it as stored); a USB IO configuration (73 00 09) carries `usb_io`, this computer's setting.
+std::vector<std::vector<uint8_t>> records_to_send(const std::vector<std::vector<uint8_t>> &state,
+                                                  const std::vector<uint8_t> &init_multi, int usb_io);
 // R8-2: those two of a stored multi as part values (keys and part numbers from the model's VirusTI_MultiDump
 // template `t`); the rest of the multi the original does not restore at start-up either
 void multi_routing_values(const MidiMessage &t, const std::vector<uint8_t> &multi,

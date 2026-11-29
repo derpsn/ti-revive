@@ -31,6 +31,18 @@ jobs:
     timeout-minutes: 10 # a hanging step (e.g. a stuck package mirror) fails fast instead of blocking
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The packages take their version from the tag, the plug-in from native/CMakeLists.txt and the release text is
+      # written by hand below: nothing compared the three (the text was missed for 0.8.40). First job, first step,
+      # so a wrong tag fails within seconds. An -rc tag only needs the version: its text may still be the last one.
+      - name: The tag matches the plug-in's version and the release text
+        if: github.ref_type == 'tag'
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          c=$(sed -n 's/^project(virus-ti-native VERSION \([0-9.]*\).*/\1/p' native/CMakeLists.txt)
+          [ "$c" = "${v%%-rc*}" ] || { echo "::error::tag $GITHUB_REF_NAME, but native/CMakeLists.txt says $c"; exit 1; }
+          case "$v" in *-rc*) exit 0 ;; esac
+          grep -q "New in $v:" .github/workflows/build.yml ||
+            { echo "::error::the release text in build.yml has no \"New in $v:\""; exit 1; }
       - name: Install mingw-w64 and libusb (Linux probe) # .github/apt/binaries.txt, cached
         uses: ./.github/actions/apt-install
         with:

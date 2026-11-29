@@ -30,7 +30,26 @@ static inline int vti_write_allowed(uint8_t ep) { return ep == 0x06; }
 typedef struct {
     uint8_t b[16][9]; // per cable: the first 9 bytes of the SysEx going on
     uint8_t n[16];    // bytes of it seen (capped at 9), 0 = none going on
+    // the same for all cables but 5 taken as one stream: the Virus' host CPU reads them with one parser (E252), so a
+    // message spread over two cables may come together there (audit 2026-11-29 #4). Cable 5 goes to the DSPs only,
+    // which ignore these parameters (E258).
+    uint8_t mb[9], mn;
 } vti_sxwatch;
+
+// one SysEx packet (CIN 4-7) into one view; 1 = the header seen so far is a forbidden Multi parameter
+static inline int vti_sx_feed(uint8_t *b, uint8_t *n, const uint8_t *p, int cin)
+{
+    for (int k = 1; k <= (cin == 0x5 ? 1 : cin == 0x6 ? 2 : 3); k++) {
+        if (p[k] == 0xF0)
+            *n = 0;
+        if ((p[k] == 0xF0 || *n) && *n < 9)
+            b[(*n)++] = p[k];
+    }
+    const int hit = *n == 9 && b[1] == 0x00 && b[2] == 0x20 && b[3] == 0x33 && b[4] == 0x01 && b[6] == 0x72 && b[8] <= 3;
+    if (cin != 0x4) // CIN 5-7: the SysEx ended
+        *n = 0;
+    return hit;
+}
 
 // 1 = refuse the whole write; also one that is not whole 4-byte packets (its tail would pass unchecked, review A1)
 static inline int vti_write_blocked(vti_sxwatch *w, const uint8_t *d, int len)
@@ -39,20 +58,13 @@ static inline int vti_write_blocked(vti_sxwatch *w, const uint8_t *d, int len)
         return 1;
     int hit = 0;
     for (int i = 0; i + 3 < len; i += 4) {
-        const int cin = d[i] & 0xF;
-        uint8_t *b = w->b[d[i] >> 4], *n = &w->n[d[i] >> 4];
+        const int cin = d[i] & 0xF, cable = d[i] >> 4;
         hit |= d[i + 1] == 0xF4 || d[i + 2] == 0xF4 || d[i + 3] == 0xF4; // every other byte is below 0x80 or F0/F7
         if (cin < 0x4 || cin > 0x7) // not SysEx
             continue;
-        for (int k = 1; k <= (cin == 0x5 ? 1 : cin == 0x6 ? 2 : 3); k++) {
-            if (d[i + k] == 0xF0)
-                *n = 0;
-            if ((d[i + k] == 0xF0 || *n) && *n < 9)
-                b[(*n)++] = d[i + k];
-        }
-        hit |= *n == 9 && b[1] == 0x00 && b[2] == 0x20 && b[3] == 0x33 && b[4] == 0x01 && b[6] == 0x72 && b[8] <= 3;
-        if (cin != 0x4) // CIN 5-7: the SysEx ended
-            *n = 0;
+        hit |= vti_sx_feed(w->b[cable], &w->n[cable], d + i, cin); // the cable on its own
+        if (cable != 5)
+            hit |= vti_sx_feed(w->mb, &w->mn, d + i, cin); // and as part of the one stream
     }
     return hit;
 }
