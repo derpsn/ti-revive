@@ -1265,11 +1265,7 @@ public:
             if (next.t >= 1)
                 next.t = 1, next.prev = -1;
         }
-        const bool busy = drag_.element || (getFrame() && getFrame()->getModalView());
-        if (rows_rest_ >= 0 && rows_rest_ != next.fly && now - rows_rest_since_ >= 120)
-            next.fly = rows_rest_;
-        else if (next.fly >= 0 && rows_left_ && now - rows_left_ >= 150 && !busy)
-            next.fly = -1;
+        next.fly = hover_.fly(next, now, drag_.element || (getFrame() && getFrame()->getModalView()));
         if (next.sel == rows_.sel && next.prev == rows_.prev && next.t == rows_.t && next.fly == rows_.fly)
             return;
         rows_ = next;
@@ -1277,17 +1273,13 @@ public:
         meter_rects_.clear(); // the meters moved with their rows
         invalid();            // a full repaint: it also records where the controls are now (deps_)
     }
-    // where the mouse is (no button held): the line it rests on, and when it left the line and the card
+    // where the mouse is (no button held); an info page or the help mode count as "not on the list"
     void rows_hover(const CPoint &p)
     {
         if (!rows_on_)
             return;
-        const int x = (int)std::floor(p.x), y = (int)std::floor(p.y);
-        const int line = info_ != vti::InfoStart::None || help_ ? -1 : rows_.line_at(x, y);
-        if (line != rows_rest_)
-            rows_rest_ = line, rows_rest_since_ = now_ms();
-        const bool on = rows_.on_fly(x, y) || (line >= 0 && line == rows_.fly);
-        rows_left_ = on ? 0 : rows_left_ ? rows_left_ : now_ms();
+        const bool off = info_ != vti::InfoStart::None || help_;
+        hover_.move(rows_, off ? -1 : (int)std::floor(p.x), off ? -1 : (int)std::floor(p.y), now_ms());
     }
 
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
@@ -3394,9 +3386,8 @@ private:
     EditorLayout own_layout_;
     vti::PartList rows_;
     bool rows_on_ = false;
-    long long rows_t0_ = 0;                        // when the running change of the selected part began
-    int rows_rest_ = -1;                           // the line under the mouse, since rows_rest_since_
-    long long rows_rest_since_ = 0, rows_left_ = 0; // rows_left_: when the mouse left line and card (0: on them)
+    long long rows_t0_ = 0; // when the running change of the selected part began
+    vti::PartHover hover_;  // which card shows beside the list
     EditorRenderer renderer_;
     EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults
     bool in_picture_ = false;

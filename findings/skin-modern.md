@@ -66,6 +66,11 @@ are gone).
   click, a frame mid-animation). NOT seen: a DAW, the real Virus (names, meters moving, mute state), Windows,
   macOS, drag and drop of names between parts, the help mode on the new list, a host changing the part.
   Each animation frame is a full repaint (it also refreshes deps_): not measured on a slow machine.
+  User bug, fixed the same day: "when you hit the small gap between parts it opens and closes all the time" - the
+  time the mouse left line and card was only set by mouse moves, so on a new line with the mouse standing still
+  the card closed and opened with every tick. Now `PartHover` (modernlayout, test
+  modernlayout_part_hover_rests_and_leaves) decides from where the mouse is at each tick; the 4 px between list
+  and card count as the card. Seen fixed under Xvfb (5 screenshots, card stays), not yet by the user.
 - **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part rows were replaced by the accordion above):** the
   user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
   (a) `Canvas::draw_text`: the renderer hands a font's whole string to the canvas; a font's Drawing carries a

@@ -53,6 +53,15 @@ struct PartList {
     int line_at(int x, int y) const; // the part whose slim line is under the point (-1: none, also on the card)
     bool on_fly(int x, int y) const; // the point is on the card beside the list
 };
+// which card shows beside the list: the line the mouse has rested on for REST ms, until the mouse has been off that
+// line and the card for LEAVE ms (not while `busy`: a drag or a menu of that card is under way)
+struct PartHover {
+    static constexpr int REST = 120, LEAVE = 150;
+    int x = -1, y = -1, rest = -1; // the mouse, and the line under it since `since`
+    long long since = 0, left = 0; // left: when the mouse was first seen off line and card (0: on them)
+    void move(const PartList &s, int mx, int my, long long now_ms);
+    int fly(const PartList &s, long long now_ms, bool busy); // PartList::fly from now on
+};
 // false: this layout has no such part list (the Snow, the original look)
 bool place_part_list(EditorLayout &layout, const PartList &state);
 

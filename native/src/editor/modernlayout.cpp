@@ -433,7 +433,32 @@ int PartList::line_at(int x, int y) const
 
 bool PartList::on_fly(int x, int y) const
 {
-    return fly >= 0 && x >= FLY_X && x < FLY_X + W && y >= fly_top() && y < fly_top() + CARD;
+    // from the list's edge: the 4 px between list and card are the card's, or it would close on the way to it
+    return fly >= 0 && x >= X + W && x < FLY_X + W && y >= fly_top() && y < fly_top() + CARD;
+}
+
+void PartHover::move(const PartList &s, int mx, int my, long long now_ms)
+{
+    x = mx, y = my;
+    const int line = s.line_at(mx, my);
+    if (line != rest)
+        rest = line, since = now_ms;
+}
+
+int PartHover::fly(const PartList &s, long long now_ms, bool busy)
+{
+    PartList t = s;
+    if (rest >= 0 && rest != t.fly && now_ms - since >= REST)
+        t.fly = rest;
+    // decided here from where the mouse is now, not when it last moved: a mouse standing still on the new line
+    // sends no more moves (the card closed and opened again with every tick)
+    if (t.fly < 0 || rest == t.fly || t.on_fly(x, y))
+        left = 0;
+    else if (!left)
+        left = now_ms;
+    if (left && now_ms - left >= LEAVE && !busy)
+        t.fly = -1, left = 0;
+    return t.fly;
 }
 
 bool place_part_list(EditorLayout &layout, const PartList &s)

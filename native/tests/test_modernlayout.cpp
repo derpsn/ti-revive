@@ -339,7 +339,35 @@ TEST(modernlayout_part_list_card_beside_the_list)
     CHECK(c[4].y == PartList::Y + PartList::CARD + PartList::LINE);            // its line stays
     CHECK(c[5].x == PartList::FLY_X && c[5].h == PartList::CARD);              // its card beside the list
     CHECK(c[5].y == PartList::Y + 2 * PartList::LINE && c[5].y == s.fly_top()); // not below the list's end
-    CHECK(s.on_fly(PartList::FLY_X + 3, s.fly_top() + 3) && !s.on_fly(PartList::FLY_X - 1, s.fly_top() + 3));
+    CHECK(s.on_fly(PartList::FLY_X + 3, s.fly_top() + 3) && !s.on_fly(PartList::X + PartList::W - 1, s.fly_top() + 3));
+    CHECK(s.on_fly(PartList::FLY_X - 1, s.fly_top() + 3)); // the strip between list and card belongs to the card
     s.fly = -1;
     CHECK(place_part_list(l, s) && c[5].y == PartList::PARKED && c[5].x == PartList::X && !s.on_fly(200, 100));
+}
+
+// which card shows beside the list: the line the mouse has rested on for 120 ms, until the mouse has been off that
+// line and the card for 150 ms. The user's bug (2026-11-29): after going from one line to the next and standing
+// still there, the card closed and opened again with every tick.
+TEST(modernlayout_part_hover_rests_and_leaves)
+{
+    PartList s; // part 1 selected: its card, then the lines of parts 2..16
+    const int x = PartList::X + 40, line3 = PartList::Y + PartList::CARD + PartList::LINE + 5, line4 = line3 + PartList::LINE;
+    CHECK(s.line_at(x, line3) == 2 && s.line_at(x, line4) == 3);
+    PartHover h;
+    h.move(s, x, line3, 1000);
+    CHECK(h.fly(s, 1100, false) == -1); // not yet rested
+    CHECK((s.fly = h.fly(s, 1130, false)) == 2);
+    CHECK((s.fly = h.fly(s, 5000, false)) == 2); // stays while the mouse stands on its line
+    h.move(s, x, line4, 6000);                   // on to the next line
+    CHECK((s.fly = h.fly(s, 6050, false)) == 2);
+    CHECK((s.fly = h.fly(s, 6130, false)) == 3);
+    for (long long t = 6146; t < 7000; t += 16) // and standing still there: the card stays
+        CHECK((s.fly = h.fly(s, t, false)) == 3);
+    h.move(s, PartList::FLY_X + 20, s.fly_top() + 20, 7000); // onto the card
+    CHECK((s.fly = h.fly(s, 9000, false)) == 3);
+    h.move(s, 600, 300, 9100); // away, onto the page
+    CHECK((s.fly = h.fly(s, 9200, false)) == 3);
+    CHECK((s.fly = h.fly(s, 9240, true)) == 3 && (s.fly = h.fly(s, 9400, true)) == 3); // a drag or menu holds it
+    CHECK((s.fly = h.fly(s, 9416, false)) == -1);
+    CHECK((s.fly = h.fly(s, 9900, false)) == -1);
 }
