@@ -89,7 +89,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - 2026-11-28: code review 66/67 + audit 20/20 DONE (log/2026-11.md). rc3 green; Linux + win11 installed, hil.sh ALL PASS;
   Mac folder work/release-0.8.45-rc3/mac (Mac asleep). Checklist claude.ai/artifact/QSy5D8zFztPMwN6YW5iHvW: Linux 4/4, Win 3/3 pass; Mac 3/3: checklist 10/10 pass. User: release now (2026-11-28). Open: H1 quiet notes VM, ASIO buffer in Live.
 - Side project: Modern skin, branch `skin-modern` (pushed 2026-11-29 for CI, not merged), findings/skin-modern.md START HERE.
-  No PNGs. NOW: user checks it in REAPER in the win11 VM (running, CI 46269429798, FAKE_PRESENT; details there). Then Mac.
+  No PNGs. NOW: user checks it in Ableton in the win11 VM WITH OUR TI2 ATTACHED (Linux broker stopped; back: vm.sh detach).
 
 0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
    (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
