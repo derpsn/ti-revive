@@ -1614,7 +1614,11 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     });
     out_->on_status([this](bool present, bool elsewhere) { // worker thread
         // the original's status pages: "No Virus TI can be found" (3), "Virus unavailable" (2), none (0)
-        const DeviceStatus st = device_status(present, elsewhere);
+        DeviceStatus st = device_status(present, elsewhere);
+        // tests of the editor's look without the Virus (it is in a DAW, or not there): the pages as if connected
+        static const bool fake = getenv("VTI_NATIVE_FAKE_PRESENT") != nullptr;
+        if (fake)
+            st = device_status(true, false);
         bool changed = false;
         for (const char *p : {"SystemStatus/Error", "Internal System Info/USB Communication",
                               "Internal System Info/MIDI Communication", "Internal System Info/Audio Communication"})

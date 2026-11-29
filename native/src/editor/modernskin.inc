@@ -85,10 +85,23 @@ double text_width(cairo_t *cr, const std::string &s, double size, bool bold = fa
 }
 
 // an image of w x (h * frames); draw(cr, frame) paints one frame at the origin
+// A drawing: `frames` pictures of w x h, each drawn by draw(cr, frame) with (0, 0) at its top left; alpha < 1 for
+// the disabled look. Where it goes is the sink's business: the tool writes a PNG strip, the plug-in keeps it.
+struct Drawing {
+    std::string name;
+    int w = 0, h = 0, frames = 0;
+    std::function<void(cairo_t *, int)> draw;
+    double alpha = 1;
+};
+std::function<void(Drawing)> g_drawing_sink; // set: strip() hands every drawing over instead of writing a file
+
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
 {
     if (w <= 0 || h <= 0 || frames <= 0)
         return;
+    if (g_drawing_sink)
+        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha});
+#ifndef VTI_SKIN_VECTOR
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h * frames);
     cairo_t *cr = cairo_create(s);
     cairo_font_options_t *fo = cairo_font_options_create(); // grey edges: no coloured subpixel fringes
@@ -112,6 +125,7 @@ template <class F> void strip(const std::string &path, int w, int h, int frames,
     cairo_destroy(cr);
     cairo_surface_write_to_png(s, path.c_str());
     cairo_surface_destroy(s);
+#endif
 }
 
 // a small picture of an LFO shape named by its value text (Sine, Triangle, Saw, Square/Pulse, S&H, S&G)
@@ -536,6 +550,7 @@ const std::map<std::string, std::vector<Line>> &page_lines()
     return m;
 }
 
+#ifndef VTI_SKIN_VECTOR // pictures are read and recoloured by the tool only
 // The REMOTE page's picture of the Virus' front panel, from the user's own Access file, in the skin's dark palette
 // (user decision 2026-11-28: the panel must be 1:1, it is the hardware's layout). Read when the skin is generated,
 // on the user's machine; nothing of it is in the repository. nullptr without the file: the page gets a sketch.
@@ -585,8 +600,11 @@ cairo_surface_t *recoloured_panel(const std::vector<uint8_t> &png)
     return out;
 }
 
+#endif
+
 class Skin {
 public:
+    bool live_only = false; // the plug-in's live drawing: only the drawings it draws itself (stage 1) are made
     cairo_surface_t *panel = nullptr; // recoloured_panel(), set before write_all
     cairo_surface_t *mini = nullptr;  // --mini: a render of this skin's Easy page for the diagnostics pages
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
@@ -665,6 +683,22 @@ private:
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
+        if (live_only) { // stage 1: knobs and rings, sliders, keys - drawn live by the plug-in; the rest stays PNG
+            if (u.attr == "ControlFont" || u.attr == "DisabledFont" || u.attr == "NormalHandle" ||
+                name.find("Progress") != std::string::npos)
+                return;
+            if (t == "Knob" || t == "MaskedKnob")
+                return knob_strip(name, u, alpha);
+            if ((t == "HorizontalSlider" || t == "VerticalSlider" || t == "HorizontalKnob") &&
+                name.compare(0, 4, "FDR_") == 0 && name.find("Mode") == std::string::npos &&
+                name.find("KeyBase") == std::string::npos && name != "FDR_Osc_PW.png")
+                return slider(name, u, alpha);
+            if (t == "RadioButton" || t == "Button" || t == "KickButton" || t == "DblClkButton")
+                return button(name, u, alpha, u.attr == "PressedBack");
+            if (t == "IncButton" || t == "DecButton")
+                return arrow(name, u, t == "IncButton");
+            return;
+        }
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
             return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
         if (u.attr == "NormalHandle")
@@ -764,7 +798,7 @@ private:
                                                           "KNB_Easy_Env.png", "KNB_Osc_Small.png"};
         const bool plain = plain_names.count(name) > 0;
         const int n = 128;
-        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             knob(cr, u.w, (double)f / (n - 1), bip, u.type == "MaskedKnob", plain);
         }, alpha);
     }
@@ -774,7 +808,7 @@ private:
         const bool bip = name.find("Bip") != std::string::npos;
         const bool vert = u.type == "VerticalSlider";
         const int n = 128;
-        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             const double v = (double)f / (n - 1), len = (vert ? u.h : u.w) - 14, mid = (vert ? u.w : u.h) / 2.0;
             auto at = [&](double t) { return 7 + (vert ? (1 - t) : t) * len; };
             auto bar = [&](double a, double b, Col c) {
@@ -1130,7 +1164,7 @@ private:
         const bool speaker = name.rfind("BTN_PR_Channel_On", 0) == 0; // the Snow's part on / off: a speaker
         const std::string label =
             indicator || led || shift || search || clock || chain || speed || speaker ? "" : button_label(name, u, w);
-        strip(path(name), w, h, 2, [&](cairo_t *cr, int f) {
+        strip(path(name), w, h, 2, [=](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
             while (size > 6.5 && !label.empty() && text_width(cr, label, size, on) > w - 3)
@@ -1353,7 +1387,7 @@ private:
     void arrow(const std::string &name, const Use &u, bool up)
     {
         if (name.rfind("DSP_Key_", 0) == 0) // the right end of a joined menu (modernlayout join_menu_keys)
-            return strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+            return strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
                 const double w = u.w, h = u.h, r = 4;
                 cairo_new_sub_path(cr);
                 if (up) { // round only at the control's outer corner
@@ -1383,7 +1417,7 @@ private:
                 cairo_stroke(cr);
             });
         if (name.rfind("BTN_Browser_", 0) == 0) // a key of its own: previous (up the list) / next
-            return strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+            return strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
                 const bool prev = name.find("Prev") != std::string::npos;
                 fill_rrect(cr, 0, 0, u.w, u.h, 4, f ? RIM : FACE);
                 const double cx = u.w / 2.0, cy = u.h / 2.0, d = 3.5;
@@ -1395,7 +1429,7 @@ private:
                 cairo_stroke(cr);
             });
         // the right end of a menu: its face colour, round only on the outer corner, the menu's chevron style
-        strip(path(name), u.w, u.h, 2, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
             const double w = u.w, h = u.h, r = std::min(4.0, h / 2);
             cairo_new_sub_path(cr);
             if (up) {

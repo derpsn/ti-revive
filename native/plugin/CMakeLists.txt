@@ -23,6 +23,7 @@ smtg_add_vst3plugin(VirusTINative PACKAGE_NAME "TI Revive"
     source/entry.cpp
     source/virusplugin.cpp
     source/viruseditor.cpp
+    source/modernvector.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstguieditor.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstsinglecomponenteffect.cpp
 )

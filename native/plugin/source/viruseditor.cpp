@@ -34,6 +34,7 @@ extern char **environ;
 #include "editor/popupmenu.h"
 #include "popupwindow.h"
 #include "editor/upscale.h"
+#include "modernvector.h"
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include <algorithm>
@@ -288,12 +289,18 @@ public:
     CDrawContext *ctx = nullptr;
     CFrame *frame = nullptr; // set: drawing into the window - use the server-side copies (Linux)
     bool modern = false;     // the Modern skin prototype: own bitmaps (tools/vtiskin) in place of the Access ones
+    // the Modern skin's controls drawn live instead of from PNG strips (modernvector.h); a handle it owns is a
+    // drawing, every other one a bitmap
+    vti::ModernVector *vector = nullptr;
     std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies
 
     void *image(const std::string &name) override
     {
         if (name.empty())
             return nullptr;
+        if (vector)
+            if (auto *v = vector->find(name))
+                return (void *)v;
         auto it = cache_.find(name);
         if (it == cache_.end()) {
             SharedPointer<CBitmap> bmp;
@@ -332,10 +339,22 @@ public:
 #endif
         return it->second.get();
     }
-    int image_width(void *i) override { return (int)((CBitmap *)i)->getWidth(); }
-    int image_height(void *i) override { return (int)((CBitmap *)i)->getHeight(); }
+    int image_width(void *i) override
+    {
+        if (vector && vector->owns(i))
+            return vector->width((const vti::ModernVector::Image *)i);
+        return (int)((CBitmap *)i)->getWidth();
+    }
+    int image_height(void *i) override
+    {
+        if (vector && vector->owns(i))
+            return vector->height((const vti::ModernVector::Image *)i);
+        return (int)((CBitmap *)i)->getHeight();
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
+        if (vector && vector->owns(img))
+            return vector->blit((const vti::ModernVector::Image *)img, ctx, sx, sy, dx, dy, w, h, alpha);
         if (scale > 1.01 && !sharp_.count((CBitmap *)img))
             sharpen((CBitmap *)img);
         auto t = tiles_.find((CBitmap *)img);
@@ -354,6 +373,8 @@ public:
     }
     void frames(void *img, int frame_h) override
     {
+        if (vector && vector->owns(img))
+            return;
         if (img && frame_h > 0)
             frame_h_.emplace((CBitmap *)img, frame_h);
     }
@@ -1078,6 +1099,10 @@ public:
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
+        if (canvas_.modern && !getenv("VTI_SKIN_PNG")) { // VTI_SKIN_PNG: every picture from the PNG folder (to compare)
+            vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
+            canvas_.vector = vector_.get();
+        }
         g_dark_menus = canvas_.modern;
         if (canvas_.modern)
             renderer_.graph = EditorRenderer::modern_graph();
@@ -1943,6 +1968,7 @@ public:
             remove_later_.push_back(te);
     }
     std::vector<CTextEdit *> remove_later_;
+    std::unique_ptr<vti::ModernVector> vector_; // the Modern skin's live drawings (canvas_.vector)
     bool rescale_pending_ = false; // the window was resized: the sharp images are made when the drag has ended
 
     // a library file dropped on the browser becomes a personal library (TI Revive's own addition, E357)

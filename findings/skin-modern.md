@@ -204,5 +204,13 @@ user's own editor layout only says where each control sits and what it controls.
   - stages: 1 knobs, rings, sliders, keys (not tiled); 2 cards, panels, titles, labels, tiled menus; 3 displays
     and the rest, then the PNG generator goes. Not converted = its PNG as before. The REMOTE panel and the
     diagnostics picture stay pictures.
+  Stage 1 DONE 2026-11-29: plugin/source/skincairo.h (the ~30 cairo calls on VSTGUI), modernvector.{h,cpp} (Skin
+  with live_only, recipes by bitmap name), VstguiCanvas::image/blit draw a recipe where a strip frame was copied;
+  VTI_SKIN_PNG=1 switches the live drawing off (compare), VTI_NATIVE_FAKE_PRESENT=1 shows the pages without a
+  Virus (tests of the look while a DAW holds it). The tool's 434 PNGs stayed byte-identical through the refactor.
+  Tested: vtitests, ctest without gui_duplicate_editors (REAPER held the Virus), nativehost under Xvfb at 200 %
+  with and without VTI_SKIN_PNG (Easy page: rings, knobs, keys sharp, same shapes). NOT tested: other pages by
+  eye, REAPER, Windows (Direct2D arcs), macOS; the shim's clip, gradient and picture calls are stand-ins (stage 2).
+  Install the .so with cp to a temp name + mv: cp over a loaded library can crash the DAW that has it open.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
