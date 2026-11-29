@@ -35,6 +35,7 @@ public:
     bool beforeSizeChange(const VSTGUI::CRect &newSize, const VSTGUI::CRect &oldSize) override;
 
     double user_zoom() const { return user_zoom_; }
+    void reset_zoom(); // back to 100 % (the right-click menu): asks the host; a refusal keeps the size
     bool resize_settling() const; // a host resize within the last 300 ms: the user is still dragging
     double content_scale() const { return content_scale_; } // the host's display scale
 

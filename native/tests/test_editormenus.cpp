@@ -183,6 +183,20 @@ TEST(editormenus_edit_menu_undo_redo_no_sizes)
     CHECK(m.arg_at(-1) == 0);
 }
 
+// back to 100 % (user 2026-11-29): one entry before Panic, only usable while the editor has another size
+TEST(editormenus_edit_menu_size_reset)
+{
+    EditMenuState s;
+    BuiltMenu m = edit_menu(s);
+    int i = index_of(m, MenuAction::ResetSize);
+    CHECK(i >= 0 && i < index_of(m, MenuAction::Panic) && !m.items[i].enabled);
+    CHECK(m.items[i].text == "Editor Back to 100 % Size");
+    s.zoomed = true;
+    m = edit_menu(s);
+    CHECK(m.items[index_of(m, MenuAction::ResetSize)].enabled);
+    CHECK(m.actions.back() == MenuAction::Panic);
+}
+
 TEST(editormenus_edit_menu_nothing_to_undo)
 {
     EditMenuState s;

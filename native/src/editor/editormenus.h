@@ -1,7 +1,7 @@
 // editormenus.h - TI Revive's own menus in the editor, built from plain state so they can be tested: the "?" menu
 // (the original's "?" opens its manuals and videos at access-music.de; ours explains the controls, links the TI Revive
 // website and issues, saves the logs for a bug report and has Panic) and the menu of a right-click where there is no
-// control (Undo/Redo, Compare, Randomize, Panic and the editor's size). Each entry stands for one MenuAction (and an argument); the
+// control (Undo/Redo, Compare, Randomize, the editor back to 100 % and Panic). Each entry stands for one MenuAction (and an argument); the
 // editor carries the action out. Header only, no drawing.
 #pragma once
 #include "editor/manuals.h"
@@ -15,7 +15,7 @@ namespace vti {
 // where bug reports go (the "?" menu's "Report a Problem")
 inline const char *issues_url() { return "https://github.com/derpsn/ti-revive/issues"; }
 
-enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize };
+enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, ResetSize };
 
 struct BuiltMenu {
     std::vector<PopupItem> items;
@@ -77,6 +77,7 @@ struct EditMenuState {
     bool connected = false;
     int part = -1;          // the selected part (Compare), -1 = none
     bool comparing = false; // that part compares now
+    bool zoomed = false;    // the editor has another size than 100 %
 };
 
 inline BuiltMenu edit_menu(const EditMenuState &s)
@@ -95,7 +96,10 @@ inline BuiltMenu edit_menu(const EditMenuState &s)
                   true, i);
     }
     m.line();
-    m.add(MenuAction::Panic, "Panic (All Notes Off)", s.connected); // (the editor's size: the window's handle)
+    // the size comes from the window's handle; this takes it back to the original's (user 2026-11-29)
+    m.add(MenuAction::ResetSize, "Editor Back to 100 % Size", s.zoomed);
+    m.line();
+    m.add(MenuAction::Panic, "Panic (All Notes Off)", s.connected);
     return m;
 }
 

@@ -3224,6 +3224,9 @@ private:
         case vti::MenuAction::Randomize:
             plugin_->randomize(plugin_->selected_part(), arg);
             break;
+        case vti::MenuAction::ResetSize:
+            editor_->reset_zoom();
+            break;
         case vti::MenuAction::None:
             break;
         }
@@ -3269,6 +3272,7 @@ private:
         st.connected = plugin_->virus_connected();
         st.part = plugin_->selected_part();
         st.comparing = st.part >= 0 && plugin_->comparing(st.part);
+        st.zoomed = std::abs(editor_->user_zoom() - 1.0) > 1e-3;
         vti::BuiltMenu m = vti::edit_menu(st);
         const int checked = m.checked;
         auto items = std::move(m.items); // before m moves into the callback (argument order is unspecified)
@@ -3363,6 +3367,17 @@ Steinberg::tresult PLUGIN_API VirusEditor::setContentScaleFactor(ScaleFactor fac
     content_scale_ = factor > 0 ? factor : 1.0;
     apply_zoom();
     return Steinberg::kResultTrue;
+}
+
+void VirusEditor::reset_zoom()
+{
+    const double was = user_zoom_;
+    user_zoom_ = 1.0;
+    if (!frame)
+        return apply_zoom();
+    // the new size goes to the host through beforeSizeChange (resizeView); a host that refuses keeps the old one
+    if (!frame->setZoom(zoom()))
+        user_zoom_ = was;
 }
 
 // the size the user left the window at, for the next editor (written when the editor closes, not per drag step)

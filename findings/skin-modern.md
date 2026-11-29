@@ -26,6 +26,9 @@ rounds: change, render, update the comparison page, wait for their notes (memory
 - **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
   the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
   `ctest -R gui_pages` after every change to the live drawing.
+- **Test pitfall (2026-11-29):** with the Virus attached, nativehost runs cut off by `--seconds` (the scripts, the
+  GUI test) can leave a bank sync unfinished; every next start then shows the start-up screen while it syncs
+  again, and gui_pages_after_resize fails ("lit tab at None"). One run of ~90 s lets the read-only sync finish.
 - **How to check the look without the Virus** (the user's REAPER may hold it; never start a second instance
   against the device while it runs): `VTI_NATIVE_FAKE_PRESENT=1` shows the pages without a device,
   `VTI_SKIN_PNG=1` switches the live drawing off, `VTI_NATIVE_ZOOM=1` fixes the start size (never saved),
@@ -41,7 +44,9 @@ rounds: change, render, update the comparison page, wait for their notes (memory
   loaded library can crash the DAW).
 - **Tests:** `ctest --test-dir build-native` (11 with gui_pages_after_resize; gui_duplicate_editors needs the
   Virus free), vtitests 1142. Tested on Linux only; Windows, macOS and any DAW but the user's REAPER are open.
-- **On merge:** README "Editor size" and the site's "Editor sizes from 100 to 200 %" still describe the menu.
+- **On merge:** README "Editor size" (and line 243 "next to the editor sizes") and the site's "Editor sizes from
+  100 to 200 %" still describe the size menu: now the window's handle (100-300 %) and the right-click entry
+  "Editor Back to 100 % Size" (2026-11-29); popup menus grow with the editor's size.
 - **Loose ends:** a `git stash` entry from 2026-11-28 (identical to a commit, can be dropped); the comparison
   page's local files were in the session scratchpad and are gone (the page itself is intact: read it with the
   Artifact tool before republishing); one more point in work/HANDOFF-private.md (2026-11-28).
@@ -315,5 +320,9 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
   placement and drawing all go through it): a 200 % editor has 200 % menus, 100 % is unchanged. Both looks
   (not a skin matter). Seen at 150 % under Xvfb: sharp, an entry click picks the right one. NOT tested:
   Windows, macOS (scale 1 in points there; the same multiplication), REAPER.
+  Back to 100 % (user 2026-11-29): right-click menu entry "Editor Back to 100 % Size" (editormenus.h ResetSize,
+  enabled while the size is not 100 %, before Panic; test editormenus_edit_menu_size_reset);
+  VirusEditor::reset_zoom sets the zoom, the host gets the size through resizeView, a refusal keeps the old size.
+  Seen in nativehost under Xvfb: 1360x769 -> resizeView 907x513, drawn right. NOT tested: REAPER, other hosts.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
