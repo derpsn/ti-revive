@@ -218,5 +218,11 @@ user's own editor layout only says where each control sits and what it controls.
   the editor back to back, the pacer summed that up as one frame and held every repaint back for twice the sum);
   the Modern skin's remaining PNGs are no longer Lanczos-sharpened (every new size filtered every picture of a
   page again). The hang's cause is reasoned from the code and the log's "held back" counts, not reproduced.
+  THE HANG'S REAL CAUSE (reproduced 2026-11-29 with clicks sent under Xvfb; the pacer was not it): a slider at
+  value 0 draws a rounded bar of width 0 = arcs of radius 0; VSTGUI's cairo path scales by the arc's size, a scale
+  of 0 puts the window's cairo surface into its error state and nothing more is drawn until a resize makes a new
+  surface. skincairo.h: an arc without size is only its point. Test: gui_pages_after_resize (tests/gui_test.sh
+  pages + gui_pages.py: resize to 150 %, click eight tabs, the lit tab must follow; fails without the guard).
+  The pacer cap and the sharpening change stay (both right on their own).
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

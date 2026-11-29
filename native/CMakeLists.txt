@@ -267,6 +267,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_duplicate_editors
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh duplicate $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
+    add_test(NAME gui_pages_after_resize
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh pages $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
     add_test(NAME gui_controlcenter_close
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh ccclose $<TARGET_FILE:TIReviveControlCenter>
                      $<TARGET_FILE:xclose>)
@@ -275,7 +278,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
                      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/no_access_home -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_access_files.cmake)
     set_tests_properties(no_access_files PROPERTIES TIMEOUT 60)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_pages_after_resize
+                         PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 endif()
 
 # the Windows installer's PowerShell scripts (Pester 5; skipped without pwsh or Pester): setup.exe leftovers (E186)

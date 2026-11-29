@@ -127,6 +127,17 @@ inline void cairo_rectangle(cairo_t *cr, double x, double y, double w, double h)
 // angles in radians, growing clockwise on the screen, like cairo's
 inline void cairo_arc(cairo_t *cr, double xc, double yc, double r, double a1, double a2)
 {
+    // no size: only its point. (A rounded bar of width 0 has corners of radius 0; VSTGUI's cairo path scales by the
+    // arc's size, and a scale of 0 puts the whole drawing surface into cairo's error state: nothing more is drawn
+    // into the window until a resize makes a new one - the editor looked hung after the Osc page's sliders.)
+    if (!(r > 1e-3)) {
+        if (cr->has_point)
+            cr->p()->addLine(VSTGUI::CPoint(xc, yc));
+        else
+            cr->p()->beginSubpath(VSTGUI::CPoint(xc, yc));
+        cr->has_point = true, cr->px = xc, cr->py = yc;
+        return;
+    }
     const VSTGUI::CRect box(xc - r, yc - r, xc + r, yc + r);
     if (a2 - a1 >= 2 * M_PI - 1e-6) { // a whole circle: its own figure (a 360 degree arc is nothing on Direct2D)
         cr->p()->addEllipse(box);

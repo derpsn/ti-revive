@@ -89,7 +89,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - 2026-11-28: code review 66/67 + audit 20/20 DONE (log/2026-11.md). rc3 green; Linux + win11 installed, hil.sh ALL PASS;
   Mac folder work/release-0.8.45-rc3/mac (Mac asleep). Checklist claude.ai/artifact/QSy5D8zFztPMwN6YW5iHvW: Linux 4/4, Win 3/3 pass; Mac 3/3: checklist 10/10 pass. User: release now (2026-11-28). Open: H1 quiet notes VM, ASIO buffer in Live.
 - Side project (user 2026-11-27): Modern skin on branch `skin-modern` (local only); state in findings/skin-modern.md
-  there. Resize by the window handle; vector stage 1 in (knobs, keys live, risk map), pacer cap; user retests the hang.
+  there. Resize by the window handle; vector stage 1 in; the hang (zero-size arc) fixed + GUI test; 2-3 open.
 
 0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
    (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
