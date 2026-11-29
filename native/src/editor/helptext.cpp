@@ -80,7 +80,8 @@ const Entry ENTRIES[] = {
     {"VirusControl Links/Vocoder Link", "Vocoder link",
      "Links the vocoder's carrier and modulator spread and Q, so one knob moves both."},
     {"Locks/*", "Section lock",
-     "Double-click the header to lock this section of the part (red), again to unlock it. A locked section keeps its "
+     "Double-click the section's header (its title) to lock this section of the part: it turns red, or gets an "
+     "accent frame with the Modern skin. Double-click again to unlock it. A locked section keeps its "
      "settings when you load another patch, in the browser or on the Virus. Right-click for more: all sections, all "
      "parts and presets per page. Locks are not saved with the project, like in the original."},
     {"LockView/Part Lock Indicator", "Lock indicator", "This part has locked sections."},

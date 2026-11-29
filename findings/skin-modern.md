@@ -296,5 +296,18 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
   sometimes left on screen: its PressedBack (BTN_Alu_LED_PRS) is shared with other keys - a patch that gives an
   element its own bitmap now also renames its PressedBack to <name>_PRS.png (also BTN_FX_Switch_LED). Seen fixed
   under Xvfb (link key 1 of 5 runs was wrong before), not yet in REAPER.
+  Section locks and help mode (user 2026-11-29: "the section lock has bugs and the help overlay is a bit off; it
+  should follow our new skin but not destroy the original behaviour"): the lock headers (DblClkButton Locks/...,
+  E378) stood at the original's header bars, so a locked section showed a 2 px line at odd places (over Osc 2's
+  middle). modernlayout place_headers now moves each onto its card's title (card = most overlap; Card/page_cards
+  moved from modernskin.inc to modernlayout.{h,cpp}), ending 3 px before the next control or caption on the
+  title row; locked = accent frame round the title + padlock (frame alone where the padlock does not fit:
+  Noise, Punch, Slot 1-6, Delay, Reverb). The part rows' lock strip = an accent bar, the padlock beside "?" = a
+  padlock (both drew the same 2 px line before). Labels keep clear of the headers' ORIGINAL rectangles
+  (attribute WasRect): the reviewed label layout relied on them (without, labels moved onto titles); all page
+  backgrounds byte-identical to before. Help mode (viruseditor draw_help/draw_note, HelpLook): Modern = rounded
+  accent frames, dark card note with accent edge, the hint as a pill in the bottom bar left of the padlock;
+  the original look's blue frames unchanged (seen in nativehost both ways). Lock looks seen in vtirender with
+  Locks/... set; NOT tested: a real double-click lock in a DAW.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

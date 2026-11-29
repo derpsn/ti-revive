@@ -150,6 +150,19 @@ template <class F> void sized(const std::string &path, int w, int h, F draw)
     strip(path, w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); });
 }
 
+// a padlock of size s (its height) centred on cx, cy: the section lock's mark
+void padlock(cairo_t *cr, double cx, double cy, double s, Col c)
+{
+    fill_rrect(cr, cx - s * 0.42, cy - s * 0.05, s * 0.84, s * 0.55, s * 0.1, c); // the body
+    set(cr, c);
+    cairo_set_line_width(cr, s * 0.13);
+    cairo_new_sub_path(cr); // the shackle
+    cairo_move_to(cr, cx - s * 0.26, cy - s * 0.05);
+    cairo_arc(cr, cx, cy - s * 0.2, s * 0.26, M_PI, 2 * M_PI);
+    cairo_line_to(cr, cx + s * 0.26, cy - s * 0.05);
+    cairo_stroke(cr);
+}
+
 // a small picture of an LFO shape named by its value text (Sine, Triangle, Saw, Square/Pulse, S&H, S&G)
 bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, double h, Col c)
 {
@@ -397,111 +410,6 @@ const std::set<std::string> &reworked_pages()
     return s;
 }
 
-// a card with its title, or (w == 0) a caption alone
-struct Card {
-    int x, y, w, h;
-    const char *title;
-    bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
-    int ty = 0;       // the title this much lower: on one line with the card's first control (reworked pages)
-};
-// cards and titles per page, in frame coordinates, in the original's arrangement (concept 5); a page without an
-// entry gets one card
-const std::map<std::string, std::vector<Card>> &page_cards()
-{
-    static const std::map<std::string, std::vector<Card>> m = {
-        {"BG_Page_Easy.png",
-         // the signal's way as the layout: sources -> filter -> amp, the performance controls below
-         {{204, 48, 262, 234, "Sources"},
-          {482, 48, 284, 234, "Filter"},
-          {782, 48, 107, 234, "Amp"},
-          {204, 290, 406, 177, "Soft knobs"},
-          {216, 422, 110, 20, "#"}, {352, 422, 110, 20, "#"}, {487, 422, 110, 20, "#"}, // the knobs' name fields
-          {618, 290, 271, 177, "Effects"}}},
-        // one card per patch list, its toolbar line on top (the bank menu is its title)
-        {"BG_Page_Browser.png", {{204, 48, 685, 208, ""}, {204, 259, 685, 208, ""}}},
-        {"BG_Page_Osc.png",
-         // oscillator 1 and 2: the title on one line with the mode menu
-         {{204, 48, 252, 248, "Osc 1", false, 17},
-          {464, 48, 164, 248, "Common"},
-          {636, 48, 253, 248, "Osc 2", false, 17},
-          {204, 304, 252, 77, "Oscillator 3"},
-          {204, 389, 252, 78, "Unison"},
-          {464, 304, 66, 77, "Noise"},
-          {464, 389, 66, 78, "Punch"},
-          {538, 304, 351, 163, "Mixer"}}},
-        {"BG_Page_Filter.png",
-         // filter 1 and 2: the title on one line with the mode keys
-         {{204, 48, 252, 248, "Filter 1", false, 17},
-          {464, 48, 164, 248, "Common"},
-          {636, 48, 253, 248, "Filter 2", false, 17},
-          {204, 304, 252, 163, "Envelopes"},
-          {464, 304, 164, 163, "Amplifier"},
-          {636, 304, 253, 163, "Amp envelope"},
-          {472, 104, 148, 146, "", true}}},
-        {"BG_Page_LFO.png",
-         {{204, 48, 364, 145, "LFO 1"},
-          {576, 48, 313, 145, "LFO 1 modulation"},
-          {204, 200, 364, 145, "LFO 2"},
-          {576, 200, 313, 145, "LFO 2 modulation"},
-          {204, 352, 444, 115, "LFO 3"},
-          {656, 352, 233, 115, "LFO 3 modulation"}}},
-        // a slot per card: title and source on the header line, three rows (amount, destination) below
-        {"BG_Page_Matrix.png",
-         {{204, 48, 338, 135, "Slot 1", false, 9}, {280, 67, 0, 0, "Source"},
-          {204, 190, 338, 135, "Slot 2", false, 9}, {280, 209, 0, 0, "Source"},
-          {204, 332, 338, 135, "Slot 3", false, 9}, {280, 351, 0, 0, "Source"},
-          {550, 48, 339, 135, "Slot 4", false, 9}, {626, 67, 0, 0, "Source"},
-          {550, 190, 339, 135, "Slot 5", false, 9}, {626, 209, 0, 0, "Source"},
-          {550, 332, 339, 135, "Slot 6", false, 9}, {626, 351, 0, 0, "Source"}}},
-        // the pattern editor's keys in a row at its bottom: shift, and "Randomize" before its three keys
-        {"BG_Page_Arp.png",
-         {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {656, 445, 0, 0, "Randomize"}}},
-        // the EQ's bands are cards of their own; the distortion's filter panel comes with its container's bitmap
-        {"BG_Page_FX.png",
-         {{204, 48, 262, 98, "Characters"},
-          {204, 154, 262, 136, "Distortion"},
-          {204, 298, 262, 62, "Input"},
-          {204, 368, 262, 99, "Envelope follower"},
-          {474, 48, 415, 98, "Chorus"},
-          {474, 154, 415, 100, "Phaser"},
-          {474, 262, 415, 98, "Filter bank"},
-          {474, 368, 110, 99, "EQ low"},
-          {592, 368, 168, 99, "EQ mid"},
-          {768, 368, 121, 99, "EQ high"},
-          {776, 176, 107, 74, "LFO", true},
-          {543, 228, 0, 0, "Stages"}}},
-        // the delay's right-hand panel (LFO or filter, by its type) comes with its container's bitmap
-        {"BG_Page_FX_2.png",
-         {{204, 48, 685, 135, "Delay"},
-          {204, 190, 685, 135, "Reverb"},
-          {204, 332, 685, 135, "Vocoder"},
-          {670, 218, 212, 86, "Predelay", true},
-          {554, 362, 160, 100, "Carrier", true},
-          {716, 362, 166, 100, "Modulator", true}}},
-        // three rows over the page's height: settings, bender and category, a card per soft knob; the surround
-        // slider's two ends named below it
-        {"BG_Page_Common.png",
-         {{204, 48, 338, 135, "Common"},
-          {550, 48, 339, 135, "Output"},
-          {204, 190, 338, 135, "Pitch bender"},
-          {550, 190, 339, 135, "Category"},
-          {204, 332, 223, 135, "Soft knob 1"},
-          {435, 332, 223, 135, "Soft knob 2"},
-          {666, 332, 223, 135, "Soft knob 3"},
-          {568, 113, 0, 0, "Main"},
-          {816, 113, 0, 0, "Second"}}},
-        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel (remote_panel)
-        {"BG_Page_Remote.png",
-         {{204, 48, 685, 93, ""},
-          {204, 144, 685, 24, ""},
-          {211, 170, 671, 296, ""},
-          {262, 148, 84, 16, "#"}, {436, 148, 414, 16, "#"}, {216, 151, 0, 0, "Knob"},
-          {360, 151, 0, 0, "MIDI string"}, {684, 54, 0, 0, "Template name"}, {684, 100, 0, 0, "MIDI channel"},
-          {684, 68, 118, 18, "#"}}},
-        // Config: the audio settings in one card, the versions in another right below it
-        {"BG_Page_Preferences.png", {{204, 48, 685, 104, "Audio"}, {204, 160, 685, 104, "Info"}}}};
-    return m;
-}
 
 // The REMOTE page's picture of the Virus' front panel, drawn: the same sections, knobs, keys, LEDs, captions and
 // display as the original's picture of the device, each where it stands there (measured on the user's own picture,
@@ -802,8 +710,15 @@ public:
                 else if (h->second[0] == u.x && h->second[1] == u.y && holder_chain_[img] != u.chain)
                     holder_chain_[img] = "?"; // two containers in one place, shown at different times: no labels
             }
-            if (u.type.find("Container") == std::string::npos && u.w > 0 && u.h > 0 && u.attr != "DisabledBack" &&
-                u.attr != "PressedBack" && u.attr != "NormalHandle")
+            // a section lock header moved onto its card's title (modernlayout place_headers) keeps labels off the
+            // place where it stood in the original, as before the move
+            double wx, wy, ww, wh;
+            if (sscanf(u.e->get("WasRect").c_str(), "%lf,%lf,%lf,%lf", &wx, &wy, &ww, &wh) == 4 &&
+                u.attr == "NormalBack")
+                controls_.push_back({{wx, wy, ww, wh}, u.chain});
+            else if (u.type.find("Container") == std::string::npos && u.w > 0 && u.h > 0 &&
+                     u.attr != "DisabledBack" && u.attr != "PressedBack" && u.attr != "NormalHandle" &&
+                     u.e->get("WasRect").empty())
                 controls_.push_back({{(double)u.x, (double)u.y, (double)u.w, (double)u.h}, u.chain});
         }
     }
@@ -1320,9 +1235,26 @@ private:
             double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
             while (size > 6.5 && !label.empty() && text_width(cr, label, size, on) > w - 3)
                 size -= 0.5;
-            if (indicator) {
-                if (on)
-                    fill_rrect(cr, 0, 0, w, 2, 1, ACCENT); // a line over the section's title, which stays readable
+            if (indicator) { // section locks (E378): nothing while unlocked
+                if (!on)
+                    return;
+                if (u.param.find("Part Lock Indicator") != std::string::npos) // a part row's strip
+                    return fill_rrect(cr, 0, 0, w, h, std::min(w, h) / 2.0, ACCENT);
+                if (u.param.find("Global Section Lock") != std::string::npos) // beside "?": any lock in any part
+                    return padlock(cr, w / 2.0, h / 2.0, std::min(w, h) * 0.55, ACCENT);
+                // a locked section: its card's title framed in the accent, a padlock after it (the original: a red
+                // header with a padlock). The header stands on the title (modernlayout place_headers).
+                // (a narrow card, Noise and Punch: no room for the padlock, the frame alone)
+                const std::string t = upper(u.e->get("Title"));
+                const double title = 14 + spaced_width(cr, t, 9, 1.4);
+                const bool lock = title + 22 <= w - 1;
+                const double tw = lock ? title + 22 : std::min(w - 1.0, title + 5);
+                rrect(cr, 0.5, 0.5, tw, h - 1, 4);
+                set(cr, ACCENT, 0.85);
+                cairo_set_line_width(cr, 1);
+                cairo_stroke(cr);
+                if (lock)
+                    padlock(cr, tw - 8.5, h / 2.0, 9, ACCENT);
                 return;
             }
             if (u.param == "Remote Templates/Selected Knob") {

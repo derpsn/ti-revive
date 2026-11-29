@@ -2354,17 +2354,42 @@ private:
             lines.push_back(line);
         return lines;
     }
+    // the help mode's colours: the original look's blue, or the Modern skin's accent on its dark cards
+    struct HelpLook {
+        CColor frame, hot, box, box_edge, hint_text, title, text;
+        double radius; // of the controls' frames (0: square, the original look)
+    };
+    HelpLook help_look() const
+    {
+        if (canvas_.modern)
+            return {CColor(255, 90, 54, 110), CColor(255, 90, 54, 255), CColor(28, 31, 36, 245),
+                    CColor(58, 63, 71, 255),  CColor(236, 238, 241, 255), CColor(255, 255, 255, 255),
+                    CColor(200, 205, 212, 255), 3};
+        return {CColor(120, 190, 255, 150), CColor(120, 190, 255, 255), CColor(24, 26, 32, 240),
+                CColor(20, 22, 28, 230),    CColor(220, 230, 240, 255), CColor(255, 255, 255, 255),
+                CColor(215, 222, 232, 255), 0};
+    }
+    // a control's frame in the help mode: square in the original look, rounded with the Modern skin
+    void help_frame(CDrawContext *ctx, const CRect &r, double radius)
+    {
+        if (radius > 0)
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(r, radius))) {
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+                return;
+            }
+        ctx->drawRect(r, kDrawStroked);
+    }
     void draw_help(CDrawContext *ctx)
     {
-        const CColor frame_col(120, 190, 255, 150), hot_col(120, 190, 255, 255);
+        const HelpLook look = help_look();
         ctx->setLineWidth(1);
-        ctx->setDrawMode(kAntiAliasing);
+        ctx->setDrawMode(look.radius > 0 ? CDrawMode(kAntiAliasing | kNonIntegralMode) : CDrawMode(kAntiAliasing));
         HelpText t;
         for (auto &c : renderer_.visible_controls(true))
             if (help_for(help_key(*c.element), t)) {
-                ctx->setFrameColor(frame_col);
-                ctx->drawRect(CRect(c.x + 0.5, c.y + 0.5, c.x + c.element->w - 0.5, c.y + c.element->h - 0.5),
-                              kDrawStroked);
+                ctx->setFrameColor(look.frame);
+                help_frame(ctx, CRect(c.x + 0.5, c.y + 0.5, c.x + c.element->w - 0.5, c.y + c.element->h - 0.5),
+                           look.radius);
             }
         const CRect view(0, 0, getViewSize().getWidth(), getViewSize().getHeight());
         // the hint, above the "?" button
@@ -2377,15 +2402,31 @@ private:
         double hw = ctx->getStringWidth(hint) + 12;
         double hx = q.empty() ? view.right - hw - 4 : std::min<double>(view.right - hw - 4, q[0][0] + q[0][2] - hw);
         double hy = q.empty() ? view.bottom - 40 : q[0][1] - 20;
-        CRect hint_r(hx, hy, hx + hw, hy + 16);
-        ctx->setFillColor(CColor(20, 22, 28, 230));
-        ctx->drawRect(hint_r, kDrawFilled);
-        ctx->setFontColor(CColor(220, 230, 240, 255));
+        if (canvas_.modern && !q.empty()) { // in the bottom bar, left of the padlock beside "?" (not over it)
+            auto lock = renderer_.param_rects(kGlobalLock);
+            hx = (lock.empty() ? q[0][0] : lock[0][0]) - hw - 8;
+            hy = q[0][1] + (q[0][3] - 18) / 2.0;
+        }
+        CRect hint_r(hx, hy, hx + hw, hy + (canvas_.modern ? 18 : 16));
+        if (canvas_.modern) {
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(hint_r, 9))) {
+                ctx->setFillColor(look.box);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                ctx->setFrameColor(look.box_edge);
+                ctx->setLineWidth(1);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            }
+        } else {
+            ctx->setFillColor(look.box_edge);
+            ctx->drawRect(hint_r, kDrawFilled);
+        }
+        ctx->setFontColor(look.hint_text);
         ctx->drawString(hint, hint_r, kCenterText);
         if (!q.empty()) {
-            ctx->setFrameColor(hot_col);
+            ctx->setFrameColor(look.hot);
             ctx->setLineWidth(2);
-            ctx->drawRect(CRect(q[0][0], q[0][1], q[0][0] + q[0][2], q[0][1] + q[0][3]), kDrawStroked);
+            help_frame(ctx, CRect(q[0][0], q[0][1], q[0][0] + q[0][2], q[0][1] + q[0][3]),
+                       look.radius ? q[0][2] / 2.0 : 0); // the Modern "?" key is round
         }
         draw_note(ctx, help_pin_, font, bold);
         if (help_hit_.element != help_pin_.element || help_hit_.part != help_pin_.part)
@@ -2397,13 +2438,13 @@ private:
         HelpText t;
         if (!n.element || !help_for(help_key(*n.element), t))
             return;
-        const CColor hot_col(120, 190, 255, 255);
+        const HelpLook look = help_look();
         const CRect view(0, 0, getViewSize().getWidth(), getViewSize().getHeight());
         const Element &e = *n.element;
         CRect cr(n.x, n.y, n.x + e.w, n.y + e.h);
-        ctx->setFrameColor(hot_col);
+        ctx->setFrameColor(look.hot);
         ctx->setLineWidth(2);
-        ctx->drawRect(cr, kDrawStroked);
+        help_frame(ctx, cr, look.radius);
         // kept inside the editor
         const double w = 260, pad = 8, lh = 14;
         ctx->setFont(font);
@@ -2420,17 +2461,17 @@ private:
         double y = cr.bottom + 6 + h <= view.bottom - 4 ? cr.bottom + 6 : std::max(4.0, cr.top - 6 - h);
         CRect box(x, y, x + w, y + h);
         if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) {
-            ctx->setFillColor(CColor(24, 26, 32, 240));
+            ctx->setFillColor(look.box);
             ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
-            ctx->setFrameColor(hot_col);
+            ctx->setFrameColor(look.hot);
             ctx->setLineWidth(1);
             ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
         }
         ctx->setFont(bold);
-        ctx->setFontColor(CColor(255, 255, 255, 255));
+        ctx->setFontColor(look.title);
         ctx->drawString(t.title.c_str(), CRect(x + pad, y + pad, x + w - pad, y + pad + lh), kLeftText);
         ctx->setFont(font);
-        ctx->setFontColor(CColor(215, 222, 232, 255));
+        ctx->setFontColor(look.text);
         for (size_t i = 0; i < lines.size(); i++) {
             double ly = y + pad + lh * (i + 1) + 2;
             ctx->drawString(lines[i].c_str(), CRect(x + pad, ly, x + w - pad, ly + lh), kLeftText);

@@ -1,5 +1,6 @@
 // modernlayout.cpp - see modernlayout.h
 #include "editor/modernlayout.h"
+#include <algorithm>
 
 namespace vti {
 
@@ -111,10 +112,179 @@ int join_in(std::vector<Element> &in, EditorLayout &layout)
 
 int join_menu_keys(EditorLayout &layout) { return join_in(layout.elements, layout); }
 
+const std::map<std::string, std::vector<Card>> &page_cards()
+{
+    static const std::map<std::string, std::vector<Card>> m = {
+        {"BG_Page_Easy.png",
+         // the signal's way as the layout: sources -> filter -> amp, the performance controls below
+         {{204, 48, 262, 234, "Sources"},
+          {482, 48, 284, 234, "Filter"},
+          {782, 48, 107, 234, "Amp"},
+          {204, 290, 406, 177, "Soft knobs"},
+          {216, 422, 110, 20, "#"}, {352, 422, 110, 20, "#"}, {487, 422, 110, 20, "#"}, // the knobs' name fields
+          {618, 290, 271, 177, "Effects"}}},
+        // one card per patch list, its toolbar line on top (the bank menu is its title)
+        {"BG_Page_Browser.png", {{204, 48, 685, 208, ""}, {204, 259, 685, 208, ""}}},
+        {"BG_Page_Osc.png",
+         // oscillator 1 and 2: the title on one line with the mode menu
+         {{204, 48, 252, 248, "Osc 1", false, 17},
+          {464, 48, 164, 248, "Common"},
+          {636, 48, 253, 248, "Osc 2", false, 17},
+          {204, 304, 252, 77, "Oscillator 3"},
+          {204, 389, 252, 78, "Unison"},
+          {464, 304, 66, 77, "Noise"},
+          {464, 389, 66, 78, "Punch"},
+          {538, 304, 351, 163, "Mixer"}}},
+        {"BG_Page_Filter.png",
+         // filter 1 and 2: the title on one line with the mode keys
+         {{204, 48, 252, 248, "Filter 1", false, 17},
+          {464, 48, 164, 248, "Common"},
+          {636, 48, 253, 248, "Filter 2", false, 17},
+          {204, 304, 252, 163, "Envelopes"},
+          {464, 304, 164, 163, "Amplifier"},
+          {636, 304, 253, 163, "Amp envelope"},
+          {472, 104, 148, 146, "", true}}},
+        {"BG_Page_LFO.png",
+         {{204, 48, 364, 145, "LFO 1"},
+          {576, 48, 313, 145, "LFO 1 modulation"},
+          {204, 200, 364, 145, "LFO 2"},
+          {576, 200, 313, 145, "LFO 2 modulation"},
+          {204, 352, 444, 115, "LFO 3"},
+          {656, 352, 233, 115, "LFO 3 modulation"}}},
+        // a slot per card: title and source on the header line, three rows (amount, destination) below
+        {"BG_Page_Matrix.png",
+         {{204, 48, 338, 135, "Slot 1", false, 9}, {280, 67, 0, 0, "Source"},
+          {204, 190, 338, 135, "Slot 2", false, 9}, {280, 209, 0, 0, "Source"},
+          {204, 332, 338, 135, "Slot 3", false, 9}, {280, 351, 0, 0, "Source"},
+          {550, 48, 339, 135, "Slot 4", false, 9}, {626, 67, 0, 0, "Source"},
+          {550, 190, 339, 135, "Slot 5", false, 9}, {626, 209, 0, 0, "Source"},
+          {550, 332, 339, 135, "Slot 6", false, 9}, {626, 351, 0, 0, "Source"}}},
+        // the pattern editor's keys in a row at its bottom: shift, and "Randomize" before its three keys
+        {"BG_Page_Arp.png",
+         {{204, 48, 685, 86, "Arpeggiator"}, {204, 142, 685, 325, "Pattern editor"}, {656, 445, 0, 0, "Randomize"}}},
+        // the EQ's bands are cards of their own; the distortion's filter panel comes with its container's bitmap
+        {"BG_Page_FX.png",
+         {{204, 48, 262, 98, "Characters"},
+          {204, 154, 262, 136, "Distortion"},
+          {204, 298, 262, 62, "Input"},
+          {204, 368, 262, 99, "Envelope follower"},
+          {474, 48, 415, 98, "Chorus"},
+          {474, 154, 415, 100, "Phaser"},
+          {474, 262, 415, 98, "Filter bank"},
+          {474, 368, 110, 99, "EQ low"},
+          {592, 368, 168, 99, "EQ mid"},
+          {768, 368, 121, 99, "EQ high"},
+          {776, 176, 107, 74, "LFO", true},
+          {543, 228, 0, 0, "Stages"}}},
+        // the delay's right-hand panel (LFO or filter, by its type) comes with its container's bitmap
+        {"BG_Page_FX_2.png",
+         {{204, 48, 685, 135, "Delay"},
+          {204, 190, 685, 135, "Reverb"},
+          {204, 332, 685, 135, "Vocoder"},
+          {670, 218, 212, 86, "Predelay", true},
+          {554, 362, 160, 100, "Carrier", true},
+          {716, 362, 166, 100, "Modulator", true}}},
+        // three rows over the page's height: settings, bender and category, a card per soft knob; the surround
+        // slider's two ends named below it
+        {"BG_Page_Common.png",
+         {{204, 48, 338, 135, "Common"},
+          {550, 48, 339, 135, "Output"},
+          {204, 190, 338, 135, "Pitch bender"},
+          {550, 190, 339, 135, "Category"},
+          {204, 332, 223, 135, "Soft knob 1"},
+          {435, 332, 223, 135, "Soft knob 2"},
+          {666, 332, 223, 135, "Soft knob 3"},
+          {568, 113, 0, 0, "Main"},
+          {816, 113, 0, 0, "Second"}}},
+        // REMOTE: the templates, the picked knob's name and MIDI string, and the Virus' front panel (remote_panel)
+        {"BG_Page_Remote.png",
+         {{204, 48, 685, 93, ""},
+          {204, 144, 685, 24, ""},
+          {211, 170, 671, 296, ""},
+          {262, 148, 84, 16, "#"}, {436, 148, 414, 16, "#"}, {216, 151, 0, 0, "Knob"},
+          {360, 151, 0, 0, "MIDI string"}, {684, 54, 0, 0, "Template name"}, {684, 100, 0, 0, "MIDI channel"},
+          {684, 68, 118, 18, "#"}}},
+        // Config: the audio settings in one card, the versions in another right below it
+        {"BG_Page_Preferences.png", {{204, 48, 685, 104, "Audio"}, {204, 160, 685, 104, "Info"}}}};
+    return m;
+}
+
+const Card *section_card(const std::string &page, int x, int y, int w, int h)
+{
+    auto pc = page_cards().find(page);
+    if (pc == page_cards().end())
+        return nullptr;
+    const Card *best = nullptr;
+    int most = 0;
+    for (const Card &c : pc->second) {
+        if (c.sub || c.w == 0 || !*c.title || std::string(c.title) == "#")
+            continue;
+        const int ow = std::min(x + w, c.x + c.w) - std::max(x, c.x), oh = std::min(y + h, c.y + c.h) - std::max(y, c.y);
+        if (ow > 0 && oh > 0 && ow * oh > most)
+            most = ow * oh, best = &c;
+    }
+    return best;
+}
+
+namespace {
+
+// The section headers (Locks/..., a double-click locks the section, E378) onto their cards' titles: the original's
+// header bars stand where its sections begin, the Modern cards have their titles elsewhere. Each keeps its card's
+// title (attribute "Title") for the skin's locked look. Its width is a generous guess of the title's (8 px a letter
+// in the 9 px small caps) and a padlock, but it ends before the first control or caption on the title's row (the
+// matrix slots' Source, the effects' on keys): the skin draws the frame at the measured width inside it.
+struct Box {
+    std::string page;
+    int x, y, w, h;
+};
+void controls(const std::vector<Element> &in, int ox, int oy, const std::string &page, std::vector<Box> &out)
+{
+    for (const auto &e : in) {
+        const std::string &bg = e.get("NormalBack");
+        const std::string pg = bg.rfind("BG_Page_", 0) == 0 ? bg : page;
+        if (!e.get("Parameter").empty() && e.get("Parameter").rfind("Locks/", 0) != 0 &&
+            e.type.find("Container") == std::string::npos && e.w > 0 && e.h > 0)
+            out.push_back({pg, ox + e.x, oy + e.y, e.w, e.h});
+        controls(e.children, ox + e.x, oy + e.y, pg, out);
+    }
+}
+void place_headers(std::vector<Element> &in, int ox, int oy, const std::string &page, const std::vector<Box> &others)
+{
+    for (auto &e : in) {
+        const std::string &bg = e.get("NormalBack");
+        const std::string pg = bg.rfind("BG_Page_", 0) == 0 ? bg : page;
+        if (e.type == "DblClkButton" && e.get("Parameter").rfind("Locks/", 0) == 0)
+            if (const Card *c = section_card(pg, ox + e.x, oy + e.y, e.w, e.h)) {
+                const int inset = c->w < 80 ? 7 : 12; // where the title's accent mark starts (modernskin container)
+                const int x = c->x + inset - 5, y = c->y + 5 + c->ty, h = 20;
+                int w = std::min(c->w - inset, (int)std::string(c->title).size() * 8 + 40);
+                std::vector<Box> stops = others;
+                for (const Card &k : page_cards().at(pg))
+                    if (k.w == 0) // a caption: about 7 px a letter at 9.5 px
+                        stops.push_back({pg, k.x, k.y, (int)std::string(k.title).size() * 7, 12});
+                for (const Box &b : stops)
+                    if (b.page == pg && b.y < y + h && b.y + b.h > y && b.x >= x + 20 && b.x + b.w > x)
+                        w = std::min(w, b.x - 3 - x);
+                // where it stood (frame coordinates): the skin's labels keep clear of that as before, the reviewed
+                // label layout depends on it
+                e.attr["WasRect"] = std::to_string(ox + e.x) + "," + std::to_string(oy + e.y) + "," +
+                                    std::to_string(e.w) + "," + std::to_string(e.h);
+                e.x = x - ox, e.y = y - oy, e.w = w, e.h = h;
+                e.attr["Title"] = c->title;
+            }
+        place_headers(e.children, ox + e.x, oy + e.y, pg, others);
+    }
+}
+
+} // namespace
+
 void apply_modern(EditorLayout &layout)
 {
     apply_patches(layout, modern_patches());
     join_menu_keys(layout);
+    std::vector<Box> others;
+    controls(layout.elements, 0, 0, "", others);
+    place_headers(layout.elements, 0, 0, "", others);
 }
 
 const std::vector<LayoutPatch> &modern_patches()

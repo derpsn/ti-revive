@@ -3,6 +3,7 @@
 // them a bitmap name of their own, which tools/vtiskin draws at the new size. Applied once to a loaded layout.
 #pragma once
 #include "editor/editormodel.h"
+#include <map>
 #include <string>
 #include <vector>
 
@@ -33,5 +34,20 @@ int join_menu_keys(EditorLayout &layout);
 
 // all of the Modern skin's layout changes, in their order: the patches, then the joined menus
 void apply_modern(EditorLayout &layout);
+
+// a card with its title, or (w == 0) a caption alone
+struct Card {
+    int x, y, w, h;
+    const char *title;
+    bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
+    int ty = 0;       // the title this much lower: on one line with the card's first control (reworked pages)
+};
+// cards and titles per page background, in frame coordinates, in the original's arrangement (concept 5); a page
+// without an entry gets one card
+const std::map<std::string, std::vector<Card>> &page_cards();
+
+// the titled card of `page` that a section header (Locks/..., E378) at x, y, w, h belongs to: the one it overlaps
+// most (nullptr: none)
+const Card *section_card(const std::string &page, int x, int y, int w, int h);
 
 } // namespace vti
