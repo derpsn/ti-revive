@@ -95,6 +95,24 @@ double text_width(cairo_t *cr, const std::string &s, double size, bool bold = fa
     return ex.x_advance;
 }
 
+// a field's text as one string in the skin's typeface, sized to the w x h field at the origin (user 2026-11-29:
+// the original's 6 px glyph grid kept names and values at 9 px). A string too wide gets smaller, not cut; up to
+// FIELD_OVERHANG px beyond the field are let through first (the canvases clip there), or every tenth name in the
+// browser's 60 px columns would be a little smaller than its neighbours.
+const double FIELD_OVERHANG = 4;
+void field_text(cairo_t *cr, const std::string &s, double w, double h, const std::string &align, Col c)
+{
+    double size = std::clamp(h - 0.5, 10.0, 12.0);
+    const double tw = text_width(cr, s, size);
+    if (tw > w + FIELD_OVERHANG)
+        size = std::max(8.0, size * (w + FIELD_OVERHANG) / tw);
+    const bool left = align.find("Left") != std::string::npos, right = align.find("Right") != std::string::npos;
+    const double y = align.find("Top") != std::string::npos      ? size * 0.8
+                     : align.find("Bottom") != std::string::npos ? h - size * 0.2
+                                                                 : h / 2 + size * 0.36;
+    text(cr, s, left ? 0 : right ? w : w / 2, y, size, c, left ? -1 : right ? 1 : 0);
+}
+
 // an image of w x (h * frames); draw(cr, frame) paints one frame at the origin
 // A drawing: `frames` pictures of w x h, each drawn by draw(cr, frame) with (0, 0) at its top left; alpha < 1 for
 // the disabled look. Where it goes is the sink's business: the tool writes a PNG strip, the plug-in keeps it.
@@ -104,13 +122,15 @@ struct Drawing {
     std::function<void(cairo_t *, int)> draw;
     double alpha = 1;
     std::function<void(cairo_t *, double, double)> sized; // set: one picture for any w x h (tiled menus)
+    // set (fonts): a string drawn whole in a w x h field at the origin, with the layout's Align words
+    std::function<void(cairo_t *, const std::string &, double, double, const std::string &)> text;
 };
 std::function<void(Drawing)> g_drawing_sink; // receives every drawing Skin::write_all makes
 
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
 {
     if (w > 0 && h > 0 && frames > 0 && g_drawing_sink)
-        g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha, {}});
+        g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha, {}, {}});
 }
 
 // a picture of w x h that can be drawn at any size, draw(cr, w, h): drawn at the control's size instead of tiled
@@ -118,7 +138,7 @@ template <class F> void sized(const std::string &path, int w, int h, F draw)
 {
     if (g_drawing_sink && w > 0 && h > 0)
         g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); }, 1,
-                        draw});
+                        draw, {}});
 }
 
 #ifndef VTI_SKIN_VECTOR
@@ -816,10 +836,19 @@ private:
     // the bitmap font: 96 glyphs (ASCII 32..127) of 6 x 10 pixels in a vertical strip
     void font(const std::string &name, Col c)
     {
-        strip(path(name), 6, 10, 96, [=](cairo_t *cr, int f) {
-            char s[2] = {(char)(32 + f), 0};
-            text(cr, s, 3, 8, 9, c, 0, false, MONO);
-        });
+        if (!g_drawing_sink)
+            return;
+        Drawing d{name, 6, 10, 96, [=](cairo_t *cr, int f) {
+                      char s[2] = {(char)(32 + f), 0};
+                      text(cr, s, 3, 8, 9, c, 0, false, MONO);
+                  },
+                  1, {}, {}};
+        // what the canvases draw: the string whole, sized to its field (the glyphs above only stand for the
+        // original's strip, for a canvas that cannot)
+        d.text = [=](cairo_t *cr, const std::string &s, double w, double h, const std::string &align) {
+            field_text(cr, s, w, h, align, c);
+        };
+        g_drawing_sink(std::move(d));
     }
 
     void handle(const std::string &name, const Use &u)
@@ -1349,8 +1378,35 @@ private:
                 // keys, set off from the dark name field they stand in: lighter, and brighter on the selected part
                 const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos ||
                                  name.rfind("BTN_PR_", 0) == 0; // the Snow's: full-size keys in every part
+                const bool save = u.param.find("Save") != std::string::npos;
+                if (u.h >= 16 && u.w <= u.h + 2) {
+                    // a square key (the TI's part rows, as high as the pan knob; user 2026-11-29): a symbol
+                    // instead of the word - a folder loads, a disk saves. Drawn in an 18 px box.
+                    fill_rrect(cr, 0, 0, u.w, u.h, 4, sel ? RIM : FACE);
+                    const double k = u.w / 18.0;
+                    auto poly = [&](std::initializer_list<std::pair<double, double>> pts, bool close) {
+                        bool first = true;
+                        for (auto &pt : pts) {
+                            (first ? cairo_move_to : cairo_line_to)(cr, pt.first * k, pt.second * k);
+                            first = false;
+                        }
+                        if (close)
+                            cairo_close_path(cr);
+                    };
+                    if (save) {
+                        poly({{4, 4}, {12, 4}, {14, 6}, {14, 14}, {4, 14}}, true);
+                        poly({{6.5, 4}, {6.5, 7.2}, {11, 7.2}, {11, 4}}, false);
+                        poly({{6.5, 14}, {6.5, 10}, {11.5, 10}, {11.5, 14}}, false);
+                    } else
+                        poly({{3.5, 6}, {7.5, 6}, {9, 7.7}, {14.5, 7.7}, {14.5, 14}, {3.5, 14}}, true);
+                    set(cr, sel ? TEXT : DIM);
+                    cairo_set_line_width(cr, 1.3 * k);
+                    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+                    cairo_stroke(cr);
+                    return;
+                }
                 fill_rrect(cr, 0.5, 0, u.w - 1, u.h, 2.5, sel ? RIM : FACE);
-                text(cr, u.param.find("Save") != std::string::npos ? "Save" : "Load", u.w / 2.0,
+                text(cr, save ? "Save" : "Load", u.w / 2.0,
                      u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), sel ? TEXT : DIM);
             });
         auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
@@ -1618,11 +1674,14 @@ private:
                 cairo_stroke(cr);
             } else if (name.rfind("DSP_Channel_BG", 0) == 0) {
                 // a part row's name field: a dark field in every row, with a fine accent edge on the selected part
-                // (it ends where the Load key begins: 62 px, the layout's name text is 60 wide)
-                const double fw = std::min(62.0, (double)u.w);
-                fill_rrect(cr, u.x, u.y, fw, u.h, 3, INSET);
+                // (it ends where the Load key begins: 62 px, the layout's name text is 60 wide). The TI's rows with
+                // their square keys (modernlayout): the box is as high as the keys, the field its first 12 px and
+                // ends 2 px before the two 18 px keys
+                const bool keys = u.h > 12;
+                const double fw = keys ? u.w - 40.0 : std::min(62.0, (double)u.w), fh = keys ? 12 : u.h;
+                fill_rrect(cr, u.x, u.y, fw, fh, 3, INSET);
                 if (name.find("_SEL") != std::string::npos) {
-                    rrect(cr, u.x + 0.5, u.y + 0.5, fw - 1, u.h - 1, 3);
+                    rrect(cr, u.x + 0.5, u.y + 0.5, fw - 1, fh - 1, 3);
                     set(cr, ACCENT, 0.6);
                     cairo_set_line_width(cr, 1);
                     cairo_stroke(cr);

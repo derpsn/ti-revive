@@ -36,6 +36,13 @@ public:
     {
         return (void)img, (void)x, (void)y, (void)w, (void)h, (void)alpha, false;
     }
+    // `text` of the bitmap font `font` drawn whole by the canvas itself in the w x h field (the Modern skin's real
+    // typeface, sized to the field); false: the renderer blits the font's glyphs in the original's 6 px grid
+    virtual bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                           double alpha)
+    {
+        return (void)font, (void)text, (void)x, (void)y, (void)w, (void)h, (void)align, (void)alpha, false;
+    }
     // text in the system font (`size` points, left aligned, vertically centred) for fields without a bitmap font
     virtual void label(int x, int y, int w, int h, const std::string &text, int size, Rgba c)
     {

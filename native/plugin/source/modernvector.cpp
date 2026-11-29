@@ -118,4 +118,16 @@ bool ModernVector::draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, 
     return true;
 }
 
+bool ModernVector::draw_text(const Image *i, VSTGUI::CDrawContext *ctx, const std::string &text, int x, int y, int w,
+                             int h, const std::string &align, double alpha) const
+{
+    if (!i->d.text)
+        return false;
+    // the clip as in vtirender: the overhang at both sides, and 2 px below the 9 px browser rows for a 10 px line
+    const int o = (int)FIELD_OVERHANG;
+    live(ctx, VSTGUI::CRect(x - o, y, x + w + o, y + h + (h <= 10 ? 2 : 0)), alpha * i->d.alpha, x, y, w, h,
+         [&](cairo_t *cr) { i->d.text(cr, text, w, h, align); });
+    return true;
+}
+
 } // namespace vti

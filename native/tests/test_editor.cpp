@@ -163,6 +163,21 @@ struct RecCanvas : Canvas {
         labels.push_back({x, y, w, h, text, size, c});
     }
 
+    // a canvas that draws a font's strings itself (the Modern skin): whole strings instead of glyphs
+    bool whole_text = false;
+    struct Text {
+        std::string font, text, align;
+        int x, y, w, h;
+    };
+    std::vector<Text> texts;
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double) override
+    {
+        if (whole_text)
+            texts.push_back({names[font], text, align, x, y, w, h});
+        return whole_text;
+    }
+
     std::vector<Blit> at(const std::string &img, int dx, int dy) const
     {
         std::vector<Blit> out;
@@ -301,6 +316,29 @@ TEST(editor_render_text)
     for (auto &b : c.blits)
         tiles += b.img == "tile.png";
     CHECK(tiles > 3);
+    CHECK(c.texts.empty()); // this canvas does not draw text itself: the glyph grid
+}
+
+// a canvas that draws a font's strings itself (the Modern skin's real typeface) gets every text whole, with the
+// field's rectangle and alignment, and no glyph of the font is blitted
+TEST(editor_render_text_whole_strings)
+{
+    Rig g;
+    g.canvas.whole_text = true;
+    g.vals[{"Osc/Mode", 0}] = 1;
+    g.r->patch_name = [](int part) { return "Patch" + std::to_string(part); };
+    g.r->render(g.canvas);
+    auto &c = g.canvas;
+    CHECK(c.count("font.png") == 0 && c.count("fontd.png") == 0);
+    auto has = [&](const std::string &s, int x, int y, int w, int h) {
+        for (auto &t : c.texts)
+            if (t.text == s && t.x == x && t.y == y && t.w == w && t.h == h && !t.font.empty())
+                return true;
+        return false;
+    };
+    CHECK(has("Hi", 5, 5, 40, 10));
+    CHECK(has("Patch0", 185, 35, 60, 10)); // NameEdit: the part's patch name in its field
+    CHECK(has("Saw", 60 + 2, 35 + 2, 30 - 2 - 2, 11 - 2 - 2)); // the menu's entry inside the tile insets
 }
 
 TEST(editor_render_displays)

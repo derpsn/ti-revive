@@ -46,7 +46,23 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
-- **NEXT DESIGN ROUND: bigger small text (user 2026-11-29, after Windows + Mac "work great"; the user asks a
+- **TEXT ROUND 1 BUILT 2026-11-29, WAITS FOR THE USER'S LOOK (REAPER, Linux; build installed in ~/.vst3):** the
+  user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
+  (a) `Canvas::draw_text`: the renderer hands a font's whole string to the canvas; a font's Drawing carries a
+  `text` recipe (modernskin.inc `field_text`: the skin's Sans, 10 px in fields up to 10 px high, else up to
+  12 px; a string wider than the field + 4 px overhang gets smaller, never below 8 px); VstguiCanvas and vtirender
+  draw it, the Access look returns false and keeps the glyph grid. Names are no longer folded to ASCII in the
+  skin (UTF-8 goes to the font; not looked at with a real umlaut name). Part rows (TI only, modernlayout, root
+  BG_Channels.png): Load / Save are 18 x 18 symbol keys (folder, disk) on the pan knob's centre line, Mute and
+  Direct together 18 px, the name field 67 px, the volume slider 67 px (was 110). The Snow's part panel keeps
+  its layout. Tests: editor_render_text_whole_strings, modernlayout_part_row_keys_as_high_as_the_pan_knob;
+  vtitests 1145, ctest 12/12 without gui_duplicate_editors. Seen: vtirender (Easy, Browser, Osc, FX 2, Snow
+  Easy) and nativehost under Xvfb at 200 % (no device). NOT seen: a DAW, Windows, macOS, real patch names in
+  the rows, the name editor, a dragged slider at 67 px. Open points for the user: menu text is now 12 px,
+  larger than the 11 px knob labels; the Snow's output menu ("USB1 L+R") stands close to its chevron.
+  On this machine the switch file is named `skin-modern.on.off` (not by this session): the skin is off in a DAW
+  until it is `skin-modern.on` again.
+- **(history) the design round's brief: bigger small text (user 2026-11-29, after Windows + Mac "work great"; the user asks a
   Fable session for design ideas).** Too small: the part list (patch names, Load/Save, M/D), knob values (+43,
   124), the soft knobs' ">Para" fields, the LCD in the bottom bar. Readable: card titles and knob labels (drawn
   as text in the page pictures). Screenshot: work/skin-baseline/mac-ableton-20261129.png (git-ignored; Ableton,

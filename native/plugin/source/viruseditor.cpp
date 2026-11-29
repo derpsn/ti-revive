@@ -359,6 +359,12 @@ public:
         return vector && vector->owns(img) &&
                vector->draw_sized((const vti::ModernVector::Image *)img, ctx, x, y, w, h, alpha);
     }
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double alpha) override
+    {
+        return vector && vector->owns(font) &&
+               vector->draw_text((const vti::ModernVector::Image *)font, ctx, text, x, y, w, h, align, alpha);
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
         if (vector && vector->owns(img))

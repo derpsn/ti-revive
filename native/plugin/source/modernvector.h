@@ -24,6 +24,9 @@ public:
               double alpha) const;
     // a drawing made for any size (tiled menus) drawn at w x h at (x, y); false: not one, blit its tiles
     bool draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, int y, int w, int h, double alpha) const;
+    // a font's string drawn whole in the w x h field at (x, y), like Canvas::draw_text; false: `i` is not a font
+    bool draw_text(const Image *i, VSTGUI::CDrawContext *ctx, const std::string &text, int x, int y, int w, int h,
+                   const std::string &align, double alpha) const;
     // the diagnostics pages' picture of the editor: drawn by the editor into a w x h box at tm's origin (tm relative
     // to the context's transform), as the original shows a picture of its own plug-in there
     std::function<void(VSTGUI::CDrawContext *ctx, const VSTGUI::CGraphicsTransform &tm, double w, double h)>

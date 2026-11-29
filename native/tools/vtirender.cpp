@@ -159,6 +159,17 @@ struct CairoCanvas : Canvas {
         draw_live(d, x, y, w, h, x, y, alpha, [&] { d.sized(cr, w, h); });
         return true;
     }
+    // the Modern skin's fonts draw a string whole; a 10 px line in the 9 px browser rows may reach 2 px lower
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double alpha) override
+    {
+        if (!is_live(font) || !((const Drawing *)font)->text)
+            return false;
+        const Drawing &d = *(const Drawing *)font;
+        const int o = (int)FIELD_OVERHANG;
+        draw_live(d, x - o, y, w + 2 * o, h + (h <= 10 ? 2 : 0), x, y, alpha, [&] { d.text(cr, text, w, h, align); });
+        return true;
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
         if (is_live(img)) {

@@ -304,6 +304,13 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string G = "BG_Page_Preferences.png"; // the Utility section's Config page
     static const std::string R = "BG_Page_Remote.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
+    static const std::string T = "BG_Channels.png"; // the TI's part list
+    // a TI part row's name box, by its type and bitmap (it has no parameter)
+    auto box = [](const char *type, const char *was) {
+        LayoutPatch b{T, type, "", 41, 1, 107, 20, ""};
+        b.was = was;
+        return b;
+    };
     static const std::vector<LayoutPatch> p = {
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 18, 81, 80, 80, "KNB_Easy_Vol.png"},
         {E, "TextSlider", "Oscillators/Volume+Saturation", 41, 115, 34, 12, ""},
@@ -682,6 +689,19 @@ const std::vector<LayoutPatch> &modern_patches()
         {R, "SearchEdit", "Remote Templates/MIDI String", 247, 104, 408, 14, ""},
         {R, "HierarchicMenu", "Remote Templates/Knob Template", 664, 102, 18, 18, ""},
         {R, "SearchEdit", "Remote Templates/MIDI String Info", 208, 90, 376, 9, ""}, // above the string
+        // the TI's part rows (user 2026-11-29: bigger Load / Save keys with a symbol, as high as the pan knob):
+        // everything on the knob's centre line (12 px into the 24 px row). The name's box (a Container or a
+        // PatchContainer, selected or not) also holds the keys: 20 px high, the name field its first 12 px, Load
+        // and Save 18 x 18 at its right; Mute and Direct together 18 px; the volume slider under the name,
+        // ending where the keys begin (it lost 43 px)
+        box("Container", "DSP_Channel_BG_SEL.png"), box("PatchContainer", "DSP_Channel_BG_SEL.png"),
+        box("Container", "DSP_Channel_BG_NRM.png"), box("PatchContainer", "DSP_Channel_BG_NRM.png"),
+        {T, "NameEdit", "Single Patch Name/Name", 3, 0, 61, 12, ""},
+        {T, "HierarchicMenu", "Repository Actions/Current Patch", 69, 2, 18, 18, ""},
+        {T, "PatchSaveMenu", "Repository Actions/Current Patch Save Action", 89, 2, 18, 18, ""},
+        {T, "VUSlider", "Internal MIDI Standard Parameters/07 Volume", 41, 13, 67, 10, ""},
+        {T, "Button", "Multi Part Bits/Part Enable", 22, 3, 17, 9, ""},
+        {T, "Button", "VirusControl/Direct Monitoring", 22, 12, 17, 9, ""},
         // the Snow's part panel: the pan slider's neutral position is its centre - a bipolar slider's picture
         {"BG_PR_4_Channels.png", "HorizontalSlider", "Patch Common/Panorama", 53, 62, 123, 12, "FDR_PR_Pan_Bip.png"},
         // the classic delay's mode menu: wide enough for "Ping Pong 4:3" in the 6 px font beside its chevron (user,

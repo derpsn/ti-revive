@@ -231,3 +231,48 @@ TEST(modernlayout_a_renamed_bitmap_keeps_its_tiling)
     CHECK(l.tiles.count("DSP_Menu_Tall.png") == 1 && l.tiles["DSP_Menu_Tall.png"].right == 16);
     CHECK(l.tiles.count("DSP_Menu_3.png") == 1); // the other menus still use it
 }
+
+// the TI's part rows (user 2026-11-29: bigger Load / Save keys with a symbol, as high as the pan knob): Load and
+// Save are square keys on the knob's centre line, Mute and Direct together as high as they, and the name and the
+// volume slider end before the keys
+TEST(modernlayout_part_row_keys_as_high_as_the_pan_knob)
+{
+    std::string xml = R"(<Editor><Frame width="907" height="516">
+        <Container NormalBack="BG_Channels.png"><Size left="0" top="45" width="192" height="426"/>
+            <PatchContainer><Size left="13" top="7" width="177" height="24"/>
+                <Container NormalBack="DSP_Channel_BG_SEL.png"><Size left="40" top="0" width="108" height="10"/>
+                    <NameEdit Parameter="Single Patch Name/Name"><Size left="2" top="0" width="60" height="10"/></NameEdit>
+                    <PatchSaveMenu Parameter="Repository Actions/Current Patch Save Action" NormalBack="BTN_Channel_Save_SEL.png"><Size left="86" top="0" width="22" height="9"/></PatchSaveMenu>
+                    <HierarchicMenu Parameter="Repository Actions/Current Patch" NormalBack="BTN_Channel_Load_SEL.png"><Size left="63" top="0" width="22" height="9"/></HierarchicMenu>
+                </Container>
+                <VUSlider Parameter="Internal MIDI Standard Parameters/07 Volume" NormalBack="BG_VU_Meter.png"><Size left="39" top="10" width="110" height="12"/></VUSlider>
+                <Knob Parameter="Patch Common/Panorama" NormalBack="KNB_Klein.png"><Size left="150" top="0" width="24" height="24"/></Knob>
+                <Button Parameter="Multi Part Bits/Part Enable" NormalBack="BTN_Channel_Mute.png"><Size left="22" top="0" width="17" height="10"/></Button>
+                <Button Parameter="VirusControl/Direct Monitoring" NormalBack="BTN_Channel_DirectM.png"><Size left="22" top="11" width="17" height="10"/></Button>
+            </PatchContainer>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 1)
+        return;
+    apply_modern(l);
+    const Element &row = l.elements[0].children[0];
+    CHECK(row.children.size() == 5 && row.children[0].children.size() == 3);
+    if (row.children.size() != 5 || row.children[0].children.size() != 3)
+        return;
+    const Element &box = row.children[0], &name = box.children[0], &save = box.children[1], &load = box.children[2];
+    const Element &vol = row.children[1], &pan = row.children[2], &mute = row.children[3], &direct = row.children[4];
+    const int mid = pan.y * 2 + pan.h; // twice the knob's centre line, in the row
+    for (const Element *k : {&save, &load}) {
+        CHECK(k->w == 18 && k->h == 18);
+        CHECK((box.y + k->y) * 2 + k->h == mid);
+        CHECK(box.x + k->x + k->w <= pan.x);
+    }
+    CHECK(load.x + load.w <= save.x);                                   // Load, then Save
+    CHECK(name.x + name.w <= load.x && vol.x + vol.w <= box.x + load.x); // name and slider end before the keys
+    CHECK(box.y + name.y + name.h <= vol.y);                             // the name above the slider
+    CHECK(mute.y * 2 + (direct.y + direct.h - mute.y) == mid && direct.y + direct.h - mute.y == 18);
+    CHECK(mute.y + mute.h <= direct.y);
+}

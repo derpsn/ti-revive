@@ -77,6 +77,8 @@ void EditorRenderer::text(Canvas &c, const std::string &font, const std::string 
     void *f = c.image(font);
     if (!f || utf8.empty())
         return;
+    if (c.draw_text(f, utf8, x, y, w, h, align, alpha)) // the Modern skin: the whole string in a real typeface
+        return;
     const std::string str = ascii_fold(utf8);
     const int gw = 6, gh = c.image_height(f) / 96;
     c.frames(f, gh);
