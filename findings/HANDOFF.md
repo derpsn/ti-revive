@@ -86,8 +86,8 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
-- Audit 2026-11-29 (whole repo, round-0.8.46; skin items on skin-modern): list + state per item in
-  findings/audit-2026-11-29.md. Linux build + ctest green; Windows/macOS code of it is not run anywhere yet.
+- Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
+  on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
 - Side project: Modern skin, branch `skin-modern` (pushed 2026-11-29 for CI, not merged), findings/skin-modern.md START HERE.
   No PNGs. Win+Mac OK (user). TI2 still in win11 VM (vm.sh detach). Built: real font per field, part list as an accordion; user round 2 done (fine level, pan text, card unfolds + closer): waits for the next look.
 
