@@ -113,6 +113,28 @@ class Rules(Base):
                      "1+alice@users.noreply.github.com", "Co-Authored-By: Claude <noreply@anthropic.com>", "file:///home/user/x"):
             self.assertEqual(self.staged(line + "\n").returncode, 0, line)
 
+    def test_shapes_the_2026_11_29_audit_found_block(self):  # audit 2026-11-29 #7, one line per shape
+        for line in ("the NAS is at 192.168.178.20.", "file server 192.168.178.20 holds it", "driver 10.0.0.5",
+                     "rsync nas:/home/alice/backup .", "PATH=/usr/bin:/home/alice/bin", "gcc -I/home/alice/include",
+                     "/home/\u00e9lodie/x", "C:\\Users\\\u00d6mer\\x", "/Users/\u00c9lodie/x"):
+            self.assertEqual(self.staged(line + "\n").returncode, 1, line)
+
+    def test_shapes_next_to_them_still_pass(self):
+        for line in ("ver. 10.0.0.5 and ver 10.0.0.6", "https://x.org:8080/home/guide", "see https://docs.example.com/home/intro.",
+                     "a-b/home.html", "git@github.com:derpsn/ti-revive.git"):
+            self.assertEqual(self.staged(line + "\n").returncode, 0, line)
+
+    def test_pre_push_scans_the_author_address(self):  # audit 2026-11-29 #7: user.name was checked, the address not
+        base = self.git("rev-parse", "HEAD")
+        self.write("d.txt", "clean\n")
+        self.git("add", "d.txt")
+        self.git("commit", "-q", "--no-verify", "-m", "clean", "--author", "t <jane.doe@mail.example.net>")
+        head = self.git("rev-parse", "HEAD")
+        r = self.run_hook("--git", "pre-push", "origin", "url",
+                          stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("author", r.stderr)
+
     def test_personal_word_blocks_case_insensitive(self):
         r = self.staged("written by SecretName\n")
         self.assertEqual(r.returncode, 1)
@@ -268,6 +290,19 @@ class ClaudeHook(Base):
         self.assertEqual(r.returncode, 2)
         self.assertIn("pipe", r.stderr)
         self.assertEqual(self.bash('cat reply.md | gh pr create -F - --title "<WIP> fix"').returncode, 2)
+
+    def test_gh_body_from_command_substitution_blocks(self):  # audit 2026-11-29 #7: the hook saw "$(cat f)", not f
+        r = self.bash('gh issue comment 5 --body "$(cat /tmp/reply.md)"')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--body-file", r.stderr)
+        self.assertEqual(self.bash("gh issue comment 5 --body `cat /tmp/reply.md`").returncode, 2)
+        self.assertEqual(self.bash('v=$(gh release view --json tagName); echo "$v"').returncode, 0)  # reads only
+
+    def test_gh_file_argument_is_read(self):  # gh gist create FILE publishes the file, not its name
+        body = os.path.join(self.tmp.name, "notes.md").replace(os.sep, "/")
+        with open(body, "w") as f:
+            f.write("from secretname\n")
+        self.assertEqual(self.bash(f"gh gist create {body}").returncode, 2)
 
     def test_heredoc_not_read_by_gh_passes(self):
         cmd = "python3 - <<'EOF'\nprint('the hook checks gh posts; secretname stays local')\nEOF"
