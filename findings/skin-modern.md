@@ -3,6 +3,45 @@
 Separate from the weekly rounds (user 2026-11-27): work here, merge into a round only when the user says so. This
 file is the side project's state (the round's HANDOFF.md stays untouched on this branch).
 
+## START HERE (state 2026-11-29, written for a fresh session)
+
+Branch `skin-modern`, local only (never pushed, not merged; the user decides when). Work with the user goes in
+rounds: change, render, update the comparison page, wait for their notes (memory: feedback-skin-review-rounds).
+
+- **Where things are:** every page of both models was reviewed and accepted in the PNG look (comparison page
+  claude.ai/artifact/EN2wNusUBESwfKo4BbkkNa, notes in its db collection `notes`, keys `<model>__<page>`). The
+  editor resizes by the host window's handle (100-300 %, size menu gone). The Modern skin is being moved from
+  PNG strips to live drawing: STAGE 1 IS IN (knobs, rings, sliders, keys, the menus' up/down keys) and the user
+  confirmed in REAPER on Linux that pages switch and knobs look right.
+- **Next: stage 2** of the vector pipeline (section "VECTOR PIPELINE" below): cards, panels, titles, labels and
+  the tiled menus drawn live. Needed for it: in `native/plugin/source/skincairo.h` real `cairo_clip`,
+  `cairo_paint`, linear gradients and pictures (now stand-ins); Skin::make's `live_only` branch widened to
+  containers and menus; their draw lambdas capture by value (`[=]`, they are stored); tiled bitmaps are blitted
+  in parts (9-part tiling) - draw the whole control clipped to the part. Then stage 3: displays, fonts, the
+  rest; then the PNG generator and its folder go. The REMOTE panel and the diagnostics picture stay pictures.
+- **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
+  the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
+  `ctest -R gui_pages` after every change to the live drawing.
+- **How to check the look without the Virus** (the user's REAPER may hold it; never start a second instance
+  against the device while it runs): `VTI_NATIVE_FAKE_PRESENT=1` shows the pages without a device,
+  `VTI_SKIN_PNG=1` switches the live drawing off, `VTI_NATIVE_ZOOM=1` fixes the start size (never saved),
+  `nativehost PLUGIN --editor --resize W H --seconds N` resizes like a DAW. Scripts in the git-ignored
+  `work/skin-baseline/tools/`: `pages2.sh PREFIX` (resize to 150 %, click eight tabs, screenshots),
+  `grab2.sh OUT.png [ENV=..]` (screenshot at 200 %), `xclick.py`, `sig.py ZOOM shots..` (which tab is lit),
+  (the page-dump helper and the dumped layout XMLs were in the session scratchpad and are gone: a small
+  program on AccessFiles::get writes the XMLs again when a page's control rectangles are needed). PNG renders of every page: `work/skin-baseline/shots.sh OUT SKINDIR` after
+  `work/skin-baseline/genskin.sh SKINDIR` (original look needs `VTI_SKIN_MODERN=0`).
+- **Installed on this machine:** `~/.vst3/TI Revive.vst3` is the dev build of this branch (release 0.8.45 kept in
+  `~/.local/share/virus-ti-native/TI Revive.vst3.release-0.8.45`); `skin-modern.on` and the bitmap folder
+  `skin-modern` are in `~/.local/share/virus-ti-native`. Install a new .so with cp to a temp name + mv (cp over a
+  loaded library can crash the DAW).
+- **Tests:** `ctest --test-dir build-native` (11 with gui_pages_after_resize; gui_duplicate_editors needs the
+  Virus free), vtitests 1142. Tested on Linux only; Windows, macOS and any DAW but the user's REAPER are open.
+- **On merge:** README "Editor size" and the site's "Editor sizes from 100 to 200 %" still describe the menu.
+- **Loose ends:** a `git stash` entry from 2026-11-28 (identical to a commit, can be dropped); the comparison
+  page's local files were in the session scratchpad and are gone (the page itself is intact: read it with the
+  Artifact tool before republishing); one more point in work/HANDOFF-private.md (2026-11-28).
+
 ## Goal
 
 A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/artifact/JykvmPXdB8WSpnXDNmB1kf, the
