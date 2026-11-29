@@ -1,10 +1,10 @@
 // modernskin.inc - the Modern skin's drawing: what every bitmap name of the user's editor layout looks like, drawn
 // from the control's type, size, parameter and position with cairo calls. Included twice, inside an anonymous
 // namespace, after the headers it needs and after `using namespace vti;`:
-//  - tools/vtiskin.cpp with <cairo.h>: writes the drawings as PNG strips (the skin's bitmap folder);
-//  - plugin/source/modernvector.cpp with a shim of the used cairo calls on VSTGUI (VTI_SKIN_VECTOR defined): the
-//    plug-in draws the controls live, sharp at every size (findings/skin-modern.md, vector pipeline).
-// The layout only says where each control sits and what it controls.
+//  - tools/vtirender.cpp with <cairo.h>: draws the pages offscreen;
+//  - plugin/source/modernvector.cpp with a shim of the used cairo calls on VSTGUI (VTI_SKIN_VECTOR defined).
+// Both draw every picture live from these drawings, sharp at every size; the skin has no PNG files
+// (findings/skin-modern.md, vector pipeline). The layout only says where each control sits and what it controls.
 
 struct Col {
     double r, g, b;
@@ -105,50 +105,36 @@ struct Drawing {
     double alpha = 1;
     std::function<void(cairo_t *, double, double)> sized; // set: one picture for any w x h (tiled menus)
 };
-std::function<void(Drawing)> g_drawing_sink; // set: strip() hands every drawing over instead of writing a file
+std::function<void(Drawing)> g_drawing_sink; // receives every drawing Skin::write_all makes
 
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
 {
-    if (w <= 0 || h <= 0 || frames <= 0)
-        return;
-    if (g_drawing_sink)
-        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha, {}});
-#ifndef VTI_SKIN_VECTOR
-    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h * frames);
-    cairo_t *cr = cairo_create(s);
-    cairo_font_options_t *fo = cairo_font_options_create(); // grey edges: no coloured subpixel fringes
-    cairo_font_options_set_antialias(fo, CAIRO_ANTIALIAS_GRAY);
-    cairo_set_font_options(cr, fo);
-    cairo_font_options_destroy(fo);
-    for (int f = 0; f < frames; f++) {
-        cairo_save(cr);
-        cairo_translate(cr, 0, f * h);
-        cairo_rectangle(cr, 0, 0, w, h);
-        cairo_clip(cr);
-        if (alpha < 1)
-            cairo_push_group(cr);
-        draw(cr, f);
-        if (alpha < 1) {
-            cairo_pop_group_to_source(cr);
-            cairo_paint_with_alpha(cr, alpha);
-        }
-        cairo_restore(cr);
-    }
-    cairo_destroy(cr);
-    cairo_surface_write_to_png(s, path.c_str());
-    cairo_surface_destroy(s);
-#endif
+    if (w > 0 && h > 0 && frames > 0 && g_drawing_sink)
+        g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames, draw, alpha, {}});
 }
 
-// a picture of w x h that can be drawn at any size, draw(cr, w, h): the tool writes it at w x h, the plug-in draws
-// it at the control's size instead of tiling it
+// a picture of w x h that can be drawn at any size, draw(cr, w, h): drawn at the control's size instead of tiled
 template <class F> void sized(const std::string &path, int w, int h, F draw)
 {
     if (g_drawing_sink && w > 0 && h > 0)
-        return g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); },
-                               1, draw});
-    strip(path, w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); });
+        g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, 1, [=](cairo_t *cr, int) { draw(cr, w, h); }, 1,
+                        draw});
 }
+
+#ifndef VTI_SKIN_VECTOR
+// vtirender: draws the editor's own picture (diagnostics pages) into a w x h box at the origin; the plug-in's shim
+// has its own cairo_live_editor (skincairo.h)
+std::function<void(cairo_t *, double, double)> g_live_editor;
+void cairo_live_editor(cairo_t *cr, double x, double y, double w, double h)
+{
+    if (!g_live_editor)
+        return;
+    cairo_save(cr);
+    cairo_translate(cr, x, y);
+    g_live_editor(cr, w, h);
+    cairo_restore(cr);
+}
+#endif
 
 // a padlock of size s (its height) centred on cx, cy: the section lock's mark
 void padlock(cairo_t *cr, double cx, double cy, double s, Col c)
@@ -673,8 +659,6 @@ const std::map<std::string, std::vector<Line>> &page_lines()
 
 class Skin {
 public:
-    bool live_only = false; // the plug-in's live drawing: only the drawings it draws itself are made (Skin::make)
-    cairo_surface_t *mini = nullptr;  // --mini: a render of this skin's Easy page for the diagnostics pages
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
         : dir_(dir), layout_(layout), cond_(cond), r_(r)
     {
@@ -912,60 +896,6 @@ private:
                 size -= 0.5;
             text(cr, s, u.w / 2.0, u.h / 2.0 + size * 0.36, size, TEXT);
         }, alpha);
-    }
-
-    // a small drawing of this skin's editor (the Easy page), switched off: where the original shows a picture of its
-    // own plug-in on the diagnostics pages. Our own drawing, no bitmap.
-    static void mini_editor(cairo_t *cr, double x, double y, double w, double h)
-    {
-        auto ring = [&](double cx, double cy, double r, double lw, bool arc) {
-            cairo_set_line_width(cr, lw);
-            cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-            set(cr, TRACK);
-            cairo_arc(cr, cx, cy, r, 0.75 * M_PI, 2.25 * M_PI);
-            cairo_stroke(cr);
-            if (arc) { // what would be the accent, dimmed: the editor is not live
-                set(cr, FAINT);
-                cairo_arc(cr, cx, cy, r, 0.75 * M_PI, 1.7 * M_PI);
-                cairo_stroke(cr);
-            }
-        };
-        fill_rrect(cr, x + 3, y + 5, w, h, 9, hex(0x08090b)); // a soft shadow
-        fill_rrect(cr, x, y, w, h, 9, BG);
-        rrect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 9);
-        set(cr, RIM);
-        cairo_set_line_width(cr, 1);
-        cairo_stroke(cr);
-        text(cr, "TI", x + 10, y + 16, 10, FAINT, -1, true);
-        text(cr, "Revive", x + 10 + text_width(cr, "TI ", 10, true), y + 16, 10, DIM, -1, true);
-        fill_rrect(cr, x + 92, y + 6, w - 100, 14, 5, CARD); // the page tabs
-        fill_rrect(cr, x + 95, y + 8, 28, 10, 4, FAINT);
-        for (int i = 1; i < 10; i++)
-            fill_rrect(cr, x + 95 + i * 29.5 + 6, y + 11.5, 16, 3, 1.5, TRACK);
-        fill_rrect(cr, x + 6, y + 26, 80, h - 50, 6, CARD); // the part list
-        for (int i = 0; i < 16; i++) {
-            fill_rrect(cr, x + 10, y + 30 + i * 11.2, 8, 7, 2, i ? TRACK : FAINT);
-            fill_rrect(cr, x + 22, y + 32.5 + i * 11.2, 50, 2, 1, TRACK);
-        }
-        const double px = x + 92, pw = w - 100, top = y + 26, th = (h - 50) * 0.56;
-        fill_rrect(cr, px, top, pw * 0.37, th, 6, CARD); // sources, filter, amp
-        fill_rrect(cr, px + pw * 0.39, top, pw * 0.42, th, 6, CARD);
-        fill_rrect(cr, px + pw * 0.83, top, pw * 0.17, th, 6, CARD);
-        for (int i = 0; i < 3; i++)
-            ring(px + pw * (0.07 + i * 0.115), top + th * 0.55, 13, 2.5, i == 0);
-        ring(px + pw * 0.54, top + th * 0.52, 30, 4, true);
-        ring(px + pw * 0.73, top + th * 0.55, 13, 2.5, false);
-        ring(px + pw * 0.915, top + th * 0.33, 8, 2, false);
-        ring(px + pw * 0.915, top + th * 0.72, 8, 2, true);
-        const double by = top + th + 5, bh = h - 50 - th - 5;
-        fill_rrect(cr, px, by, pw * 0.6, bh, 6, CARD); // soft knobs, effects
-        fill_rrect(cr, px + pw * 0.62, by, pw * 0.38, bh, 6, CARD);
-        for (int i = 0; i < 3; i++) {
-            ring(px + pw * (0.1 + i * 0.2), by + bh * 0.4, 9, 2, false);
-            fill_rrect(cr, px + pw * (0.03 + i * 0.2), by + bh * 0.72, pw * 0.14, 7, 2, INSET);
-            ring(px + pw * (0.69 + i * 0.12), by + bh * 0.5, 9, 2, false);
-        }
-        fill_rrect(cr, x + 6, y + h - 20, w - 12, 14, 5, CARD); // the bottom bar
     }
 
     // "not connected": a plug and its socket apart, drawn in thin accent lines on a quiet dark badge with a fine
@@ -1616,30 +1546,20 @@ private:
                     spaced(cr, "DIAGNOSTICS", u.x + 29 + spaced_width(cr, "DIAGNOSTICS", 9, 1.4) / 2, u.y + 21.5, 9,
                            DIM, 1.4);
                     const double mx = u.x + 40, my = u.y + 84, mw = 430, mh = mw * 513.0 / 907.0;
-                    // a real picture of this skin's editor, as the original shows its own: the plug-in draws its
-                    // Easy page live there (cairo_live_editor), the tool embeds vtirender's (--mini)
-                    if (mini || live_only) {
+                    // a real picture of this skin's editor, as the original shows its own: the editor draws its
+                    // Easy page live there (cairo_live_editor)
+                    {
                         fill_rrect(cr, mx + 3, my + 5, mw, mh, 7, hex(0x08090b));
                         cairo_save(cr);
                         rrect(cr, mx, my, mw, mh, 7);
                         cairo_clip(cr);
-#ifdef VTI_SKIN_VECTOR
                         cairo_live_editor(cr, mx, my, mw, mh);
-#else
-                        cairo_translate(cr, mx, my);
-                        cairo_scale(cr, mw / cairo_image_surface_get_width(mini),
-                                    mh / cairo_image_surface_get_height(mini));
-                        cairo_set_source_surface(cr, mini, 0, 0);
-                        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
-                        cairo_paint(cr);
-#endif
                         cairo_restore(cr);
                         rrect(cr, mx + 0.5, my + 0.5, mw - 1, mh - 1, 7);
                         set(cr, RIM);
                         cairo_set_line_width(cr, 1);
                         cairo_stroke(cr);
-                    } else
-                        mini_editor(cr, mx, my, mw, mh);
+                    }
                     unplugged(cr, mx + mw - 10, my + mh - 8, 24);
                 }
                 if (name.find("Startup") != std::string::npos) {

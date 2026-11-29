@@ -51,10 +51,8 @@ bool option_applies_at_once(const std::string &name);
 bool mac_usb_audio();
 
 // the Modern skin prototype: skin-modern.on in plugin_dir() or $VTI_SKIN_MODERN ("0" = off), read when a plug-in
-// instance loads (no Options page switch yet). Its bitmaps (made by tools/vtiskin) are in plugin_dir()/skin-modern, or $VTI_SKIN_DIR;
-// skin_file is empty for a name it does not have.
+// instance loads (no Options page switch yet). It has no files: every picture is drawn live (src/editor/modernskin.inc).
 bool skin_modern();
-std::vector<uint8_t> skin_file(const std::string &name);
 
 // Where the broker logs: a file on Windows (%TEMP%\vtibroker.log) and macOS (/tmp/tirevive-vtibroker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.

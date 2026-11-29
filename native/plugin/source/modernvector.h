@@ -1,6 +1,5 @@
-// modernvector.h - the Modern skin drawn live: the controls' pictures as drawings (recipes) instead of PNG strips,
-// through the context's transform, so they are sharp at every editor size (findings/skin-modern.md, vector
-// pipeline). Stage 1: knobs, rings, sliders, keys. A name without a recipe keeps its PNG.
+// modernvector.h - the Modern skin drawn live: every picture as a drawing (recipe), through the context's transform,
+// so it is sharp at every editor size (findings/skin-modern.md, vector pipeline). The skin has no PNG files.
 #pragma once
 #include "editor/editormodel.h"
 #include "editor/editorrender.h"

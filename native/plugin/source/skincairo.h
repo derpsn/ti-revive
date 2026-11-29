@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-struct cairo_surface_t; // pictures: not in the live drawing
 struct cairo_pattern_t { // a linear gradient
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     std::vector<std::pair<double, VSTGUI::CColor>> stops;
@@ -33,7 +32,6 @@ enum { CAIRO_FONT_SLANT_NORMAL = 0 };
 enum { CAIRO_FONT_WEIGHT_NORMAL = 0, CAIRO_FONT_WEIGHT_BOLD = 1 };
 enum { CAIRO_LINE_CAP_BUTT = 0, CAIRO_LINE_CAP_ROUND = 1 };
 enum { CAIRO_LINE_JOIN_MITER = 0, CAIRO_LINE_JOIN_ROUND = 1 };
-enum { CAIRO_FILTER_BEST = 0 };
 
 struct cairo_path_cmd {
     enum Kind { Move, Line, Arc, Rect, Ellipse, Close } k;
@@ -321,9 +319,3 @@ inline void cairo_live_editor(cairo_t *cr, double x, double y, double w, double 
     cairo_emit(cr, {cairo_op::Editor, {{cairo_path_cmd::Rect, x, y, w, h}}, cr->s, {}});
 }
 
-// --- pictures: not in the live drawing (they stay PNG), harmless stand-ins ---
-inline void cairo_pattern_set_filter(cairo_pattern_t *, int) {}
-inline cairo_pattern_t *cairo_get_source(cairo_t *) { return nullptr; }
-inline void cairo_set_source_surface(cairo_t *, cairo_surface_t *, double, double) {}
-inline int cairo_image_surface_get_width(cairo_surface_t *) { return 1; }
-inline int cairo_image_surface_get_height(cairo_surface_t *) { return 1; }

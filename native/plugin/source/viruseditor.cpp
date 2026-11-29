@@ -288,24 +288,27 @@ public:
     }
     CDrawContext *ctx = nullptr;
     CFrame *frame = nullptr; // set: drawing into the window - use the server-side copies (Linux)
-    bool modern = false;     // the Modern skin prototype: own bitmaps (tools/vtiskin) in place of the Access ones
-    // the Modern skin's controls drawn live instead of from PNG strips (modernvector.h); a handle it owns is a
-    // drawing, every other one a bitmap
+    bool modern = false;     // the Modern skin: every picture drawn live (vector), none from the Access files
+    // the Modern skin's drawings (modernvector.h); a handle it owns is a drawing, every other one a bitmap
     vti::ModernVector *vector = nullptr;
+    std::set<std::string> missing_; // names the Modern skin has no drawing for (debug log, once each)
     std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies
 
     void *image(const std::string &name) override
     {
         if (name.empty())
             return nullptr;
-        if (vector)
+        if (vector) { // the Modern skin: drawn live or not at all, never from a PNG (ctest skin_live_complete_*)
             if (auto *v = vector->find(name))
                 return (void *)v;
+            if (env_debug() && missing_.insert(name).second)
+                fprintf(stderr, "editor: no live drawing for %s\n", name.c_str());
+            return nullptr;
+        }
         auto it = cache_.find(name);
         if (it == cache_.end()) {
             SharedPointer<CBitmap> bmp;
-            const std::vector<uint8_t> own = modern ? vti::cc::skin_file(name) : std::vector<uint8_t>();
-            const auto &d = own.empty() ? files_.get(name) : own;
+            const auto &d = files_.get(name);
             if (!d.empty())
                 if (auto pb = getPlatformFactory().createBitmapFromMemory(d.data(), (uint32_t)d.size()))
                     bmp = makeOwned<CBitmap>(pb);
@@ -1112,7 +1115,7 @@ public:
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
-        if (canvas_.modern && !getenv("VTI_SKIN_PNG")) { // VTI_SKIN_PNG: every picture from the PNG folder (to compare)
+        if (canvas_.modern) {
             vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
             canvas_.vector = vector_.get();
             // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
@@ -1231,6 +1234,8 @@ public:
     // page does not load its bitmaps while drawing
     void preload_step()
     {
+        if (canvas_.vector) // the Modern skin draws live: no bitmaps to decode
+            return;
         if (preload_pos_ == 0 && preload_.empty()) {
             std::set<std::string> names;
             std::function<void(const Element &)> walk = [&](const Element &e) {

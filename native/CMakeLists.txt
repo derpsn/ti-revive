@@ -243,8 +243,17 @@ endif()
 if(CAIRO_FOUND)
     add_executable(vtirender tools/vtirender.cpp)
     target_link_libraries(vtirender PRIVATE vticore PkgConfig::CAIRO)
-    add_executable(vtiskin tools/vtiskin.cpp) # the Modern skin prototype: new bitmaps for the editor layout
-    target_link_libraries(vtiskin PRIVATE vticore PkgConfig::CAIRO)
+    # the Modern skin draws every picture live: one without a drawing (TI or Snow layout, plug-in pages) fails
+    foreach(_m TI Snow)
+        set(_snow "")
+        if(_m STREQUAL "Snow")
+            set(_snow "VTIRENDER_SNOW=1")
+        endif()
+        add_test(NAME skin_live_complete_${_m}
+                 COMMAND ${CMAKE_COMMAND} -E env VTI_SKIN_MODERN=1 VTIRENDER_LIVE_CHECK=1 ${_snow}
+                         $<TARGET_FILE:vtirender> ${CMAKE_CURRENT_BINARY_DIR}/skin_live_check.png)
+        set_tests_properties(skin_live_complete_${_m} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
 endif()
 
 # the plug-in's VST3 classes: its own id and the original's (old projects in Live 11, E221)

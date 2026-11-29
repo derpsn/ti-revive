@@ -65,7 +65,6 @@ ModernVector::ModernVector(const EditorLayout &layout, const Conditions &cond, c
     : impl_(std::make_unique<Impl>())
 {
     impl_->skin = std::make_unique<Skin>("", layout, cond, renderer);
-    impl_->skin->live_only = true; // only what is drawn live makes a recipe (Skin::make)
     g_drawing_sink = [this](Drawing d) {
         auto img = std::make_unique<Image>();
         const std::string name = d.name;
