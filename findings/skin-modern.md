@@ -32,6 +32,8 @@ are gone).
   "draws full 0") with BOTH skins: a host problem, not the skin (scripts are blocked there: call schtasks directly).
   REAPER started in the guest via task vti-reaper (C:\vti\skin\reaper.cmd, FAKE_PRESENT=1): user checks the look.
   CI: native-linux failed only because skin_live_complete needs vtirender (added to build.yml's target list).
+  RESULT (user 2026-11-29): Ableton in the win11 VM with our TI2 attached, Modern skin "works without any issues"
+  (Direct2D drawing, text, menus as on Linux). Left: (3b) macOS (CoreGraphics), (4) the double-click section lock.
 - **Next:** (1)+(2) DONE 2026-11-29, not yet seen by the user in REAPER: the diagnostics picture is drawn live. The skin emits an
   "editor" op (skincairo.h `cairo_live_editor`) in its box; the editor answers it (ModernVector::editor_picture)
   by rendering its own Easy page at the parameters' defaults (like vtirender's --mini picture) through the box's
