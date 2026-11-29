@@ -324,5 +324,9 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
   enabled while the size is not 100 %, before Panic; test editormenus_edit_menu_size_reset);
   VirusEditor::reset_zoom sets the zoom, the host gets the size through resizeView, a refusal keeps the old size.
   Seen in nativehost under Xvfb: 1360x769 -> resizeView 907x513, drawn right. NOT tested: REAPER, other hosts.
+  Help hint (user 2026-11-29: glitch at the bottom bar): the Modern hint covered the display's controls (and a
+  hovered one's frame). Now it sits in the bar's free space between its last control and the padlock, on two
+  lines when one does not fit, else above "?" as in the original; notes keep clear of it (help_hint_r_; in the
+  original look too, where the note above the display covered the hint). Seen at 150 % in both looks.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

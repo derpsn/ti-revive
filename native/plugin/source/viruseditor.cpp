@@ -2359,6 +2359,7 @@ private:
             lines.push_back(line);
         return lines;
     }
+    CRect help_hint_r_; // where draw_help put the hint (draw_note keeps clear of it)
     // the help mode's colours: the original look's blue, or the Modern skin's accent on its dark cards
     struct HelpLook {
         CColor frame, hot, box, box_edge, hint_text, title, text;
@@ -2407,14 +2408,32 @@ private:
         double hw = ctx->getStringWidth(hint) + 12;
         double hx = q.empty() ? view.right - hw - 4 : std::min<double>(view.right - hw - 4, q[0][0] + q[0][2] - hw);
         double hy = q.empty() ? view.bottom - 40 : q[0][1] - 20;
-        if (canvas_.modern && !q.empty()) { // in the bottom bar, left of the padlock beside "?" (not over it)
+        // the Modern skin: in the bottom bar's free space, between its last control (the display) and the padlock
+        // beside "?", on two lines if one does not fit (it covered the display's controls); without room above "?"
+        // as in the original look
+        std::vector<std::string> lines{hint};
+        double lh = 16;
+        if (canvas_.modern && !q.empty()) {
             auto lock = renderer_.param_rects(kGlobalLock);
-            hx = (lock.empty() ? q[0][0] : lock[0][0]) - hw - 8;
-            hy = q[0][1] + (q[0][3] - 18) / 2.0;
+            const double right = (lock.empty() ? q[0][0] : lock[0][0]) - 8, top = q[0][1], bottom = q[0][1] + q[0][3];
+            double left = 0;
+            for (const Hit &c : renderer_.visible_controls(true)) {
+                const double cr = c.x + c.element->w;
+                if (c.y < bottom && c.y + c.element->h > top && cr <= right && cr > left)
+                    left = cr;
+            }
+            left += 8;
+            const std::string one = "Help: point at a control,", two = "click to keep the note. Esc or ? to leave.";
+            const double w2 = std::max(ctx->getStringWidth(one.c_str()), ctx->getStringWidth(two.c_str())) + 16;
+            if (hw <= right - left)
+                hx = right - hw, hy = top + (q[0][3] - 18) / 2.0, lh = 18;
+            else if (w2 <= right - left) // 30 px high, centred on "?": inside the 34 px bar
+                lines = {one, two}, hw = w2, hx = right - hw, lh = 13, hy = top + (q[0][3] - 2 * lh - 4) / 2.0;
         }
-        CRect hint_r(hx, hy, hx + hw, hy + (canvas_.modern ? 18 : 16));
+        CRect hint_r(hx, hy, hx + hw, hy + lh * lines.size() + (lines.size() > 1 ? 4 : 0));
+        help_hint_r_ = hint_r; // the notes keep clear of it
         if (canvas_.modern) {
-            if (auto path = owned(ctx->createRoundRectGraphicsPath(hint_r, 9))) {
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(hint_r, lines.size() > 1 ? 7 : lh / 2))) {
                 ctx->setFillColor(look.box);
                 ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
                 ctx->setFrameColor(look.box_edge);
@@ -2426,7 +2445,10 @@ private:
             ctx->drawRect(hint_r, kDrawFilled);
         }
         ctx->setFontColor(look.hint_text);
-        ctx->drawString(hint, hint_r, kCenterText);
+        for (size_t i = 0; i < lines.size(); i++) {
+            const double ly = hint_r.top + (lines.size() > 1 ? 2 : 0) + lh * i;
+            ctx->drawString(lines[i].c_str(), CRect(hint_r.left, ly, hint_r.right, ly + lh), kCenterText);
+        }
         if (!q.empty()) {
             ctx->setFrameColor(look.hot);
             ctx->setLineWidth(2);
@@ -2465,6 +2487,8 @@ private:
         double x = std::max(4.0, std::min(view.right - w - 4, cr.left));
         double y = cr.bottom + 6 + h <= view.bottom - 4 ? cr.bottom + 6 : std::max(4.0, cr.top - 6 - h);
         CRect box(x, y, x + w, y + h);
+        if (box.rectOverlap(help_hint_r_)) // above the hint in the bottom bar, not over it
+            box.offset(0, std::max(4.0, help_hint_r_.top - 4 - h) - y), y = box.top;
         if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) {
             ctx->setFillColor(look.box);
             ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
