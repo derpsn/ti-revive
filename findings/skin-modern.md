@@ -5,7 +5,7 @@ file is the side project's state (the round's HANDOFF.md stays untouched on this
 
 ## START HERE (state 2026-11-29 evening, written for a fresh session)
 
-Branch `skin-modern`, local only (never pushed, not merged; the user decides when), 72 commits ahead of main
+Branch `skin-modern`, pushed to origin 2026-11-29 for a Windows CI build (user's OK; not merged, the user decides when), 72 commits ahead of main
 (0.8.45). Work with the user goes in rounds: change, check, show, wait for their notes (memory:
 feedback-skin-review-rounds; the comparison page claude.ai/artifact/EN2wNusUBESwfKo4BbkkNa, notes in its db
 collection `notes`, keys `<model>__<page>`; read it with the Artifact tool before republishing, its local files
@@ -25,6 +25,9 @@ are gone).
   `place_headers`, locked = accent frame + padlock) and the help mode in the skin's look ("works awesome");
   popup menus grow with the editor's size; right-click "Editor Back to 100 % Size"; the help hint off the
   bottom bar's display. The last three were seen under Xvfb only so far.
+- **NOW (2026-11-29):** (3) Windows: CI test run 46269429798 (`gh workflow run build.yml --ref skin-modern -f
+  version=0.8.45`), then MSI /quiet in the win11 VM, skin-modern.on in the guest's %LOCALAPPDATA%\virus-ti-native,
+  nativehost with VTI_NATIVE_FAKE_PRESENT=1 via C:\vti\runit.ps1 (interactive task), screenshots with vti-shot.
 - **Next:** (1)+(2) DONE 2026-11-29, not yet seen by the user in REAPER: the diagnostics picture is drawn live. The skin emits an
   "editor" op (skincairo.h `cairo_live_editor`) in its box; the editor answers it (ModernVector::editor_picture)
   by rendering its own Easy page at the parameters' defaults (like vtirender's --mini picture) through the box's
