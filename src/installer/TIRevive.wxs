@@ -73,6 +73,13 @@
                  Before="CA_StopBroker" Sequence="execute" />
     <CustomAction Id="CA_StopBroker" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
     <CustomAction Id="CA_DriverInstall" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="check" />
+    <!-- a first install that fails or is cancelled after the driver step: Windows Installer takes the files back, but
+         the trusted certificate and the driver package stayed, with no uninstall entry (audit 2026-11-29 #19). Rollback
+         actions run in reverse order, so this one (scheduled before the install action) runs while the script is still
+         there. Not on an upgrade: there the old version comes back and needs its driver. -->
+    <SetProperty Id="CA_DriverRollback" Sequence="execute" Before="CA_DriverRollback"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]tirevive-driver.ps1&quot; uninstall" />
+    <CustomAction Id="CA_DriverRollback" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="rollback" Impersonate="no" Return="ignore" />
     <SetProperty Id="CA_DriverUninstall" Sequence="execute" Before="CA_DriverUninstall"
                  Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]tirevive-driver.ps1&quot; uninstall" />
     <CustomAction Id="CA_DriverUninstall" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="ignore" />
@@ -86,6 +93,7 @@
     <CustomAction Id="CA_StaleBundlesUninstall" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="CA_StopBroker" Before="InstallValidate" />
+      <Custom Action="CA_DriverRollback" Before="CA_DriverInstall" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
       <Custom Action="CA_DriverInstall" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="CA_DriverUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="CA_StaleBundles" After="InstallFiles" Condition="NOT REMOVE AND NOT TIREVIVE_BUNDLE" />

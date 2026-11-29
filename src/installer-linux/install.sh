@@ -103,7 +103,7 @@ mkdir -p "$APPS" && cat > "$APPS/tirevive-control-center.desktop" <<EOF_DESKTOP
 Type=Application
 Name=TI Revive Control Center
 Comment=Access Virus TI: device info, backup of the RAM banks, patch library export
-Exec=$HOME/.local/bin/tirevive-control-center
+Exec="$HOME/.local/bin/tirevive-control-center"
 Terminal=false
 Categories=AudioVideo;Audio;Utility;
 EOF_DESKTOP

@@ -229,7 +229,13 @@ if ($remove -or $extracted) { # one UAC prompt for both
     if ($remove) { $argline += ' -RemoveAccess' }
     if ($extracted) { $argline += " -Extracted `"$extracted`"" }
     if ($Quiet) { & $PSCommandPath -Elevated -RemoveAccess:$remove -Extracted $extracted }
-    else { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList $argline }
+    else {
+        # "No" at the admin prompt is an error here, and with ErrorActionPreference = Stop it ended this (hidden) script
+        # on the spot: no message, the unpacked files left in TEMP (audit 2026-11-29 #10). Go on instead: the patches
+        # are put back, TEMP is cleaned and the message below says what is missing.
+        try { Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList $argline }
+        catch { Write-Host "the admin prompt was declined or failed: $($_.Exception.Message)" }
+    }
 }
 if (Test-Path $backup) {
     Get-ChildItem $backup -Recurse -File | ForEach-Object {

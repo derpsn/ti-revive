@@ -3,26 +3,34 @@
 # /Library/Application Support/TI Revive/vtibroker on demand. Remove agents of earlier setups (the
 # development agent from scripts/mac-install-broker.sh, the system agent of a 0.5.0 test build).
 USER_NAME=$(stat -f %Su /dev/console)
+# the account's real home folder: it is not always /Users/<short name> (a renamed account, a home on another volume).
+# With the guessed path the old bundles stayed and the libusb switch file landed where the plug-in never looks
+# (audit 2026-11-29 #9)
+USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: *//p')
+case "$USER_HOME" in /*) ;; *) USER_HOME="/Users/$USER_NAME" ;; esac
 if [ -n "$USER_NAME" ] && [ "$USER_NAME" != root ]; then
     USER_ID=$(id -u "$USER_NAME")
     for label in com.tirevive.vtibroker io.github.derpsn.tirevive.vtibroker; do
         launchctl bootout "gui/$USER_ID/$label" 2>/dev/null || true
     done
-    rm -f "/Users/$USER_NAME/Library/LaunchAgents/com.tirevive.vtibroker.plist"
+    rm -f "$USER_HOME/Library/LaunchAgents/com.tirevive.vtibroker.plist"
     # the old bundle names are also listed in src/installer-linux/install.sh, src/installer-linux/uninstall.sh,
     # "src/installer-mac/Uninstall TI Revive.command", native/packaging/windows/native.wxs: change them together
     # test builds of the native plug-in lived in the user's folder under another name (same class id: a DAW would
     # see two copies of "TI Revive"; "TI Revive Virus Control" was its name until 0.8.42)
     for n in "TI Revive" "TI Revive Virus Control"; do
-        rm -rf "/Users/$USER_NAME/Library/Audio/Plug-Ins/VST3/$n.vst3" \
-            "/Users/$USER_NAME/Library/Audio/Plug-Ins/Components/$n.component" \
-            "/Users/$USER_NAME/Library/Audio/Plug-Ins/Components/$n (Snow).component"
+        rm -rf "$USER_HOME/Library/Audio/Plug-Ins/VST3/$n.vst3" \
+            "$USER_HOME/Library/Audio/Plug-Ins/Components/$n.component" \
+            "$USER_HOME/Library/Audio/Plug-Ins/Components/$n (Snow).component"
     done
-    rm -rf "/Users/$USER_NAME/Library/Audio/Plug-Ins/VST3/VirusTINative.vst3"
+    rm -rf "$USER_HOME/Library/Audio/Plug-Ins/VST3/VirusTINative.vst3"
     # the Access installer creates Documents/Access Music as root: the Control Center could not write its backups
     # there and the plug-in no libraries (E182). Only what root owns is given to the user.
-    DOCS="/Users/$USER_NAME/Documents/Access Music"
-    [ ! -d "$DOCS" ] || find "$DOCS" -user root -exec chown "$USER_NAME:$(id -gn "$USER_NAME")" {} + 2>/dev/null || true
+    DOCS="$USER_HOME/Documents/Access Music"
+    # folders and files with one name only, and never through a link: a hard or symbolic link the user put there
+    # would hand them a root-owned file from elsewhere (audit 2026-11-29 #29)
+    [ ! -d "$DOCS" ] || find "$DOCS" -user root \( -type d -o -type f -links 1 \) \
+        -exec chown -h "$USER_NAME:$(id -gn "$USER_NAME")" {} + 2>/dev/null || true
 fi
 rm -f /Library/LaunchAgents/io.github.derpsn.tirevive.vtibroker.plist
 # a running broker is NOT stopped: it serves its current session to the end and exits 30 s after its last client;
@@ -81,8 +89,9 @@ PLIST
     # point root's writes at any file: audit 2026-11-17 #6); a root log left in /tmp by an earlier install goes
     rm -rf "/Library/Logs/TI Revive" && install -d -o root -g wheel -m 755 "/Library/Logs/TI Revive"
     rm -f /tmp/tirevive-vtibroker.log
-    OPT="/Users/$USER_NAME/Library/Application Support/virus-ti-native"
-    mkdir -p "$OPT" && touch "$OPT/mac-usb-audio.on" && chown -R "$USER_NAME" "$OPT"
+    OPT="$USER_HOME/Library/Application Support/virus-ti-native"
+    # only what this script made, not the tree and not through a link (audit 2026-11-29 #29)
+    mkdir -p "$OPT" && touch "$OPT/mac-usb-audio.on" && chown -h "$USER_NAME" "$OPT" "$OPT/mac-usb-audio.on"
     # launchd can refuse right after the bootout above (the old service still going away): one retry, then the
     # install fails, since without the service the plug-in shows "not connected"
     if ! launchctl bootstrap system "$SVC_PLIST"; then
@@ -95,7 +104,7 @@ PLIST
 elif [ -f "$SVC_PLIST" ]; then
     launchctl bootout "system/$SVC" 2>/dev/null || true # gives the Virus back to Apple's driver (or: replug it)
     rm -f "$SVC_PLIST"
-    [ -z "${USER_NAME:-}" ] || rm -f "/Users/$USER_NAME/Library/Application Support/virus-ti-native/mac-usb-audio.on"
+    [ -z "${USER_NAME:-}" ] || rm -f "$USER_HOME/Library/Application Support/virus-ti-native/mac-usb-audio.on"
     [ -z "${USER_ID:-}" ] || rm -f "/tmp/vtibroker-$USER_ID.sock"
     rm -rf "/Library/Logs/TI Revive" # root's, from the service
     rm -f /tmp/tirevive-vtibroker.log  # root's from a service before 0.8.42; the user's own broker writes a new one
