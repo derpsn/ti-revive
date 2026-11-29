@@ -5,6 +5,7 @@
 #include "editor/editormodel.h"
 #include "editor/editorrender.h"
 #include "vstgui/lib/cdrawcontext.h"
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -24,6 +25,10 @@ public:
               double alpha) const;
     // a drawing made for any size (tiled menus) drawn at w x h at (x, y); false: not one, blit its tiles
     bool draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, int y, int w, int h, double alpha) const;
+    // the diagnostics pages' picture of the editor: drawn by the editor into a w x h box at tm's origin (tm relative
+    // to the context's transform), as the original shows a picture of its own plug-in there
+    std::function<void(VSTGUI::CDrawContext *ctx, const VSTGUI::CGraphicsTransform &tm, double w, double h)>
+        editor_picture;
 
 private:
     struct Impl;

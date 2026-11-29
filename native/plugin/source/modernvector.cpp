@@ -95,6 +95,7 @@ void ModernVector::blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int s
     const int frame = std::clamp(sy / i->d.h, 0, i->d.frames - 1);
     live(ctx, VSTGUI::CRect(dx, dy, dx + w, dy + h), alpha * i->d.alpha, dx - sx, dy - (sy - frame * i->d.h), i->d.w,
          i->d.h, [&](cairo_t *cr) {
+             cr->editor = &editor_picture;
              if (i->d.frames > 1)
                  return i->d.draw(cr, frame);
              if (!i->recorded) { // from the origin at alpha 1: replayed at any place and alpha

@@ -758,9 +758,6 @@ private:
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
-        // the plug-in draws everything live except the diagnostics page's picture of the editor: that stays PNG
-        if (live_only && name == "BG_Diagnostics.png")
-            return;
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
             return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
         // a selected entry: the browser's sits on the accent fill or frame (white), the REMOTE template list's
@@ -1619,17 +1616,23 @@ private:
                     spaced(cr, "DIAGNOSTICS", u.x + 29 + spaced_width(cr, "DIAGNOSTICS", 9, 1.4) / 2, u.y + 21.5, 9,
                            DIM, 1.4);
                     const double mx = u.x + 40, my = u.y + 84, mw = 430, mh = mw * 513.0 / 907.0;
-                    if (mini) { // a real picture of this skin's editor (--mini), as the original shows its own
+                    // a real picture of this skin's editor, as the original shows its own: the plug-in draws its
+                    // Easy page live there (cairo_live_editor), the tool embeds vtirender's (--mini)
+                    if (mini || live_only) {
                         fill_rrect(cr, mx + 3, my + 5, mw, mh, 7, hex(0x08090b));
                         cairo_save(cr);
                         rrect(cr, mx, my, mw, mh, 7);
                         cairo_clip(cr);
+#ifdef VTI_SKIN_VECTOR
+                        cairo_live_editor(cr, mx, my, mw, mh);
+#else
                         cairo_translate(cr, mx, my);
                         cairo_scale(cr, mw / cairo_image_surface_get_width(mini),
                                     mh / cairo_image_surface_get_height(mini));
                         cairo_set_source_surface(cr, mini, 0, 0);
                         cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
                         cairo_paint(cr);
+#endif
                         cairo_restore(cr);
                         rrect(cr, mx + 0.5, my + 0.5, mw - 1, mh - 1, 7);
                         set(cr, RIM);

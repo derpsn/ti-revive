@@ -15,15 +15,19 @@ are gone).
   LIVE (sharp at every size, section "VECTOR PIPELINE"): `src/editor/modernskin.inc` is the drawing code (also
   compiled into the PNG tool `vtiskin`), `plugin/source/skincairo.h` the cairo calls on VSTGUI,
   `plugin/source/modernvector.{h,cpp}` the recipes per bitmap name (single pictures recorded once, replayed).
-  Only the diagnostics page's picture of the editor still comes from the PNG folder.
+  Nothing comes from the PNG folder any more (2026-11-29 late: the diagnostics picture too, see Next (1)).
 - **Done today (2026-11-29), user-tested in REAPER on Linux unless marked:** live drawing stages 1-3; the REMOTE
   panel as our own 1:1 drawing of the Virus front panel (`remote_panel()`, no Access logo); REAPER bugs (browser
   selection font, delay Mode width, LFO link pressed picture); section locks on the card titles (layout
   `place_headers`, locked = accent frame + padlock) and the help mode in the skin's look ("works awesome");
   popup menus grow with the editor's size; right-click "Editor Back to 100 % Size"; the help hint off the
   bottom bar's display. The last three were seen under Xvfb only so far.
-- **Next:** (1) the diagnostics picture drawn live (`BG_Diagnostics`, Skin::make's last `live_only` exception;
-  today `mini_editor()` or the `--mini` render), then (2) the PNG generator and the skin folder go - but
+- **Next:** (1) DONE, not yet seen by the user: the diagnostics picture is drawn live. The skin emits an
+  "editor" op (skincairo.h `cairo_live_editor`) in its box; the editor answers it (ModernVector::editor_picture)
+  by rendering its own Easy page at the parameters' defaults (like vtirender's --mini picture) through the box's
+  transform. Seen under Xvfb at 200 % with the broker out of reach (`XDG_RUNTIME_DIR` = an empty folder: "No
+  Virus" page, the device untouched): same picture as the PNG, sharp. The Snow now shows its own Easy page there
+  (the PNG had the TI's). The clip is square (shim), invisible at that size. Then (2) the PNG generator and the skin folder go - but
   vtirender and the review sheets (`work/skin-baseline/shots.sh`) read the tool's PNGs: give vtirender the
   recipes too (modernskin.inc compiles with real cairo there) before dropping them; ask the user. (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
@@ -49,10 +53,10 @@ are gone).
   resizes like a DAW. vtirender renders a page with values: `--set VirusControl/SelectedPage=N --set
   "Locks/Oscillator 2=1"`. Scripts in the git-ignored `work/skin-baseline/tools/`: `pages2.sh`, `grab2.sh`,
   `xclick.py` (left clicks only; for a right click set `b.button = 3` in a copy), `sig.py`.
-- **Installed on this machine:** `~/.vst3/TI Revive.vst3` = the dev build of this branch at fabe2a92 (release
-  0.8.45 kept in `~/.local/share/virus-ti-native/TI Revive.vst3.release-0.8.45`); `skin-modern.on` and the
-  bitmap folder `skin-modern` in `~/.local/share/virus-ti-native` (only the diagnostics picture is still read from
-  it). Install a new .so with cp to a temp name + mv (cp over a loaded library can crash the DAW).
+- **Installed on this machine:** `~/.vst3/TI Revive.vst3` = the dev build of this branch with the live
+  diagnostics picture (.so b721b5a1; release 0.8.45 kept in
+  `~/.local/share/virus-ti-native/TI Revive.vst3.release-0.8.45`); `skin-modern.on` and the bitmap folder
+  `skin-modern` in `~/.local/share/virus-ti-native` (no longer read by the live drawing; VTI_SKIN_PNG=1 uses it). Install a new .so with cp to a temp name + mv (cp over a loaded library can crash the DAW).
 - **Tests:** `ctest --test-dir build-native` 10/10 without gui_duplicate_editors (needs the Virus free), vtitests
   1143. Linux only.
 - **Loose ends:** a `git stash` entry from 2026-11-28 (identical to a commit, can be dropped); one more point in

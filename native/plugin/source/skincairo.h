@@ -15,6 +15,7 @@
 #include "vstgui/lib/clinestyle.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -51,7 +52,7 @@ struct cairo_state {
 };
 // one fill, stroke or text, as drawn: recorded drawings are lists of these
 struct cairo_op {
-    enum Kind { Fill, Stroke, Text, Clip, Unclip } k;
+    enum Kind { Fill, Stroke, Text, Clip, Unclip, Editor } k; // Editor: the editor's picture in the path's Rect
     std::vector<cairo_path_cmd> path;
     cairo_state s;
     std::string text;
@@ -70,6 +71,9 @@ struct cairo_t {
     double pw = 0, ph = 0;
     std::vector<cairo_op> *rec = nullptr; // set: drawing is recorded (alpha 1, from origin) instead of drawn
     std::vector<VSTGUI::CRect> clips;     // the clip before each Clip op drawn
+    // draws the editor's own picture (diagnostics pages) into a w x h box at tm's origin; null: nothing there
+    const std::function<void(VSTGUI::CDrawContext *, const VSTGUI::CGraphicsTransform &, double, double)> *editor =
+        nullptr;
 };
 
 inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
@@ -100,6 +104,12 @@ inline void cairo_draw_op(cairo_t *out, const cairo_op &op, const VSTGUI::CGraph
         return c;
     };
     VSTGUI::CGraphicsTransform tm = base * op.s.tm;
+    if (op.k == cairo_op::Editor) {
+        const cairo_path_cmd &r = op.path.at(0);
+        if (out->editor && *out->editor)
+            (*out->editor)(ctx, tm * VSTGUI::CGraphicsTransform().translate(r.a, r.b), r.c, r.d);
+        return;
+    }
     if (op.k == cairo_op::Unclip) {
         if (!out->clips.empty())
             ctx->setClipRect(out->clips.back()), out->clips.pop_back();
@@ -303,6 +313,12 @@ inline void cairo_clip(cairo_t *cr)
 {
     cr->s.clips++;
     cairo_emit(cr, {cairo_op::Clip, std::move(cr->path), cr->s, {}});
+}
+
+// the editor's own picture in a w x h box at (x, y): drawn by the plug-in when the op is drawn (cairo_t::editor)
+inline void cairo_live_editor(cairo_t *cr, double x, double y, double w, double h)
+{
+    cairo_emit(cr, {cairo_op::Editor, {{cairo_path_cmd::Rect, x, y, w, h}}, cr->s, {}});
 }
 
 // --- pictures: not in the live drawing (they stay PNG), harmless stand-ins ---

@@ -1108,12 +1108,33 @@ class EditorCanvasView : public CView, public IControlListener, public TextEditL
 public:
     EditorCanvasView(VirusPlugin *plugin, const CRect &r, VirusEditor *editor)
         : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
+          picture_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
         if (canvas_.modern && !getenv("VTI_SKIN_PNG")) { // VTI_SKIN_PNG: every picture from the PNG folder (to compare)
             vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
             canvas_.vector = vector_.get();
+            // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
+            // picture whatever the Virus holds; live, so sharp at every size
+            picture_.graph = EditorRenderer::modern_graph();
+            picture_.osc_waves = plugin_->osc_waves();
+            picture_.values = [this](const std::string &path, int) { return plugin_->conditions().default_value(path); };
+            vector_->editor_picture = [this](CDrawContext *ctx, const CGraphicsTransform &tm, double w, double h) {
+                if (in_picture_) // the defaults never show the diagnostics page; a guard in case they did
+                    return;
+                in_picture_ = true;
+                CRect box(0, 0, w, h);
+                tm.transform(box);
+                ConcatClip clip(*ctx, box);
+                const double s = w / plugin_->layout().width;
+                CDrawContext::Transform t(*ctx, tm * CGraphicsTransform().scale(s, s));
+                CDrawContext *was = canvas_.ctx;
+                canvas_.ctx = ctx;
+                picture_.render(canvas_);
+                canvas_.ctx = was;
+                in_picture_ = false;
+            };
         }
         g_dark_menus = canvas_.modern;
         if (canvas_.modern)
@@ -3304,6 +3325,8 @@ private:
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
     EditorRenderer renderer_;
+    EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults
+    bool in_picture_ = false;
     std::map<std::string, SharedPointer<CBitmap>> bitmaps_;
     VstguiCanvas canvas_;
     SharedPointer<CVSTGUITimer> timer_;
