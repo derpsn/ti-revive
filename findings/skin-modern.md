@@ -28,6 +28,10 @@ are gone).
 - **NOW (2026-11-29):** (3) Windows: CI test run 46269429798 (`gh workflow run build.yml --ref skin-modern -f
   version=0.8.45`), then MSI /quiet in the win11 VM, skin-modern.on in the guest's %LOCALAPPDATA%\virus-ti-native,
   nativehost with VTI_NATIVE_FAKE_PRESENT=1 via C:\vti\runit.ps1 (interactive task), screenshots with vti-shot.
+  Done: setup /quiet exit 0 (VST3 21fac728). nativehost --editor in the guest paints NOTHING (black window, diag
+  "draws full 0") with BOTH skins: a host problem, not the skin (scripts are blocked there: call schtasks directly).
+  REAPER started in the guest via task vti-reaper (C:\vti\skin\reaper.cmd, FAKE_PRESENT=1): user checks the look.
+  CI: native-linux failed only because skin_live_complete needs vtirender (added to build.yml's target list).
 - **Next:** (1)+(2) DONE 2026-11-29, not yet seen by the user in REAPER: the diagnostics picture is drawn live. The skin emits an
   "editor" op (skincairo.h `cairo_live_editor`) in its box; the editor answers it (ModernVector::editor_picture)
   by rendering its own Easy page at the parameters' defaults (like vtirender's --mini picture) through the box's
