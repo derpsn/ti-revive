@@ -35,6 +35,10 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p, EditorLayout &la
                 c.attr["NormalBack"] = p.back;
                 if (!c.get("DisabledBack").empty()) // its disabled picture at the new size too ("_Trs")
                     c.attr["DisabledBack"] = p.back.substr(0, p.back.rfind('.')) + "_Trs.png";
+                // and its pressed one ("_PRS"): the original's is often shared with other keys of another size and
+                // look (the LFO link keys pressed showed a round LED at the wrong size)
+                if (!c.get("PressedBack").empty())
+                    c.attr["PressedBack"] = p.back.substr(0, p.back.rfind('.')) + "_PRS.png";
             }
             n++;
         }
@@ -510,6 +514,9 @@ const std::vector<LayoutPatch> &modern_patches()
         {R, "SearchEdit", "Remote Templates/MIDI String Info", 208, 90, 376, 9, ""}, // above the string
         // the Snow's part panel: the pan slider's neutral position is its centre - a bipolar slider's picture
         {"BG_PR_4_Channels.png", "HorizontalSlider", "Patch Common/Panorama", 53, 62, 123, 12, "FDR_PR_Pan_Bip.png"},
+        // the classic delay's mode menu: wide enough for "Ping Pong 4:3" in the 6 px font beside its chevron (user,
+        // 2026-11-29: it was cut off); 3 px from the box's edge, 6 px before the clock menu
+        {Y, "Menu", "Delay/Mode", 3, 21, 106, 13, ""},
     };
     return p;
 }

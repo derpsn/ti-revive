@@ -270,7 +270,8 @@ void walk(const Element &e, int ox, int oy, const std::string &holder, const std
 {
     const int x = ox + e.x, y = oy + e.y;
     const std::string own = e.get("Condition").empty() ? chain : chain + "|" + e.get("Condition");
-    for (const char *a : {"NormalBack", "DisabledBack", "PressedBack", "NormalHandle", "ControlFont", "DisabledFont"})
+    for (const char *a : {"NormalBack", "DisabledBack", "PressedBack", "NormalHandle", "ControlFont", "DisabledFont",
+                          "SelectedFont"})
         if (!e.get(a).empty())
             out.push_back({a, e.type, e.get("Parameter"), e.get("Align"), holder, x, y, e.w, e.h,
                            atoi(e.get("OnValue").c_str()), &e, own, hchain});
@@ -847,6 +848,10 @@ private:
             return;
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
             return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
+        // a selected entry: the browser's sits on the accent fill or frame (white), the REMOTE template list's
+        // stands alone (the original's red: the accent)
+        if (u.attr == "SelectedFont")
+            return font(name, name.find("Rot") != std::string::npos ? ACCENT : WHITE);
         if (u.attr == "NormalHandle")
             return handle(name, u);
         if (t == "Knob" || t == "MaskedKnob")

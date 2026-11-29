@@ -289,5 +289,12 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
   gui_duplicate_editors); nativehost under Xvfb at 150 %: Browser, Filter, LFO, FX 1, FX 2, Common, Utility
   by eye, and those six pages pixel-identical with an EMPTY skin folder (nothing left from PNG there). NOT
   tested: REAPER, the Snow, Windows, macOS, the start-up/sync progress and meters moving.
+  User's bugs from REAPER (2026-11-29), fixed: (1) the browser's selected patch showed the Access font (white on
+  blue) inside our accent frame - the skin never made SelectedFont bitmaps: now FNT_LCD_5x7_White_Inverse = white
+  (on the accent fill or frame), FNT_LCD_5x7_Rot_Browser (REMOTE list) = accent; (2) the classic delay's Mode menu
+  cut "Ping Pong 4:3": layout patch 95 -> 106 px; (3) the LFO link key pressed drew a round LED at the wrong size,
+  sometimes left on screen: its PressedBack (BTN_Alu_LED_PRS) is shared with other keys - a patch that gives an
+  element its own bitmap now also renames its PressedBack to <name>_PRS.png (also BTN_FX_Switch_LED). Seen fixed
+  under Xvfb (link key 1 of 5 runs was wrong before), not yet in REAPER.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
