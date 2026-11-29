@@ -279,6 +279,10 @@ static int stream_start(void)
             libusb_set_iso_packet_lengths(*t, IN_PKT);
     }
     S.ev_started = pthread_create(&S.ev, NULL, event_thread, NULL) == 0;
+    if (!S.ev_started) { // before anything is submitted: the stop would skip its cancel and free buffers libusb still
+        vti_log("usbaudio: the event thread did not start"); // owns (audit 2026-11-29 #32)
+        return -1;
+    }
     int in_ok = 0;
     for (int i = 0; i < NR; i++) {
         pthread_mutex_lock(&S.mx);

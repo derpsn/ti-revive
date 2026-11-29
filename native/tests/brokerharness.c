@@ -9,6 +9,7 @@
 static int g_fake_dev;
 // the stub device's own lock: the broker no longer holds g_cs_dev while it writes (T5)
 static pthread_mutex_t g_bh = PTHREAD_MUTEX_INITIALIZER;
+static int g_controls;             // g_bh: control requests that reached the stub device
 static int g_writes;               // g_bh
 static uint8_t g_last[VTIMSG_MAX]; // g_bh: the last write's bytes
 static int g_last_len;
@@ -61,7 +62,17 @@ int vti_write(vti *v, uint8_t ep, const uint8_t *data, int len) { return vti_wri
 int vti_control(vti *v, uint8_t rt, uint8_t req, uint16_t val, uint16_t idx, uint8_t *d, uint16_t len)
 {
     (void)v, (void)rt, (void)req, (void)val, (void)idx, (void)d, (void)len;
+    pthread_mutex_lock(&g_bh);
+    g_controls++; // a request that got as far as the Virus (audit 2026-11-29 #5: a refused one must not)
+    pthread_mutex_unlock(&g_bh);
     return -1;
+}
+int bh_controls(void)
+{
+    pthread_mutex_lock(&g_bh);
+    int n = g_controls;
+    pthread_mutex_unlock(&g_bh);
+    return n;
 }
 int vla_start(struct libusb_context *ctx, struct libusb_device_handle *h, uint32_t rate, vla_in_fn in, vla_out_fn out,
               void *user)

@@ -483,6 +483,9 @@ static void obs_detach(client *c)
     q->stop = 1;
     pthread_cond_signal(&q->cv);
     pthread_mutex_unlock(&q->mu);
+    // the writer may wait in send() on an observer that no longer reads (no timeout, obs_attach): it never saw `stop`
+    // and this join never came back (audit 2026-11-29 #6). The client is going: end its socket, send() returns
+    shutdown(c->fd, SHUT_RDWR);
     pthread_join(q->th, NULL);
     pthread_mutex_destroy(&q->mu);
     pthread_cond_destroy(&q->cv);
@@ -840,8 +843,10 @@ static int audio_start(uint32_t wanted, int owner)
         blog("audio: %.1f kHz asked, starting at %.1f kHz (the last switch was less than a second ago)",
              wanted / 1000.0, rate / 1000.0);
     shm_rate(rate);
-    if (vla_start(ctx, h, rate, audio_in, audio_out, NULL))
+    if (vla_start(ctx, h, rate, audio_in, audio_out, NULL)) {
+        g_shm->streaming = 0; // it may still say 1 from a stream that died on its own (audit 2026-11-29 #25)
         return -1;
+    }
     g_shm->streaming = 1;
     g_audio_on = 1;
     return 1;
@@ -1164,6 +1169,9 @@ static void *client_thread(void *arg)
             pthread_mutex_lock(&g_cs_dev);
             pthread_mutex_lock(&g_cs_clients);
             c->observer = 1;
+            // a client that had audio on gets no more ticks: they would go past its queue, with no send timeout, under
+            // the clients lock (audit 2026-11-29 #26)
+            c->audio = 0;
             if (g_owner == c) {
                 g_owner = NULL;
                 next_owner();

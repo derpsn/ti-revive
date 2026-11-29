@@ -82,6 +82,40 @@ static std::vector<uint8_t> pack(uint8_t cable, std::vector<uint8_t> sx) // one 
 static std::vector<uint8_t> param72(uint8_t param) { return {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x72, 0x00, param, 5, 0xF7}; }
 static int blocked(vti_sxwatch &w, const std::vector<uint8_t> &d) { return vti_write_blocked(&w, d.data(), (int)d.size()); }
 
+// audit 2026-11-29 #4: the Virus reads every cable but 5 with one parser (E252), the watch kept one state per cable.
+// The message spread over two cables passed, though the Virus may put it together. Both views are watched now.
+TEST(ctrlguard_original_patch_spread_over_two_cables)
+{
+    const std::vector<uint8_t> a = {0x24, 0xF0, 0x00, 0x20}, b = {0x34, 0x33, 0x01, 0x10}, c = {0x24, 0x72, 0x00, 0x03};
+    vti_sxwatch w{};
+    CHECK(blocked(w, a) == 0);
+    CHECK(blocked(w, b) == 0);
+    CHECK(blocked(w, c) == 1); // the write that carries the parameter byte
+    vti_sxwatch one{};
+    std::vector<uint8_t> all = a;
+    all.insert(all.end(), b.begin(), b.end());
+    all.insert(all.end(), c.begin(), c.end());
+    CHECK(blocked(one, all) == 1);
+    // cable 5 goes to the DSPs only: its bytes are no part of the other cables' stream
+    vti_sxwatch dsp{};
+    CHECK(blocked(dsp, a) == 0);
+    CHECK(blocked(dsp, {0x54, 0x33, 0x01, 0x10}) == 0);
+    CHECK(blocked(dsp, c) == 0);
+}
+
+TEST(ctrlguard_original_patch_on_one_cable_between_another_cables_sysex)
+{
+    // the per-cable view stays: another cable's SysEx in between must not hide a whole message on cable 2
+    vti_sxwatch w{};
+    const auto m = pack(2, param72(3)); // 4 packets
+    std::vector<uint8_t> d;
+    for (size_t i = 0; i < m.size(); i += 4) {
+        d.insert(d.end(), m.begin() + (long)i, m.begin() + (long)i + 4);
+        d.insert(d.end(), {0x34, 0x01, 0x02, 0x03}); // cable 3: SysEx bytes going on
+    }
+    CHECK(blocked(w, d) == 1);
+}
+
 TEST(ctrlguard_original_patch_never_reaches_the_virus)
 {
     vti_sxwatch w{};

@@ -22,6 +22,7 @@ void bh_busy(int on);
 int bh_inside(void);
 int bh_stopped(void);
 int bh_send(int fd, int len);
+int bh_controls(void);
 }
 
 namespace {
@@ -236,6 +237,97 @@ TEST(broker_busy_write_does_not_hold_control_requests)
     close(a);
     close(b);
     CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+// audit 2026-11-29 #6: an observer that no longer reads has its writer thread waiting in send() (no timeout, by
+// design). When that client then ended its connection badly, obs_detach waited for the writer for good: the client
+// slot stayed taken and the broker never went idle.
+TEST(broker_observer_that_stopped_reading_can_still_leave)
+{
+    bh_device(1);
+    int obs = client(), w = client();
+    msg(obs, VTIMSG_OBSERVE, {1}); // with traffic
+    CHECK(until([] { return bh_observers() == 1; }));
+    // the harness has no device traffic to copy: the broker's log lines fill the observer's socket and queue
+    // (one line per refused write, about 1 MB in all)
+    for (int i = 0; i < 12000; i++)
+        msg(w, VTIMSG_WRITE, {0x05, 0x19, 0x90, 0x3C, 0x64});
+    msg(w, VTIMSG_WRITE, {0x06, 0x29, 0x80, 0x3C, 0x00});
+    CHECK(until([] { return writes() == 1; }, 10000));
+    const vtimsg bad{VTIMSG_WRITE, 5000}; // longer than a message may be: the broker ends this client
+    CHECK_EQ(::write(obs, &bad, sizeof bad), (ssize_t)sizeof bad);
+    CHECK(until([] { return bh_clients() == 1; }, 3000));
+    close(obs);
+    close(w);
+    CHECK(until([] { return bh_clients() == 0; }, 3000));
+    bh_device(0);
+}
+
+// audit 2026-11-29 #5: the rule 2 helpers had tests (test_ctrlguard.cpp), their use in the client thread had none:
+// with the checks taken out there, every test still passed. These fail then.
+TEST(broker_refused_control_request_never_reaches_the_virus)
+{
+    bh_device(1);
+    int fd = client();
+    const int before = bh_controls();
+    // GET_DESCRIPTOR (device), a standard read: passes, so the count is one that moves
+    msg(fd, VTIMSG_CONTROL, {7, 0, 0, 0, 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00});
+    CHECK_EQ(control_reply(fd, 7, 1000), 0);
+    CHECK_EQ(bh_controls(), before + 1);
+    // a vendor request to the device (the flash protocol uses these, E026/E040), one that reads and a class request
+    msg(fd, VTIMSG_CONTROL, {8, 0, 0, 0, 0x40, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+    CHECK_EQ(control_reply(fd, 8, 1000), 0); // answered (with an error), not passed on
+    msg(fd, VTIMSG_CONTROL, {9, 0, 0, 0, 0xC0, 0x01, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00});
+    CHECK_EQ(control_reply(fd, 9, 1000), 0);
+    msg(fd, VTIMSG_CONTROL, {10, 0, 0, 0, 0x21, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+    CHECK_EQ(control_reply(fd, 10, 1000), 0);
+    CHECK_EQ(bh_controls(), before + 1);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_write_to_another_endpoint_never_reaches_the_virus)
+{
+    bh_device(1);
+    int fd = client();
+    msg(fd, VTIMSG_WRITE, {0x05, 0x19, 0x90, 0x3C, 0x64}); // the MIDI port's endpoint
+    msg(fd, VTIMSG_WRITE, {0x86, 0x29, 0x90, 0x3C, 0x64}); // an IN endpoint
+    msg(fd, VTIMSG_WRITE, {0x02, 0x00, 0x00, 0x00, 0x00}); // the audio OUT endpoint
+    msg(fd, VTIMSG_WRITE, {0x06, 0x29, 0x80, 0x3C, 0x00}); // the plug-in channel: the only one that passes
+    CHECK(until([] { return writes() >= 1; }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    uint8_t last[VTIMSG_MAX];
+    int n = 0;
+    CHECK_EQ(bh_writes(last, &n), 1);
+    CHECK_EQ(n, 4);
+    CHECK_EQ(last[1], 0x80);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_switches_the_notes_off_when_a_player_goes)
+{
+    // a DAW that crashed cannot send its note-offs: the broker does, but only for a client that played notes
+    bh_device(1);
+    int quiet = client();
+    msg(quiet, VTIMSG_WRITE, {0x06, 0x2B, 0xB0, 0x07, 0x64}); // a controller, no note
+    CHECK(until([] { return writes() == 1; }));
+    close(quiet);
+    CHECK(until([] { return bh_clients() == 0; }));
+    CHECK_EQ(writes(), 1);
+    int player = client();
+    msg(player, VTIMSG_WRITE, {0x06, 0x29, 0x90, 0x3C, 0x64});
+    CHECK(until([] { return writes() == 2; }));
+    close(player);
+    CHECK(until([] { return bh_clients() == 0; }));
+    uint8_t last[VTIMSG_MAX];
+    int n = 0;
+    CHECK_EQ(bh_writes(last, &n), 3);
+    CHECK_EQ(n, 128); // sustain off + All Notes Off on 16 channels
+    CHECK_EQ(last[2], 64);
     bh_device(0);
 }
 
