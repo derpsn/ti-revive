@@ -309,5 +309,11 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
   accent frames, dark card note with accent edge, the hint as a pill in the bottom bar left of the padlock;
   the original look's blue frames unchanged (seen in nativehost both ways). Lock looks seen in vtirender with
   Locks/... set; NOT tested: a real double-click lock in a DAW.
+  Menus (user 2026-11-29: "the context menus look a bit off when resized"): the menu windows kept the monitor's
+  scale whatever the editor's size (a deliberate choice from the fixed-size days, comment in popupwindow_win).
+  PopupView::open now takes the user's editor size and multiplies it into the menus' screen scale (window size,
+  placement and drawing all go through it): a 200 % editor has 200 % menus, 100 % is unchanged. Both looks
+  (not a skin matter). Seen at 150 % under Xvfb: sharp, an entry click picks the right one. NOT tested:
+  Windows, macOS (scale 1 in points there; the same multiplication), REAPER.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

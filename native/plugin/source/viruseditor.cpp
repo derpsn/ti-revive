@@ -703,9 +703,10 @@ struct PopupHost {
 // the menu without one.
 class PopupView : public CView {
 public:
-    static void open(CFrame *frame, const CRect &area, double content_scale, std::vector<vti::PopupItem> items,
-                     int checked, int per_column, CPoint at, std::function<void(const std::vector<int> &)> chosen,
-                     bool inline_only = false)
+    // `editor_zoom`: the user's editor size (1 = 100 %); the menus grow with it, as the editor's own controls
+    static void open(CFrame *frame, const CRect &area, double content_scale, double editor_zoom,
+                     std::vector<vti::PopupItem> items, int checked, int per_column, CPoint at,
+                     std::function<void(const std::vector<int> &)> chosen, bool inline_only = false)
     {
         if (!frame || items.empty())
             return;
@@ -720,6 +721,9 @@ public:
         const bool windowed = !inline_only && !env_inline && popup_screen(frame, at, content_scale, scr) &&
                               popup_screen(frame, area.getTopLeft(), content_scale, top_left) &&
                               popup_screen(frame, area.getBottomRight(), content_scale, bottom_right);
+        // menu pixels at the editor's size: a menu in a 200 % editor is twice as large (from 2026-11-29; before, menus
+        // kept the monitor's scale whatever the editor's size). Inside the editor they scale with it anyway.
+        scr.scale *= editor_zoom > 0 ? editor_zoom : 1.0;
         // the menus' area in menu pixels: the monitor's work area, or the editor
         int aw = (int)area.getWidth(), ah = (int)area.getHeight(), ax = (int)at.x, ay = (int)at.y;
         if (windowed) {
@@ -751,7 +755,8 @@ public:
         if (windowed && !v->start_windows()) { // no window for the root menu: inside the editor after all
             v->done_ = true;
             frame->endModalViewSession(v->session_);
-            open(frame, area, content_scale, std::move(saved), checked, per_column, at, std::move(chosen), true);
+            open(frame, area, content_scale, editor_zoom, std::move(saved), checked, per_column, at, std::move(chosen),
+                 true);
         }
     }
     // the editor closes: its menu windows and timer go (an open menu's view goes with the frame)
@@ -2753,8 +2758,8 @@ private:
                     std::function<void(const std::vector<int> &)> chosen)
     {
         CRect area = getViewSize();
-        PopupView::open(getFrame(), area, editor_->content_scale(), std::move(items), checked, per_column, where,
-                        std::move(chosen));
+        PopupView::open(getFrame(), area, editor_->content_scale(), editor_->user_zoom(), std::move(items), checked,
+                        per_column, where, std::move(chosen));
     }
     void show_list(std::vector<vti::PopupItem> items, int checked, int per_column, const CPoint &where,
                    std::function<void(int)> chosen)

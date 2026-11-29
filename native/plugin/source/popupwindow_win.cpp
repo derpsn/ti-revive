@@ -173,7 +173,7 @@ bool popup_screen(CFrame *editor, CPoint at, double, PopupScreen &out)
     const double zoom = editor->getZoom(); // the frame's pixels per editor pixel (display scale x user size)
     out.anchor_x = wr.left + (int)std::lround(at.x * zoom);
     out.anchor_y = wr.top + (int)std::lround(at.y * zoom);
-    // the menus at the display scale of the editor's monitor, like the system's menus (not the user's editor size)
+    // the display scale of the editor's monitor (the caller multiplies in the user's editor size)
     const UINT dpi = GetDpiForWindow(hwnd);
     out.scale = dpi ? dpi / 96.0 : 1.0;
     MONITORINFO mi = {sizeof(mi)};
