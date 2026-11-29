@@ -34,6 +34,8 @@ are gone).
   CI: native-linux failed only because skin_live_complete needs vtirender (added to build.yml's target list).
   RESULT (user 2026-11-29): Ableton in the win11 VM with our TI2 attached, Modern skin "works without any issues"
   (Direct2D drawing, text, menus as on Linux). Left: (3b) macOS (CoreGraphics), (4) the double-click section lock.
+  macOS 27.2.1: the same run's package (pkg 59f92ec5) in ~/Downloads/TI-Revive-0.8.45-skin with "Install test
+  build.command"; skin-modern.on created in ~/Library/Application Support/virus-ti-native. User installs.
 - **Next:** (1)+(2) DONE 2026-11-29, not yet seen by the user in REAPER: the diagnostics picture is drawn live. The skin emits an
   "editor" op (skincairo.h `cairo_live_editor`) in its box; the editor answers it (ModernVector::editor_picture)
   by rendering its own Easy page at the parameters' defaults (like vtirender's --mini picture) through the box's
