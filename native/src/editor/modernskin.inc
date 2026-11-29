@@ -1109,7 +1109,7 @@ private:
 
     void meter(const std::string &name, const Use &u)
     {
-        const int n = 16;
+        const int n = 128; // one picture per level 0..127 (drawn live: no cost), so a falling level moves evenly
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             fill_rrect(cr, 0, u.h / 2.0 - 2, u.w, 4, 2, TRACK);
             if (f > 0)

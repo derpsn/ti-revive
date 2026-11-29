@@ -334,6 +334,28 @@ TEST(editor_container_clips_its_children_when_marked)
     CHECK(g.canvas.clips == before + 1 && g.canvas.depth == 0);
 }
 
+// TopChild="N": that child is drawn last and wins the hit test, wherever it stands among its siblings (the Modern
+// skin's part card beside the list lies over the lines of the parts after it)
+TEST(editor_top_child_is_drawn_and_hit_above_its_siblings)
+{
+    std::string xml = R"(<Editor><Frame width="100" height="100">
+        <Container><Size left="0" top="0" width="100" height="100"/>
+            <Knob NormalBack="knob.png" Parameter="Osc/Shape"><Size left="0" top="0" width="10" height="10"/></Knob>
+            <Knob NormalBack="knobp.png" Parameter="Osc/Mode"><Size left="0" top="0" width="10" height="10"/></Knob>
+        </Container></Frame></Editor>)";
+    Rig g;
+    std::string err;
+    CHECK(g.layout.load(Bytes(xml.begin(), xml.end()), err));
+    g.r->render(g.canvas);
+    CHECK(!g.canvas.blits.empty() && g.canvas.blits.back().img == "knobp.png");
+    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[1]);
+    g.canvas.clear();
+    g.layout.elements[0].attr["TopChild"] = "0";
+    g.r->render(g.canvas);
+    CHECK(!g.canvas.blits.empty() && g.canvas.blits.back().img == "knob.png");
+    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[0]);
+}
+
 // a canvas that draws a font's strings itself (the Modern skin's real typeface) gets every text whole, with the
 // field's rectangle and alignment, and no glyph of the font is blitted
 TEST(editor_render_text_whole_strings)

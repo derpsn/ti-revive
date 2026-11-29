@@ -43,11 +43,13 @@ void apply_modern(EditorLayout &layout);
 struct PartList {
     static constexpr int X = 13, Y = 52, W = 177; // the list in the frame, as the original's rows
     static constexpr int LINE = 20, CARD = 116;   // 15 lines + 1 card = the original's 16 rows of 26 px
-    static constexpr int FLY_X = 194, PARKED = -10000;
+    // the card beside the list starts over the lines' right end (mute mark, level): close to the line it belongs to
+    static constexpr int FLY_X = 150, PARKED = -10000;
     int n = 16;             // parts in the list
     int sel = 0, prev = -1; // the selected part; the one before it while the change is animated (-1: none)
     double t = 1;           // 0..1 of that animation
     int fly = -1;           // the part whose card shows beside the list (-1: none)
+    double fly_t = 1;       // 0..1: how far that card has unfolded (it unfolds downwards and folds away again)
     int top(int part) const;         // the y of the part's line or card in the list (part n: the list's end)
     int fly_top() const;             // the y of the card beside the list: at its line, inside the list's height
     int line_at(int x, int y) const; // the part whose slim line is under the point (-1: none, also on the card)
@@ -58,9 +60,10 @@ struct PartList {
 struct PartHover {
     static constexpr int REST = 120, LEAVE = 150;
     int x = -1, y = -1, rest = -1; // the mouse, and the line under it since `since`
+    int want = -1;                 // the part whose card should show (what fly() last returned)
     long long since = 0, left = 0; // left: when the mouse was first seen off line and card (0: on them)
     void move(const PartList &s, int mx, int my, long long now_ms);
-    int fly(const PartList &s, long long now_ms, bool busy); // PartList::fly from now on
+    int fly(const PartList &s, long long now_ms, bool busy); // the part whose card should show from now on (-1: none)
 };
 // false: this layout has no such part list (the Snow, the original look)
 bool place_part_list(EditorLayout &layout, const PartList &state);

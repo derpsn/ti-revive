@@ -71,6 +71,15 @@ are gone).
   the card closed and opened with every tick. Now `PartHover` (modernlayout, test
   modernlayout_part_hover_rests_and_leaves) decides from where the mouse is at each tick; the 4 px between list
   and card count as the card. Seen fixed under Xvfb (5 screenshots, card stays), not yet by the user.
+  User round 2 (first look in REAPER with the Virus, screenshot): (1) the level bar fell in coarse steps: the
+  meter pictures have 128 levels now (were 16; the plug-in still lowers the level every 50 ms); (2) "scaling
+  issue with the text": the pan value "L< 100.0%" was squeezed into 30 px, now 46 px (Mute / Direct 32 / 33 px);
+  (3) the card beside the list unfolds downwards over 120 ms and folds away (PartList::fly_t; from line to line
+  it stays open); (4) "closer": FLY_X 150 (was 194), over the lines' right end; the layer's TopChild attribute
+  makes the renderer draw and hit it above the lines after it, and PartHover treats a line under the card as the
+  card. Tests: editor_top_child_is_drawn_and_hit_above_its_siblings and the extended modernlayout_part_* ;
+  vtitests 1150, ctest 12/12 without gui_duplicate_editors; seen under Xvfb (open, follow, fold, gone). NOT
+  seen: the level falling (needs the Virus and notes), the pan text at hard left, any of it in a DAW.
 - **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part rows were replaced by the accordion above):** the
   user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
   (a) `Canvas::draw_text`: the renderer hands a font's whole string to the canvas; a font's Drawing carries a

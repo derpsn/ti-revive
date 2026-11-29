@@ -298,6 +298,10 @@ TEST(modernlayout_part_list_line_and_card_per_part)
         CHECK(c.type == "RadioButton" || c.get("Part") == "1");
     }
     CHECK(name == 1 && menus == 2 && values == 2 && knob == 1 && vu == 1);
+    // the pan value needs room for "L< 100.0%" (user 2026-11-29: it was squeezed into 30 px)
+    for (auto &c : card.children)
+        if (c.type == "TextSlider" && c.get("Parameter") == "Patch Common/Panorama")
+            CHECK(c.w >= 46);
 }
 
 TEST(modernlayout_part_list_follows_the_selection)
@@ -339,10 +343,18 @@ TEST(modernlayout_part_list_card_beside_the_list)
     CHECK(c[4].y == PartList::Y + PartList::CARD + PartList::LINE);            // its line stays
     CHECK(c[5].x == PartList::FLY_X && c[5].h == PartList::CARD);              // its card beside the list
     CHECK(c[5].y == PartList::Y + 2 * PartList::LINE && c[5].y == s.fly_top()); // not below the list's end
-    CHECK(s.on_fly(PartList::FLY_X + 3, s.fly_top() + 3) && !s.on_fly(PartList::X + PartList::W - 1, s.fly_top() + 3));
-    CHECK(s.on_fly(PartList::FLY_X - 1, s.fly_top() + 3)); // the strip between list and card belongs to the card
+    CHECK(s.on_fly(PartList::FLY_X + 3, s.fly_top() + 3) && !s.on_fly(PartList::FLY_X - 1, s.fly_top() + 3));
+    // close to its line (user 2026-11-29): it starts over the lines' right end, and is drawn and hit above them
+    CHECK(PartList::FLY_X < PartList::X + PartList::W && layer->get("TopChild") == "5");
+    // it unfolds when it appears and folds away when it goes: its height follows fly_t
+    s.fly_t = 0.5;
+    CHECK(place_part_list(l, s) && c[5].h > 0 && c[5].h < PartList::CARD && c[5].y == s.fly_top());
+    s.fly_t = 0;
+    CHECK(place_part_list(l, s) && c[5].y == PartList::PARKED);
+    s.fly_t = 1;
     s.fly = -1;
     CHECK(place_part_list(l, s) && c[5].y == PartList::PARKED && c[5].x == PartList::X && !s.on_fly(200, 100));
+    CHECK(layer->get("TopChild").empty());
 }
 
 // which card shows beside the list: the line the mouse has rested on for 120 ms, until the mouse has been off that
@@ -365,9 +377,18 @@ TEST(modernlayout_part_hover_rests_and_leaves)
         CHECK((s.fly = h.fly(s, t, false)) == 3);
     h.move(s, PartList::FLY_X + 20, s.fly_top() + 20, 7000); // onto the card
     CHECK((s.fly = h.fly(s, 9000, false)) == 3);
+    // the card lies over the right end of the lines below its own: the mouse there is on the card, not on a line
+    CHECK(s.line_at(PartList::FLY_X + 5, s.fly_top() + PartList::LINE + 5) == 4);
+    h.move(s, PartList::FLY_X + 5, s.fly_top() + PartList::LINE + 5, 9010);
+    CHECK((s.fly = h.fly(s, 9090, false)) == 3);
     h.move(s, 600, 300, 9100); // away, onto the page
     CHECK((s.fly = h.fly(s, 9200, false)) == 3);
     CHECK((s.fly = h.fly(s, 9240, true)) == 3 && (s.fly = h.fly(s, 9400, true)) == 3); // a drag or menu holds it
     CHECK((s.fly = h.fly(s, 9416, false)) == -1);
     CHECK((s.fly = h.fly(s, 9900, false)) == -1);
+    // the part of the card becomes the selected part (a click on its line): no card for it any more
+    h.move(s, x, line3, 20000);
+    CHECK((s.fly = h.fly(s, 20200, false)) == 2);
+    s.sel = 2;
+    CHECK(h.fly(s, 20216, false) == -1);
 }

@@ -1257,16 +1257,31 @@ public:
         const int sel = plugin_->ui_value(plugin_->layout().frame_parameter, -1);
         if (sel != next.sel && sel >= 0 && sel < next.n) {
             next.prev = next.sel, next.sel = sel, next.t = 0, rows_t0_ = now;
-            if (next.fly == sel)
-                next.fly = -1;
         }
         if (next.prev >= 0) {
             next.t = (now - rows_t0_) / 160.0;
             if (next.t >= 1)
                 next.t = 1, next.prev = -1;
         }
-        next.fly = hover_.fly(next, now, drag_.element || (getFrame() && getFrame()->getModalView()));
-        if (next.sel == rows_.sel && next.prev == rows_.prev && next.t == rows_.t && next.fly == rows_.fly)
+        // the card beside the list: unfolds over 120 ms when it appears, folds away when it goes; from line to
+        // line it stays open and shows the other part
+        const int want = hover_.fly(next, now, drag_.element || (getFrame() && getFrame()->getModalView()));
+        const double step = std::min(1.0, (now - rows_tick_) / 120.0);
+        rows_tick_ = now;
+        if (next.fly == next.sel)
+            next.fly = -1;
+        if (next.fly < 0 && want >= 0)
+            next.fly = want, next.fly_t = 0;
+        else if (next.fly >= 0 && want >= 0 && want != next.fly)
+            next.fly = want;
+        else if (next.fly >= 0 && want < 0) {
+            if ((next.fly_t -= step) <= 0)
+                next.fly = -1, next.fly_t = 0;
+        }
+        if (next.fly >= 0 && want >= 0)
+            next.fly_t = std::min(1.0, next.fly_t + step);
+        if (next.sel == rows_.sel && next.prev == rows_.prev && next.t == rows_.t && next.fly == rows_.fly &&
+            next.fly_t == rows_.fly_t)
             return;
         rows_ = next;
         vti::place_part_list(own_layout_, rows_);
@@ -3387,6 +3402,7 @@ private:
     vti::PartList rows_;
     bool rows_on_ = false;
     long long rows_t0_ = 0; // when the running change of the selected part began
+    long long rows_tick_ = 0; // the last tick_rows (the card beside the list unfolds by the time passed)
     vti::PartHover hover_;  // which card shows beside the list
     EditorRenderer renderer_;
     EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults

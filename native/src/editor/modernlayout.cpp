@@ -381,10 +381,10 @@ void build_part_list(EditorLayout &layout)
         card.children.push_back(put(*vu, 30, 61, 112, 12, "PRT_VU.png"));
         card.children.push_back(value_text(*vu, *name, 145, 59, 26, 16, "Middle Right"));
         card.children.push_back(put(*pan, 28, 82, 24, 24, ""));
-        card.children.push_back(value_text(*pan, *name, 54, 86, 30, 16, "Middle Left"));
-        card.children.push_back(put(*mute, 92, 85, 38, 18, "PRT_Mute.png"));
+        card.children.push_back(value_text(*pan, *name, 54, 86, 46, 16, "Middle Left")); // room for "L< 100.0%"
+        card.children.push_back(put(*mute, 103, 85, 32, 18, "PRT_Mute.png"));
         if (direct)
-            card.children.push_back(put(*direct, 133, 85, 38, 18, "PRT_Direct.png"));
+            card.children.push_back(put(*direct, 138, 85, 33, 18, "PRT_Direct.png"));
         if (lock)
             card.children.push_back(put(*lock, 173, 6, 3, 20, ""));
         layer.children.push_back(std::move(line));
@@ -433,32 +433,37 @@ int PartList::line_at(int x, int y) const
 
 bool PartList::on_fly(int x, int y) const
 {
-    // from the list's edge: the 4 px between list and card are the card's, or it would close on the way to it
-    return fly >= 0 && x >= X + W && x < FLY_X + W && y >= fly_top() && y < fly_top() + CARD;
+    return fly >= 0 && x >= FLY_X && x < FLY_X + W && y >= fly_top() && y < fly_top() + CARD;
 }
 
 void PartHover::move(const PartList &s, int mx, int my, long long now_ms)
 {
     x = mx, y = my;
-    const int line = s.line_at(mx, my);
+    PartList t = s;
+    t.fly = want;
+    // the card lies over the right end of the lines below its own: there the mouse is on the card
+    const int line = want >= 0 && t.on_fly(mx, my) ? want : s.line_at(mx, my);
     if (line != rest)
         rest = line, since = now_ms;
 }
 
 int PartHover::fly(const PartList &s, long long now_ms, bool busy)
 {
+    if (want == s.sel) // its part was selected: it has its card in the list now
+        want = -1;
+    if (rest >= 0 && rest != want && rest != s.sel && now_ms - since >= REST)
+        want = rest;
     PartList t = s;
-    if (rest >= 0 && rest != t.fly && now_ms - since >= REST)
-        t.fly = rest;
+    t.fly = want;
     // decided here from where the mouse is now, not when it last moved: a mouse standing still on the new line
     // sends no more moves (the card closed and opened again with every tick)
-    if (t.fly < 0 || rest == t.fly || t.on_fly(x, y))
+    if (want < 0 || rest == want || t.on_fly(x, y))
         left = 0;
     else if (!left)
         left = now_ms;
     if (left && now_ms - left >= LEAVE && !busy)
-        t.fly = -1, left = 0;
-    return t.fly;
+        want = -1, left = 0;
+    return want;
 }
 
 bool place_part_list(EditorLayout &layout, const PartList &s)
@@ -466,6 +471,7 @@ bool place_part_list(EditorLayout &layout, const PartList &s)
     if (layout.elements.empty() || layout.elements.back().get("PartList") != "true")
         return false;
     auto &c = layout.elements.back().children;
+    int top = -1;
     for (int i = 0; i * 2 + 1 < (int)c.size(); i++) {
         Element &line = c[(size_t)i * 2], &card = c[(size_t)i * 2 + 1];
         const int y = s.top(i), h = s.top(i + 1) - y;
@@ -474,9 +480,17 @@ bool place_part_list(EditorLayout &layout, const PartList &s)
         card.x = PartList::X, card.y = PartList::PARKED, card.h = PartList::CARD;
         if (open)
             card.y = y, card.h = h;
-        else if (i == s.fly)
-            card.x = PartList::FLY_X, card.y = s.fly_top();
+        else if (i == s.fly && s.fly_t > 0) { // beside the list, unfolding downwards from its line
+            const double t = std::min(s.fly_t, 1.0), e = t * t * (3 - 2 * t);
+            card.x = PartList::FLY_X, card.y = s.fly_top(), card.h = std::max(1, (int)std::lround(PartList::CARD * e));
+            top = i * 2 + 1;
+        }
     }
+    // the card beside the list lies over the lines after it: drawn and hit above them (renderer, TopChild)
+    if (top >= 0)
+        layout.elements.back().attr["TopChild"] = std::to_string(top);
+    else
+        layout.elements.back().attr.erase("TopChild");
     return true;
 }
 
