@@ -86,6 +86,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
+- Audit 2026-11-29 (whole repo): 32 items in findings/audit-2026-11-29.md, in work on round-0.8.46 (skin items there).
 - Side project, not part of the rounds (user 2026-11-27): the Modern skin lives on branch `skin-modern` (f3fb89f7,
   local only); its state is in findings/skin-modern.md on that branch.
 
