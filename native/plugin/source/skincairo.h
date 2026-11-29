@@ -4,7 +4,8 @@
 // Not a cairo port: only what the skin calls, with cairo's meaning.
 // Paths are kept as our own commands and turned into a CGraphicsPath when drawn: a VSTGUI path belongs to the
 // drawing device it was made for, and a recorded drawing (cairo_t::rec) is drawn again into later ones.
-// Stage 2 (backgrounds): linear gradients and cairo_paint are real; clips and pictures are still stand-ins.
+// Clips are rectangles: the bounds of the clip path (shortcut: a rounded clip has square corners; enough for the
+// key follow display, the only clip the live drawing uses). Pictures are stand-ins: those stay PNG.
 #pragma once
 #include "vstgui/lib/cdrawcontext.h"
 #include "vstgui/lib/cfont.h"
@@ -12,6 +13,7 @@
 #include "vstgui/lib/cgraphicspath.h"
 #include "vstgui/lib/cgraphicstransform.h"
 #include "vstgui/lib/clinestyle.h"
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -45,10 +47,11 @@ struct cairo_state {
     std::string face = "Sans";
     bool bold = false;
     double font_size = 10;
+    int clips = 0; // cairo_clip calls so far: cairo_restore undoes those since its cairo_save
 };
 // one fill, stroke or text, as drawn: recorded drawings are lists of these
 struct cairo_op {
-    enum Kind { Fill, Stroke, Text } k;
+    enum Kind { Fill, Stroke, Text, Clip, Unclip } k;
     std::vector<cairo_path_cmd> path;
     cairo_state s;
     std::string text;
@@ -66,6 +69,7 @@ struct cairo_t {
     VSTGUI::CGraphicsTransform origin; // the picture's top left: what cairo_paint fills, pw x ph from there
     double pw = 0, ph = 0;
     std::vector<cairo_op> *rec = nullptr; // set: drawing is recorded (alpha 1, from origin) instead of drawn
+    std::vector<VSTGUI::CRect> clips;     // the clip before each Clip op drawn
 };
 
 inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
@@ -87,14 +91,40 @@ inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
 }
 
 // draws a recorded or a just-made op through `base` (applied after the op's own transform), colours times alpha
-inline void cairo_draw_op(VSTGUI::CDrawContext *ctx, const cairo_op &op, const VSTGUI::CGraphicsTransform &base,
-                          double alpha)
+inline void cairo_draw_op(cairo_t *out, const cairo_op &op, const VSTGUI::CGraphicsTransform &base)
 {
+    VSTGUI::CDrawContext *ctx = out->ctx;
+    const double alpha = out->alpha;
     auto fade = [alpha](VSTGUI::CColor c) {
         c.alpha = (uint8_t)std::lround(c.alpha * alpha);
         return c;
     };
     VSTGUI::CGraphicsTransform tm = base * op.s.tm;
+    if (op.k == cairo_op::Unclip) {
+        if (!out->clips.empty())
+            ctx->setClipRect(out->clips.back()), out->clips.pop_back();
+        return;
+    }
+    if (op.k == cairo_op::Clip) { // the path's bounds through its transform, inside the clip there is
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        auto add = [&](double x, double y) {
+            VSTGUI::CPoint p(x, y);
+            tm.transform(p);
+            x0 = std::min(x0, p.x), y0 = std::min(y0, p.y), x1 = std::max(x1, p.x), y1 = std::max(y1, p.y);
+        };
+        for (const auto &c : op.path)
+            if (c.k == cairo_path_cmd::Move || c.k == cairo_path_cmd::Line)
+                add(c.a, c.b);
+            else if (c.k == cairo_path_cmd::Arc)
+                add(c.a - c.c, c.b - c.c), add(c.a + c.c, c.b + c.c);
+            else if (c.k != cairo_path_cmd::Close)
+                add(c.a, c.b), add(c.a + c.c, c.b), add(c.a, c.b + c.d), add(c.a + c.c, c.b + c.d);
+        VSTGUI::CRect was, now(x0, y0, x1, y1);
+        ctx->getClipRect(was);
+        out->clips.push_back(was);
+        ctx->setClipRect(x1 > x0 ? now.bound(was) : VSTGUI::CRect());
+        return;
+    }
     if (op.k == cairo_op::Text) {
         ctx->setFont(cairo_font(op.s));
         ctx->setFontColor(fade(op.s.color));
@@ -143,15 +173,19 @@ inline void cairo_emit(cairo_t *cr, cairo_op op)
     if (cr->rec)
         cr->rec->push_back(std::move(op));
     else
-        cairo_draw_op(cr->ctx, op, VSTGUI::CGraphicsTransform(), cr->alpha);
+        cairo_draw_op(cr, op, VSTGUI::CGraphicsTransform());
     cr->path.clear(), cr->has_point = false;
 }
 
 inline void cairo_save(cairo_t *cr) { cr->saved.push_back(cr->s); }
 inline void cairo_restore(cairo_t *cr)
 {
-    if (!cr->saved.empty())
-        cr->s = cr->saved.back(), cr->saved.pop_back();
+    if (cr->saved.empty())
+        return;
+    const int undo = cr->s.clips - cr->saved.back().clips;
+    cr->s = cr->saved.back(), cr->saved.pop_back();
+    for (int i = 0; i < undo; i++)
+        cairo_emit(cr, {cairo_op::Unclip, {}, cr->s, {}});
 }
 // user-space transforms: the new one applies first, like cairo's
 inline void cairo_translate(cairo_t *cr, double x, double y)
@@ -263,8 +297,13 @@ inline void cairo_pattern_add_color_stop_rgb(cairo_pattern_t *p, double at, doub
 inline void cairo_set_source(cairo_t *cr, cairo_pattern_t *p) { cr->s.pattern = std::make_shared<cairo_pattern_t>(*p); }
 inline void cairo_pattern_destroy(cairo_pattern_t *p) { delete p; }
 
-// --- not in the live drawing (clips: the key follow display, stage 3; pictures stay PNG): harmless stand-ins ---
-inline void cairo_clip(cairo_t *cr) { cr->path.clear(), cr->has_point = false; }
+inline void cairo_clip(cairo_t *cr)
+{
+    cr->s.clips++;
+    cairo_emit(cr, {cairo_op::Clip, std::move(cr->path), cr->s, {}});
+}
+
+// --- pictures: not in the live drawing (they stay PNG), harmless stand-ins ---
 inline void cairo_pattern_set_filter(cairo_pattern_t *, int) {}
 inline cairo_pattern_t *cairo_get_source(cairo_t *) { return nullptr; }
 inline void cairo_set_source_surface(cairo_t *, cairo_surface_t *, double, double) {}

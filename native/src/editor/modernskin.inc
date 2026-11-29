@@ -615,7 +615,7 @@ cairo_surface_t *recoloured_panel(const std::vector<uint8_t> &png)
 
 class Skin {
 public:
-    bool live_only = false; // the plug-in's live drawing: only the drawings it draws itself (stage 1) are made
+    bool live_only = false; // the plug-in's live drawing: only the drawings it draws itself are made (Skin::make)
     cairo_surface_t *panel = nullptr; // recoloured_panel(), set before write_all
     cairo_surface_t *mini = nullptr;  // --mini: a render of this skin's Easy page for the diagnostics pages
     Skin(const std::string &dir, const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
@@ -694,29 +694,10 @@ private:
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
-        // stages 1 and 2: knobs and rings, sliders, keys, menus, backgrounds (cards, panels, titles, labels) - drawn
-        // live by the plug-in; the rest stays PNG, the REMOTE panel and the diagnostics picture for good
-        if (live_only) {
-            if (u.attr == "ControlFont" || u.attr == "DisabledFont" || u.attr == "NormalHandle" ||
-                name.find("Progress") != std::string::npos)
-                return;
-            if (t == "Knob" || t == "MaskedKnob")
-                return knob_strip(name, u, alpha);
-            if ((t == "HorizontalSlider" || t == "VerticalSlider" || t == "HorizontalKnob") &&
-                name.compare(0, 4, "FDR_") == 0 && name.find("Mode") == std::string::npos &&
-                name.find("KeyBase") == std::string::npos && name != "FDR_Osc_PW.png")
-                return slider(name, u, alpha);
-            if (t == "RadioButton" || t == "Button" || t == "KickButton" || t == "DblClkButton")
-                return button(name, u, alpha, u.attr == "PressedBack");
-            if (t == "IncButton" || t == "DecButton")
-                return arrow(name, u, t == "IncButton");
-            if (t == "Menu" || t == "HierarchicMenu" || t == "PatchSaveMenu")
-                return menu(name, u);
-            if (t.find("Container") != std::string::npos && name != "BG_Page_Remote.png" &&
-                name != "BG_Diagnostics.png")
-                return container(name, u);
+        // the plug-in draws everything live except two pictures: the REMOTE panel (the user's own, recoloured)
+        // and the diagnostics page's picture of the editor - those stay PNG
+        if (live_only && (name == "BG_Page_Remote.png" || name == "BG_Diagnostics.png"))
             return;
-        }
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
             return font(name, u.attr == "DisabledFont" ? FAINT : TEXT);
         if (u.attr == "NormalHandle")
@@ -743,7 +724,7 @@ private:
             return container(name, u);
         // displays and fields (envelope, browser, text fields): a dark inset; the filter display sits in the cutoff
         // ring's inset circle, which the page draws
-        strip(path(name), u.w, u.h, 1, [&](cairo_t *cr, int) {
+        strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) {
             if (name == "DSP_Filter.png")
                 return;
             fill_rrect(cr, 0, 0, u.w, u.h, 6, INSET);
@@ -762,7 +743,7 @@ private:
     void progress(const std::string &name, const Use &u)
     {
         const int n = 128;
-        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             const double v = (double)f / (n - 1);
             if (u.w == u.h) {
                 const double c = u.w / 2.0, r = c - 6;
@@ -787,7 +768,7 @@ private:
     // the bitmap font: 96 glyphs (ASCII 32..127) of 6 x 10 pixels in a vertical strip
     void font(const std::string &name, Col c)
     {
-        strip(path(name), 6, 10, 96, [&](cairo_t *cr, int f) {
+        strip(path(name), 6, 10, 96, [=](cairo_t *cr, int f) {
             char s[2] = {(char)(32 + f), 0};
             text(cr, s, 3, 8, 9, c, 0, false, MONO);
         });
@@ -796,8 +777,8 @@ private:
     void handle(const std::string &name, const Use &u)
     {
         if (u.type == "VUSlider")
-            return strip(path(name), 4, u.h, 1, [&](cairo_t *cr, int) { fill_rrect(cr, 0, 0, 4, u.h, 2, TEXT); });
-        strip(path(name), 7, 7, 1, [&](cairo_t *cr, int) {
+            return strip(path(name), 4, u.h, 1, [=](cairo_t *cr, int) { fill_rrect(cr, 0, 0, 4, u.h, 2, TEXT); });
+        strip(path(name), 7, 7, 1, [=](cairo_t *cr, int) {
             fill_rrect(cr, 0.5, 0.5, 6, 6, 1.5, INSET);
             rrect(cr, 0.5, 0.5, 6, 6, 1.5);
             set(cr, ACCENT);
@@ -849,7 +830,7 @@ private:
     {
         const Parameter *p = param(u.param);
         const int lo = p ? p->min : 0, hi = p ? p->max : 127, n = std::max(1, std::min(256, hi - lo + 1));
-        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
             std::string s = r_.value_text(u.param, lo + f);
             if (name == "DSP_Filter_Routing.png") // the signal's way through the filters, as a diagram
@@ -1100,7 +1081,7 @@ private:
     void meter(const std::string &name, const Use &u)
     {
         const int n = 16;
-        strip(path(name), u.w, u.h, n, [&](cairo_t *cr, int f) {
+        strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             fill_rrect(cr, 0, u.h / 2.0 - 2, u.w, 4, 2, TRACK);
             if (f > 0)
                 fill_rrect(cr, 0, u.h / 2.0 - 2, u.w * f / (n - 1.0), 4, 2, ACCENT, 0.85);

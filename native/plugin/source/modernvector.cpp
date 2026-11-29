@@ -104,7 +104,7 @@ void ModernVector::blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int s
                  i->recorded = true;
              }
              for (const auto &op : i->ops)
-                 cairo_draw_op(ctx, op, cr->origin, cr->alpha);
+                 cairo_draw_op(cr, op, cr->origin);
          });
 }
 

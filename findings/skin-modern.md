@@ -13,11 +13,11 @@ rounds: change, render, update the comparison page, wait for their notes (memory
   editor resizes by the host window's handle (100-300 %, size menu gone). The Modern skin is being moved from
   PNG strips to live drawing: STAGE 1 IS IN (knobs, rings, sliders, keys, the menus' up/down keys) and the user
   confirmed in REAPER on Linux that pages switch and knobs look right.
-- **Stage 2 is in (2026-11-29), waiting for the user's look in REAPER**: backgrounds (cards with their
-  gradient, panels, titles, labels) and menus are drawn live too (section "VECTOR PIPELINE"). Next: **stage 3**:
-  displays and fields (needs a real rectangular `cairo_clip` in skincairo.h for the key follow display), the
-  6 px font, value displays, meters, progress; then the PNG generator and its folder go. The REMOTE panel and the
-  diagnostics picture stay pictures (Skin::make leaves them out of `live_only`).
+- **Stages 2 and 3 are in (2026-11-29), waiting for the user's look in REAPER**: the plug-in draws the whole
+  Modern skin live (section "VECTOR PIPELINE"); only the REMOTE panel and the diagnostics picture still come
+  from the skin folder (Skin::make leaves them out of `live_only`). Next (needs the user's decision): how those
+  two pictures are made without vtiskin (the plug-in recolours the user's REMOTE panel itself, or a drawn panel),
+  then the PNG generator and its folder go; vtirender and the review sheets still use the tool's PNGs.
 - **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
   the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
   `ctest -R gui_pages` after every change to the live drawing.
@@ -274,5 +274,12 @@ user's own editor layout only says where each control sits and what it controls.
   with and without VTI_SKIN_PNG (Osc, Filter, Matrix, Easy by eye: same shapes, sharp; labels in VSTGUI's text
   rendering, a little wider than cairo's). NOT tested: REAPER, Windows, macOS; repaint cost of a replayed page not
   measured (a few hundred ops per dirty region).
+  Stage 3 DONE 2026-11-29: live_only now makes every drawing except BG_Page_Remote and BG_Diagnostics (the 6 px
+  font, handles, progress, value displays, meters, display fields); all stored lambdas by value. skincairo.h:
+  cairo_clip is a rectangle (the clip path's bounds; Clip/Unclip ops, cairo_restore undoes the clips since its
+  save), enough for the key follow display. Tool PNGs byte-identical again. Tested: ctest 10/10 (without
+  gui_duplicate_editors); nativehost under Xvfb at 150 %: Browser, Filter, LFO, FX 1, FX 2, Common, Utility
+  by eye, and those six pages pixel-identical with an EMPTY skin folder (nothing left from PNG there). NOT
+  tested: REAPER, the Snow, Windows, macOS, the start-up/sync progress and meters moving.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.
