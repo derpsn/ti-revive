@@ -29,7 +29,7 @@ Last update: 2026-11-25: rc9 (v0.8.44-rc9 at d255cc1, CI 45626198935 green) = rc
   2026-11-19: emulated sound card BACK (ich9 -> SPICE audio, user wanted sound in the VM);
   before hil-win timing runs consider removing it again (backup without it: work/vm/win11-before-sound-20261119.xml).
   Before VM timing tests: `sudo cpupower frequency-set -g performance` (user; on since 2026-11-15 08:10).
-  win10 VM: no snapshots left (cleaned up 2026-11-29). No spare USB controller for VFIO (user: no extra hardware for now).
+  win10 VM removed 2026-11-29 (disks deleted, not backed up; win10ref stays for the sim). No spare USB controller for VFIO (user: no extra hardware for now).
 - Mac (macOS 27.2.1): runs the test build pkg f4092089 (1d3b029, settled nudge; ~/Downloads/TI-Revive-0.8.44-nudge2), not rc6. Before: pkg aba91689 (0.8.43 + E566 fix; hil-mac ALL PASS). The 0.8.43 RELEASE folder
   work/rel-0.8.43/mx/TI-Revive-0.8.43-release (pkg aded39c3) is not pushed yet (Mac asleep): scripts/mac.sh push to
   ~/Downloads when awake, the user installs. rc1/rc3 not pushed (no SSH answer). Option files there: live-later.on

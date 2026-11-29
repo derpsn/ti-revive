@@ -2,7 +2,7 @@
 set -euo pipefail
 export LIBVIRT_DEFAULT_URI=qemu:///system
 [ -f ~/.config/tirevive/vm.env ] && . ~/.config/tirevive/vm.env   # local, untracked: VTI_VM_USER=...
-VM=${VM:-win10}; KEY=~/.ssh/vm_re   # VM=win11 scripts/vm.sh ... drives the Windows 11 test VM
+VM=${VM:-win11}; KEY=~/.ssh/vm_re   # VM=win10ref scripts/vm.sh ... drives the sim's reference VM (win10 removed 2026-11-29)
 case "$VM" in win11|win10ref) GUSER=vti ;; *) GUSER="${VTI_VM_USER:?set VTI_VM_USER to the Windows user of the VM}" ;; esac
 vmip() { virsh domifaddr "$VM" --source lease | awk '/192\.168\.122\./{print $4}' | cut -d/ -f1 | head -1; }
 case "${1:-}" in
