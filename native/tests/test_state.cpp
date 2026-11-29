@@ -1,5 +1,6 @@
 // project state container, editor-only records, meta parameter mapping
 #include "check.h"
+#include <algorithm>
 #include "model/state.h"
 #include <cmath>
 #include <cstring>
@@ -250,6 +251,76 @@ static Bytes multi(uint8_t fill)
     m[0] = 0xF0, m[1] = 0x00, m[2] = 0x20, m[3] = 0x33, m[4] = 0x01, m[5] = 0x10, m[6] = 0x11, m[7] = 0, m[8] = 0;
     m[266] = 0xF7;
     return m;
+}
+
+// audit 2026-11-29 #17: each step of a project load had its test, their order and use inside VirusPlugin::setState and
+// send_state had none. Both live in state.cpp now (prepare_project, records_to_send) and are tested as the plug-in runs
+// them.
+TEST(state_project_load_does_every_step)
+{
+    // a Snow (4 parts) loads a project that holds: part 1 in an old format, part 10 (not its own), an Input/Atomizer
+    // record, the Virus' clock report, a controller of part 1 and one of part 10; parts 2-4 are missing
+    Bytes old = single(0, 0);
+    old[9] = 9;
+    std::vector<Bytes> defaults = {{}, multi(1)};
+    for (int p = 0; p < 4; p++)
+        defaults.push_back(single(p, 0));
+    std::vector<Bytes> recs = {{},
+                               old,
+                               single(9, 0),
+                               {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x6F, 0x00, 0x7E, 0x01, 0xF7},
+                               {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x73, 0x00, 0x10, 0x00, 0xF7},
+                               {0xB0, 7, 100},
+                               {0xB9, 7, 100}};
+    const ProjectLoad l = prepare_project(recs, defaults, 4);
+    CHECK_EQ(l.atomizer, 1);
+    CHECK_EQ(l.other_parts, 2);
+    CHECK_EQ(l.clock, 1);
+    CHECK_EQ(l.added, 3);
+    CHECK_EQ(l.upgraded, 1);
+    for (int p = 0; p < 16; p++) {
+        int n = 0;
+        for (auto &r : recs)
+            n += is_part_dump(r, p);
+        CHECK_EQ(n, p < 4 ? 1 : 0);
+    }
+    for (auto &r : recs)
+        if (is_part_dump(r, 0)) {
+            CHECK_EQ(r[9], 12);    // upgraded
+            CHECK_EQ(r[10], 0x20); // and marked as a project's patch
+        }
+    CHECK(std::count(recs.begin(), recs.end(), Bytes{0xB0, 7, 100}) == 1);
+    CHECK(std::count(recs.begin(), recs.end(), Bytes{0xB9, 7, 100}) == 0);
+    // a second load of what the first left changes nothing
+    const ProjectLoad again = prepare_project(recs, defaults, 4);
+    CHECK_EQ(again.atomizer + again.other_parts + again.clock + again.added + again.upgraded, 0);
+}
+
+TEST(state_records_to_send_are_the_virus_own)
+{
+    Bytes stored = multi(5), fixed = multi(1);
+    fixed = startup_multi(fixed, fixed); // with its checksum, as the real table has it
+    const Bytes usb = {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x73, 0x00, 0x09, 0x00, 0xF7};
+    const std::vector<Bytes> state = {{},
+                                      stored,
+                                      single(0, 0),
+                                      {0xFF, 0x01, 0x02},             // the original's Parameter Mapping record
+                                      editor_record("Some/Path", 0, 1), // ours, for the editor only
+                                      usb,
+                                      {0xB0, 7, 100}};
+    auto out = records_to_send(state, fixed, 2);
+    CHECK_EQ(out.size(), 4u);
+    if (out.size() == 4) {
+        CHECK(out[0] == startup_multi(fixed, stored)); // the fixed multi with the project's Detune and outputs
+        CHECK(is_part_dump(out[1], 0));
+        CHECK_EQ(out[2][8], 0x09);
+        CHECK_EQ(out[2][9], 2); // this computer's USB IO setting, not the project's
+        CHECK(out[3] == (Bytes{0xB0, 7, 100}));
+    }
+    // a project whose multi changes nothing about the fixed one sends none, like the original (E321)
+    CHECK_EQ(records_to_send({fixed, single(0, 0)}, fixed, 0).size(), 1u);
+    // without the fixed multi (no Access tables) the stored one goes as it is
+    CHECK_EQ(records_to_send({stored}, {}, 0).size(), 1u);
 }
 
 // R8-2: the start-up multi gets the project's Detune (137+p) and Output Select (185+p), like 0x180070520

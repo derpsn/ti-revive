@@ -5817,24 +5817,8 @@ void VirusPlugin::send_state()
     if (!out_)
         return;
     std::lock_guard<std::mutex> lk(state_mu_);
-    std::vector<std::vector<uint8_t>> recs;
-    for (auto &r : state_) {
-        // R8-2: the stored multi is not sent; like the original at connect (0x180070520) the fixed start-up table
-        // goes out with the project's per-part Detune and Output Select, again here only when they differ from it
-        // (the start-up messages sent the table unchanged, E321), so a default project sends what it did before
-        if (!init_multi_.empty() && r.size() > 6 && r[0] == 0xF0 && r[6] == 0x11) {
-            if (auto m = startup_multi(init_multi_, r); m != init_multi_)
-                recs.push_back(std::move(m));
-            continue;
-        }
-        if (!r.empty() && r[0] != 0xFF && // not the original's Parameter Mapping record (R8-6), no MIDI
-            !(r.size() > 2 && r[0] == 0xF0 && r[1] == 0x7D)) { // nor our editor-only records
-            recs.push_back(r);
-            auto &m = recs.back(); // a project's USB IO configuration: this computer's setting wins
-            if (m.size() == 11 && m[0] == 0xF0 && m[6] == 0x73 && m[7] == 0x00 && m[8] == 0x09)
-                m[9] = (uint8_t)usb_io_.load();
-        }
-    }
+    // which records go out: state.cpp records_to_send (with a test, audit 2026-11-29 #17)
+    auto recs = records_to_send(state_, init_multi_, usb_io_.load());
     const int n = (int)recs.size();
     const int dropped = out_->send_state(std::move(recs));
     out_->log("Virus TI native: state sent (%d messages, part 1 \"%s\", device %s)%s\n", n, part1_name(state_).c_str(),
@@ -5887,29 +5871,29 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
         out_) // R8-6: kept in the project, never sent; our automation follows automation.xml's fixed ids
         out_->log("Virus TI native: the project holds the original's Parameter Mapping record: not used, its "
                   "automation may move other parameters here\n");
-    // R8-6: Input/Atomizer records, removed at load like the original
-    if (int atom = drop_input_atomizer(recs); atom && out_)
-        out_->log("Virus TI native: %d Input/Atomizer record(s) in the project ignored, like the original\n", atom);
-    // R8-3: a Snow has 4 parts: no dumps or controllers for parts it does not have
-    if (int other = parts_ < 16 ? keep_parts(recs, parts_) : 0; other && out_)
-        out_->log("Virus TI native: %d record(s) for parts above %d ignored\n", other, parts_);
-    // R8-4: a project's patches are marked as not from a bank of the Virus, with fresh checksums, like the original
-    mark_project_dumps(recs);
-    // a project saved by 0.8.38 or older may hold the Virus' report of its rate: sent back it switched the Virus' clock
-    // at every load (E445). Gone here, so the next save is clean too
-    if (int clock = drop_system_clock_globals(recs); clock && out_)
-        out_->log("Virus TI native: %d System Clock setting(s) in the project ignored\n", clock);
+    // the load steps on the records, in one place with a test (state.cpp prepare_project, audit 2026-11-29 #17):
+    // Input/Atomizer records out like the original (R8-6), a Snow's parts only (R8-3), the patches marked as a
+    // project's (R8-4), the Virus' clock report out (E445), missing part dumps from the default, and old dump formats
+    // upgraded as the Virus does on receipt (E174), so the editor shows what it plays
+    const ProjectLoad load = prepare_project(recs, default_, parts_);
+    if (out_) {
+        if (load.atomizer)
+            out_->log("Virus TI native: %d Input/Atomizer record(s) in the project ignored, like the original\n",
+                      load.atomizer);
+        if (load.other_parts)
+            out_->log("Virus TI native: %d record(s) for parts above %d ignored\n", load.other_parts, parts_);
+        if (load.clock)
+            out_->log("Virus TI native: %d System Clock setting(s) in the project ignored\n", load.clock);
+        if (load.added)
+            out_->log("Virus TI native: the project has no patch for %d part(s): those start from the default\n",
+                      load.added);
+        if (load.upgraded)
+            out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", load.upgraded);
+    }
     {
         std::lock_guard<std::mutex> lk(undo_mu_);
         undo_.clear(); // another project: the steps belong to the one before
     }
-    // a truncated project: without a part's dump every edit and patch load of that part was dropped silently
-    if (int add = add_missing_part_dumps(recs, default_); add && out_)
-        out_->log("Virus TI native: the project has no patch for %d part(s): those start from the default\n", add);
-    // part dumps of an older format: upgraded as the Virus does on receipt, so the editor shows what it plays and
-    // later edits of the newer fields (Input Mode, unison, envelopes 3/4 ...) reach it (E174)
-    if (int up = upgrade_state_dumps(recs); up && out_)
-        out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", up);
     {
         // after the upgrade: against the older form an untouched part counted as changed (audit 2026-11-29 #23)
         std::lock_guard<std::mutex> lk(compare_mu_);
