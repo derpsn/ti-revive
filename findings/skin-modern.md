@@ -212,5 +212,11 @@ user's own editor layout only says where each control sits and what it controls.
   with and without VTI_SKIN_PNG (Easy page: rings, knobs, keys sharp, same shapes). NOT tested: other pages by
   eye, REAPER, Windows (Direct2D arcs), macOS; the shim's clip, gradient and picture calls are stand-ins (stage 2).
   Install the .so with cp to a temp name + mv: cp over a loaded library can crash the DAW that has it open.
+  First look in REAPER (user): knobs "a little bit jagged", and the editor "hangs" on page clicks until the next
+  resize. Fixed: the live drawings set kAntiAliasing | kNonIntegralMode (the context was left without); the
+  frame pacer's wait is capped at 250 ms (FramePacer::MAX_WAIT_US, test framepace_back_to_back...: a resize draws
+  the editor back to back, the pacer summed that up as one frame and held every repaint back for twice the sum);
+  the Modern skin's remaining PNGs are no longer Lanczos-sharpened (every new size filtered every picture of a
+  page again). The hang's cause is reasoned from the code and the log's "held back" counts, not reproduced.
 - Open: the plug-in does not make the bitmaps itself (vtiskin by hand; cairo is Linux only), Windows/macOS not
   built, some labels shorter than the original's, a few small toggles without a label.

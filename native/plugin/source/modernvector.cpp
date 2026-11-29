@@ -72,11 +72,15 @@ void ModernVector::blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int s
 {
     const int frame = std::clamp(sy / i->d.h, 0, i->d.frames - 1);
     VSTGUI::ConcatClip clip(*ctx, VSTGUI::CRect(dx, dy, dx + w, dy + h));
+    // smooth edges at fractions of a pixel: the editor's bitmap drawing leaves the context without anti-aliasing
+    const VSTGUI::CDrawMode mode = ctx->getDrawMode();
+    ctx->setDrawMode(VSTGUI::kAntiAliasing | VSTGUI::kNonIntegralMode);
     cairo_t cr;
     cr.ctx = ctx;
     cr.alpha = alpha * i->d.alpha;
     cairo_translate(&cr, dx - sx, dy - (sy - frame * i->d.h)); // the picture's top left
     i->d.draw(&cr, frame);
+    ctx->setDrawMode(mode);
 }
 
 } // namespace vti

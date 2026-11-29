@@ -355,7 +355,9 @@ public:
     {
         if (vector && vector->owns(img))
             return vector->blit((const vti::ModernVector::Image *)img, ctx, sx, sy, dx, dy, w, h, alpha);
-        if (scale > 1.01 && !sharp_.count((CBitmap *)img))
+        // the Modern skin's own pictures are not sharpened: what is left of them becomes live drawing, and with
+        // free resizing every new size would filter every picture of a page again (seconds at large sizes)
+        if (scale > 1.01 && !modern && !sharp_.count((CBitmap *)img))
             sharpen((CBitmap *)img);
         auto t = tiles_.find((CBitmap *)img);
         if (t == tiles_.end()) {

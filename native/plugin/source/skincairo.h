@@ -62,12 +62,12 @@ struct cairo_t {
 #if SMTG_OS_LINUX
             const std::string family = s.face; // fontconfig names, as the skin was designed with
 #else
-            const std::string family = s.face.find("Mono") != std::string::npos ? "Courier New"
-                                                                                : VSTGUI::kSystemFont->getName().getString();
+            const std::string family = s.face.find("Mono") != std::string::npos
+                                           ? "Courier New"
+                                           : VSTGUI::kSystemFont->getName().getString();
 #endif
-            it = fonts.emplace(key, VSTGUI::makeOwned<VSTGUI::CFontDesc>(family.c_str(), s.font_size,
-                                                                          s.bold ? VSTGUI::kBoldFace : VSTGUI::kNormalFace))
-                     .first;
+            const int style = s.bold ? VSTGUI::kBoldFace : VSTGUI::kNormalFace;
+            it = fonts.emplace(key, VSTGUI::makeOwned<VSTGUI::CFontDesc>(family.c_str(), s.font_size, style)).first;
         }
         return it->second;
     }
@@ -84,7 +84,10 @@ inline void cairo_translate(cairo_t *cr, double x, double y)
 {
     cr->s.tm = cr->s.tm * VSTGUI::CGraphicsTransform().translate(x, y);
 }
-inline void cairo_scale(cairo_t *cr, double x, double y) { cr->s.tm = cr->s.tm * VSTGUI::CGraphicsTransform().scale(x, y); }
+inline void cairo_scale(cairo_t *cr, double x, double y)
+{
+    cr->s.tm = cr->s.tm * VSTGUI::CGraphicsTransform().scale(x, y);
+}
 inline void cairo_rotate(cairo_t *cr, double a)
 {
     cr->s.tm = cr->s.tm * VSTGUI::CGraphicsTransform().rotate(a * 180.0 / M_PI);
