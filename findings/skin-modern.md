@@ -3,53 +3,60 @@
 Separate from the weekly rounds (user 2026-11-27): work here, merge into a round only when the user says so. This
 file is the side project's state (the round's HANDOFF.md stays untouched on this branch).
 
-## START HERE (state 2026-11-29, written for a fresh session)
+## START HERE (state 2026-11-29 evening, written for a fresh session)
 
-Branch `skin-modern`, local only (never pushed, not merged; the user decides when). Work with the user goes in
-rounds: change, render, update the comparison page, wait for their notes (memory: feedback-skin-review-rounds).
+Branch `skin-modern`, local only (never pushed, not merged; the user decides when), 72 commits ahead of main
+(0.8.45). Work with the user goes in rounds: change, check, show, wait for their notes (memory:
+feedback-skin-review-rounds; the comparison page claude.ai/artifact/EN2wNusUBESwfKo4BbkkNa, notes in its db
+collection `notes`, keys `<model>__<page>`; read it with the Artifact tool before republishing, its local files
+are gone).
 
-- **Where things are:** every page of both models was reviewed and accepted in the PNG look (comparison page
-  claude.ai/artifact/EN2wNusUBESwfKo4BbkkNa, notes in its db collection `notes`, keys `<model>__<page>`). The
-  editor resizes by the host window's handle (100-300 %, size menu gone). The Modern skin is being moved from
-  PNG strips to live drawing: STAGE 1 IS IN (knobs, rings, sliders, keys, the menus' up/down keys) and the user
-  confirmed in REAPER on Linux that pages switch and knobs look right.
-- **Stages 2 and 3 are in (2026-11-29), waiting for the user's look in REAPER**: the plug-in draws the whole
-  Modern skin live (section "VECTOR PIPELINE"); only the diagnostics picture still comes from the skin folder.
-- **The REMOTE panel is our own drawing now (2026-11-29, user: "we draw our own but it should be 1:1 like the
-  original, it represents the device")**: `remote_panel()` in modernskin.inc draws the Virus front panel with
-  every section, tab, knob, key, LED, caption and the display where the original's picture has them (measured
-  on the user's own picture with scratch scripts: keys/LEDs/knobs found by their pixel pattern, edges by row and
-  column scans, captions by their bounding boxes; checked by overlaying both, mean difference 6.9 of 255). Left
-  out on purpose: the Access logo in the mixer column; "VIRUS | TI" in our own type. Waiting for the user's
-  look. Next: the diagnostics picture, then the PNG generator and its folder go (vtirender and the review sheets
-  still use the tool's PNGs).
-- **Lesson from stage 1:** VSTGUI's cairo backend dies silently on degenerate shapes (an arc of radius 0 put
-  the surface into cairo's error state: nothing drawn until a resize). Guard sizes in the shim, and run
-  `ctest -R gui_pages` after every change to the live drawing.
-- **Test pitfall (2026-11-29):** with the Virus attached, nativehost runs cut off by `--seconds` (the scripts, the
-  GUI test) can leave a bank sync unfinished; every next start then shows the start-up screen while it syncs
-  again, and gui_pages_after_resize fails ("lit tab at None"). One run of ~90 s lets the read-only sync finish.
+- **Where things are:** every page of TI and Snow reviewed and accepted. The plug-in draws the whole Modern skin
+  LIVE (sharp at every size, section "VECTOR PIPELINE"): `src/editor/modernskin.inc` is the drawing code (also
+  compiled into the PNG tool `vtiskin`), `plugin/source/skincairo.h` the cairo calls on VSTGUI,
+  `plugin/source/modernvector.{h,cpp}` the recipes per bitmap name (single pictures recorded once, replayed).
+  Only the diagnostics page's picture of the editor still comes from the PNG folder.
+- **Done today (2026-11-29), user-tested in REAPER on Linux unless marked:** live drawing stages 1-3; the REMOTE
+  panel as our own 1:1 drawing of the Virus front panel (`remote_panel()`, no Access logo); REAPER bugs (browser
+  selection font, delay Mode width, LFO link pressed picture); section locks on the card titles (layout
+  `place_headers`, locked = accent frame + padlock) and the help mode in the skin's look ("works awesome");
+  popup menus grow with the editor's size; right-click "Editor Back to 100 % Size"; the help hint off the
+  bottom bar's display. The last three were seen under Xvfb only so far.
+- **Next:** (1) the diagnostics picture drawn live (`BG_Diagnostics`, Skin::make's last `live_only` exception;
+  today `mini_editor()` or the `--mini` render), then (2) the PNG generator and the skin folder go - but
+  vtirender and the review sheets (`work/skin-baseline/shots.sh`) read the tool's PNGs: give vtirender the
+  recipes too (modernskin.inc compiles with real cairo there) before dropping them; ask the user. (3) Windows
+  and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
+  through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
+- **On merge:** README "Editor size" (and line 243 "next to the editor sizes") and the site's "Editor sizes from
+  100 to 200 %" still describe the size menu: now the window's handle (100-300 %), the right-click entry "Editor
+  Back to 100 % Size", popup menus at the editor's size. Section locks: the help text was updated for both looks.
+- **Lessons:** VSTGUI's cairo backend dies silently on degenerate shapes (arc of radius 0: nothing drawn until a
+  resize) and IGNORES fillLinearGradient's transform argument (skincairo.h pushes it on the context). A layout
+  patch that gives a key its own bitmap must give its pressed state one too (shared PressedBack bitmaps). The
+  reviewed label layout depends on the section headers' ORIGINAL rectangles (attribute WasRect). Run
+  `ctest -R gui_pages` after every change to the live drawing; compare the tool's PNGs byte for byte before and
+  after refactors (`work/skin-baseline/genskin.sh DIR`, then `diff -rq`).
+- **Test pitfalls:** with the Virus attached, nativehost runs cut off by `--seconds` can leave a bank sync
+  unfinished: every next start shows the start-up screen again and gui_pages_after_resize fails ("lit tab at
+  None"); one run of ~90 s lets the read-only sync finish. Clicks in the editor reach the real Virus (a browser
+  click loads into the part's edit buffer, a menu choice sets a parameter: known writes, never a store). Menus
+  are now as large as the editor and open upward near the screen's bottom: click positions in scripts change.
 - **How to check the look without the Virus** (the user's REAPER may hold it; never start a second instance
   against the device while it runs): `VTI_NATIVE_FAKE_PRESENT=1` shows the pages without a device,
-  `VTI_SKIN_PNG=1` switches the live drawing off, `VTI_NATIVE_ZOOM=1` fixes the start size (never saved),
-  `nativehost PLUGIN --editor --resize W H --seconds N` resizes like a DAW. Scripts in the git-ignored
-  `work/skin-baseline/tools/`: `pages2.sh PREFIX` (resize to 150 %, click eight tabs, screenshots),
-  `grab2.sh OUT.png [ENV=..]` (screenshot at 200 %), `xclick.py`, `sig.py ZOOM shots..` (which tab is lit),
-  (the page-dump helper and the dumped layout XMLs were in the session scratchpad and are gone: a small
-  program on AccessFiles::get writes the XMLs again when a page's control rectangles are needed). PNG renders of every page: `work/skin-baseline/shots.sh OUT SKINDIR` after
-  `work/skin-baseline/genskin.sh SKINDIR` (original look needs `VTI_SKIN_MODERN=0`).
-- **Installed on this machine:** `~/.vst3/TI Revive.vst3` is the dev build of this branch (release 0.8.45 kept in
-  `~/.local/share/virus-ti-native/TI Revive.vst3.release-0.8.45`); `skin-modern.on` and the bitmap folder
-  `skin-modern` are in `~/.local/share/virus-ti-native`. Install a new .so with cp to a temp name + mv (cp over a
-  loaded library can crash the DAW).
-- **Tests:** `ctest --test-dir build-native` (11 with gui_pages_after_resize; gui_duplicate_editors needs the
-  Virus free), vtitests 1142. Tested on Linux only; Windows, macOS and any DAW but the user's REAPER are open.
-- **On merge:** README "Editor size" (and line 243 "next to the editor sizes") and the site's "Editor sizes from
-  100 to 200 %" still describe the size menu: now the window's handle (100-300 %) and the right-click entry
-  "Editor Back to 100 % Size" (2026-11-29); popup menus grow with the editor's size.
-- **Loose ends:** a `git stash` entry from 2026-11-28 (identical to a commit, can be dropped); the comparison
-  page's local files were in the session scratchpad and are gone (the page itself is intact: read it with the
-  Artifact tool before republishing); one more point in work/HANDOFF-private.md (2026-11-28).
+  `VTI_SKIN_PNG=1` switches the live drawing off (compare), `VTI_SKIN_DIR=DIR` picks a PNG folder,
+  `VTI_NATIVE_ZOOM=1` fixes the start size (never saved), `nativehost PLUGIN --editor --resize W H --seconds N`
+  resizes like a DAW. vtirender renders a page with values: `--set VirusControl/SelectedPage=N --set
+  "Locks/Oscillator 2=1"`. Scripts in the git-ignored `work/skin-baseline/tools/`: `pages2.sh`, `grab2.sh`,
+  `xclick.py` (left clicks only; for a right click set `b.button = 3` in a copy), `sig.py`.
+- **Installed on this machine:** `~/.vst3/TI Revive.vst3` = the dev build of this branch at fabe2a92 (release
+  0.8.45 kept in `~/.local/share/virus-ti-native/TI Revive.vst3.release-0.8.45`); `skin-modern.on` and the
+  bitmap folder `skin-modern` in `~/.local/share/virus-ti-native` (only the diagnostics picture is still read from
+  it). Install a new .so with cp to a temp name + mv (cp over a loaded library can crash the DAW).
+- **Tests:** `ctest --test-dir build-native` 10/10 without gui_duplicate_editors (needs the Virus free), vtitests
+  1143. Linux only.
+- **Loose ends:** a `git stash` entry from 2026-11-28 (identical to a commit, can be dropped); one more point in
+  work/HANDOFF-private.md (2026-11-28).
 
 ## Goal
 
