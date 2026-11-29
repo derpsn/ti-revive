@@ -67,6 +67,8 @@ struct PartHover {
 };
 // false: this layout has no such part list (the Snow, the original look)
 bool place_part_list(EditorLayout &layout, const PartList &state);
+// how many parts the list has (PartList::n for this layout), 0 without a list
+int part_list_parts(const EditorLayout &layout);
 
 // a card with its title, or (w == 0) a caption alone
 struct Card {

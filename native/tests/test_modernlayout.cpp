@@ -234,7 +234,8 @@ TEST(modernlayout_a_renamed_bitmap_keeps_its_tiling)
 
 // The TI's part list as an accordion (user 2026-11-29): a slim line and a full card per part in a layer of their own;
 // the selected part shows its card, the others their line; what is not shown is parked above the frame.
-static EditorLayout part_panel(int rows)
+// `no_pan`: that row has no pan knob (a layout the list cannot be built from)
+static EditorLayout part_panel(int rows, int no_pan = -1)
 {
     std::string xml = R"(<Editor><Frame width="907" height="516">
         <Container NormalBack="BG_Channels.png" Condition="X/Show Part Panel"><Size left="0" top="45" width="192" height="426"/>)";
@@ -247,7 +248,7 @@ static EditorLayout part_panel(int rows)
                 <HierarchicMenu Parameter="Repository Actions/Current Patch" NormalBack="BTN_Channel_Load_SEL.png" Part=")" + n + R"("><Size left="63" top="0" width="22" height="9"/></HierarchicMenu>
             </Container>
             <VUSlider Parameter="Internal MIDI Standard Parameters/07 Volume" NormalBack="BG_VU_Meter.png" NormalHandle="VU_H.png" Part=")" + n + R"("><Size left="39" top="10" width="110" height="12"/></VUSlider>
-            <Knob Parameter="Patch Common/Panorama" NormalBack="KNB_Klein.png" Part=")" + n + R"("><Size left="150" top="0" width="24" height="24"/></Knob>
+            )" + std::string(i == no_pan ? "" : R"(<Knob Parameter="Patch Common/Panorama" NormalBack="KNB_Klein.png" Part=")" + n + R"("><Size left="150" top="0" width="24" height="24"/></Knob>)") + R"(
             <RadioButton Parameter="Multi Parameters/Panel Part" NormalBack="BTN_Channel_0)" + std::to_string(i + 1) + R"(.png" OnValue=")" + n + R"("><Size left="0" top="0" width="21" height="21"/></RadioButton>
             <Button Parameter="Multi Part Bits/Part Enable" NormalBack="BTN_Channel_Mute.png" Part=")" + n + R"("><Size left="22" top="0" width="17" height="10"/></Button>
         </PatchContainer>)";
@@ -264,6 +265,21 @@ static EditorLayout part_panel(int rows)
 static const Element *part_layer(const EditorLayout &l)
 {
     return !l.elements.empty() && l.elements.back().get("PartList") == "true" ? &l.elements.back() : nullptr;
+}
+
+// audit 2026-11-29 #14: a row the list could not build stayed in the old panel while the others moved out: from there
+// on every line showed the part before it, and the editor still counted 16 parts. All rows or none; the count
+// comes from the list.
+TEST(modernlayout_part_list_needs_every_row)
+{
+    EditorLayout whole = part_panel(3);
+    CHECK_EQ(part_list_parts(whole), 3);
+    EditorLayout broken = part_panel(3, 1);
+    CHECK_EQ(part_list_parts(broken), 0);
+    CHECK(part_layer(broken) == nullptr);
+    CHECK(broken.elements.size() == 1 && broken.elements[0].children.size() == 3); // the panel as it was
+    PartList s;
+    CHECK(!place_part_list(broken, s));
 }
 
 TEST(modernlayout_part_list_line_and_card_per_part)

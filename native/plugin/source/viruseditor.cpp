@@ -1122,6 +1122,8 @@ public:
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
+        if (const int n = vti::part_list_parts(own_layout_)) // as many parts as the list was built with
+            rows_.n = n;
         rows_.sel = std::clamp(plugin_->ui_value(plugin_->layout().frame_parameter, -1), 0, rows_.n - 1);
         rows_on_ = canvas_.modern && vti::place_part_list(own_layout_, rows_); // false: the Snow, the original look
         if (canvas_.modern) {
@@ -1252,6 +1254,11 @@ public:
     {
         if (!rows_on_)
             return;
+        // each step repaints the whole editor: only as often as the pacer lets a frame through (#37: on a slow Mac
+        // a repaint takes 25-35 ms). The steps go by the clock, so the animation takes as long, with fewer frames
+        // (audit 2026-11-29 #27)
+        if (!pacer_.due(now_us()))
+            return;
         const long long now = now_ms();
         vti::PartList next = rows_;
         const int sel = plugin_->ui_value(plugin_->layout().frame_parameter, -1);
@@ -1265,7 +1272,12 @@ public:
         }
         // the card beside the list: unfolds over 120 ms when it appears, folds away when it goes; from line to
         // line it stays open and shows the other part
-        const int want = hover_.fly(next, now, drag_.element || (getFrame() && getFrame()->getModalView()));
+        // busy: a drag, an open menu, or a name being typed - its text field stands where the card was when it opened
+        // and would stay there alone when the card folds (audit 2026-11-29 #2)
+        auto *frame = getFrame();
+        const bool busy = drag_.element || (frame && (frame->getModalView() ||
+                                                      dynamic_cast<CTextEdit *>(frame->getFocusView())));
+        const int want = hover_.fly(next, now, busy);
         const double step = std::min(1.0, (now - rows_tick_) / 120.0);
         rows_tick_ = now;
         if (next.fly == next.sel)

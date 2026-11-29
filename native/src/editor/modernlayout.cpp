@@ -333,7 +333,7 @@ Element value_text(const Element &of, const Element &name, int x, int y, int w, 
     return e;
 }
 
-// see PartList (modernlayout.h). A row that lacks one of the controls stays as it is.
+// see PartList (modernlayout.h). A panel with a part row that lacks one of the controls stays as it is.
 void build_part_list(EditorLayout &layout)
 {
     Element *panel = find_back(layout.elements, "BG_Channels.png");
@@ -357,10 +357,14 @@ void build_part_list(EditorLayout &layout)
         const Element *mute = find_control(row, "Button", "Multi Part Bits/Part Enable");
         const Element *direct = find_control(row, "Button", "VirusControl/Direct Monitoring");
         const Element *lock = find_control(row, "Button", "LockView/Part Lock Indicator");
-        if (!radio || !name || !load || !save || !vu || !pan || !mute) {
+        if (!radio) { // not a part's row
             keep.push_back(row);
             continue;
         }
+        // all rows or none: with one row left in the old panel the lines after it showed the part before theirs
+        // (audit 2026-11-29 #14). Nothing of the layout is changed yet.
+        if (!name || !load || !save || !vu || !pan || !mute)
+            return;
         char nn[16];
         snprintf(nn, sizeof nn, "%02d.png", n + 1);
         Element line = row, card = row; // the row's own attributes (its part)
@@ -464,6 +468,13 @@ int PartHover::fly(const PartList &s, long long now_ms, bool busy)
     if (left && now_ms - left >= LEAVE && !busy)
         want = -1, left = 0;
     return want;
+}
+
+int part_list_parts(const EditorLayout &layout)
+{
+    if (layout.elements.empty() || layout.elements.back().get("PartList") != "true")
+        return 0;
+    return (int)layout.elements.back().children.size() / 2; // a line and a card per part
 }
 
 bool place_part_list(EditorLayout &layout, const PartList &s)

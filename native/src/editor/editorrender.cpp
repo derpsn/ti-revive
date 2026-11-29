@@ -889,6 +889,10 @@ bool EditorRenderer::hit(const Element &e, int ox, int oy, int inherited, int px
         out.disabled = disabled;
         out.why = disabled ? c : std::string();
     }
+    // what a clipped container does not draw, it does not hit: the part card beside the list is a few px high while
+    // it unfolds, its controls keep their places below that (audit 2026-11-29 #13)
+    if (e.get("Clip") == "true" && !(px >= x && px < x + e.w && py >= y && py < y + e.h))
+        return out.element != nullptr;
     const int top = top_child(e); // drawn last: it also wins the hit
     for (size_t i = 0; i < e.children.size(); i++)
         if ((int)i != top)

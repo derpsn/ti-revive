@@ -334,6 +334,23 @@ TEST(editor_container_clips_its_children_when_marked)
     CHECK(g.canvas.clips == before + 1 && g.canvas.depth == 0);
 }
 
+// audit 2026-11-29 #13: what a clipped container does not draw, it does not hit either. The part card beside the list
+// is 1 px high when it starts to unfold; its controls caught the clicks meant for the page under them
+TEST(editor_clipped_container_hits_only_inside_itself)
+{
+    std::string xml = R"(<Editor><Frame width="100" height="100">
+        <Container><Size left="0" top="0" width="50" height="10"/>
+            <Knob NormalBack="knob.png" Parameter="Osc/Shape"><Size left="0" top="0" width="10" height="40"/></Knob>
+        </Container></Frame></Editor>)";
+    Rig g;
+    std::string err;
+    CHECK(g.layout.load(Bytes(xml.begin(), xml.end()), err));
+    CHECK(g.r->hit_test(5, 30).element == &g.layout.elements[0].children[0]); // not clipped: the child reaches out
+    g.layout.elements[0].attr["Clip"] = "true";
+    CHECK(g.r->hit_test(5, 30).element == nullptr);
+    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[0]);
+}
+
 // TopChild="N": that child is drawn last and wins the hit test, wherever it stands among its siblings (the Modern
 // skin's part card beside the list lies over the lines of the parts after it)
 TEST(editor_top_child_is_drawn_and_hit_above_its_siblings)
