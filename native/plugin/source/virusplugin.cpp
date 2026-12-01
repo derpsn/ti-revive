@@ -11,6 +11,7 @@
 #include "access/library.h"
 #include "cc/controlcenter.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "base/source/fstreamer.h"
 #include "device/closeseq.h"
 #include "device/usbmidi.h"
@@ -80,17 +81,11 @@ static const std::string DM_PATH = "VirusControl/Direct Monitoring"; // the D bu
 static const std::string LIVE_MODE_PATH = "VirusControl/Live Mode";
 static const char *const SYNC_INFO_PATH = "Global USB/Sync Information Event"; // global 0x54 from the Virus (E205)
 
-// the USB IO configuration of this computer: VTI_IO_CONFIG (tests), else <plug-in folder>/usb-io, else 0
+// the USB IO configuration of this computer: VTI_IO_CONFIG (tests), else usb-io in the settings file, else 0
 static int load_usb_io()
 {
-    int v = 0;
-    if (const char *e = std::getenv("VTI_IO_CONFIG"))
-        v = std::atoi(e);
-    else if (FILE *f = vti::u8fopen(vti::cc::plugin_file("usb-io"), "r")) {
-        if (std::fscanf(f, "%d", &v) != 1)
-            v = 0;
-        std::fclose(f);
-    }
+    const char *e = std::getenv("VTI_IO_CONFIG");
+    const int v = std::atoi(e ? e : vti::cc::setting("usb-io").c_str());
     return v >= 0 && v <= 2 ? v : 0;
 }
 
@@ -1673,11 +1668,9 @@ void VirusPlugin::set_usb_io(int value, bool save)
     if (value < 0 || value > 2)
         return;
     const int old = usb_io_.exchange(value);
-    if (save && value != old)
-        if (FILE *f = vti::u8fopen(vti::cc::plugin_file("usb-io"), "w")) {
-            std::fprintf(f, "%d\n", value);
-            std::fclose(f);
-        }
+    std::string err;
+    if (save && value != old && !vti::cc::set_settings({{"usb-io", std::to_string(value)}}, err) && out_)
+        out_->log("Virus TI native: USB IO configuration not saved: %s\n", err.c_str());
     if (value != old && out_)
         out_->log("Virus TI native: USB IO configuration %d (%s)\n", value,
                   value == 1   ? "3 Outs / No Input: Out 3 = USB 3"
@@ -2088,47 +2081,27 @@ vti::TipsFacts VirusPlugin::tips_facts() const
     return f;
 }
 
-std::vector<std::string> VirusPlugin::tips_seen() const
-{
-    std::vector<uint8_t> d;
-    vti::u8read(vti::cc::plugin_file("setup-tips.seen"), d, 1 << 16);
-    return vti::tips_seen_parse(std::string(d.begin(), d.end()));
-}
+std::vector<std::string> VirusPlugin::tips_seen() const { return vti::tips_seen_parse(vti::cc::setting("tips-seen")); }
 
 void VirusPlugin::tips_save_seen(const std::vector<std::string> &seen) const
 {
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(vti::cc::plugin_dir()), ec);
-    if (FILE *f = vti::u8fopen(vti::cc::plugin_file("setup-tips.seen"), "wb")) {
-        const std::string text = vti::tips_seen_text(seen);
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
-    }
+    std::string err; // not saved: the page opens again next time, nothing else is lost
+    vti::cc::set_settings({{"tips-seen", vti::tips_seen_text(seen)}}, err);
 }
 
-vti::InfoState VirusPlugin::info_state() const
-{
-    std::vector<uint8_t> d;
-    vti::u8read(vti::cc::plugin_file("info-page.state"), d, 1 << 16);
-    return vti::info_state_parse(std::string(d.begin(), d.end()));
-}
+vti::InfoState VirusPlugin::info_state() const { return vti::info_state_from(vti::cc::load_settings()); }
 
 void VirusPlugin::info_save_state(const vti::InfoState &s) const
 {
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(vti::cc::plugin_dir()), ec);
-    if (FILE *f = vti::u8fopen(vti::cc::plugin_file("info-page.state"), "wb")) {
-        const std::string text = vti::info_state_text(s);
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
-    }
+    std::string err; // not saved: the page shows again next time
+    vti::cc::set_settings(vti::info_state_settings(s), err);
 }
 
 bool VirusPlugin::has_history() const
 {
     std::error_code ec;
     return std::filesystem::exists(vti::u8path(own_cache_dir() + "/RAM A"), ec) ||
-           std::filesystem::exists(vti::u8path(vti::cc::plugin_file("setup-tips.seen")), ec);
+           !vti::cc::setting("tips-seen").empty();
 }
 
 bool VirusPlugin::diag_enabled()

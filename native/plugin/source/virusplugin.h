@@ -498,13 +498,13 @@ public:
     void set_locks(int part, const std::vector<std::pair<std::string, int>> &values); // menu: one part
     void unlock_all_parts();
     bool part_locked(int part);  // any section of the part (the part strip's indicator)
-    // the setup page (setuptips.h): this DAW and this setup; which points were read, in setup-tips.seen
+    // the setup page (setuptips.h): this DAW and this setup; which points were read, tips-seen in the settings file (cc/settings.h)
     vti::TipsFacts tips_facts() const;
     int audio_freezes() const { return out_ ? out_->freezes.load(std::memory_order_relaxed) : 0; } // E493, editor
     std::vector<std::string> tips_seen() const;
     void tips_save_seen(const std::vector<std::string> &seen) const;
-    // the welcome / What's New pages (infopage.h): what the user chose, in info-page.state; has_history = TI Revive
-    // ran here before (its RAM cache or setup-tips.seen exists), so no state means an update, not a new install
+    // the welcome / What's New pages (infopage.h): what the user chose, in the settings file; has_history = TI Revive
+    // ran here before (its RAM cache or tips-seen exists), so no state means an update, not a new install
     vti::InfoState info_state() const;
     void info_save_state(const vti::InfoState &s) const;
     bool has_history() const;

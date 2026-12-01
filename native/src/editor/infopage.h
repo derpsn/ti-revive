@@ -5,6 +5,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -247,6 +248,30 @@ inline InfoState info_state_parse(const std::string &text)
         else if (line == "log=seen")
             s.log_notice_seen = true;
     }
+    return s;
+}
+
+// the state as keys of the settings file (cc/settings.h, since 0.8.46; "" = not set): welcome=off, whats-new=off,
+// news-seen=<version>, log-notice=seen. The text above is the info-page.state file of 0.8.45 and older.
+inline std::map<std::string, std::string> info_state_settings(const InfoState &s)
+{
+    return {{"welcome", s.welcome_off ? "off" : ""},
+            {"whats-new", s.news_off ? "off" : ""},
+            {"news-seen", s.last_version},
+            {"log-notice", s.log_notice_seen ? "seen" : ""}};
+}
+
+inline InfoState info_state_from(const std::map<std::string, std::string> &m)
+{
+    const auto get = [&](const char *k) {
+        const auto i = m.find(k);
+        return i == m.end() ? std::string() : i->second;
+    };
+    InfoState s;
+    s.welcome_off = get("welcome") == "off";
+    s.news_off = get("whats-new") == "off";
+    s.last_version = get("news-seen");
+    s.log_notice_seen = get("log-notice") == "seen";
     return s;
 }
 

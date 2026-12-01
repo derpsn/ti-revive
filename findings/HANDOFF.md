@@ -88,8 +88,11 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 ## NEXT
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
-- Side project, not part of the rounds (user 2026-11-27): the Modern skin lives on branch `skin-modern` (f3fb89f7,
-  local only); its state is in findings/skin-modern.md on that branch.
+- Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
+- **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
+  (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
+  mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,
+  macOS, the Control Center by hand. Merging skin-modern: skin_modern() must read setting("skin-modern").
 
 0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
    (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
@@ -145,6 +148,3 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    waiting instances in another process ("another program's plug-in" lines, not checked); W2's largest ASIO buffer not
    in the log; Windows MIDI ports wait for Windows' own MIDI Services (end of November update). #50 follow-up: fix
    core_audio_pick from the next log (E563: second start fails; AudioDeviceStart on two Virus devices in one process).
-8. Proposals accepted 2026-11-19 (test automation): hil-mac started over SSH with `open` (try once), MIDI port checks
-   in hil.sh / hil-mac, one install script for test builds, REAPER runs via scripts/reaper-open.sh (started), smart
-   plug for H4 (hil.sh --power exists; user decides on the hardware).

@@ -18,9 +18,9 @@ std::string plugin_file(const std::string &name);
 // `fallback` when the time cannot be converted
 std::string local_time(const char *fmt, time_t t, const char *fallback = "undated");
 
-// The plug-in writes diag.log unless diag.off exists (checked when the plug-in starts). On by default since 0.8.41
-// (before, diag.on switched it on; such a file changes nothing now and is removed when the log is switched off).
-// The same switch as the option "plugin-log" below.
+// The plug-in writes diag.log unless the option plugin-log is off (checked when the plug-in starts). On by default
+// since 0.8.41 (before, diag.on switched it on; such a file changes nothing now and is removed when the log is
+// switched off). The same switch as the option "plugin-log" below.
 bool plugin_log_enabled();
 bool set_plugin_log(bool on, std::string &error);
 
@@ -29,9 +29,10 @@ bool set_plugin_log(bool on, std::string &error);
 constexpr unsigned long long kPluginLogLimit = 4ull * 1024 * 1024;
 bool rotate_log(const std::string &path, unsigned long long limit);
 
-// The options of nerd mode (A/B tests against the original): a flag file each in plugin_dir(), read when a plug-in
-// instance starts. `name` is what tirevive-cc takes, `label` what the Control Center shows. An option that is on by
-// default (default_on) is switched OFF by its file.
+// The options of nerd mode (A/B tests against the original): "<name>=on|off" in the settings file (settings.h), read
+// when a plug-in instance starts; not set = default_on. `name` is what tirevive-cc takes, `label` what the Control
+// Center shows. `file` is the flag file of 0.8.45 and older (taken into the settings once): an option that is on by
+// default was switched OFF by its file.
 struct PluginOption {
     const char *name, *file, *label;
     bool default_on = false;

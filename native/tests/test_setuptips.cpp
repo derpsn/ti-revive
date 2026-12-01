@@ -226,5 +226,6 @@ TEST(setuptips_seen_file_round_trip)
     const std::vector<std::string> seen = {"logic/intro", "logic/large-block"};
     CHECK(tips_seen_parse(tips_seen_text(seen)) == seen);
     CHECK(tips_seen_parse("").empty());
-    CHECK(tips_seen_parse("a\r\n\r\nb\n") == (std::vector<std::string>{"a", "b"}));
+    CHECK(tips_seen_parse("a\r\n\r\nb\n") == (std::vector<std::string>{"a", "b"})); // setup-tips.seen of 0.8.45
+    CHECK(tips_seen_text(seen) == "logic/intro,logic/large-block"); // one settings value since 0.8.46
 }

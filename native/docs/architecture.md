@@ -150,7 +150,7 @@ Access is installed or registered. These are the files it loads:
 - The editor's size = the original layout (907 x 513) x the display scale the host reports
   (`IPlugViewContentScaleSupport`: Windows/Linux hosts pass e.g. 1.5 at 150 % display scaling; macOS scales itself
   and passes 1) x the user's choice. A right-click where there is no control opens "Size 100 % .. 200 %"; the choice
-  is kept per user in `<plug-in folder>/ui-zoom` (`VTI_NATIVE_ZOOM` overrides it for tests).
+  is kept per user as `ui-zoom` in `<plug-in folder>/settings` (`native/src/cc/settings.h`) (`VTI_NATIVE_ZOOM` overrides it for tests).
 - `CFrame::setZoom` scales drawing and mouse events; the new size goes to the host with `IPlugFrame::resizeView`
   (from `beforeSizeChange`); a host that refuses keeps the old size. No free resizing by dragging (`canResize` false).
 - The original images exist at one size only: enlarged they are interpolated (soft at 200 %); the displays (filter,

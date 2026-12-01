@@ -3,6 +3,7 @@
 #ifndef _WIN32
 #include "check.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "cc/updatecheck.h"
 #include <climits>
 #include <cstdlib>
@@ -50,10 +51,10 @@ TEST(diag_switch_and_paths)
     CHECK(plugin_log_enabled());
     std::string err;
     CHECK(set_plugin_log(false, err) && !plugin_log_enabled()); // creates the folder too
-    CHECK(fs::exists(h.dir / ".local/share/virus-ti-native/diag.off"));
+    CHECK(setting("plugin-log") == "off");
     CHECK(set_plugin_log(false, err)); // again: harmless
     CHECK(set_plugin_log(true, err) && plugin_log_enabled());
-    CHECK(!fs::exists(h.dir / ".local/share/virus-ti-native/diag.off"));
+    CHECK(setting("plugin-log").empty()); // the default is not written
     CHECK(set_plugin_log(true, err)); // already on
     // an old diag.on (the switch before 0.8.41) changes nothing, and switching off removes it
     std::ofstream(h.dir / ".local/share/virus-ti-native/diag.on").put('\n');
@@ -132,13 +133,14 @@ TEST(diag_plugin_options)
     CHECK(plugin_option("live-notes")); // on without any file
     std::string e0;
     CHECK(set_plugin_option("live-notes", false, e0) && !plugin_option("live-notes"));
-    CHECK(fs::exists(h.dir / ".local/share/virus-ti-native/live-notes.off"));
+    CHECK(setting("live-notes") == "off");
     CHECK(set_plugin_option("live-notes", true, e0) && plugin_option("live-notes"));
-    CHECK(!fs::exists(h.dir / ".local/share/virus-ti-native/live-notes.off"));
+    CHECK(setting("live-notes").empty());
     CHECK(!plugin_option("outdelay-changes"));
     std::string err;
     CHECK(set_plugin_option("outdelay-changes", true, err) && plugin_option("outdelay-changes"));
-    CHECK(fs::exists(h.dir / ".local/share/virus-ti-native/outdelay-changes.on"));
+    CHECK(setting("outdelay-changes") == "on");
+    CHECK(!fs::exists(h.dir / ".local/share/virus-ti-native/outdelay-changes.on")); // no flag files any more
     CHECK(!plugin_option("timing-classic")); // independent
     CHECK(set_plugin_option("outdelay-changes", false, err) && !plugin_option("outdelay-changes"));
     CHECK(!set_plugin_option("no-such-option", true, err) && !err.empty());
@@ -239,12 +241,12 @@ TEST(diag_collect_logs)
     CHECK(!collect_logs(h.dir.string(), "0.0.1", err) && !err.empty());
 }
 
-// a flag file that cannot be written or removed (here: a folder with something in it sits at its name) is reported,
+// a settings file that cannot be read or replaced (here: a folder with something in it sits at its name) is reported,
 // so the Control Center does not show a switch as changed when it is not
 TEST(diag_flag_file_errors)
 {
     Home h("vtester");
-    const fs::path f = fs::path(plugin_dir()) / "outdelay-changes.on";
+    const fs::path f = fs::path(plugin_dir()) / "settings";
     fs::create_directories(f);
     std::ofstream(f / "inside").put('\n');
     std::string err;
@@ -252,6 +254,68 @@ TEST(diag_flag_file_errors)
     err.clear();
     CHECK(!set_plugin_option("outdelay-changes", false, err) && !err.empty());
     CHECK(fs::exists(f / "inside"));
+    CHECK(!plugin_option("outdelay-changes") && plugin_option("live-notes")); // unreadable: the defaults
+}
+
+// the settings file (0.8.46, user 2026-12-01): one key=value line each instead of a file per choice
+TEST(settings_text_format)
+{
+    const Settings s = parse_settings("# comment\nlive-notes=off\r\n\nno line\n=x\nui-zoom=1.5\nlast=a=b\n");
+    CHECK(s.size() == 3 && s.at("live-notes") == "off" && s.at("ui-zoom") == "1.5" && s.at("last") == "a=b");
+    CHECK(parse_settings(settings_text(s)) == s);
+    CHECK(settings_text({{"a", ""}, {"b", "1"}}).find("a=") == std::string::npos); // empty = not set
+}
+
+// the files of 0.8.45 and older are taken in at the first read and removed; what they meant stays
+TEST(settings_take_in_the_old_files)
+{
+    Home h("vtester");
+    const fs::path d = plugin_dir();
+    fs::create_directories(d);
+    for (const char *f : {"live-notes.off", "low-latency.on", "diag.off", "skin-modern.on"})
+        std::ofstream(d / f).put('\n');
+    std::ofstream(d / "ui-zoom") << "1.59427\n";
+    std::ofstream(d / "usb-io") << "2\n";
+    std::ofstream(d / "info-page.state") << "welcome=off\nnews=on\nlast=0.8.45\nlog=seen\n";
+    std::ofstream(d / "setup-tips.seen") << "reaper/a\nreaper/b\n";
+    std::ofstream(d / "mac-usb-audio.on").put('\n'); // the libusb package's, no user choice: stays
+    std::ofstream(d / "diag.on").put('\n');          // the ASIO driver's log switch: stays
+    const Settings s = load_settings();
+    CHECK(s.at("live-notes") == "off" && s.at("low-latency") == "on" && s.at("plugin-log") == "off");
+    CHECK(s.at("skin-modern") == "on" && s.at("ui-zoom") == "1.59427" && s.at("usb-io") == "2");
+    CHECK(s.at("welcome") == "off" && s.at("news-seen") == "0.8.45" && s.at("log-notice") == "seen");
+    CHECK(!s.count("whats-new"));
+    CHECK(s.at("tips-seen") == "reaper/a,reaper/b");
+    for (const char *f : {"live-notes.off", "low-latency.on", "diag.off", "skin-modern.on", "ui-zoom", "usb-io",
+                          "info-page.state", "setup-tips.seen"})
+        CHECK(!fs::exists(d / f));
+    CHECK(fs::exists(d / "mac-usb-audio.on") && fs::exists(d / "diag.on"));
+    CHECK(load_settings() == s); // read from the file now
+    CHECK(!plugin_option("live-notes") && plugin_option("low-latency") && !plugin_log_enabled());
+    // an old file left by a downgrade wins over the file, and a change wins over both
+    std::ofstream(d / "live-later.on").put('\n');
+    std::ofstream(d / "low-latency.on").put('\n');
+    std::string err;
+    CHECK(set_settings({{"low-latency", ""}}, err));
+    CHECK(setting("live-later") == "on" && setting("low-latency").empty());
+    CHECK(!fs::exists(d / "live-later.on") && !fs::exists(d / "low-latency.on"));
+}
+
+// set_settings changes only the keys it gets; the rest of the file stays
+TEST(settings_change_keeps_the_rest)
+{
+    Home h("vtester");
+    std::string err;
+    CHECK(set_settings({{"ui-zoom", "2"}, {"usb-io", "1"}}, err));
+    CHECK(set_settings({{"usb-io", ""}, {"tips-seen", "x/y"}}, err));
+    const Settings s = load_settings();
+    CHECK(s.size() == 2 && s.at("ui-zoom") == "2" && s.at("tips-seen") == "x/y");
+    CHECK(setting("nothing").empty());
+    // no temp file is left next to it
+    int files = 0;
+    for (auto &e : fs::directory_iterator(plugin_dir()))
+        files += e.is_regular_file();
+    CHECK(files == 1);
 }
 
 // the boundaries of anonymize(): a home folder of "/" (e.g. a service account) is not replaced, or every slash in the

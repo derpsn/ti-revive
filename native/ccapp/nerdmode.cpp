@@ -126,8 +126,8 @@ private:
         addView(l);
         return l;
     }
-    // A/B switches against the original (diag.h plugin_options): a checked entry = its flag file exists; a click
-    // flips it. Like the log switch, the plug-in reads them when an instance starts
+    // A/B switches against the original (diag.h plugin_options): a checked entry = the option is on (settings
+    // file); a click flips it. Like the log switch, the plug-in reads them when an instance starts
     void options_menu(CControl *from)
     {
         auto *menu = new COptionMenu();
