@@ -646,16 +646,6 @@ std::vector<std::string> EditorRenderer::inactive_inputs(const std::string &para
 // an element's own part: controls with Part >= 0 are bound to that part (the part strips: Part 0..15); containers'
 // Part is not passed on - the original's page and frame containers carry Part="0" while their controls follow the
 // selected part (user report: OSC sync of part 1 shown for part 2)
-// TopChild="N": the child drawn (and hit) above its siblings, -1: none (the Modern skin's part card beside the list)
-static int top_child(const Element &e)
-{
-    if (e.children.empty())
-        return -1;
-    const std::string &t = e.get("TopChild");
-    const int i = t.empty() ? -1 : atoi(t.c_str());
-    return i >= 0 && i < (int)e.children.size() ? i : -1;
-}
-
 int EditorRenderer::own_part(const Element &e)
 {
     return e.type == "Container" ? -1 : e.part();
@@ -846,18 +836,8 @@ void EditorRenderer::draw(Canvas &c, const Element &e, int ox, int oy, int inher
     }
     }
     dep_rect_ = {};
-    // Clip="true" (the Modern skin's part cards, which grow and shrink): the children stay inside the element
-    const bool clip = !e.children.empty() && e.get("Clip") == "true";
-    if (clip)
-        c.push_clip(x, y, e.w, e.h);
-    const int top = top_child(e);
-    for (size_t i = 0; i < e.children.size(); i++)
-        if ((int)i != top)
-            draw(c, e.children[i], x, y, own_part(e) >= 0 ? own_part(e) : inherited);
-    if (top >= 0)
-        draw(c, e.children[(size_t)top], x, y, own_part(e) >= 0 ? own_part(e) : inherited);
-    if (clip)
-        c.pop_clip();
+    for (auto &ch : e.children)
+        draw(c, ch, x, y, own_part(e) >= 0 ? own_part(e) : inherited);
 }
 
 static bool is_menu(const Element &e)
@@ -889,18 +869,8 @@ bool EditorRenderer::hit(const Element &e, int ox, int oy, int inherited, int px
         out.disabled = disabled;
         out.why = disabled ? c : std::string();
     }
-    // what a clipped container does not draw, it does not hit: the part card beside the list is a few px high while
-    // it unfolds, its controls keep their places below that (audit 2026-11-29 #13)
-    if (e.get("Clip") == "true" && !(px >= x && px < x + e.w && py >= y && py < y + e.h))
-        return out.element != nullptr;
-    const int top = top_child(e); // drawn last: it also wins the hit
-    for (size_t i = 0; i < e.children.size(); i++)
-        if ((int)i != top)
-            hit(e.children[i], x, y, own_part(e) >= 0 ? own_part(e) : inherited, px, py, out, include_disabled, c,
-                menus_only, slack);
-    if (top >= 0)
-        hit(e.children[(size_t)top], x, y, own_part(e) >= 0 ? own_part(e) : inherited, px, py, out, include_disabled,
-            c, menus_only, slack);
+    for (auto &ch : e.children)
+        hit(ch, x, y, own_part(e) >= 0 ? own_part(e) : inherited, px, py, out, include_disabled, c, menus_only, slack);
     return out.element != nullptr;
 }
 

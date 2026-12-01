@@ -1116,18 +1116,13 @@ class EditorCanvasView : public CView, public IControlListener, public TextEditL
                         public IMouseObserver {
 public:
     EditorCanvasView(VirusPlugin *plugin, const CRect &r, VirusEditor *editor)
-        : CView(r), plugin_(plugin), editor_(editor), own_layout_(plugin->layout()),
-          renderer_(own_layout_, plugin->conditions(), plugin->device(), plugin->editor_device()),
+        : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           picture_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), bitmaps_)
     {
         canvas_.modern = plugin->modern_skin();
-        if (const int n = vti::part_list_parts(own_layout_)) // as many parts as the list was built with
-            rows_.n = n;
-        rows_.sel = std::clamp(plugin_->ui_value(plugin_->layout().frame_parameter, -1), 0, rows_.n - 1);
-        rows_on_ = canvas_.modern && vti::place_part_list(own_layout_, rows_); // false: the Snow, the original look
         if (canvas_.modern) {
-            vector_ = std::make_unique<vti::ModernVector>(own_layout_, plugin->conditions(), renderer_);
+            vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
             canvas_.vector = vector_.get();
             // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
             // picture whatever the Virus holds; live, so sharp at every size
@@ -1226,7 +1221,7 @@ public:
                     meter_rects_ = renderer_.meter_rects();
                 CRect area; // part n listens on channel n (the plug-in's fixed multi)
                 for (auto &m : meter_rects_)
-                    if (m[0] >= 0 && m[0] < 16 && m[2] >= 0 && (changed & (1 << m[0]))) { // m[2] < 0: parked
+                    if (m[0] >= 0 && m[0] < 16 && (changed & (1 << m[0]))) {
                         const CRect rc(m[1], m[2], m[1] + m[3], m[2] + m[4]);
                         if (area.isEmpty())
                             area = rc;
@@ -1238,75 +1233,7 @@ public:
             }
         }, 50);
         // paced redraws (framepace.h, #37 E607): the areas waiting for the next frame go out once the pacer allows
-        frame_timer_ = makeOwned<CVSTGUITimer>(
-            [this](CVSTGUITimer *) {
-                tick_rows();
-                flush_dirty();
-            },
-            16);
-    }
-
-    // The Modern skin's part list (modernlayout PartList; user 2026-11-29): the selected part's card opens and the
-    // one before closes over 160 ms, whoever changed the part (a click, the host, the Virus); the line the mouse
-    // rests on for 120 ms shows its card beside the list, until the mouse has been off line and card for 150 ms
-    // (not while a drag or a menu of that card is under way). Runs on the 16 ms frame timer.
-    void tick_rows()
-    {
-        if (!rows_on_)
-            return;
-        // each step repaints the whole editor: only as often as the pacer lets a frame through (#37: on a slow Mac
-        // a repaint takes 25-35 ms). The steps go by the clock, so the animation takes as long, with fewer frames
-        // (audit 2026-11-29 #27)
-        if (!pacer_.due(now_us()))
-            return;
-        const long long now = now_ms();
-        vti::PartList next = rows_;
-        const int sel = plugin_->ui_value(plugin_->layout().frame_parameter, -1);
-        if (sel != next.sel && sel >= 0 && sel < next.n) {
-            next.prev = next.sel, next.sel = sel, next.t = 0, rows_t0_ = now;
-        }
-        if (next.prev >= 0) {
-            next.t = (now - rows_t0_) / 160.0;
-            if (next.t >= 1)
-                next.t = 1, next.prev = -1;
-        }
-        // the card beside the list: unfolds over 120 ms when it appears, folds away when it goes; from line to
-        // line it stays open and shows the other part
-        // busy: a drag, an open menu, or a name being typed - its text field stands where the card was when it opened
-        // and would stay there alone when the card folds (audit 2026-11-29 #2)
-        auto *frame = getFrame();
-        const bool busy = drag_.element || (frame && (frame->getModalView() ||
-                                                      dynamic_cast<CTextEdit *>(frame->getFocusView())));
-        const int want = hover_.fly(next, now, busy);
-        const double step = std::min(1.0, (now - rows_tick_) / 120.0);
-        rows_tick_ = now;
-        if (next.fly == next.sel)
-            next.fly = -1;
-        if (next.fly < 0 && want >= 0)
-            next.fly = want, next.fly_t = 0;
-        else if (next.fly >= 0 && want >= 0 && want != next.fly)
-            next.fly = want;
-        else if (next.fly >= 0 && want < 0) {
-            if ((next.fly_t -= step) <= 0)
-                next.fly = -1, next.fly_t = 0;
-        }
-        if (next.fly >= 0 && want >= 0)
-            next.fly_t = std::min(1.0, next.fly_t + step);
-        if (next.sel == rows_.sel && next.prev == rows_.prev && next.t == rows_.t && next.fly == rows_.fly &&
-            next.fly_t == rows_.fly_t)
-            return;
-        rows_ = next;
-        vti::place_part_list(own_layout_, rows_);
-        meter_rects_.clear(); // the meters moved with their rows
-        invalid();            // a full repaint: it also records where the controls are now (deps_)
-    }
-    // where the mouse is (no button held); an info page or the help mode count as "not on the list"
-    void rows_hover(const CPoint &p)
-    {
-        if (!rows_on_)
-            return;
-        const bool off = info_ != vti::InfoStart::None || help_;
-        hover_.move(rows_, off ? -1 : (int)std::floor(p.x), off ? -1 : (int)std::floor(p.y), now_ms());
+        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) { flush_dirty(); }, 16);
     }
 
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
@@ -1373,7 +1300,7 @@ public:
     }
     // IMouseObserver: every mouse event of the frame (frame coordinates, before its zoom transform)
     void onMouseEntered(CView *, CFrame *) override {}
-    void onMouseExited(CView *, CFrame *) override { rows_hover(CPoint(-1, -1)); }
+    void onMouseExited(CView *, CFrame *) override {}
     void onMouseEvent(MouseEvent &event, CFrame *frame) override
     {
         if (event.type != EventType::MouseMove || event.buttonState.isLeft())
@@ -1382,7 +1309,6 @@ public:
         CPoint p = static_cast<MousePositionEvent &>(event).mousePosition; // already through the frame's zoom
         p.offset(-getViewSize().left, -getViewSize().top);
         lcd_hover(p);
-        rows_hover(p);
         if (!help_)
             return;
         if (env_debug())
@@ -3409,13 +3335,6 @@ private:
         show_list(std::move(items), checked, 0, where,
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
-    // this editor's own copy of the layout: the Modern skin's part list moves in it (tick_rows), per editor window
-    EditorLayout own_layout_;
-    vti::PartList rows_;
-    bool rows_on_ = false;
-    long long rows_t0_ = 0; // when the running change of the selected part began
-    long long rows_tick_ = 0; // the last tick_rows (the card beside the list unfolds by the time passed)
-    vti::PartHover hover_;  // which card shows beside the list
     EditorRenderer renderer_;
     EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults
     bool in_picture_ = false;

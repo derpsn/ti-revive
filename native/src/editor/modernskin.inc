@@ -770,12 +770,6 @@ private:
             return font(name, name.find("Rot") != std::string::npos ? ACCENT : WHITE);
         if (u.attr == "NormalHandle")
             return handle(name, u);
-        if (name.rfind("PRT_Min_", 0) == 0 && t == "RadioButton")
-            return part_key(name, u, false);
-        if (name.rfind("PRT_Card_", 0) == 0)
-            return part_key(name, u, true);
-        if (name == "PRT_Mute.png" || name == "PRT_Direct.png" || name == "PRT_Min_Mute.png")
-            return part_toggle(name, u);
         if (t == "Knob" || t == "MaskedKnob")
             return knob_strip(name, u, alpha);
         if (name.find("Progress") != std::string::npos)
@@ -1109,61 +1103,11 @@ private:
 
     void meter(const std::string &name, const Use &u)
     {
-        const int n = 128; // one picture per level 0..127 (drawn live: no cost), so a falling level moves evenly
+        const int n = 16;
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             fill_rrect(cr, 0, u.h / 2.0 - 2, u.w, 4, 2, TRACK);
             if (f > 0)
                 fill_rrect(cr, 0, u.h / 2.0 - 2, u.w * f / (n - 1.0), 4, 2, ACCENT, 0.85);
-        });
-    }
-
-    // the part list's accordion (modernlayout PartList): a part's key is the ground of its slim line and of its
-    // card - the number (in the accent when the part is selected), and for the card its face, the name's field and
-    // the words beside the volume slider and the pan knob. The number comes from the name (PRT_Card_07.png).
-    void part_key(const std::string &name, const Use &u, bool card)
-    {
-        const std::string num = std::to_string(atoi(name.substr(name.rfind('_') + 1).c_str()));
-        strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
-            const bool on = f == 1;
-            if (card) {
-                fill_rrect(cr, 0, 0, u.w, u.h, 6, SUB);
-                rrect(cr, 0.5, 0.5, u.w - 1, u.h - 1, 6);
-                set(cr, RIM);
-                cairo_set_line_width(cr, 1);
-                cairo_stroke(cr);
-            }
-            const double bx = card ? 6 : 2, by = card ? 6 : 2, bw = card ? 21 : 20, bh = card ? 20 : 16;
-            if (on)
-                fill_rrect(cr, bx, by, bw, bh, 5, ACCENT);
-            text(cr, num, bx + bw / 2, by + bh / 2 + 3.8, card ? 11 : 10, on ? WHITE : DIM, 0, on);
-            if (!card)
-                return;
-            fill_rrect(cr, 31, 6, 140, 20, 4, INSET);
-            if (on) {
-                rrect(cr, 31.5, 6.5, 139, 19, 4);
-                set(cr, ACCENT, 0.6);
-                cairo_set_line_width(cr, 1);
-                cairo_stroke(cr);
-            }
-            text(cr, "Vol", 6, 71, 10, DIM, -1);
-            text(cr, "Pan", 6, 98, 10, DIM, -1);
-        });
-    }
-
-    // a part card's Mute and Direct keys, spelled out, in the accent while they act; the line's mute mark is an
-    // "M" in the accent and nothing else. Muted = the parameter Part Enable is 0 (the key's resting frame).
-    void part_toggle(const std::string &name, const Use &u)
-    {
-        const bool mute = u.param == "Multi Part Bits/Part Enable", mark = name.rfind("PRT_Min_", 0) == 0;
-        strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
-            const bool lit = mute ? f == 0 : f == 1;
-            if (mark) {
-                if (lit)
-                    text(cr, "M", u.w / 2.0, u.h / 2.0 + 3.2, 9, ACCENT, 0, true);
-                return;
-            }
-            fill_rrect(cr, 0, 0, u.w, u.h, 4, lit ? ACCENT : FACE);
-            text(cr, mute ? "Mute" : "Direct", u.w / 2.0, u.h / 2.0 + 3.5, 10, lit ? WHITE : TEXT, 0, lit);
         });
     }
 
@@ -1435,35 +1379,6 @@ private:
                 const bool sel = name.find("_SEL") != std::string::npos || name.find("Remote") != std::string::npos ||
                                  name.rfind("BTN_PR_", 0) == 0; // the Snow's: full-size keys in every part
                 const bool save = u.param.find("Save") != std::string::npos;
-                if (name.rfind("PRT_", 0) == 0) {
-                    // a part card's key (modernlayout PartList; user 2026-11-29): a symbol and the word - a
-                    // folder loads, a disk saves. The symbol is drawn in an 18 px box, shown at 14 px.
-                    fill_rrect(cr, 0, 0, u.w, u.h, 4, FACE);
-                    const char *word = save ? "Save" : "Load";
-                    const double k = 14 / 18.0, tw = text_width(cr, word, 10), x0 = (u.w - 14 - 4 - tw) / 2,
-                                 y0 = (u.h - 14) / 2.0;
-                    auto poly = [&](std::initializer_list<std::pair<double, double>> pts, bool close) {
-                        bool first = true;
-                        for (auto &pt : pts) {
-                            (first ? cairo_move_to : cairo_line_to)(cr, x0 + pt.first * k, y0 + pt.second * k);
-                            first = false;
-                        }
-                        if (close)
-                            cairo_close_path(cr);
-                    };
-                    if (save) {
-                        poly({{4, 4}, {12, 4}, {14, 6}, {14, 14}, {4, 14}}, true);
-                        poly({{6.5, 4}, {6.5, 7.2}, {11, 7.2}, {11, 4}}, false);
-                        poly({{6.5, 14}, {6.5, 10}, {11.5, 10}, {11.5, 14}}, false);
-                    } else
-                        poly({{3.5, 6}, {7.5, 6}, {9, 7.7}, {14.5, 7.7}, {14.5, 14}, {3.5, 14}}, true);
-                    set(cr, TEXT);
-                    cairo_set_line_width(cr, 1.1);
-                    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
-                    cairo_stroke(cr);
-                    text(cr, word, x0 + 14 + 4, u.h / 2.0 + 3.6, 10, TEXT, -1);
-                    return;
-                }
                 fill_rrect(cr, 0.5, 0, u.w - 1, u.h, 2.5, sel ? RIM : FACE);
                 text(cr, save ? "Save" : "Load", u.w / 2.0,
                      u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), sel ? TEXT : DIM);
@@ -1734,10 +1649,10 @@ private:
             } else if (name.rfind("DSP_Channel_BG", 0) == 0) {
                 // a part row's name field: a dark field in every row, with a fine accent edge on the selected part
                 // (it ends where the Load key begins: 62 px, the layout's name text is 60 wide)
-                const double fw = std::min(62.0, (double)u.w);
-                fill_rrect(cr, u.x, u.y, fw, u.h, 3, INSET);
+                const double fw = std::min(62.0, (double)u.w), fh = u.h;
+                fill_rrect(cr, u.x, u.y, fw, fh, 3, INSET);
                 if (name.find("_SEL") != std::string::npos) {
-                    rrect(cr, u.x + 0.5, u.y + 0.5, fw - 1, u.h - 1, 3);
+                    rrect(cr, u.x + 0.5, u.y + 0.5, fw - 1, fh - 1, 3);
                     set(cr, ACCENT, 0.6);
                     cairo_set_line_width(cr, 1);
                     cairo_stroke(cr);

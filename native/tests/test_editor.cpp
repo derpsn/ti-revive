@@ -319,60 +319,6 @@ TEST(editor_render_text)
     CHECK(c.texts.empty()); // this canvas does not draw text itself: the glyph grid
 }
 
-// a container marked Clip="true" clips its children to its rectangle (the Modern skin's part cards grow and shrink)
-TEST(editor_container_clips_its_children_when_marked)
-{
-    Rig g;
-    g.r->render(g.canvas);
-    const int before = g.canvas.clips;
-    g.canvas.clear();
-    CHECK(!g.layout.elements.empty());
-    if (g.layout.elements.empty())
-        return;
-    g.layout.elements[0].attr["Clip"] = "true";
-    g.r->render(g.canvas);
-    CHECK(g.canvas.clips == before + 1 && g.canvas.depth == 0);
-}
-
-// audit 2026-11-29 #13: what a clipped container does not draw, it does not hit either. The part card beside the list
-// is 1 px high when it starts to unfold; its controls caught the clicks meant for the page under them
-TEST(editor_clipped_container_hits_only_inside_itself)
-{
-    std::string xml = R"(<Editor><Frame width="100" height="100">
-        <Container><Size left="0" top="0" width="50" height="10"/>
-            <Knob NormalBack="knob.png" Parameter="Osc/Shape"><Size left="0" top="0" width="10" height="40"/></Knob>
-        </Container></Frame></Editor>)";
-    Rig g;
-    std::string err;
-    CHECK(g.layout.load(Bytes(xml.begin(), xml.end()), err));
-    CHECK(g.r->hit_test(5, 30).element == &g.layout.elements[0].children[0]); // not clipped: the child reaches out
-    g.layout.elements[0].attr["Clip"] = "true";
-    CHECK(g.r->hit_test(5, 30).element == nullptr);
-    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[0]);
-}
-
-// TopChild="N": that child is drawn last and wins the hit test, wherever it stands among its siblings (the Modern
-// skin's part card beside the list lies over the lines of the parts after it)
-TEST(editor_top_child_is_drawn_and_hit_above_its_siblings)
-{
-    std::string xml = R"(<Editor><Frame width="100" height="100">
-        <Container><Size left="0" top="0" width="100" height="100"/>
-            <Knob NormalBack="knob.png" Parameter="Osc/Shape"><Size left="0" top="0" width="10" height="10"/></Knob>
-            <Knob NormalBack="knobp.png" Parameter="Osc/Mode"><Size left="0" top="0" width="10" height="10"/></Knob>
-        </Container></Frame></Editor>)";
-    Rig g;
-    std::string err;
-    CHECK(g.layout.load(Bytes(xml.begin(), xml.end()), err));
-    g.r->render(g.canvas);
-    CHECK(!g.canvas.blits.empty() && g.canvas.blits.back().img == "knobp.png");
-    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[1]);
-    g.canvas.clear();
-    g.layout.elements[0].attr["TopChild"] = "0";
-    g.r->render(g.canvas);
-    CHECK(!g.canvas.blits.empty() && g.canvas.blits.back().img == "knob.png");
-    CHECK(g.r->hit_test(5, 5).element == &g.layout.elements[0].children[0]);
-}
-
 // a canvas that draws a font's strings itself (the Modern skin's real typeface) gets every text whole, with the
 // field's rectangle and alignment, and no glyph of the font is blitted
 TEST(editor_render_text_whole_strings)

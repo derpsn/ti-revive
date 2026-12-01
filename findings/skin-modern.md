@@ -46,41 +46,17 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
-- **PART LIST ACCORDION BUILT 2026-11-29, WAITS FOR THE USER'S LOOK (REAPER, Linux; installed in ~/.vst3).** The
-  user on text round 1's part rows: "it does not look good"; new idea, mock-ups claude.ai/artifact/2zh9QMXMGqErV1efffdr3m,
-  variant B chosen ("feels better"): the selected part is a card (116 px: name in a 20 px field, Load / Save with
-  symbol and word, volume slider with value, pan with value, Mute, Direct), the other 15 are lines (20 px: number,
-  name, an accent M when muted, a small level); a click opens a line's card over 160 ms while the old one closes;
-  the line the mouse rests on for 120 ms shows its card BESIDE the list (over the page), gone 150 ms after the
-  mouse left line and card (not during a drag or an open menu). How: modernlayout `PartList` +
-  `build_part_list` (apply_modern replaces the 16 rows of BG_Channels.png by a line and a card per part in a
-  layer that is the layout's last element) + `place_part_list` (what is not shown is parked at y -10000). The
-  part's RadioButton is the ground of line and card (pictures PRT_Min_NN / PRT_Card_NN, modernskin `part_key`),
-  so nothing static moves and the static layer cache stays. The renderer clips a container marked Clip="true".
-  The editor keeps ITS OWN COPY of the layout (`own_layout_`; two editor windows do not share hover) and runs
-  `tick_rows` on the 16 ms frame timer; vtirender places by the selected part (VTIRENDER_FLY=N shows a card
-  beside the list). Mute lit = Part Enable 0 (read from the parameter's name and the help text "Part on/off",
-  not checked on the Virus). The round-1 symbol-key row patches are gone; the Snow keeps its panel.
-  Tests: modernlayout_part_list_* (3), editor_container_clips_its_children_when_marked; vtitests 1148, ctest
-  12/12 without gui_duplicate_editors. Seen: vtirender, nativehost under Xvfb at 200 % without a device (hover,
-  click, a frame mid-animation). NOT seen: a DAW, the real Virus (names, meters moving, mute state), Windows,
-  macOS, drag and drop of names between parts, the help mode on the new list, a host changing the part.
-  Each animation frame is a full repaint (it also refreshes deps_): not measured on a slow machine.
-  User bug, fixed the same day: "when you hit the small gap between parts it opens and closes all the time" - the
-  time the mouse left line and card was only set by mouse moves, so on a new line with the mouse standing still
-  the card closed and opened with every tick. Now `PartHover` (modernlayout, test
-  modernlayout_part_hover_rests_and_leaves) decides from where the mouse is at each tick; the 4 px between list
-  and card count as the card. Seen fixed under Xvfb (5 screenshots, card stays), not yet by the user.
-  User round 2 (first look in REAPER with the Virus, screenshot): (1) the level bar fell in coarse steps: the
-  meter pictures have 128 levels now (were 16; the plug-in still lowers the level every 50 ms); (2) "scaling
-  issue with the text": the pan value "L< 100.0%" was squeezed into 30 px, now 46 px (Mute / Direct 32 / 33 px);
-  (3) the card beside the list unfolds downwards over 120 ms and folds away (PartList::fly_t; from line to line
-  it stays open); (4) "closer": FLY_X 150 (was 194), over the lines' right end; the layer's TopChild attribute
-  makes the renderer draw and hit it above the lines after it, and PartHover treats a line under the card as the
-  card. Tests: editor_top_child_is_drawn_and_hit_above_its_siblings and the extended modernlayout_part_* ;
-  vtitests 1150, ctest 12/12 without gui_duplicate_editors; seen under Xvfb (open, follow, fold, gone). NOT
-  seen: the level falling (needs the Virus and notes), the pan text at hard left, any of it in a DAW.
-- **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part rows were replaced by the accordion above):** the
+- **PART LIST BACK TO THE ORIGINAL'S ROWS (user 2026-12-01, after trying the accordion in REAPER: "This doesnt feel
+  good. Can we go back to the initial part where we replicated the original?").** Removed: the accordion (commits
+  cc766724, 85cac964, 6bfda07e, bef3e5eb: PartList, PartHover, the card beside the list, Clip / TopChild in the
+  renderer, the 128-level meter pictures) and text round 1's row patches (square Load / Save symbol keys, 67 px
+  slider; the user on those: "it does not look good"). modernlayout.{h,cpp} are again as before 32bad7f9: the TI's
+  16 rows in the original's layout, in the Modern look. KEPT: the real font per field (text round 1, below).
+  Mock-ups of both tries stay at claude.ai/artifact/2zh9QMXMGqErV1efffdr3m and /1Lz8FZPbiTJxJm5iaaeFyw; the code
+  is in git history. ctest 13/13 on Linux (gui_pages_after_resize failed once on its first five clicks, passed on
+  the rerun); installed in ~/.vst3 (.so d3dbaaa0). NOT seen by anyone yet: the rows with the real font in a DAW.
+  The small-text wish for the part list (brief below) is open again: next idea as a mock-up first.
+- **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part row patches are removed, see above):** the
   user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
   (a) `Canvas::draw_text`: the renderer hands a font's whole string to the canvas; a font's Drawing carries a
   `text` recipe (modernskin.inc `field_text`: the skin's Sans, 10 px in fields up to 10 px high, else up to
