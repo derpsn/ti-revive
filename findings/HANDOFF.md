@@ -88,8 +88,10 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 ## NEXT
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
-- Side project: Modern skin, branch `skin-modern` (pushed 2026-11-29 for CI, not merged), findings/skin-modern.md START HERE.
-  No PNGs. Win+Mac OK (user). TI2 on Linux (detached from the win11 VM). 2026-12-01 (user tested both in REAPER on Linux): part list accordion + round-1 row patches REMOVED, the original's rows with the real font are back ("feels good for now"); a ring knob's white dot can be dragged around (ringdrag.h, "works"). Linux ~/.vst3 = .so 5f8421be; no Windows/macOS build of this state. Nothing waits on the user; next steps in skin-modern.md "STATE 2026-12-01". Audit skin items 2/13/14/27 went with the accordion. gui_pages_after_resize fails in the full ctest run with the Virus attached, passes alone.
+- Side project: Modern skin, branch `skin-modern` (not merged), findings/skin-modern.md START HERE. 2026-12-01: round-0.8.46
+  merged in (settings file; skin_modern() reads skin-modern=on). WAITS ON THE USER: Settings page (cog beside "?",
+  settingspage.h, live skin switch, options) built, NOT committed, installed in ~/.vst3 (.so c24cb260, old in
+  ~/.vst3/TI Revive.vst3.bak-20261201); user tests in REAPER. Earlier state (ring dot, part list rows) in skin-modern.md.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
   mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,
@@ -106,28 +108,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    owner = user/SYSTEM/Administrators) -> win11 VM, normal + elevated DAW, before the release; ASIO stop-from-callback (D3); macOS broker/keyport (B8). Left:
    directmon.h `which` param (needs plug-in caller), plug-in still waits 3 s on Broker::audio (late replies now dropped),
    store_patch refusing an unsynced RAM bank ("Not saved") is kept, decided by the user 2026-11-26.
-0c. **0.8.44 (2026-11-26): research fix run T1-T23 + clean sync, all tested, MERGED main fd5c1eb, tag v0.8.44.**
-   Details: findings/log/2026-11.md "Round 0.8.44 tests and release". Release CI 45894541189: native-windows unit test
-   failed once (bank file save race, Windows), rerun passed: RELEASED 2026-11-26 21:09 UTC, Latest, 8 assets. Fix c133b9c
-   on round-0.8.45 (not in 0.8.44). Site rebuilt (site.yml 45956400000, live: 0.8.44, 1081 tests). Release installed:
-   Linux (install.sh), win11 VM (setup /quiet exit 0, VST3 28eebf43, VM shut down). Mac asleep: push
-   work/rel-0.8.44/mx/TI-Revive-0.8.44-release to ~/Downloads when awake, user double-clicks the install command. #37 rc9 analysed (E605): kept rest stacks
-   across Plays without a pre-shift; NOT fixed (user 2026-11-27): a start right on the notes is Access' own limit,
-   README + site now advise a pre-roll of a bar or two. Answered 2026-11-27 (issuecomment-7215812242). User: keep #37 OPEN. 2026-11-27 13:22 packman83 agreed
-   (pre-roll) and reported knob automation in Logic coarse + Logic lagging (E607: editor partial repaints 25-35 ms on his
-   Mac, up to 7.3 s per 10 s on the main thread); no reply posted yet. DECIDED (user 2026-11-27): no quick fix;
-   editor render pipeline rework in 0.8.45 (1 profile on the Mac, 2 frame pacing, 3 one redraw path, 4 CI render budget).
-   Mac measured (E608): M3 repaints 0.3-1.6 ms. BUT the user reproduced the coarse lane on our Mac (15:23, screenshot
-   work/ui-perf/mac/shot2.png: [1] Filter1 Cutoff blocky, [3] smooth) with cheap draws -> drawing is NOT the cause there;
-   E609: Logic lag reproduced (AU host 180 % CPU, Apple AU bridge parameter traffic); Logic only: unchanged pitch bend,
-   RPN, pan, volume sent again and again; Live clean as VST3 AND as AU. After a Logic restart NOT reproduced (heavy Latch
-   on 4 parts, the old heavy project): the lockup was likely an after-effect of our `sample` runs. Back to E607 for
-   packman83 (slow repaints on his old Mac): framepace WIRED (viruseditor mark/flush_dirty, 16 ms frame timer), log
-   line + longest repaint + held back; Linux: 4 pages identical partial vs full (nativehost, real TI2). v0.8.45-rc1 PRE-RELEASED
-   (tag on 1362ced, CI 46022038430 all 11 jobs green incl. native-windows = c133b9c's test; 8 assets); #37 reply posted
-   (-7221820890, libusb package). Waits: packman83 (Latch test + log). Installed on Linux 2026-11-27 (install.sh, VST3 eebfee77,
-   broker bf7f7e04 = package); user: looks fine in REAPER. Not installed: win11 VM, Mac (Virus on Linux now). Rule: no `sample` on a playing DAW (E609). framepace.h
-   (pacer + dirty rects, tests) committed, not wired in. Mac: 0.8.44 release installed 2026-11-27, Virus on the Mac.
+0c. 0.8.44 history (released 2026-11-26, #37/E605-E609 notes) moved to log/2026-12.md (2026-12-01).
 1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 closed 2026-11-27 (with the user); #53 reaches 7 days on
    2026-11-30. #60 (new 2026-11-27, DeepSeeBee, TI2, macOS, 0.8.43: no connection, works only without the hub, no
    vendor name in System Information, renamed "patches.mid" -> bank sync -> "no Virus"): asked for log + System Information
