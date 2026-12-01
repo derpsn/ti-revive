@@ -3,7 +3,7 @@
 Separate from the weekly rounds (user 2026-11-27): work here, merge into a round only when the user says so. This
 file is the side project's state (the round's HANDOFF.md stays untouched on this branch).
 
-## START HERE (state 2026-11-29 evening, written for a fresh session)
+## START HERE (state 2026-12-01 evening, written for a fresh session)
 
 Branch `skin-modern`, pushed to origin 2026-11-29 for a Windows CI build (user's OK; not merged, the user decides when), 72 commits ahead of main
 (0.8.45). Work with the user goes in rounds: change, check, show, wait for their notes (memory:
@@ -11,6 +11,17 @@ feedback-skin-review-rounds; the comparison page claude.ai/artifact/EN2wNusUBESw
 collection `notes`, keys `<model>__<page>`; read it with the Artifact tool before republishing, its local files
 are gone).
 
+- **STATE 2026-12-01 (read this first):** the branch is pushed (d83b8393 + this note), tree clean, nothing in work.
+  Today: (1) the part list accordion and the symbol-key rows were REMOVED, the TI's part list is the original's 16
+  rows again with the real font (user in REAPER: "feels good for now as it is"); (2) a ring knob's white dot can be
+  dragged around the ring (user in REAPER: "works"). Both bullets below ("RING KNOB DOT", "PART LIST BACK") have the
+  details. Installed on Linux: ~/.vst3 .so 5f8421be = this branch. NO Windows or macOS build of this state exists.
+  Nothing waits on the user. Possible next steps, none decided: a Windows + macOS build of this state (CI run with
+  `-f version=0.8.45`, then the test machines); step (3b) macOS and (4) the double-click section lock below; the
+  part list's small text only as a mock-up first (two built tries were rejected); Shift-fine and a help text for
+  the dot drag; when the user wants the skin in a release: merge into the round branch is THEIR decision.
+  Pitfall: gui_pages_after_resize fails in a full ctest run with the Virus attached and passes alone ("Test
+  pitfalls" below).
 - **Where things are:** every page of TI and Snow reviewed and accepted. The plug-in draws the whole Modern skin
   LIVE (sharp at every size, section "VECTOR PIPELINE"): `src/editor/modernskin.inc` is the drawing code (also
   compiled into vtirender with real cairo), `plugin/source/skincairo.h` the cairo calls on VSTGUI,
@@ -46,14 +57,14 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
-- **RING KNOB DOT DRAGGABLE, BUILT 2026-12-01, WAITS FOR THE USER'S TRY (user on the restored rows: "feels good for
+- **RING KNOB DOT DRAGGABLE, BUILT 2026-12-01, USER IN REAPER ON LINUX: "works" (user on the restored rows: "feels good for
   now as it is"; wish: "make this white indicator clickable to drag around").** Modern skin only, ring knobs
   (MaskedKnob: Easy volumes / cutoff / resonance, LFO rates): a press on the white dot (5 px around it count) makes
   it follow the mouse around the ring; a press elsewhere on the knob is the usual up/down drag. Across the open
   bottom the value stays at the end it came from. `src/editor/ringdrag.h` (ring_on_dot, ring_value; the ring's
   geometry repeated from modernskin.inc knob()), wired in viruseditor.cpp (ring_grab_); goes through drag_set, so
   one message per value as before. Tests ringdrag_* (3). No Shift-fine mode while on the dot, no help text.
-  Installed in ~/.vst3 (.so 5f8421be). NOT seen: any of it with a mouse (not under Xvfb either), Windows, macOS.
+  Installed in ~/.vst3 (.so 5f8421be). NOT seen: Windows, macOS; by me nothing of it with a mouse.
 - **PART LIST BACK TO THE ORIGINAL'S ROWS (user 2026-12-01, after trying the accordion in REAPER: "This doesnt feel
   good. Can we go back to the initial part where we replicated the original?").** Removed: the accordion (commits
   cc766724, 85cac964, 6bfda07e, bef3e5eb: PartList, PartHover, the card beside the list, Clip / TopChild in the
@@ -62,7 +73,7 @@ are gone).
   16 rows in the original's layout, in the Modern look. KEPT: the real font per field (text round 1, below).
   Mock-ups of both tries stay at claude.ai/artifact/2zh9QMXMGqErV1efffdr3m and /1Lz8FZPbiTJxJm5iaaeFyw; the code
   is in git history. ctest 13/13 on Linux (gui_pages_after_resize failed once on its first five clicks, passed on
-  the rerun); installed in ~/.vst3 (.so d3dbaaa0). NOT seen by anyone yet: the rows with the real font in a DAW.
+  the rerun); installed in ~/.vst3 (.so d3dbaaa0). Seen by the user in REAPER on Linux (2026-12-01); not on Windows or macOS.
   The small-text wish for the part list (brief below) is open again: next idea as a mock-up first.
 - **TEXT ROUND 1 BUILT 2026-11-29 (the real font stays; its part row patches are removed, see above):** the
   user chose option (a) plus a new part row (mock-ups and the built renders: claude.ai/artifact/1Lz8FZPbiTJxJm5iaaeFyw).
