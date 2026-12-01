@@ -46,6 +46,14 @@ are gone).
   (no skin folder argument any more, 34 pages per model). Left: (3) Windows
   and macOS: never built or seen with the live drawing (Direct2D arcs, CoreGraphics text, the gradient path
   through the context transform), nor the menu scaling there. (4) A real double-click section lock in a DAW.
+- **RING KNOB DOT DRAGGABLE, BUILT 2026-12-01, WAITS FOR THE USER'S TRY (user on the restored rows: "feels good for
+  now as it is"; wish: "make this white indicator clickable to drag around").** Modern skin only, ring knobs
+  (MaskedKnob: Easy volumes / cutoff / resonance, LFO rates): a press on the white dot (5 px around it count) makes
+  it follow the mouse around the ring; a press elsewhere on the knob is the usual up/down drag. Across the open
+  bottom the value stays at the end it came from. `src/editor/ringdrag.h` (ring_on_dot, ring_value; the ring's
+  geometry repeated from modernskin.inc knob()), wired in viruseditor.cpp (ring_grab_); goes through drag_set, so
+  one message per value as before. Tests ringdrag_* (3). No Shift-fine mode while on the dot, no help text.
+  Installed in ~/.vst3 (.so 5f8421be). NOT seen: any of it with a mouse (not under Xvfb either), Windows, macOS.
 - **PART LIST BACK TO THE ORIGINAL'S ROWS (user 2026-12-01, after trying the accordion in REAPER: "This doesnt feel
   good. Can we go back to the initial part where we replicated the original?").** Removed: the accordion (commits
   cc766724, 85cac964, 6bfda07e, bef3e5eb: PartList, PartHover, the card beside the list, Clip / TopChild in the

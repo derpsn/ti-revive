@@ -29,6 +29,7 @@ extern char **environ;
 #include "model/utf8.h"
 #include "editor/editormenus.h"
 #include "editor/dragsend.h"
+#include "editor/ringdrag.h"
 #include "editor/framepace.h"
 #include "editor/textfield.h"
 #include "editor/popupmenu.h"
@@ -1670,6 +1671,14 @@ public:
         drag_x_ = event.mousePosition.x;
         dnd_ = false, dnd_prog_ = -1;
         drag_value_ = plugin_->ui_value(param, h.part);
+        ring_grab_ = false;
+        if (canvas_.modern && e.type == "MaskedKnob") { // the Modern skin's ring: its dot can be led around
+            const std::string target = plugin_->softknob_target(param, h.part);
+            const Parameter *p = plugin_->conditions().find(target.empty() ? param : target);
+            const int lo = p ? p->min : 0, hi = p ? p->max : 127;
+            ring_grab_ = hi > lo && vti::ring_on_dot(e.w, (drag_value_ - lo) / (double)(hi - lo),
+                                                     event.mousePosition.x - h.x, event.mousePosition.y - h.y);
+        }
         if (e.type == "NameEdit" && event.clickCount >= 2) { // rename the part's patch
             edit_name(h);
             event.consumed = true;
@@ -1900,6 +1909,11 @@ public:
             delta = (drag_y_ - event.mousePosition.y) * (hi - lo) / std::max(1.0, (double)(e.h - hh));
         }
         int v = (int)std::lround(drag_value_ + delta);
+        if (ring_grab_) { // the dot follows the mouse around the ring (ringdrag.h)
+            const double prev = (plugin_->ui_value(param, drag_.part) - lo) / (double)(hi - lo);
+            v = lo + (int)std::lround(vti::ring_value(prev, e.w, event.mousePosition.x - drag_.x,
+                                                      event.mousePosition.y - drag_.y) * (hi - lo));
+        }
         drag_set(param, drag_.part, std::max(lo, std::min(hi, v)));
         // repaint only the control and the LCD (bottom info panel); value-dependent layouts change on release
         if (drag_rects_.empty())
@@ -2549,6 +2563,7 @@ private:
     {
         graph_hx_ = gh.x, graph_hy_ = gh.y, graph_mx_ = m.x, graph_my_ = m.y, graph_fine_ = fine;
     }
+    bool ring_grab_ = false;   // this drag holds a ring knob's dot (ringdrag.h)
     DragSend drag_sent_;       // a drag sends a value once, not on every mouse move (dragsend.h)
     void drag_set(const std::string &path, int part, int value)
     {

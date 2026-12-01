@@ -89,7 +89,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
 - Side project: Modern skin, branch `skin-modern` (pushed 2026-11-29 for CI, not merged), findings/skin-modern.md START HERE.
-  No PNGs. Win+Mac OK (user). TI2 on Linux (detached from the win11 VM). 2026-12-01: part list accordion and round-1 row patches REMOVED (user: "doesnt feel good", back to the original's rows), real font stays; Linux build installed (~/.vst3, .so d3dbaaa0), ctest green (gui_pages_after_resize once flaky); waits for the user's look. Audit skin items 2/13/14/27 went with the accordion.
+  No PNGs. Win+Mac OK (user). TI2 on Linux (detached from the win11 VM). 2026-12-01: part list accordion and round-1 row patches REMOVED (user: "doesnt feel good", back to the original's rows), real font stays; ctest green except gui_pages_after_resize in the full run (passes alone; the known unfinished-sync pitfall); user: rows feel good. NEW 2026-12-01: a ring knob's white dot can be dragged around (ringdrag.h, 3 tests, .so 5f8421be installed, never tried with a mouse): waits for the user's try. Audit skin items 2/13/14/27 went with the accordion.
 
 0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
    (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
