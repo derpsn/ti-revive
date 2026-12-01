@@ -1510,10 +1510,10 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     // the timing (E363, E364): the original's lead of 3072 and the safety net; timing-classic.on = as before 0.8.35
     {
         std::error_code tec;
-        timing_classic_ = std::filesystem::exists(vti::u8path(vti::cc::plugin_file("timing-classic.on")), tec);
+        timing_classic_ = vti::cc::plugin_option("timing-classic");
         note_probe_on_ = diag_enabled() && std::filesystem::exists(vti::u8path(vti::cc::plugin_file("noteprobe.on")), tec);
         // the output delays only on change, not at every Play/Stop (Control Center option, outputdelay.h resend_all)
-        od_changes_only_ = std::filesystem::exists(vti::u8path(vti::cc::plugin_file("outdelay-changes.on")), tec);
+        od_changes_only_ = vti::cc::plugin_option("outdelay-changes");
         live_notes_ = vti::cc::plugin_option("live-notes"); // the plug-in folder itself: no cache folder needed (S065 C9)
         low_latency_ = vti::cc::plugin_option("low-latency") && !getenv("VTI_NATIVE_A"); // a measurement's A wins
 #ifdef _WIN32
