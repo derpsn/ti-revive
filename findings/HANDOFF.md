@@ -2,7 +2,7 @@
 
 _The current state only, rewritten on every update (not appended): round, machines, who waits on whom, open tasks,
 NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuses a longer file. What happened and
-how goes into the dated log [`log/2026-11.md`](log/2026-11.md) (newest first); older logs are in [`log/`](log/).
+how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-11-28: 0.8.45 released (merge 871438d9, tag v0.8.45, user go after the round checklist 10/10); next round on round-0.8.46. Details of the code review (66/67), the audit (20/20) and the test round in log/2026-11.md (2026-11-28 entries).
@@ -90,6 +90,10 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
 - Side project: Modern skin, branch `skin-modern` (pushed 2026-11-29 for CI, not merged), findings/skin-modern.md START HERE.
   No PNGs. Win+Mac OK (user). TI2 on Linux (detached from the win11 VM). 2026-12-01 (user tested both in REAPER on Linux): part list accordion + round-1 row patches REMOVED, the original's rows with the real font are back ("feels good for now"); a ring knob's white dot can be dragged around (ringdrag.h, "works"). Linux ~/.vst3 = .so 5f8421be; no Windows/macOS build of this state. Nothing waits on the user; next steps in skin-modern.md "STATE 2026-12-01". Audit skin items 2/13/14/27 went with the accordion. gui_pages_after_resize fails in the full ctest run with the Virus attached, passes alone.
+- **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
+  (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
+  mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,
+  macOS, the Control Center by hand. Merging skin-modern: skin_modern() must read setting("skin-modern").
 
 0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
    (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
@@ -145,6 +149,3 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    waiting instances in another process ("another program's plug-in" lines, not checked); W2's largest ASIO buffer not
    in the log; Windows MIDI ports wait for Windows' own MIDI Services (end of November update). #50 follow-up: fix
    core_audio_pick from the next log (E563: second start fails; AudioDeviceStart on two Virus devices in one process).
-8. Proposals accepted 2026-11-19 (test automation): hil-mac started over SSH with `open` (try once), MIDI port checks
-   in hil.sh / hil-mac, one install script for test builds, REAPER runs via scripts/reaper-open.sh (started), smart
-   plug for H4 (hil.sh --power exists; user decides on the hardware).

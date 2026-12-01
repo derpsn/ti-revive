@@ -152,7 +152,7 @@ Access is installed or registered. These are the files it loads:
   and passes 1) x the user's zoom. The window is resized by the host's handle (`canResize` true): the host asks
   with `checkSizeConstraint`, which answers the nearest size with the layout's proportions between 100 and 300 %
   (the dragged edge leads, `editor/editorsize.h`), and tells with `onSize`, which sets the zoom. The zoom is kept
-  per user in `<plug-in folder>/ui-zoom`, written when the editor closes (`VTI_NATIVE_ZOOM` overrides it for tests
+  per user as `ui-zoom` in `<plug-in folder>/settings` (`native/src/cc/settings.h`), written when the editor closes (`VTI_NATIVE_ZOOM` overrides it for tests
   and is never saved). The right-click menu's five size steps (until 0.8.45) are gone.
 - `CFrame::setZoom` scales drawing and mouse events; the new size goes to the host with `IPlugFrame::resizeView`
   (from `beforeSizeChange`; display scale changes); a host that refuses keeps the old size. While the user drags,

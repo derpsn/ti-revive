@@ -159,11 +159,12 @@ inline std::vector<std::string> tips_seen_after(const TipsPage &p, std::vector<s
     return seen;
 }
 
+// one settings value since 0.8.46 (tips-seen=a,b); the setup-tips.seen file of 0.8.45 and older had a line each
 inline std::string tips_seen_text(const std::vector<std::string> &seen)
 {
     std::string s;
     for (const std::string &k : seen)
-        s += k + "\n";
+        s += (s.empty() ? "" : ",") + k;
     return s;
 }
 
@@ -172,7 +173,7 @@ inline std::vector<std::string> tips_seen_parse(const std::string &text)
     std::vector<std::string> out;
     std::string line;
     for (char c : text) {
-        if (c == '\n' || c == '\r') {
+        if (c == '\n' || c == '\r' || c == ',') {
             if (!line.empty())
                 out.push_back(line);
             line.clear();

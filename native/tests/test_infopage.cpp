@@ -25,6 +25,11 @@ TEST(infopage_state_round_trip)
     CHECK(t.welcome_off && !t.news_off && t.last_version == "0.8.39");
     t = info_state_parse("garbage\nlast=0.8.38\n");
     CHECK(!t.welcome_off && !t.news_off && t.last_version == "0.8.38");
+    // the settings keys since 0.8.46: a round trip, and "" (not set) for what is at its default
+    s.log_notice_seen = true;
+    t = info_state_from(info_state_settings(s));
+    CHECK(t.welcome_off && !t.news_off && t.last_version == "0.8.39" && t.log_notice_seen);
+    CHECK(info_state_settings(InfoState{}).at("welcome").empty() && info_state_from({}).last_version.empty());
 }
 
 // a new install: the welcome page, as the original's; it comes back at each start until "Don't show again"

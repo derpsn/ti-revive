@@ -19,9 +19,9 @@ std::string plugin_file(const std::string &name);
 // `fallback` when the time cannot be converted
 std::string local_time(const char *fmt, time_t t, const char *fallback = "undated");
 
-// The plug-in writes diag.log unless diag.off exists (checked when the plug-in starts). On by default since 0.8.41
-// (before, diag.on switched it on; such a file changes nothing now and is removed when the log is switched off).
-// The same switch as the option "plugin-log" below.
+// The plug-in writes diag.log unless the option plugin-log is off (checked when the plug-in starts). On by default
+// since 0.8.41 (before, diag.on switched it on; such a file changes nothing now and is removed when the log is
+// switched off). The same switch as the option "plugin-log" below.
 bool plugin_log_enabled();
 bool set_plugin_log(bool on, std::string &error);
 
@@ -30,9 +30,10 @@ bool set_plugin_log(bool on, std::string &error);
 constexpr unsigned long long kPluginLogLimit = 4ull * 1024 * 1024;
 bool rotate_log(const std::string &path, unsigned long long limit);
 
-// The options of nerd mode (A/B tests against the original): a flag file each in plugin_dir(), read when a plug-in
-// instance starts. `name` is what tirevive-cc takes, `label` what the Control Center shows. An option that is on by
-// default (default_on) is switched OFF by its file.
+// The options of nerd mode (A/B tests against the original): "<name>=on|off" in the settings file (settings.h), read
+// when a plug-in instance starts; not set = default_on. `name` is what tirevive-cc takes, `label` what the Control
+// Center shows. `file` is the flag file of 0.8.45 and older (taken into the settings once): an option that is on by
+// default was switched OFF by its file.
 struct PluginOption {
     const char *name, *file, *label;
     bool default_on = false;
@@ -50,9 +51,10 @@ bool option_applies_at_once(const std::string &name);
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// the Modern skin prototype: skin-modern.on in plugin_dir() or $VTI_SKIN_MODERN ("0" = off), read when a plug-in
-// instance loads (no Options page switch yet). It has no files: every picture is drawn live (src/editor/modernskin.inc).
+// the Modern skin: skin-modern=on in the settings file (the plug-in's Settings page; skin-modern.on until 0.8.45) or
+// $VTI_SKIN_MODERN ("0" = off). It has no files: every picture is drawn live (src/editor/modernskin.inc).
 bool skin_modern();
+bool set_skin_modern(bool on, std::string &error);
 
 // Where the broker logs: a file on Windows (%TEMP%\vtibroker.log) and macOS (/tmp/tirevive-vtibroker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.

@@ -56,7 +56,7 @@ typedef struct rxep {
     int quiet;                // the reader clears a halt: transfers cancelled, parked until the clear (S142)
     int pace;                 // the Snow's bulk EP 0x85: idle-only reads rest their transfer (idlepace.h, #42)
     vti_pace pc;
-    char opt_path[512];       // the option snow-idle-slow in the user's TI Revive folder ("" = none), read every 2 s
+    char opt_path[512];       // the user's settings file with the option snow-idle-slow ("" = none), read every 2 s
     uint64_t opt_next_ns;
     vti_rx_rec recs[RX_QCAP];
     vti_rxq q;
@@ -204,6 +204,22 @@ static uint64_t mono_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+// the option in the user's settings file; off when there is none
+static int pace_option_on(const char *path)
+{
+    // shortcut: only the first 8 KB are read; the writer sorts the keys and snow-idle-slow comes before the long
+    // tips-seen list, so it fits unless the file is edited by hand
+    char text[8192];
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    if (!f)
+        return 0;
+    n = fread(text, 1, sizeof text - 1, f);
+    fclose(f);
+    text[n] = 0;
+    return vti_pace_option_on(text);
+}
+
 // under e->mu: a rested transfer of the Snow's EP 0x85 goes out again, one per millisecond (idlepace.h)
 static void rx_pace(rxep *e)
 {
@@ -212,7 +228,7 @@ static void rx_pace(rxep *e)
         return;
     const uint64_t now = mono_ns();
     if (now >= e->opt_next_ns) { // the Control Center's switch takes effect within 2 s, no restart needed
-        const int slow = e->opt_path[0] && access(e->opt_path, F_OK) == 0;
+        const int slow = e->opt_path[0] && pace_option_on(e->opt_path);
         if (slow != e->pc.slow)
             vti_log("vti: Snow idle reads %s (option snow-idle-slow)\n", slow ? "slower after a quiet second" : "every 1 ms");
         e->pc.slow = slow;

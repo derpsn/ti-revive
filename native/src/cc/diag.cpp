@@ -1,6 +1,7 @@
 // diag.cpp - see diag.h.
 #include "diag.h"
 #include "controlcenter.h"
+#include "settings.h"
 #include "model/utf8.h"
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@ std::string local_time(const char *fmt, time_t t, const char *fallback)
     return ok && strftime(buf, sizeof buf, fmt, &tm) > 0 ? std::string(buf) : std::string(fallback);
 }
 
+// a marker file that is no user choice (mac-usb-audio.on, written by the libusb package)
 static bool flag(const char *file)
 {
     std::error_code ec;
@@ -54,34 +56,20 @@ static bool flag(const char *file)
     return !f.empty() && fs::exists(u8path(f), ec);
 }
 
-static bool set_flag(const char *file, bool on, std::string &error)
-{
-    if (plugin_dir().empty()) { // not the current folder instead (review B24)
-        error = "no plug-in folder (HOME / LOCALAPPDATA not set)";
-        return false;
-    }
-    fs::path f = u8path(plugin_file(file));
-    std::error_code ec;
-    if (on) {
-        fs::create_directories(f.parent_path(), ec);
-        std::ofstream o(f);
-        if (!o) {
-            error = "cannot create " + u8str(f);
-            return false;
-        }
-    } else if (!fs::remove(f, ec) && ec) { // false without an error: it was not there (review B26: ec decides)
-        error = "cannot remove " + u8str(f) + ": " + ec.message();
-        return false;
-    }
-    return true;
-}
-
-bool plugin_log_enabled() { return !flag("diag.off"); }
+bool plugin_log_enabled() { return plugin_option("plugin-log"); }
 
 bool set_plugin_log(bool on, std::string &error)
 {
+    if (!set_plugin_option("plugin-log", on, error))
+        return false;
     // the switch of 0.8.40 and older goes when the log is switched off, so no file suggests it is still on
-    return set_flag("diag.off", !on, error) && (on || set_flag("diag.on", false, error));
+    std::error_code ec;
+    const fs::path old = u8path(plugin_file("diag.on"));
+    if (!on && !fs::remove(old, ec) && ec) { // false without an error: it was not there (review B26: ec decides)
+        error = "cannot remove " + u8str(old) + ": " + ec.message();
+        return false;
+    }
+    return true;
 }
 
 bool rotate_log(const std::string &path, unsigned long long limit)
@@ -161,14 +149,19 @@ static const PluginOption *find_option(const std::string &name)
 bool mac_usb_audio() { return flag("mac-usb-audio.on"); }
 bool skin_modern()
 {
-    const char *e = getenv("VTI_SKIN_MODERN"); // "0": off even with the switch file (renders of the original look)
-    return e ? strcmp(e, "0") != 0 : flag("skin-modern.on");
+    const char *e = getenv("VTI_SKIN_MODERN"); // "0": off even when chosen (renders of the original look)
+    return e ? strcmp(e, "0") != 0 : setting("skin-modern") == "on";
 }
+
+bool set_skin_modern(bool on, std::string &error) { return set_settings({{"skin-modern", on ? "on" : ""}}, error); }
 
 bool plugin_option(const std::string &name)
 {
     const PluginOption *o = find_option(name);
-    return o && (o->default_on ? !flag(o->file) : flag(o->file));
+    if (!o)
+        return false;
+    const std::string v = setting(name);
+    return v.empty() ? o->default_on : v == "on";
 }
 
 bool set_plugin_option(const std::string &name, bool on, std::string &error)
@@ -178,7 +171,8 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
         error = "unknown option " + name;
         return false;
     }
-    return set_flag(o->file, o->default_on ? !on : on, error);
+    // the default is not written, so a later release can change a default the user never touched
+    return set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error);
 }
 
 std::string mac_broker_log(bool usb_audio)

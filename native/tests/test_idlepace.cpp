@@ -139,10 +139,24 @@ TEST(idlepace_option_path)
 {
     char b[256];
     CHECK(vti_pace_option_path(b, sizeof b, "/home/u", 0) == 0);
-    CHECK(std::string(b) == "/home/u/.local/share/virus-ti-native/snow-idle-slow.on");
+    CHECK(std::string(b) == "/home/u/.local/share/virus-ti-native/settings");
     CHECK(vti_pace_option_path(b, sizeof b, "/Users/u", 1) == 0);
-    CHECK(std::string(b) == "/Users/u/Library/Application Support/virus-ti-native/snow-idle-slow.on");
+    CHECK(std::string(b) == "/Users/u/Library/Application Support/virus-ti-native/settings");
     CHECK(vti_pace_option_path(b, sizeof b, nullptr, 0) < 0); // no HOME: off
     CHECK(vti_pace_option_path(b, sizeof b, "", 0) < 0);
     CHECK(vti_pace_option_path(b, 16, "/home/u", 0) < 0); // never cut
+}
+
+// the line in the settings file (native/src/cc/settings.h) as the plug-in and the Control Center write it
+TEST(idlepace_option_in_settings)
+{
+    CHECK(vti_pace_option_on("snow-idle-slow=on"));
+    CHECK(vti_pace_option_on("# TI Revive settings\nlive-notes=off\nsnow-idle-slow=on\ntips-seen=a/b\n"));
+    CHECK(vti_pace_option_on("snow-idle-slow=on\r\n")); // edited on Windows
+    CHECK(!vti_pace_option_on("snow-idle-slow=off\n"));
+    CHECK(!vti_pace_option_on("snow-idle-slow=onx\n"));
+    CHECK(!vti_pace_option_on("xsnow-idle-slow=on\n")); // only a whole key
+    CHECK(!vti_pace_option_on("# snow-idle-slow=on\n"));
+    CHECK(!vti_pace_option_on(""));
+    CHECK(!vti_pace_option_on(nullptr));
 }

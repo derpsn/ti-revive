@@ -24,6 +24,7 @@ extern char **environ;
 #include "vstgui/lib/platform/platformfactory.h"
 #include "access/library.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
@@ -3394,20 +3395,13 @@ private:
     vti::BrowserKeyLoad key_load_;
 };
 
-// the user's size choice, kept for every editor (not per project): <plug-in folder>/ui-zoom ("1.5");
+// the user's size choice, kept for every editor (not per project): ui-zoom=1.5 in the settings file;
 // VTI_NATIVE_ZOOM overrides it (tests)
-static std::string zoom_file() { return vti::cc::plugin_file("ui-zoom"); } // empty without a plug-in folder
-
 static double load_zoom()
 {
-    double z = 1.0;
-    if (const char *e = getenv("VTI_NATIVE_ZOOM"))
-        z = atof(e);
-    else if (FILE *f = vti::u8fopen(zoom_file(), "r")) {
-        if (fscanf(f, "%lf", &z) != 1)
-            z = 1.0;
-        fclose(f);
-    }
+    const char *e = getenv("VTI_NATIVE_ZOOM");
+    const std::string s = e ? e : vti::cc::setting("ui-zoom");
+    const double z = s.empty() ? 1.0 : atof(s.c_str());
     return z >= vti::kMinEditorZoom && z <= vti::kMaxEditorZoom ? z : 1.0;
 }
 
@@ -3458,11 +3452,11 @@ void VirusEditor::save_zoom()
 {
     if (user_zoom_ == saved_zoom_ || getenv("VTI_NATIVE_ZOOM")) // a test's size is never the user's
         return;
-    if (FILE *f = vti::u8fopen(zoom_file(), "w")) {
-        fprintf(f, "%g\n", user_zoom_);
-        fclose(f);
+    char v[32];
+    snprintf(v, sizeof v, "%g", user_zoom_);
+    std::string err; // not saved: the next editor opens at the old size
+    if (vti::cc::set_settings({{"ui-zoom", v}}, err))
         saved_zoom_ = user_zoom_;
-    }
 }
 
 vti::EditorFit VirusEditor::fit(const Steinberg::ViewRect &r) const
