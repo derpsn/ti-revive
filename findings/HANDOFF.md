@@ -86,6 +86,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
+- **win11 VM 2026-12-02 (details on round-0.8.46, E610/E611):** rc2 with our TI2: RAM D 128/128, the Virus always answered (#51 not reproduced); MSI rollback (audit 19) + upgrade + pipe normal/elevated (B4-B6, D17) PASS. VM off, Virus back on Linux.
 - **2026-12-02 (with the user):** #48 + #53 closed (quiet). v0.8.46-rc1 (2be17ee5) failed CI only in native-windows scripts_py (test_workflows.ReleaseTag: bash on the Windows runner, test skipped there now, dfc1ace); v0.8.46-rc2 on dfc1ace (#37 automation value text + settings file + audit fixes): CI 46941306739 green, pre-release 8 assets; #37 reply posted (issuecomment-7355421994, libusb package, we cannot test it: no Catalina Mac). Waits: packman83. rc1's settings file and AU value text never run on macOS before.
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
