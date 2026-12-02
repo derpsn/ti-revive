@@ -95,11 +95,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,
   macOS, the Control Center by hand. Merging skin-modern: skin_modern() must read setting("skin-modern").
 
-0. **Wait on rc9 (2026-11-25):** #51 edy013 (RAM D fills? handover line if the double instance returns), #48 encoderaudio
-   (rc9 with the hub; open for us: does a session reopen also restart the broker's MIDI IN read, or only the plug-in's
-   connection), #37 packman83 (rc9 in Logic: Record Enable, Small, I/O 256, 5 Plays on the notes, log). Mac: user runs
-   the installer in ~/Downloads/TI-Revive-0.8.44-rc9. Not run anywhere: a Virus that really stops answering, the broker
-   reset (D) on macOS/Windows, rc9 loaded in a DAW.
+0. **rc9 waits (2026-11-25): superseded** (#48 closed 12-02, #51 and #37 asked for 0.8.46-rc2 / 0.8.45, see the 2026-12-02 line above). Still open: the broker reset (D) on macOS, a Virus that really stops answering.
 0b. **Code review fixes (2026-11-25) done:** 69 review items, 62 fixed, 7 skipped with reason (work/review-todo-
    2026-11-25.md); commits f609a75, beb1df0 (E593), 92af40a, debc889, 0654c5e; vtitests 963 + brokertests 4 + vlatests 3
    pass on Linux. Windows pipe B4-B6/D17 RUN 2026-12-02 in the win11 VM with nativehost normal + elevated (E611; not with a
