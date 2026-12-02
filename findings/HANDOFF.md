@@ -86,6 +86,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
+- **2026-12-02 (with the user):** #48 + #53 closed (quiet). v0.8.46-rc1 tagged on 2be17ee5 (round-0.8.46: #37 automation value text + settings file + audit fixes), CI 46937601311 running; when green post the #37 reply (draft in log/2026-12.md, libusb package, we cannot test it: no Catalina Mac). rc1's settings file and AU value text never run on macOS before.
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
   on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
 - Side project: Modern skin, branch `skin-modern` (not merged), findings/skin-modern.md START HERE. 2026-12-01: round-0.8.46
