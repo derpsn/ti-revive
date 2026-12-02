@@ -6435,3 +6435,34 @@ the first Windows run of the settings file (round 0.8.46): the old option files 
 - **Method:** hardware run (hil-win via the tirevive-hil task in the VM's console session), plug-in and broker logs
 - **Confidence:** HIGH (what happened in these 12 sessions) / LOW (whether it covers #51's cause)
 - **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11, WinUSB)
+
+### E611
+
+Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) run in the
+win11 VM with our TI2 Desktop attached, 0.8.46-rc2 CI build (MSI and setup.exe). (1) Rollback: after a full uninstall
+(bundle /uninstall exit 0: no certificate, driver package, registry values, uninstall entry or program folder), a copy
+of the rc2 MSI with one added deferred action that fails (type 3106 = exe in the install script without impersonation,
+`cmd.exe /c exit 1`, sequence 4007, right after CA_DriverInstall 4004 and CA_StaleBundles 4006) was installed with
+`/qn`: exit 1603; the log shows CA_DriverInstall really ran (vti_winusb.inf added as oem9.inf and installed on MI_00,
+MI_03, MI_04 of the Virus), then VTI_ForceFail returned 1, then CA_DriverRollback ran (driver package removed with
+/uninstall, the certificate removed from Root and TrustedPublisher). Afterwards: no certificate, no driver package, no
+HKLM\SOFTWARE\TI Revive values, no uninstall entry; left only driver.log and bundles.log in C:\Program Files\TI Revive
+(written by the scripts, unknown to Windows Installer; a normal uninstall removes the folder). A first try with an
+immediate error action (type 19) failed during script generation, before any deferred action ran, so it tested
+nothing. (2) Upgrade: 0.8.45 MSI /qn exit 0, then rc2 MSI /qn exit 0 (WIX_UPGRADE_DETECTED, RemoveExistingProducts):
+one certificate (the new one replaced the old), one uninstall entry "TI Revive 0.8.46", driver package present, Virus
+interfaces on WinUSB, VST3 0bb2a1ee, nativehost "Virus ready after 1.0 s". (3) Pipe (scheduled tasks in the console
+session, user vti, Limited vs Highest run level): a normal host started broker 3036 and an elevated host connected to
+the same broker; an elevated host started broker 1764 and a normal host connected to it; all four "Virus ready after
+1.0 s", exit 0, no refused connection (that broker 1764 ran elevated is inferred from its parent, its token not read).
+(4) A second vtibroker.exe started by hand during a session exited at once (task result 0, still one broker, the
+session played on): the per-session mutex (vtibroker.c 984); its line "another vtibroker is running, exiting" is NOT
+in vtibroker.log because the first broker opens the log with FILE_SHARE_READ only (vtibroker.c 980), so the second
+cannot append. Not tested: a foreign process holding the pipe name first (FILE_FLAG_FIRST_PIPE_INSTANCE is behind the
+mutex), another user's client, a real DAW.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-0846rc2/out (rollback-test.log, rollback-test2.log, install-0.8.45.log, install-0.8.46.log, dacl/*.log; git-ignored); work/vm-0846rc2/dacl (failmsi.ps1, nh.ps1, state.ps1); src/installer/TIRevive.wxs (CA_DriverRollback), src/installer/tirevive-driver.ps1; src/broker/vtibroker.c (pipe_security, mutex, FILE_FLAG_FIRST_PIPE_INSTANCE); native/src/device/broker.cpp (os_connect server check); findings/audit-2026-11-29.md #19
+- **Method:** VM install runs with verbose MSI logs and a state script; nativehost sessions as scheduled tasks
+- **Confidence:** HIGH (1), (2), (3) as observed / MED (4)'s cause of the missing log line (code reading)
+- **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11)

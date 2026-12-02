@@ -86,10 +86,10 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
-- **2026-12-02 (with the user):** #48 + #53 closed (quiet). v0.8.46-rc1 (2be17ee5) failed CI only in native-windows scripts_py (test_workflows.ReleaseTag: bash on the Windows runner, test skipped there now, dfc1ace); v0.8.46-rc2 on dfc1ace (#37 automation value text + settings file + audit fixes): CI 46941306739 green, pre-release 8 assets; #37 reply posted (issuecomment-7355421994, libusb package, we cannot test it: no Catalina Mac). Waits: packman83. win11 VM (2026-12-02): rc2 installed, two hil-win runs with our TI2, RAM D fetched 128/128 across 12 sessions, the Virus answered every time (E610: #51's silence not reproduced); VM still RUNNING with the Virus attached (user to decide: MSI rollback audit 19 + pipe DACL B4-B6 now, or detach + shut down). rc1's settings file and AU value text never run on macOS before.
+- **2026-12-02 (with the user):** #48 + #53 closed (quiet). v0.8.46-rc1 (2be17ee5) failed CI only in native-windows scripts_py (test_workflows.ReleaseTag: bash on the Windows runner, test skipped there now, dfc1ace); v0.8.46-rc2 on dfc1ace (#37 automation value text + settings file + audit fixes): CI 46941306739 green, pre-release 8 assets; #37 reply posted (issuecomment-7355421994, libusb package, we cannot test it: no Catalina Mac). Waits: packman83. win11 VM (2026-12-02): rc2 installed, two hil-win runs with our TI2, RAM D fetched 128/128 across 12 sessions, the Virus answered every time (E610: #51's silence not reproduced); Then in the same VM (E611): MSI rollback (audit 19) PASS (cert, driver, registry, entry gone; only driver.log + bundles.log stay), 0.8.45 -> rc2 upgrade clean, pipe normal<->elevated both ways PASS, second broker refused (its log line lost: FILE_SHARE_READ). VM shut down, Virus back on Linux (broker socket active). rc1's settings file and AU value text never run on macOS before.
 - **#37 automation values (2026-12-02, round-0.8.46):** hosts show the Virus' LCD text (getParamStringByValue + automation_value(), AU sets ValuesHaveStrings), 1 unit test, nativehost --list-params prints the texts (Linux, Access value lists: e.g. Filter Balance -64 | <0> | +63). NOT built on macOS, NOT seen in Logic: check on our Mac, then tell packman83 (#37). Release text: add a line.
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
-  on skin-modern). Linux ctest green. OPEN: MSI rollback (19) not built/run -> win11 VM; items 10/15/20 + macOS scripts not run.
+  on skin-modern). Linux ctest green. MSI rollback (19) RUN 2026-12-02 (E611); items 10/15/20 + macOS scripts not run.
 - Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
@@ -103,8 +103,8 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    reset (D) on macOS/Windows, rc9 loaded in a DAW.
 0b. **Code review fixes (2026-11-25) done:** 69 review items, 62 fixed, 7 skipped with reason (work/review-todo-
    2026-11-25.md); commits f609a75, beb1df0 (E593), 92af40a, debc889, 0654c5e; vtitests 963 + brokertests 4 + vlatests 3
-   pass on Linux. Not run anywhere: Windows broker pipe DACL + first-instance (B4-B6) and the client pipe owner check (D17,
-   owner = user/SYSTEM/Administrators) -> win11 VM, normal + elevated DAW, before the release; ASIO stop-from-callback (D3); macOS broker/keyport (B8). Left:
+   pass on Linux. Windows pipe B4-B6/D17 RUN 2026-12-02 in the win11 VM with nativehost normal + elevated (E611; not with a
+   real DAW, not a foreign pipe owner); ASIO stop-from-callback (D3); macOS broker/keyport (B8). Left:
    directmon.h `which` param (needs plug-in caller), plug-in still waits 3 s on Broker::audio (late replies now dropped),
    store_patch refusing an unsynced RAM bank ("Not saved") is kept, decided by the user 2026-11-26.
 0c. **0.8.44 (2026-11-26): research fix run T1-T23 + clean sync, all tested, MERGED main fd5c1eb, tag v0.8.44.**
