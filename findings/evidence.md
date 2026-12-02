@@ -6466,3 +6466,25 @@ mutex), another user's client, a real DAW.
 - **Method:** VM install runs with verbose MSI logs and a state script; nativehost sessions as scheduled tasks
 - **Confidence:** HIGH (1), (2), (3) as observed / MED (4)'s cause of the missing log line (code reading)
 - **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11)
+
+### E612
+
+Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its tirevive-access.ps1 is the
+repo's file with CRLF and a BOM, content identical). (1) #15: the new unit test diag_anonymize_windows_short_profile_path
+(cross-compiled with mingw, test_diag.cpp + diag.cpp + utf8.cpp + settings.cpp and a one-line cache_dir stub) passes;
+the same build with the GetShortPathNameW line taken out fails its check (the 8.3 form of a folder named "tirevive long
+profile name" stays in the text). (2) #10: with Virus Control.dll renamed for the test, tirevive-access.ps1 started not
+elevated in the console session (user vti) with the Access 5.1.7 64-bit .msi unpacked it and showed the admin prompt;
+consent.exe was then ended from an elevated task (a "No" cannot be clicked from a script on the secure desktop), so the
+error was "Unknown error (0xffffffff)", not the 1223 of a real "No". The script went on: logged "the admin prompt was
+declined or failed", removed TEMP\tirevive-access-extract, showed "The Access Virus TI files are still missing (was the
+admin prompt declined?)..." and exited 1. The dll was put back with the same SHA-256. (3) #20: asiohost's new `pairs`
+mode read getSamplePosition in a busy loop for 30 s while TI Revive Audio ran with our TI2 (256 frames, ~44.08 kHz):
+8,939,143,858 reads, 0 where only the frame or only the time moved. Not shown: that the check finds a torn pair at all
+(no run of a driver without the fix), a real "No" click, a real DAW.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-audit-20261202 (run.log, boxes.log, killer.log, prep.log, t20.log, t10/*.ps1; git-ignored); native/tests/test_diag.cpp; native/tools/asiohost.c (pairs); src/installer/tirevive-access.ps1; native/asio/asiodriver.cpp (pair_seq_); findings/audit-2026-11-29.md #10 #15 #20
+- **Method:** VM runs as scheduled tasks (Limited / Highest), message boxes read and closed by a watcher script
+- **Confidence:** HIGH (1), (3) as observed / MED (2): the prompt ended by killing consent.exe, not by "No"
+- **Hardware:** yes for (3) (TI2 Desktop in the win11 VM); (1), (2) need none

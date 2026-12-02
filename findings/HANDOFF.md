@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-02: #37 automation value text on the round. Before: 2026-11-28: 0.8.45 released (merge 871438d9, tag v0.8.45, user go after the round checklist 10/10); next round on round-0.8.46. Details of the code review (66/67), the audit (20/20) and the test round in log/2026-11.md (2026-11-28 entries).
+Last update: 2026-12-02: audit 10/15/20 run in the win11 VM (E612). Before: #37 automation value text on the round. Before: 2026-11-28: 0.8.45 released (merge 871438d9, tag v0.8.45, user go after the round checklist 10/10); next round on round-0.8.46. Details of the code review (66/67), the audit (20/20) and the test round in log/2026-11.md (2026-11-28 entries).
 
 ## Where things stand
 
@@ -88,7 +88,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - **2026-12-02 (with the user):** #48 + #53 closed (quiet). v0.8.46-rc1 (2be17ee5) failed CI only in native-windows scripts_py (test_workflows.ReleaseTag: bash on the Windows runner, test skipped there now, dfc1ace); v0.8.46-rc2 on dfc1ace (#37 automation value text + settings file + audit fixes): CI 46941306739 green, pre-release 8 assets; #37 reply posted (issuecomment-7355421994, libusb package, we cannot test it: no Catalina Mac). Waits: packman83. win11 VM (2026-12-02): rc2 installed, two hil-win runs with our TI2, RAM D fetched 128/128 across 12 sessions, the Virus answered every time (E610: #51's silence not reproduced); Then in the same VM (E611): MSI rollback (audit 19) PASS (cert, driver, registry, entry gone; only driver.log + bundles.log stay), 0.8.45 -> rc2 upgrade clean, pipe normal<->elevated both ways PASS, second broker refused (its log line lost: FILE_SHARE_READ). VM shut down, Virus back on Linux (broker socket active). rc1's settings file and AU value text never run on macOS before.
 - **#37 automation values (2026-12-02, round-0.8.46):** hosts show the Virus' LCD text (getParamStringByValue + automation_value(), AU sets ValuesHaveStrings), 1 unit test, nativehost --list-params prints the texts (Linux, Access value lists: e.g. Filter Balance -64 | <0> | +63). NOT built on macOS, NOT seen in Logic: check on our Mac, then tell packman83 (#37). Release text: add a line.
 - Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
-  on skin-modern). Linux ctest green. MSI rollback (19) RUN 2026-12-02 (E611); items 10/15/20 + macOS scripts not run.
+  on skin-modern). Linux ctest green. MSI rollback (19) RUN 2026-12-02 (E611); 10/15/20 RUN 2026-12-02 in the VM (E612); macOS scripts (9, 11, 12, 29) not run: need the user on the Mac.
 - Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;

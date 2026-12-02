@@ -511,4 +511,34 @@ TEST(updatecheck_os_family_names_this_system)
     CHECK(std::string(os_family()) == "Linux");
 #endif
 }
+#else
+// Windows: a profile folder with a long name or a space also appears in its 8.3 form (%TEMP% is handed out that way),
+// and anonymize() must take that out too (audit 2026-11-29 #15)
+#include "check.h"
+#include "cc/diag.h"
+#include "model/utf8.h"
+#include <cstdlib>
+#include <filesystem>
+#include <windows.h>
+using namespace vti::cc;
+namespace fs = std::filesystem;
+
+TEST(diag_anonymize_windows_short_profile_path)
+{
+    const fs::path dir = fs::temp_directory_path() / L"tirevive long profile name";
+    fs::create_directories(dir);
+    wchar_t brief[MAX_PATH];
+    const DWORD n = GetShortPathNameW(dir.c_str(), brief, MAX_PATH);
+    const std::string full = vti::u8str(dir), shortp = n > 0 && n < MAX_PATH ? vti::u8str(fs::path(brief)) : full;
+    const wchar_t *old = _wgetenv(L"USERPROFILE");
+    const std::wstring saved = old ? old : L"";
+    _wputenv_s(L"USERPROFILE", dir.c_str());
+    const std::string out = anonymize("log " + shortp + "\\broker.log, " + full + "\\diag.log");
+    _wputenv_s(L"USERPROFILE", saved.c_str());
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    if (shortp == full)
+        SKIP("no 8.3 names on this volume");
+    CHECK(out == "log ~\\broker.log, ~\\diag.log");
+}
 #endif
