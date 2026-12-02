@@ -42,6 +42,7 @@ class Workflows(unittest.TestCase):
             self.assertNotRegex(line, r"\b\d+\.\d+\.\d+-dev\b", where)
 
 
+@unittest.skipIf(os.name == "nt", "the step runs on ubuntu only; bash on the Windows runner did not run it (rc1 CI)")
 class ReleaseTag(unittest.TestCase):
     """audit 2026-11-29 #8: a tag run stops when the tag, the plug-in's version and the release text disagree.
     The step's own script, run in a scratch checkout."""
