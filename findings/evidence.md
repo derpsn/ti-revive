@@ -6412,3 +6412,26 @@ Logic lag while automating TI Revive, reproduced on our Mac (MacBook Air M3, mac
 - **Method:** hardware session with the maintainer, USB capture, ps, macOS sample
 - **Confidence:** HIGH (the traffic and CPU numbers) / MED (the lockup an after-effect of the profiler: not reproduced after a restart with the same project)
 - **Hardware:** yes (TI2 Desktop, macOS 27.2.1, M3)
+
+### E610
+
+The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for the first
+time: 0.8.46-rc2 (dfc1ace, setup.exe /quiet exit 0, VST3 0bb2a1ee) in the win11 VM (WinUSB broker), our TI2 Desktop
+attached, RAM D's cache moved aside so the first sessions fetch all 128 singles as in #51 (edy013: the Virus stopped
+answering during the single fetches and stayed silent until a power cycle, rc7-rc9). Two hil-win runs, 12 sessions
+(nativehost, plug-in closed after each item, broker idle exits and one broker kill in between): every session's probe
+answered ("Virus ready after 1.0 s", 4.0/4.1 s after the broker kill); RAM D filled across sessions 7, 8, 7, 43, 10, 27,
+8, 8, 8, 2 = 128 of 128, each stop "stopped after N fetched (kept, the next start goes on)" because the item closed the
+plug-in, never a "no reply"; afterwards "RAM D sync: 0 fetched, bank sync done in 3.6-3.7 s". One shortened reply
+(`single RAM D 1: reply 449 bytes, expected 524 (try 1 of 3)`), the retry got the full dump; cause not looked at.
+vtibroker.log: no error, timeout, reset or "gave up" line. hil-win: run 1 all items silent (the clean sync drops notes
+while it runs, E604, and RAM D never finished inside one item); run 2 after the sync: H3 pass, H6 notes on time but
+jitter 1.30 ms (> 1 ms; VM, a game running on the host). The #51 failure did NOT appear here; that says the Windows
+path of rc2 works with our TI2 in a VM, not that edy013's case (TI, Apollo Twin, Studio Pro, real PC) is fixed. Also
+the first Windows run of the settings file (round 0.8.46): the old option files were taken in and removed.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-0846rc2/out (diag.log, diag-run2.log, vtibroker.log, console logs; git-ignored); VM: C:\vti\0846rc2\hil\results-20261202-200102 and -200557, RAM D cache backup in %LOCALAPPDATA%\virus-ti-native\cache-ramd-backup-20261202; issue #51; E591, E592, E596, E597, E601, E604
+- **Method:** hardware run (hil-win via the tirevive-hil task in the VM's console session), plug-in and broker logs
+- **Confidence:** HIGH (what happened in these 12 sessions) / LOW (whether it covers #51's cause)
+- **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11, WinUSB)
