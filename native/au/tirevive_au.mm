@@ -17,6 +17,17 @@ class TIReviveAU : public AUWrapper
 public:
 	TIReviveAU (ComponentInstanceRecord* ci) : AUWrapper (ci) {}
 
+	// the wrapper answers ParameterStringFromValue but never sets this flag, so Logic showed 0..1 instead of the
+	// Virus' own value text (getParamStringByValue, #37)
+	ComponentResult GetParameterInfo (AudioUnitScope inScope, AudioUnitParameterID inParameterID,
+	                                  AudioUnitParameterInfo& outParameterInfo) override
+	{
+		ComponentResult r = AUWrapper::GetParameterInfo (inScope, inParameterID, outParameterInfo);
+		if (r == noErr)
+			outParameterInfo.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
+		return r;
+	}
+
 	ComponentResult RestoreState (CFPropertyListRef inData) override
 	{
 		if (inData && CFGetTypeID (inData) == CFDictionaryGetTypeID ())

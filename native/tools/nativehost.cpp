@@ -483,7 +483,15 @@ int main(int argc, char **argv)
             char title[256] = {};
             for (int c = 0; c < 255 && pi.title[c]; c++)
                 title[c] = pi.title[c] < 128 ? (char)pi.title[c] : '?';
-            printf("param 0x%x steps %d %s\n", (unsigned)pi.id, (int)pi.stepCount, title);
+            std::string shown; // the value text a host shows at 0, 0.5 and 1 (getParamStringByValue, #37)
+            for (double v : {0.0, 0.5, 1.0}) {
+                String128 s{};
+                ctl->getParamStringByValue(pi.id, v, s);
+                for (int c = 0; c < 127 && s[c]; c++)
+                    shown += s[c] < 128 ? (char)s[c] : '?';
+                shown += v < 1.0 ? " | " : "";
+            }
+            printf("param 0x%x steps %d %s [%s]\n", (unsigned)pi.id, (int)pi.stepCount, title, shown.c_str());
         }
         printf("terminate -> %d\n", (int)comp->terminate());
         comp->release();

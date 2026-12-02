@@ -2,6 +2,7 @@
 // Simulated host blocks of 512 samples at 44.1 kHz (86 blocks/s).
 #include "check.h"
 #include "device/automation.h"
+#include <cmath>
 #include <map>
 #include <memory>
 #include <vector>
@@ -232,4 +233,17 @@ TEST(automation_a_load_drops_the_waiting_values_of_its_parts)
     for (int b = 0; b < 3; b++) // the stale id goes 20 ms after the send (T20 floor), without budget
         s.block();
     CHECK(s.total == 1 && s.last_sent[7] == 2 && s.q->waiting() == 0);
+}
+
+// the host's 0..1 value as the Virus value: the one process() sends and the text the host shows (#37)
+TEST(automation_value_from_normalized)
+{
+    CHECK(automation_value(0.0, 0, 127) == 0);
+    CHECK(automation_value(1.0, 0, 127) == 127);
+    CHECK(automation_value(0.5, 0, 127) == 64);        // lround(63.5), the original's scale (docs/formats.md)
+    CHECK(automation_value(1.0, 0, 3) == 3);           // a short list: clamped to its max
+    CHECK(automation_value(0.0, 1, 127) == 1);         // and its min
+    CHECK(automation_value(7.0, 0, 127) == 127);       // a host's value outside 0..1
+    CHECK(automation_value(-1.0, 0, 127) == 0);
+    CHECK(automation_value(std::nan(""), 0, 127) == 0); // NaN: lround would overflow
 }
