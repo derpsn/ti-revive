@@ -31,6 +31,21 @@ std::string Valuelist::text(int v) const
     return e ? e->text : std::to_string(v);
 }
 
+bool Valuelist::parse(const std::string &s, int &v) const
+{
+    for (auto &e : entries) // first: a channel list's "01" is value 0, not 1
+        if (e.text == s) {
+            v = value_of(e);
+            return true;
+        }
+    char *end = nullptr;
+    const long n = std::strtol(s.c_str(), &end, 10);
+    if (s.empty() || *end || n < -RemoteDevice::NUM_LIMIT || n > RemoteDevice::NUM_LIMIT)
+        return false;
+    v = (int)n;
+    return true;
+}
+
 bool RemoteDevice::load(const std::vector<uint8_t> &xml, std::string &error)
 {
     pugi::xml_document doc;

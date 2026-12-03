@@ -51,6 +51,8 @@ struct Valuelist {
     int value_of(const Entry &e) const { return mapped && e.value >= 0 ? e.value : e.index; }
     const Entry *find(int v) const; // the entry of parameter value v (nullptr if none)
     std::string text(int v) const;
+    // text() backwards: an entry's text, else a whole number (false if neither); hosts turn typed text into a value
+    bool parse(const std::string &s, int &v) const;
 };
 
 struct Condition {

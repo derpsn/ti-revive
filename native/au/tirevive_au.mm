@@ -28,6 +28,28 @@ public:
 		return r;
 	}
 
+	// Logic asks for the text of the CURRENT value (inValue NULL) and the wrapper then takes the controller's copy,
+	// which automation playback never updates (it sets the AU's value, no listener call): the track's value froze
+	// (#37, rc2). The AU's own value is the one Logic plays.
+	ComponentResult GetProperty (AudioUnitPropertyID inID, AudioUnitScope inScope, AudioUnitElement inElement,
+	                             void* outData) override
+	{
+		if (inID == kAudioUnitProperty_ParameterStringFromValue && inScope == kAudioUnitScope_Global && outData)
+		{
+			auto* ps = static_cast<AudioUnitParameterStringFromValue*> (outData);
+			AudioUnitParameterValue now = 0;
+			if (!ps->inValue && GetParameter (ps->inParamID, kAudioUnitScope_Global, 0, now) == noErr)
+			{
+				AudioUnitParameterStringFromValue q = *ps;
+				q.inValue = &now;
+				ComponentResult r = AUWrapper::GetProperty (inID, inScope, inElement, &q);
+				ps->outString = q.outString;
+				return r;
+			}
+		}
+		return AUWrapper::GetProperty (inID, inScope, inElement, outData);
+	}
+
 	ComponentResult RestoreState (CFPropertyListRef inData) override
 	{
 		if (inData && CFGetTypeID (inData) == CFDictionaryGetTypeID ())

@@ -5313,6 +5313,29 @@ tresult PLUGIN_API VirusPlugin::getParamStringByValue(ParamID tag, ParamValue v,
     return kResultTrue;
 }
 
+// getParamStringByValue backwards: Logic's validation (auval) turns every text back into a value once the AU says its
+// values have strings, and the SDK's number parser failed on "Saw" or "+63" (#37, rc2)
+tresult PLUGIN_API VirusPlugin::getParamValueByString(ParamID tag, TChar *string, ParamValue &v)
+{
+    auto it = params_.find(tag);
+    const Parameter *p = it != params_.end() ? dev_.find(it->second.path) : nullptr;
+    if (!p)
+        return SingleComponentEffect::getParamValueByString(tag, string, v);
+    char text[128] = {}; // toAscii mirrors the fromAscii of getParamStringByValue, so a text comes back unchanged
+    UString128(string).toAscii(text, sizeof text);
+    int value = 0;
+    bool found = false;
+    for (const RemoteDevice *d : {&ed_, &dev_}) { // value_text's order turned round: the editor's list wins
+        auto vl = d->valuelists.find(p->valuelist);
+        if (!found && vl != d->valuelists.end())
+            found = vl->second.parse(text, value);
+    }
+    if (!found && !Valuelist().parse(text, value)) // no list: the plain number value_text shows
+        return kResultFalse;
+    v = std::min(std::max(value, p->min), p->max) / 127.0;
+    return kResultTrue;
+}
+
 // like the original's hover handler (E354): name, value, [the value stored in the loaded patch], part - always "Part
 // N", also for global settings (the selected part); off a shown control the LCD clears if hover filled it (E353)
 void VirusPlugin::hover(const std::string &path, int part)

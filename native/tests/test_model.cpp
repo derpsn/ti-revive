@@ -184,6 +184,18 @@ TEST(model_meta_clients_and_valuelist_text)
     }
     const Valuelist &l = d.valuelists["Modes"];
     CHECK(l.text(1) == "Saw" && l.text(7) == "7"); // an unknown value shows as its number
+    int v = -1;
+    CHECK(l.parse("Saw", v) && v == 1); // the host's text back to the value (AU ParameterValueFromString, #37)
+    CHECK(l.parse("7", v) && v == 7);   // a number without an entry, as text() shows it
+    CHECK(l.parse("-64", v) && v == -64);
+    CHECK(!l.parse("Square", v) && !l.parse("", v) && !l.parse("7x", v) && !l.parse("99999999999", v));
+    Valuelist ch;
+    ch.entries = {{0, -1, "01"}, {1, -1, "02"}};
+    CHECK(ch.parse("01", v) && v == 0); // an entry wins over the number it looks like
+    Valuelist mapped;
+    mapped.mapped = true;
+    mapped.entries = {{8, 4, "1/16"}};
+    CHECK(mapped.parse("1/16", v) && v == 4); // mapped lists: the parameter value, not the menu position
 }
 
 TEST(dump_fast_path_equals_full_path)

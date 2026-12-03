@@ -452,6 +452,8 @@ public:
     // an automation value as the Virus' LCD shows it ("+63", "100%"), not the host's 0..1 (#37)
     Steinberg::tresult PLUGIN_API getParamStringByValue(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue v,
                                                         Steinberg::Vst::String128 string) override;
+    Steinberg::tresult PLUGIN_API getParamValueByString(Steinberg::Vst::ParamID tag, Steinberg::Vst::TChar *string,
+                                                        Steinberg::Vst::ParamValue &v) override;
 
     Steinberg::IPlugView *PLUGIN_API createView(Steinberg::FIDString name) override;
 
