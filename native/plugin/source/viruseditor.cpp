@@ -25,6 +25,7 @@ extern char **environ;
 #include "access/library.h"
 #include "cc/diag.h"
 #include "cc/settings.h"
+#include "editor/settingspage.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
@@ -1159,7 +1160,9 @@ public:
         renderer_.meter = [this](int ch) { return plugin_->meter(ch); };
         renderer_.osc_waves = plugin_->osc_waves();
         // device changes (knobs on the Virus, automation) repaint the view
-        timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) {
+        timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
+            if (retire(t, retired_tick_))
+                return;
             if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the sharp images now
                 rescale_pending_ = false;
                 invalid();
@@ -1235,7 +1238,10 @@ public:
             }
         }, 50);
         // paced redraws (framepace.h, #37 E607): the areas waiting for the next frame go out once the pacer allows
-        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) { flush_dirty(); }, 16);
+        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
+            if (!retire(t, retired_frame_))
+                flush_dirty();
+        }, 16);
     }
 
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
@@ -1311,6 +1317,8 @@ public:
         CPoint p = static_cast<MousePositionEvent &>(event).mousePosition; // already through the frame's zoom
         p.offset(-getViewSize().left, -getViewSize().top);
         lcd_hover(p);
+        if (!help_ && settings_fresh_) // the CONFIG page is showing (config_shown, last draw)
+            settings_hover(p);
         if (!help_)
             return;
         if (env_debug())
@@ -1503,6 +1511,8 @@ public:
             for (size_t i = 0; i < lines.size(); i++) // the page's container is at 520/62, its last line at 250
                 renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], 529, 332 + 10 * (int)i, 351, 12);
         }
+        if (config_shown())
+            draw_settings(ctx);
         if (help_)
             draw_help(ctx);
         if (tips_)
@@ -1561,6 +1571,15 @@ public:
             close_tips();
             event.consumed = true;
             return;
+        }
+        if (!help_ && event.buttonState.isLeft() && config_shown()) { // our settings' dropdowns on the CONFIG page
+            const vti::SettingsHit sh = vti::settings_hit(settings_page_, (int)event.mousePosition.x, (int)event.mousePosition.y);
+            if (sh.card >= 0) {
+                if (sh.on_box)
+                    settings_click(event.mousePosition);
+                event.consumed = true;
+                return;
+            }
         }
         Hit h = renderer_.hit_test((int)event.mousePosition.x, (int)event.mousePosition.y);
         // a handle of a filter / envelope display wins over the control drawn above it (the cutoff knob, #19)
@@ -2169,6 +2188,227 @@ private:
         tips_seen_ = vti::tips_seen_after(tips_page_, tips_seen_);
         plugin_->tips_save_seen(tips_seen_);
         invalid();
+    }
+    // TI Revive's settings on the CONFIG page (settingspage.h): in its free space, no control of the layout; the
+    // values are read from the settings file each time the page shows
+    vti::SettingsPage settings_page_;
+    vti::SettingsHit settings_hover_;
+    bool settings_fresh_ = false;
+    bool config_shown()
+    {
+        bool shown = plugin_->ui_value("VirusControl/Selected Section", -1) == 1 &&
+                     plugin_->ui_value("VirusControl/SelectedUtilityPage", -1) == 1;
+        if (shown) { // not under the start or "no Virus" pages: the page's own USB menu is visible
+            shown = false;
+            for (const Hit &c : renderer_.visible_controls(false))
+                if (c.element->get("Parameter") == "Global USB/Virus Control USB IO Configuration") {
+                    shown = true;
+                    break;
+                }
+        }
+        if (shown && !settings_fresh_) {
+            settings_page_ = vti::settings_page(plugin_->modern_skin(), [](const std::string &n) { return vti::cc::plugin_option(n); });
+            settings_hover_ = {};
+        }
+        settings_fresh_ = shown;
+        return shown;
+    }
+    void settings_hover(const CPoint &p)
+    {
+        const vti::SettingsHit h = vti::settings_hit(settings_page_, (int)p.x, (int)p.y);
+        if (h.card != settings_hover_.card || h.row != settings_hover_.row) {
+            settings_hover_ = h;
+            invalid();
+        }
+    }
+    void settings_click(const CPoint &where)
+    {
+        const vti::SettingsHit h = vti::settings_hit(settings_page_, (int)where.x, (int)where.y);
+        if (h.card < 0)
+            return;
+        const vti::SettingRow &r = settings_page_.cards[(size_t)h.card].rows[(size_t)h.row];
+        std::vector<vti::PopupItem> items;
+        for (const auto &c : r.choices)
+            items.push_back({c, true});
+        const std::string key = r.key;
+        const CPoint at(r.box.x, r.box.y + r.box.h);
+        show_list(std::move(items), r.value, 0, at, [this, key](int i) { settings_choose(key, i); });
+    }
+    // The skin changed: this view goes and a new one comes (VirusEditor::rebuild_view). Never from inside another
+    // handler's callback that would unregister a timer (REAPER called a freed handler, round 0.8.22; nativehost aborts
+    // on it): each of the two timers stops itself in its own tick, and the second to stop replaces the view, whose
+    // timers are then stopped already. True when `t` is done; nothing may touch the view after a rebuild.
+    bool rebuild_pending_ = false, retired_tick_ = false, retired_frame_ = false;
+    bool retire(CVSTGUITimer *t, bool &done)
+    {
+        if (!rebuild_pending_)
+            return false;
+        t->stop(); // its own: allowed
+        done = true;
+        if (retired_tick_ && retired_frame_) {
+            rebuild_pending_ = false;
+            editor_->rebuild_view(); // deletes this view; its timer objects live on until their fire() returns
+        }
+        return true;
+    }
+    void settings_choose(const std::string &key, int i)
+    {
+        std::string err;
+        if (key == "skin") {
+            const bool modern = i == 1;
+            if (modern == plugin_->modern_skin())
+                return;
+            if (!vti::cc::set_skin_modern(modern, err))
+                plugin_->lcd_message("Skin", "not saved: " + err); // this editor still switches
+            plugin_->set_modern_skin(modern);
+            // never from inside this view's own event: the frame replaces the view once the event is done
+            rebuild_pending_ = true; // the view's two timers retire it (retire)
+            invalid();
+            return;
+        }
+        const bool on = i == 1;
+        const bool ok = key == "plugin-log" ? vti::cc::set_plugin_log(on, err) : vti::cc::set_plugin_option(key, on, err);
+        if (!ok)
+            plugin_->lcd_message("Setting not saved", err);
+        settings_fresh_ = false; // the values as the file has them now, at the next draw
+        invalid();
+    }
+    // the original's Config page look: grey title bar, a dark frame around a light blue panel; the Modern skin's cards
+    void settings_card(CDrawContext *ctx, const vti::SetRect &r, const std::string &title, bool m)
+    {
+        const CRect box(r.x, r.y, r.x + r.w, r.y + r.h);
+        SharedPointer<CFontDesc> f = makeOwned<CFontDesc>(*kNormalFont);
+        f->setStyle(kBoldFace);
+        f->setSize(m ? 12 : 11);
+        ctx->setFont(f);
+        if (m) {
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) {
+                ctx->setFillColor(CColor(0x1c, 0x1f, 0x24, 255));
+                ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                ctx->setFrameColor(CColor(0x2b, 0x30, 0x37, 255));
+                ctx->setLineWidth(1);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            }
+            // the skin's card title (AUDIO, INFO): an accent mark, then spaced capitals in the dim text colour
+            ctx->setFillColor(CColor(0xff, 0x5a, 0x36, 255));
+            ctx->drawRect(CRect(box.left + 12, box.top + 9, box.left + 14, box.top + 19), kDrawFilled);
+            f->setSize(9);
+            ctx->setFont(f);
+            ctx->setFontColor(CColor(0xa3, 0xa9, 0xb3, 255));
+            double x = box.left + 21;
+            for (char ch : title) {
+                const char c[2] = {(char)toupper((unsigned char)ch), 0};
+                ctx->drawString(c, CPoint(x, box.top + 17.5));
+                x += ctx->getStringWidth(c) + 2.2;
+            }
+            return;
+        }
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 4))) {
+            ctx->setFillColor(CColor(162, 163, 162, 255));
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+        }
+        ctx->setFillColor(CColor(138, 139, 136, 255));
+        ctx->drawRect(CRect(box.left + 2, box.top + 2, box.right - 2, box.top + vti::kSettingsTitle), kDrawFilled);
+        std::string caps = title;
+        for (auto &c : caps)
+            c = (char)toupper((unsigned char)c);
+        ctx->setFontColor(CColor(232, 234, 236, 255));
+        ctx->drawString(caps.c_str(), CRect(box.left, box.top + 2, box.right, box.top + vti::kSettingsTitle), kCenterText);
+        const CRect panel(box.left + 5, box.top + vti::kSettingsTitle + 3, box.right - 5, box.bottom - 5);
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(panel, 0.1)))
+            if (auto g = owned(CGradient::create(0, 1, CColor(244, 247, 252, 255), CColor(229, 236, 247, 255))))
+                ctx->fillLinearGradient(path, *g, CPoint(panel.left, panel.top), CPoint(panel.left, panel.bottom));
+        ctx->setFrameColor(CColor(53, 54, 53, 255));
+        ctx->setLineWidth(2);
+        ctx->drawRect(panel, kDrawStroked);
+    }
+    void draw_settings(CDrawContext *ctx)
+    {
+        const bool m = canvas_.modern;
+        ctx->setDrawMode(kAntiAliasing | kNonIntegralMode); // on the page's own background
+        SharedPointer<CFontDesc> font = makeOwned<CFontDesc>(*kNormalFont), bold = makeOwned<CFontDesc>(*kNormalFont);
+        font->setSize(11);
+        bold->setSize(11);
+        bold->setStyle(kBoldFace);
+        const CColor ink = m ? CColor(0xec, 0xee, 0xf1, 255) : CColor(28, 32, 40, 255);
+        const CColor dim = m ? CColor(0xa3, 0xa9, 0xb3, 255) : CColor(70, 74, 82, 255);
+        for (size_t c = 0; c < settings_page_.cards.size(); c++) {
+            const vti::SettingCard &card = settings_page_.cards[c];
+            settings_card(ctx, card.r, card.title, m);
+            for (size_t i = 0; i < card.rows.size(); i++) {
+                const vti::SettingRow &r = card.rows[i];
+                const CRect row(r.row.x, r.row.y, r.row.x + r.row.w, r.row.y + r.row.h);
+                if (settings_hover_.card == (int)c && settings_hover_.row == (int)i) {
+                    ctx->setFillColor(m ? CColor(0x25, 0x29, 0x2f, 255) : CColor(210, 220, 238, 255));
+                    ctx->drawRect(row, kDrawFilled);
+                }
+                ctx->setFont(font);
+                ctx->setFontColor(ink);
+                ctx->drawString(r.title.c_str(), CRect(row.left + 6, row.top, r.box.x - 6, row.bottom), kLeftText);
+                // the dropdown: a field with the value and an arrow key, like the Config page's menus
+                const CRect box(r.box.x, r.box.y, r.box.x + r.box.w, r.box.y + r.box.h);
+                if (auto path = owned(ctx->createRoundRectGraphicsPath(box, m ? 4 : 3))) {
+                    ctx->setFillColor(m ? CColor(0x2c, 0x30, 0x36, 255) : CColor(216, 221, 229, 255));
+                    ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                    ctx->setFrameColor(m ? CColor(0x3a, 0x3f, 0x47, 255) : CColor(36, 57, 92, 255));
+                    ctx->setLineWidth(1);
+                    ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+                }
+                const double kx = box.right - 16;
+                ctx->drawLine(CPoint(kx, box.top + 1), CPoint(kx, box.bottom - 1));
+                if (auto arrow = owned(ctx->createGraphicsPath())) {
+                    const double cx = kx + 8, cy = box.top + box.getHeight() / 2;
+                    arrow->beginSubpath(CPoint(cx - 4, cy - 2));
+                    arrow->addLine(CPoint(cx + 4, cy - 2));
+                    arrow->addLine(CPoint(cx, cy + 3));
+                    arrow->closeSubpath();
+                    ctx->setFillColor(m ? dim : CColor(20, 30, 50, 255));
+                    ctx->drawGraphicsPath(arrow, CDrawContext::kPathFilled);
+                }
+                ctx->setFontColor(m ? ink : CColor(20, 30, 50, 255));
+                ctx->drawString(r.choices[(size_t)r.value].c_str(), CRect(box.left + 6, box.top, kx - 2, box.bottom),
+                                kLeftText);
+            }
+        }
+        // what the setting under the mouse does, and when it applies
+        const vti::SetRect &n = settings_page_.note;
+        std::vector<std::pair<std::string, bool>> paras; // text, bold
+        std::string title = "TI Revive";
+        if (settings_hover_.card >= 0) { // the row is marked: its name is the card's title
+            const vti::SettingRow &r = settings_page_.cards[(size_t)settings_hover_.card].rows[(size_t)settings_hover_.row];
+            title = r.title;
+            paras = {{r.hint, false}, {vti::applies_text(vti::setting_applies(r.key)), true}};
+        } else
+            paras = {{"TI Revive's settings. Point at one to read what it does. The Control Center's Options page has "
+                      "the same; each reads them when its page shows.", false}};
+        settings_card(ctx, n, title, m);
+        // the largest size whose text fits the card (as the welcome page's fit_info_page)
+        const double tx = n.x + 12, tw = n.w - 24, top = n.y + vti::kSettingsTitle + 5, bottom = n.y + n.h - 5;
+        double size = 11;
+        std::vector<std::vector<std::string>> lines;
+        for (; size >= 8; size -= 0.5) {
+            font->setSize(size), bold->setSize(size);
+            lines.clear();
+            double h = 0;
+            for (const auto &p : paras) {
+                ctx->setFont(p.second ? bold : font);
+                lines.push_back(wrap(ctx, p.first, tw));
+                h += lines.back().size() * (size + 2) + 2;
+            }
+            if (top + h <= bottom)
+                break;
+        }
+        double y = top;
+        for (size_t i = 0; i < paras.size(); i++) {
+            ctx->setFont(paras[i].second ? bold : font);
+            ctx->setFontColor(ink);
+            for (const std::string &l : lines[i]) {
+                if (y + size + 2 <= bottom + 1)
+                    ctx->drawString(l.c_str(), CRect(tx, y, tx + tw, y + size + 2), kLeftText);
+                y += size + 2;
+            }
+            y += 2;
+        }
     }
     // Once a second. The page follows this setup: a DAW may tell its block size and rate only after the editor opened, and
     // Logic's Process Buffer Range can change them later. It opens the first time for this DAW and for a new warning.
@@ -3558,6 +3798,18 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
         plugin_->lcd_message("TI Revive " + us.latest + " is out", "? menu: Download");
     }
     return true;
+}
+
+void VirusEditor::rebuild_view()
+{
+    if (!frame)
+        return;
+    // not PopupView::close_windows: it stops the frame's menu timer, from inside the old view's timer (REAPER); a
+    // menu view still open goes with removeAll and hides its windows. The old view unregisters its hooks in removed().
+    frame->removeAll();
+    CRect size(0, 0, plugin_->layout().width, plugin_->layout().height);
+    frame->addView(new EditorCanvasView(plugin_, size, this)); // the CONFIG page again: the page is a plug-in value
+    frame->invalid();
 }
 
 VirusEditor::~VirusEditor()

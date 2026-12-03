@@ -37,6 +37,8 @@ public:
     double user_zoom() const { return user_zoom_; }
     void reset_zoom(); // back to 100 % (the right-click menu): asks the host; a refusal keeps the size
     bool resize_settling() const; // a host resize within the last 300 ms: the user is still dragging
+    // the skin changed (CONFIG page): a new view for the plug-in's current layout (called by the old view's timers)
+    void rebuild_view();
     double content_scale() const { return content_scale_; } // the host's display scale
 
     DELEGATE_REFCOUNT(Steinberg::Vst::VSTGUIEditor)

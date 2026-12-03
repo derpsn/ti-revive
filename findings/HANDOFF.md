@@ -93,7 +93,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - Side project: Modern skin, branch `skin-modern` (not merged), findings/skin-modern.md START HERE. 2026-12-01: round-0.8.46
   merged in (settings file; skin_modern() reads skin-modern=on). WAITS ON THE USER: TI Revive's settings on the
   CONFIG page (no cog, user: original 1:1; settingspage.h, live skin switch via the view's own timers, options) built,
-  NOT committed, installed in ~/.vst3 (.so b44ca270, old in ~/.vst3/TI Revive.vst3.bak-20261201); user tests in REAPER.
+  COMMITTED 2026-12-03 after the user's REAPER test (installed in ~/.vst3, .so b44ca270). ctest 12/13: gui_duplicate_editors fails WITH AND WITHOUT this change (duplicate gets no audio, -1): open, not caused by the settings page.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
   mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,

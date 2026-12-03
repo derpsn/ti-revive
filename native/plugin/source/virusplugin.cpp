@@ -1436,8 +1436,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     load_remote_templates();
     if (ed_.load(files->get(df.editordevice), err) && layout_.load(files->get(df.editor), err)) {
         cond_ = std::make_unique<Conditions>(dev_, ed_);
-        if ((modern_skin_ = vti::cc::skin_modern()))
-            apply_modern(layout_);
+        set_modern_skin(vti::cc::skin_modern());
         lock_sections_ = SectionLock::sections(ed_);
     }
     else
@@ -2101,6 +2100,15 @@ void VirusPlugin::info_save_state(const vti::InfoState &s) const
 {
     std::string err; // not saved: the page shows again next time
     vti::cc::set_settings(vti::info_state_settings(s), err);
+}
+
+void VirusPlugin::set_modern_skin(bool on)
+{
+    if (on && modern_layout_.elements.empty()) {
+        modern_layout_ = layout_;
+        apply_modern(modern_layout_);
+    }
+    modern_skin_ = on;
 }
 
 bool VirusPlugin::has_history() const
