@@ -5313,8 +5313,8 @@ tresult PLUGIN_API VirusPlugin::getParamStringByValue(ParamID tag, ParamValue v,
     return kResultTrue;
 }
 
-// getParamStringByValue backwards: Logic's validation (auval) turns every text back into a value once the AU says its
-// values have strings, and the SDK's number parser failed on "Saw" or "+63" (#37, rc2)
+// getParamStringByValue backwards: a value typed into a host's parameter field ("Saw", "+63"), which the SDK's number
+// parser read as 0..1 (#37; not the rc2 validation failure: auval passes without it)
 tresult PLUGIN_API VirusPlugin::getParamValueByString(ParamID tag, TChar *string, ParamValue &v)
 {
     auto it = params_.find(tag);
