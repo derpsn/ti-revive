@@ -124,11 +124,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    (-7221820890, libusb package). Waits: packman83 (Latch test + log). Installed on Linux 2026-11-27 (install.sh, VST3 eebfee77,
    broker bf7f7e04 = package); user: looks fine in REAPER. Not installed: win11 VM, Mac (Virus on Linux now). Rule: no `sample` on a playing DAW (E609). framepace.h
    (pacer + dirty rects, tests) committed, not wired in. Mac: 0.8.44 release installed 2026-11-27, Virus on the Mac.
-1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 closed 2026-11-27 (with the user); #53 reaches 7 days on
-   2026-11-30. #60 (new 2026-11-27, DeepSeeBee, TI2, macOS, 0.8.43: no connection, works only without the hub, no
-   vendor name in System Information, renamed "patches.mid" -> bank sync -> "no Virus"): asked for log + System Information
-   product name + file path (-7217882172). E606: macOS audio matched by name only; round-0.8.45 fallback by model UID
-   133E:0815 (not compiled on a Mac, format unchecked). RC for him only after his log, with the user's go. #51: remove VTI_NATIVE_MARGIN, 15-20 min, diag.log.
+1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 2026-11-27, #48 + #53 2026-12-02, #60 2026-12-03 (user decided, 6 d 18 h after our log request; E606 Mac audio fallback by model UID 133E:0815 is in since round-0.8.45). Open: 51 40 37 32. #51: remove VTI_NATIVE_MARGIN, 15-20 min, diag.log.
 2. **#37 after A+B (code in since rc8, E589), decided as a known limit (E605):** parked, only if users report it with a pre-roll: a burst without a Play window (setActive alone, Play again
    without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a
    per-block trace first); our own 6 ms process() stall at block 64 during the bank sync. Not heard in Logic yet.
