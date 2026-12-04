@@ -207,6 +207,9 @@ private:
             tirevive::set_skin_page_active(skin_, false);
         if (nerd_)
             tirevive::set_nerd_page_active(nerd_, false);
+        // runs twice on macOS Quit: VSTGUI closes the window (onClosed, the frame frees the pages), then onQuit -
+        // the second run cast the freed skin page (#37, SIGSEGV in rc2 on Catalina)
+        skin_ = nerd_ = nullptr;
     }
 
     WindowPtr window_;
