@@ -1,6 +1,6 @@
 #!/bin/sh
 # gui_test.sh - end-to-end checks of the plug-in's editor and the Control Center app in a virtual X display (Linux,
-# registered with ctest). No Virus and no broker needed. Skipped (exit 77) without xvfb-run.
+# registered with ctest). Skipped (exit 77) without xvfb-run; duplicate also without a reachable Virus.
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
 #   gui_test.sh hidpi NATIVEHOST PLUGIN.vst3       enlarged copies over the tile limit come as tiles (#62)
@@ -27,6 +27,12 @@ duplicate)
         exit 77
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    # the takeover is only logged once a Virus answers: without one (off, not plugged in, no broker) it cannot pass
+    if ! grep -q "device connected" "$out"; then
+        cat "$out"
+        echo "no Virus reachable (the takeover needs one): skipped"
+        exit 77
+    fi
     # since #45 (several Viruses) the duplicate tries Virus 2 first and logs "this instance uses Virus 1" at the takeover
     grep -q -e "this one takes over the Virus" -e "this instance uses Virus 1" "$out" || fail "the duplicate did not take over"
     # the editor's open and close are in the log (E287: REAPER crashes only with the editor open)
@@ -74,7 +80,7 @@ ccclose)
     [ "$want" = "$got" ] || fail "window $got, the page wants $want"
     ;;
 *)
-    echo "usage: gui_test.sh duplicate NATIVEHOST PLUGIN | ccclose CONTROLCENTER XCLOSE"
+    echo "usage: gui_test.sh duplicate|hidpi NATIVEHOST PLUGIN | ccclose CONTROLCENTER XCLOSE"
     exit 2
     ;;
 esac
