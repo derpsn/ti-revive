@@ -6488,3 +6488,29 @@ mode read getSamplePosition in a busy loop for 30 s while TI Revive Audio ran wi
 - **Method:** VM runs as scheduled tasks (Limited / Highest), message boxes read and closed by a watcher script
 - **Confidence:** HIGH (1), (3) as observed / MED (2): the prompt ended by killing consent.exe, not by "No"
 - **Hardware:** yes for (3) (TI2 Desktop in the win11 VM); (1), (2) need none
+
+### E613
+
+How the original Access Audio Unit tells the host about parameter changes, and how TI Revive's AU (Steinberg's
+wrapper) differs (#37: Logic 10.6.3 on Catalina leaves the track header's value standing during automation playback,
+Logic on macOS 27 follows it with rc3). Static analysis (REA/Hopper, read-only) of the user's own VirusTI.component
+5.1.7 (x86_64 slice, sha256 a91a3c9c..): it is a VST2-in-AU wrapper (debug strings "AUWrapper::updateDisplay",
+"AUWrapper::Initialize") around Common/Virus Control.bundle. Its host callback (dispatch at 0xafb0) forwards the
+plug-in's calls to the AU host: begin edit (0x3fb0) as kAudioUnitEvent_BeginParameterChangeGesture, end edit (0x3ed8)
+as EndParameterChangeGesture, automate (0x4088) as kAudioUnitEvent_ParameterValueChange via AUEventListenerNotify, and
+updateDisplay (0x48aa) as property-change events plus a pass over all parameters; a flag in the wrapper (+0x18499)
+picks AUParameterListenerNotify / AUParameterSet instead of AUEventListenerNotify. So the original reports a value to
+the host only when Virus Control calls automate/begin/end itself (E304: setParameterAutomated, the CVSTAutomation
+tick). Not determined: whether Virus Control calls automate when the HOST sets a value (automation playback); the Mac
+bundle is stripped (only the type names 14CVSTAutomation, 20CVSTAutomationObject), not traced further. Steinberg's
+AUWrapper (vst3sdk auwrapper.mm): SetParameter from the host goes to the processor only, no listener call; the
+controller copy is updated only by listener events (setControllerParameter, AUListenerCreateWithDispatchQueue 60 Hz);
+onTimer notifies only the plug-in's own output changes; ParameterStringFromValue with inValue NULL took the controller
+copy (fixed in rc3, a9570879). Next: diag probe (native/src/device/textprobe.h, one line a second while automation
+arrives: automation values in vs value texts asked) in the next Catalina build, to see what Logic 10.6.3 asks.
+
+- **Date:** 2026-12-04
+- **Pointer:** work/mac/payload/Core_components (the user's Access 5.1.7 .pkg, git-ignored); vst3sdk public.sdk/source/vst/auwrapper/auwrapper.mm (SetParameter, onTimer, beginEdit/performEdit/endEdit, ParameterStringFromValue); #37 packman83 2026-12-03 20:22
+- **Method:** REA static analysis (Hopper), SDK code reading
+- **Confidence:** HIGH (the wrapper's four callbacks and their AU events) / open (whether the original reports host automation back; what Logic 10.6.3 asks)
+- **Hardware:** no

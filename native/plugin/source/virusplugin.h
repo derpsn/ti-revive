@@ -56,6 +56,7 @@
 #include "device/resampler.h"
 #include "device/sidechain.h"
 #include "device/directmon.h"
+#include "device/textprobe.h"
 #include "model/devicestatus.h"
 #include "model/otherdrivers.h"
 #include "model/utf8.h"
@@ -564,7 +565,8 @@ public:
     void editor_opened();  // the editor's open(): knob moves from the Virus become host edits
     void editor_closed();  // its close(): open edits end
     void tick_gestures();  // the gesture timer (UI thread): beginEdit / performEdit / endEdit
-    void tick_timer() { tick_gestures(); check_latency(); } // the gesture timer's tick, or the editor's without one
+    void tick_timer() { tick_gestures(); check_latency(); log_text_probe(); } // the gesture timer's tick, or the editor's without one
+    void log_text_probe(); // #37: automation values vs value-text requests, one diag line a second (textprobe.h)
     // the editor ticks only while the plug-in's own gesture timer does not run (a Linux host without a run loop)
     bool gesture_timer_running() const { return gesture_timer_ran_.load(std::memory_order_relaxed); }
     bool undo_drop(); // "Undo last operation": writes back what the last drop overwrote
@@ -1000,6 +1002,7 @@ private:
     Steinberg::FUnknownPtr<Steinberg::Linux::IRunLoop> gesture_loop_;
 #endif
     std::atomic<bool> gesture_timer_ran_{false};
+    vti::TextProbe text_probe_; // host() from process(), the rest on the UI thread
     std::atomic<int> editors_open_{0};
     // starts write_ram on the background RAM thread (download_thread_); false: refused, a RAM operation runs. `rename`:
     // the new name of a one-slot rename (applied to the patch read from the Virus); `on_fail` when nothing is written

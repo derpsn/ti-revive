@@ -2437,6 +2437,7 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                 continue;
             if (gestures_.echo(id, v, now_ms())) // our own edit of a knob moved on the Virus, handed back: not again
                 continue;
+            text_probe_.host(id, v);
             const Parameter *p = dev_.find(it->second.path);
             const int value = automation_value(v, p ? p->min : 0, p ? p->max : 127);
             if (idle_edits_.from_host(id, value, prev_block)) // an editor edit the worker sent while we were idle (T13)
@@ -5305,12 +5306,19 @@ std::string VirusPlugin::value_text(const Parameter &p, int value) const
 
 tresult PLUGIN_API VirusPlugin::getParamStringByValue(ParamID tag, ParamValue v, String128 string)
 {
+    text_probe_.text(tag, v);
     auto it = params_.find(tag); // fixed after initialize(): read without a lock like process()
     const Parameter *p = it != params_.end() ? dev_.find(it->second.path) : nullptr;
     if (!p) // aftertouch, pitch bend, mapped controllers: the SDK's number
         return SingleComponentEffect::getParamStringByValue(tag, v, string);
     UString128(value_text(*p, automation_value(v, p->min, p->max)).c_str()).copyTo(string, 128);
     return kResultTrue;
+}
+
+void VirusPlugin::log_text_probe()
+{
+    if (const std::string l = text_probe_.line((uint32_t)now_ms()); !l.empty() && out_)
+        out_->log("Virus TI native: %s\n", l.c_str());
 }
 
 // getParamStringByValue backwards: a value typed into a host's parameter field ("Saw", "+63"), which the SDK's number
