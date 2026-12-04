@@ -431,6 +431,14 @@ private:
         PlatformBitmapPtr have = src->getBestPlatformBitmapForScaleFactor(scale);
         if (!have || have->getScaleFactor() != scale)
             have = nullptr; // the image's own copy, made when the offscreen drew it first
+        // a copy taller than the limit comes as tiles too: cairo makes no image over 32767 px and VSTGUI's failed
+        // pixel lock then read a NULL surface (#62, Bitwig on Linux at high scales), Direct2D none over 16384
+        const bool split = t == tiles_.end() && std::lround(src->getHeight() * scale) > tile_limit();
+        if (split) {
+            have = nullptr;
+            t = tiles_.emplace(src, Tiles{0, {}}).first;
+            sharp_.insert(src); // drawn from now on (image() returns it, not its server copy): tiles made once
+        }
         vti::Image im, hi;
         auto fmt = IPlatformBitmapPixelAccess::kBGRA;
         if (t != tiles_.end() || !have) {
@@ -451,8 +459,11 @@ private:
                 auto tile = crop_rows(src, y, n);
                 int y0 = std::min(hi.h, (int)std::lround(y * scale)), y1 = std::min(hi.h, (int)std::lround((y + n) * scale));
                 auto pb = y1 > y0 ? make_bitmap(hi, y0, y1, scale, fmt) : nullptr;
-                if (!tile || !pb)
-                    return; // keep the 1x tiles
+                if (!tile || !pb) {
+                    if (split)
+                        tiles_.erase(t); // the image whole at 1x
+                    return;              // keep the 1x tiles
+                }
                 tile->addBitmap(pb);
                 nt.push_back(tile);
             }
@@ -472,9 +483,13 @@ private:
             }
 #endif
         }
-        if (env_drawtime() && im.w > 0)
-            fprintf(stderr, "editor: %dx%d image enlarged x%.2f in %.1f ms\n", im.w, im.h, scale,
+        if (env_drawtime() && im.w > 0) {
+            fprintf(stderr, "editor: %dx%d image enlarged x%.2f in %.1f ms", im.w, im.h, scale,
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+            if (t != tiles_.end())
+                fprintf(stderr, ", %zu tiles", t->second.t.size());
+            fprintf(stderr, "\n");
+        }
     }
 };
 

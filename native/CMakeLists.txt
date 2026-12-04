@@ -273,7 +273,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
                      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/no_access_home -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_access_files.cmake)
     set_tests_properties(no_access_files PROPERTIES TIMEOUT 60)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    add_test(NAME gui_hidpi_tiles
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh hidpi $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../..)
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_hidpi_tiles PROPERTIES SKIP_RETURN_CODE 77
+                         TIMEOUT 120)
 endif()
 
 # the Windows installer's PowerShell scripts (Pester 5; skipped without pwsh or Pester): setup.exe leftovers (E186)

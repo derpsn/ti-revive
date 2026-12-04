@@ -3,6 +3,7 @@
 # registered with ctest). No Virus and no broker needed. Skipped (exit 77) without xvfb-run.
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
+#   gui_test.sh hidpi NATIVEHOST PLUGIN.vst3       enlarged copies over the tile limit come as tiles (#62)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -31,6 +32,25 @@ duplicate)
     # the editor's open and close are in the log (E287: REAPER crashes only with the editor open)
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the two editors' opening is not logged"
     grep -q "editor closed" "$out" || fail "the first editor's close is not logged"
+    ;;
+hidpi)
+    # #62: an enlarged copy over the bitmap limit crashed Bitwig on Linux (cairo cannot make an image over 32767 px,
+    # VSTGUI's failed pixel lock then reads a NULL surface). Copies taller than the tile limit must come as tiles:
+    # here with the limit lowered to 1000 px, the 864 px strip of the "not connected" page enlarged x2 is one
+    plugin=$(cd "$2" && pwd)
+    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=1000 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" "$plugin" --editor \
+        --seconds 4 >"$out" 2>&1
+    rc=$?
+    if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    grep -q "image enlarged x2.00" "$out" || fail "no image was enlarged"
+    whole=$(sed -n 's/^editor: [0-9]*x\([0-9]*\) image enlarged x2.00 in .* ms$/\1/p' "$out" | awk '$1 * 2 > 1000')
+    [ -z "$whole" ] || fail "enlarged whole over the tile limit (heights: $whole)"
+    grep -q "image enlarged x2.00 in .* ms, [0-9]* tiles" "$out" || fail "no copy was made as tiles"
     ;;
 ccclose)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was
