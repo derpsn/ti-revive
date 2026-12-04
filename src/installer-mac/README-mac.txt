@@ -8,7 +8,7 @@ Requirements
 - A DAW that loads VST3 plug-ins (tested: Ableton Live 12) or Audio Units (tested: GarageBand).
 
 Install
-1. Double-click "TI Revive.pkg" (not signed: if macOS refuses, right-click > Open, or System Settings > Privacy &
+1. Double-click "TI Revive <version>.pkg" (not signed: if macOS refuses, right-click > Open, or System Settings > Privacy &
    Security > "Open Anyway").
 2. Put your Access "Virus TI Software Suite ... .pkg" into this folder and double-click
    "Set up Access Virus TI files.command". It unpacks the .pkg and copies only what the plug-in reads (skin and

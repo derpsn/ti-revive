@@ -242,7 +242,7 @@ jobs:
           A=$(find "$B/native" -path "*TI Revive Control Center.app/Contents/Info.plist" | head -1)
           test -n "$A" && test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$A")" = "10.15"
           K=$(mktemp -d) && ditto -x -k out/TI-Revive-*-mac-libusb.zip "$K"
-          PKG=$(ls "$K"/*/"TI Revive.pkg")
+          PKG=$(ls "$K"/*/"TI Revive "*.pkg)
           # a plain component package: Catalina's Installer cannot open the product archive (#37)
           xar -tf "$PKG" | grep -qx PackageInfo
           if xar -tf "$PKG" | grep -qx Distribution; then echo "product archive, not a component package"; exit 1; fi
@@ -281,7 +281,7 @@ jobs:
           P="$B/native/VST3/Release/TI Revive.vst3/Contents/MacOS/TI Revive"
           otool -l "$P" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" | head -12
           K=$(mktemp -d) && ditto -x -k out/TI-Revive-*-mac-ventura.zip "$K"
-          PKG=$(ls "$K"/*/"TI Revive.pkg")
+          PKG=$(ls "$K"/*/"TI Revive "*.pkg)
           # a product archive that refuses macOS older than 13.0, without the libusb service
           X=$(mktemp -d) && (cd "$X" && xar -xf "$PKG" Distribution && grep -q 'os-version min="13.0"' Distribution)
           grep -q "macOS 13.0 or newer" "$K"/*/README-mac.txt

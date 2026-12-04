@@ -125,7 +125,7 @@ Revive" runs natively as VST3 and as Audio Unit. For Intel Macs on macOS 13 Vent
 
 Unpack `TI-Revive-<version>-mac.zip`. Both parts are needed, in any order:
 
-1. **`TI Revive.pkg`** installs TI Revive: the plug-in **"TI Revive"** (VST3 and Audio Unit) and the USB
+1. **`TI Revive <version>.pkg`** installs TI Revive: the plug-in **"TI Revive"** (VST3 and Audio Unit) and the USB
    service. It is not signed: right-click → *Open*, or *System Settings → Privacy & Security → Open Anyway*.
 2. **`Set up Access Virus TI files.command`** unpacks **your own Access `.pkg`** (put it next to the script) and copies
    only what the plug-in reads (skin and parameter descriptions, ROM banks), the manuals and the factory patch
