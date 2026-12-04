@@ -8,6 +8,7 @@
 // "Processor State". RestoreState translates the old form; the content is the original's state format, which the
 // plug-in reads unchanged.
 #include "public.sdk/source/vst/auwrapper/auwrapper.mm"
+#include "device/pendingids.h"
 
 namespace Steinberg {
 namespace Vst {
@@ -50,6 +51,31 @@ public:
 		return AUWrapper::GetProperty (inID, inScope, inElement, outData);
 	}
 
+	// Logic 10.6.3 redraws a track's value only when the AU announces a change; the wrapper announces only the
+	// plug-in's own edits, never what the host sets (#37 rc4 probe: automation in, 0 value texts asked). So what the
+	// host sets is announced back from the wrapper's 20 ms UI timer; the wrapper's own listener then also updates the
+	// controller copy. Risk to check per host: Latch/Touch recording these back (Logic 11 on our Mac before an rc).
+	ComponentResult SetParameter (AudioUnitParameterID inID, AudioUnitScope inScope, AudioUnitElement inElement,
+	                              AudioUnitParameterValue inValue, UInt32 inBufferOffsetInFrames) override
+	{
+		if (inScope == kAudioUnitScope_Global)
+			hostSet.mark (inID);
+		return AUWrapper::SetParameter (inID, inScope, inElement, inValue, inBufferOffsetInFrames);
+	}
+
+	void onTimer (Timer* t) override
+	{
+		AUWrapper::onTimer (t);
+		if (!paramListenerRef)
+			return;
+		hostSet.drain ([this] (uint32_t id) {
+			AudioUnitEvent e = {};
+			e.mEventType = kAudioUnitEvent_ParameterValueChange;
+			e.mArgument.mParameter = {GetComponentInstance (), id, kAudioUnitScope_Global, 0};
+			AUEventListenerNotify (paramListenerRef, nullptr, &e);
+		});
+	}
+
 	ComponentResult RestoreState (CFPropertyListRef inData) override
 	{
 		if (inData && CFGetTypeID (inData) == CFDictionaryGetTypeID ())
@@ -69,6 +95,9 @@ public:
 		}
 		return AUWrapper::RestoreState (inData);
 	}
+
+private:
+	vti::PendingIds<1024> hostSet; // ~1500 parameters, few automated at once: collisions rare (pendingids.h)
 };
 
 } // namespace Vst
