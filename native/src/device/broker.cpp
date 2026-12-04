@@ -3,6 +3,11 @@
 extern "C" {
 #include "devslot.h"
 #include "owneruid.h"
+#ifndef _WIN32
+extern "C" {
+#include "sendtimeout.h"
+}
+#endif
 #include "vtiproto.h"
 }
 #include <algorithm>
@@ -315,6 +320,7 @@ static intptr_t os_connect(const std::string &endpoint, int slot, std::string &e
         ::close(fd);
         return -1;
     }
+    vti_no_sigpipe(fd); // #37: a broker that has gone must not kill the host (auval) with SIGPIPE
     return fd;
 }
 

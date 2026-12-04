@@ -15,3 +15,17 @@ static inline int vti_send_timeout(int fd, int ms)
     struct timeval tv = {ms / 1000, (ms % 1000) * 1000};
     return setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 }
+
+// A send to a peer that has gone must fail, never raise SIGPIPE: a host with the default action (auval) is killed
+// without a crash report (#37, exit code 141 on Catalina, where MSG_NOSIGNAL did not protect the plug-in). macOS:
+// SO_NOSIGPIPE on the socket; elsewhere MSG_NOSIGNAL on each send is enough.
+static inline int vti_no_sigpipe(int fd)
+{
+#ifdef SO_NOSIGPIPE
+    int on = 1;
+    return setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+#else
+    (void)fd;
+    return 0;
+#endif
+}
