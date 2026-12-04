@@ -8,7 +8,10 @@
 // "Processor State". RestoreState translates the old form; the content is the original's state format, which the
 // plug-in reads unchanged.
 #include "public.sdk/source/vst/auwrapper/auwrapper.mm"
+#include "device/auprobe.h"
 #include "device/pendingids.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include <chrono>
 
 namespace Steinberg {
 namespace Vst {
@@ -35,11 +38,12 @@ public:
 	ComponentResult GetProperty (AudioUnitPropertyID inID, AudioUnitScope inScope, AudioUnitElement inElement,
 	                             void* outData) override
 	{
+		probe.prop (inID);
 		if (inID == kAudioUnitProperty_ParameterStringFromValue && inScope == kAudioUnitScope_Global && outData)
 		{
 			auto* ps = static_cast<AudioUnitParameterStringFromValue*> (outData);
 			AudioUnitParameterValue now = 0;
-			if (!ps->inValue && GetParameter (ps->inParamID, kAudioUnitScope_Global, 0, now) == noErr)
+			if (!ps->inValue && AUWrapper::GetParameter (ps->inParamID, kAudioUnitScope_Global, 0, now) == noErr)
 			{
 				AudioUnitParameterStringFromValue q = *ps;
 				q.inValue = &now;
@@ -59,7 +63,10 @@ public:
 	                              AudioUnitParameterValue inValue, UInt32 inBufferOffsetInFrames) override
 	{
 		if (inScope == kAudioUnitScope_Global)
+		{
 			hostSet.mark (inID);
+			probe.set (inID);
+		}
 		return AUWrapper::SetParameter (inID, inScope, inElement, inValue, inBufferOffsetInFrames);
 	}
 
@@ -73,7 +80,18 @@ public:
 			e.mEventType = kAudioUnitEvent_ParameterValueChange;
 			e.mArgument.mParameter = {GetComponentInstance (), id, kAudioUnitScope_Global, 0};
 			AUEventListenerNotify (paramListenerRef, nullptr, &e);
+			probe.notice ();
 		});
+		sendProbeLine ();
+	}
+
+	// the host reads a value (Logic's track header may read it instead of asking for its text: AU probe, #37)
+	ComponentResult GetParameter (AudioUnitParameterID inID, AudioUnitScope inScope, AudioUnitElement inElement,
+	                              AudioUnitParameterValue& outValue) override
+	{
+		if (inScope == kAudioUnitScope_Global)
+			probe.get (inID);
+		return AUWrapper::GetParameter (inID, inScope, inElement, outValue);
 	}
 
 	ComponentResult RestoreState (CFPropertyListRef inData) override
@@ -97,6 +115,22 @@ public:
 	}
 
 private:
+	// the AU probe's line goes to the plug-in, which writes it into its diag log (VirusPlugin::notify)
+	void sendProbeLine ()
+	{
+		const auto ms = std::chrono::duration_cast<std::chrono::milliseconds> (
+		    std::chrono::steady_clock::now ().time_since_epoch ()).count ();
+		const std::string l = probe.line ((uint32_t)ms);
+		FUnknownPtr<IConnectionPoint> cp (editController);
+		if (l.empty () || !cp)
+			return;
+		IPtr<IMessage> m = owned (new HostMessage);
+		m->setMessageID ("vti.auprobe");
+		m->getAttributes ()->setBinary ("line", l.data (), (uint32)l.size ());
+		cp->notify (m);
+	}
+
+	vti::AuProbe probe;
 	vti::PendingIds<1024> hostSet; // ~1500 parameters, few automated at once: collisions rare (pendingids.h)
 };
 
