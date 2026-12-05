@@ -44,7 +44,7 @@ Last update: 2026-12-05: #61 asked about the 1-bar shift (issuecomment-743544891
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #64 | NEW: Linux (Ubuntu, TI1, #62 reporter): MIDI In silent while the PC is on. CAUSE (E614): snd-usb-audio links the Virus at every probe, never unlinks. Test build: `~/.local/lib/tirevive/vtibroker -free-midi-in` (freemidi.h); not run on a real Virus (no MIDI keyboard here) | us: rc7 + reply with the test | 2026-12-05 |
+| #64 | NEW: Linux (Ubuntu, TI1, #62 reporter): MIDI In silent while the PC is on. CAUSE (E614): snd-usb-audio links the Virus at every probe, never unlinks. Test build: `~/.local/lib/tirevive/vtibroker -free-midi-in` (freemidi.h); own TI2: command + recovery OK, MIDI In untested (no keyboard) | us: rc7 + reply with the test | 2026-12-05 |
 | #63 | macOS 15.8.3, Live 12, rc4: audio holes on the first start, fine after a Live restart; not reproduced on our Mac with rc5 | reporter: 4 questions (audio device, re-add, CC, 0.8.45) | 2026-12-04 |
 | #61 | Windows 11, Cubase 16, RME FF400: recording shifted exactly one bar, arp sync off | reporter: 4 questions + logs (no rush) | 2026-12-05 |
 | #37 | Catalina libusb pkg, Logic 10.6.3: rc6 (SIGPIPE fix for auval exit 141, AU probe for the frozen track value) | reporter: auval with the Virus off, 10 s automation log | 2026-12-04 |

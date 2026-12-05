@@ -354,7 +354,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E607](evidence.md#e607) Issue #37 follow-up (packman83, 2026-11-27 13:22 UTC, macOS Catalina, Logic Pro, TI Desktop, 0.8.44-rc9 ... (MED; not on hardware)
 - [E611](evidence.md#e611) Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) ... (MED)
 - [E612](evidence.md#e612) Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its ... (MED)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## SysEx and parameter protocol (140)
 
@@ -497,7 +497,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E597](evidence.md#e597) Closed-loop sending, as the original's TX pump; TI Revive's port (fix item T7, research R3-3, R12-2, R12-8 of ... (MED; open; not on hardware)
 - [E600](evidence.md#e600) How the original loads and saves a project's state, and TI Revive's port (fix item T15, research R8-2 to R8-6 ... (MED; open; not on hardware)
 - [E601](evidence.md#e601) The link global 0x52 in the re-send after missed answers (fix item T16, research R9-1 of 2026-11-26) (open; not on hardware)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## Patch banks and start-up sync (179)
 
@@ -1590,7 +1590,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E610](evidence.md#e610) The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for ... (LOW)
 - [E611](evidence.md#e611) Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) ... (MED)
 - [E612](evidence.md#e612) Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its ... (MED)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## macOS and Audio Unit (244)
 
@@ -2088,7 +2088,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E601](evidence.md#e601) The link global 0x52 in the re-send after missed answers (fix item T16, research R9-1 of 2026-11-26) (open; not on hardware)
 - [E603](evidence.md#e603) Virus off and on while REAPER plays (LC4 by hand, the user's reconnect test; TI2 Desktop, Linux, local ...
 - [E604](evidence.md#e604) No stall: the silent hil-mac items of round 0.8.44 were the clean sync (E161 update) re-reading a bank that ...
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## Models: Snow, Polar, Keyboard, TI2 (291)
 
@@ -2382,7 +2382,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E610](evidence.md#e610) The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for ... (LOW)
 - [E611](evidence.md#e611) Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) ... (MED)
 - [E612](evidence.md#e612) Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its ... (MED)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## DAWs (265)
 
@@ -2823,7 +2823,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E611](evidence.md#e611) Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) ... (MED)
 - [E612](evidence.md#e612) Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its ... (MED)
 - [E613](evidence.md#e613) How the original Access Audio Unit tells the host about parameter changes, and how TI Revive's AU ... (open; not on hardware)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## Safety (rule 2): sends that can hurt the Virus (70)
 
@@ -2896,7 +2896,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E601](evidence.md#e601) The link global 0x52 in the re-send after missed answers (fix item T16, research R9-1 of 2026-11-26) (open; not on hardware)
 - [E602](evidence.md#e602) When the original sends Active Sensing (FE), and why TI Revive keeps sending it always (fix item T20, ... (LOW; open; not on hardware)
 - [E610](evidence.md#e610) The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for ... (LOW)
-- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open; not on hardware)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## Other (4)
 
