@@ -499,7 +499,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E601](evidence.md#e601) The link global 0x52 in the re-send after missed answers (fix item T16, research R9-1 of 2026-11-26) (open; not on hardware)
 - [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
-## Patch banks and start-up sync (179)
+## Patch banks and start-up sync (180)
 
 - [E002](evidence.md#e002) VM SSH works as desktop-tu4lpnq\<vm user>; device 133e:0815 is passed to VM `win10` (hostdev, guest usb port ...
 - [E014](evidence.md#e014) Global bank F (0x73) idx 9 = "Virus Control USB IO Configuration", valuelist 0 "2 Outs / No Input", 1 "3 Outs ...
@@ -680,6 +680,7 @@ Entries: 611. Marks after an entry: its lowest confidence level when below HIGH,
 - [E604](evidence.md#e604) No stall: the silent hil-mac items of round 0.8.44 were the clean sync (E161 update) re-reading a bank that ...
 - [E606](evidence.md#e606) Issue #60 (reporter DeepSeeBee, TI2 Desktop, macOS on Apple Silicon, TI Revive 0.8.43, no log yet): worked on ... (LOW; open; not on hardware)
 - [E610](evidence.md#e610) The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for ... (LOW)
+- [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 
 ## Timing, stamps, latency, host blocks (254)
 

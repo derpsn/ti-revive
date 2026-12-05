@@ -6537,9 +6537,6 @@ captures of the original; our broker sends it at every close) and releases them 
 then no Linux sound card until a replug or the next TI Revive session. Rule 2: 0x52 is not kept over a power cycle
 (boot forces 0x52 = 0, E392 (6), static MED, TI2 image).
 
-- **Date:** 2026-12-05
-- **Pointer:** #64, #62; Linux sound/usb/quirks.c (snd_usb_accessmusic_boot_quirk, snd_usb_apply_boot_quirk case 0x133e:0x0815), sound/usb/card.c (usb_audio_probe), sound/usb/quirks-table.h (VirusTI Desktop), sound/usb/midi.c (port names only); src/broker/freemidi.h, native/tests/test_freemidi.cpp; E028, E113, E312, E392, E517, E524
-- **Method:** kernel source reading; the reporter's description; code (unit test of the order)
 Run on our TI2 Desktop (Linux, OS 5.1.7, 2026-12-05 19:06, build of 6b2a3a58, no broker running, no keyboard on MIDI
 In): before, snd-usb-audio held interfaces 0, 3, 4 and ALSA had "Virus TI MIDI"/"Virus TI Synth" (card 4); the command
 printed `free MIDI In (4E 73 52 00): sent`, exit 0, afterwards all five interfaces unbound, the ALSA MIDI ports gone,
@@ -6547,5 +6544,8 @@ no kernel error. Then `tirevive-cc info` through the installed broker: OS 5.1.7,
 idle exit gave the Virus back at 19:07:01 (port reset, "falling back to MIDI 1.0"), interfaces 0, 3, 4 bound again,
 both MIDI ports back. So the command is safe and the Virus comes back; whether MIDI In plays again was not checked.
 
+- **Date:** 2026-12-05
+- **Pointer:** #64, #62; Linux sound/usb/quirks.c (snd_usb_accessmusic_boot_quirk, snd_usb_apply_boot_quirk case 0x133e:0x0815), sound/usb/card.c (usb_audio_probe), sound/usb/quirks-table.h (VirusTI Desktop), sound/usb/midi.c (port names only); src/broker/freemidi.h, native/tests/test_freemidi.cpp; E028, E113, E312, E392, E517, E524
+- **Method:** kernel source reading; the reporter's description; code (unit test of the order)
 - **Confidence:** HIGH (the kernel links at every probe and never unlinks; the command and the recovery on a TI2) / MED (that this silences MIDI In: firmware static + model for the TI2 image, matches the report; the TI1 image not read) / open: that `-free-midi-in` brings MIDI In back on a real Virus (no MIDI keyboard here; the reporter tests it)
 - **Hardware:** yes, TI2 Desktop: the command and the recovery; MIDI In not tested
