@@ -5,7 +5,9 @@
 #include "cc/diag.h"
 #include "cc/settings.h"
 #include "cc/updatecheck.h"
+#include "cc/nerdview.h" // wrap_text: the Access-look Options page
 #include <climits>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -41,6 +43,19 @@ struct Home {
     }
 };
 } // namespace
+
+// the Access-look Options page shows a hint in two LCD lines of 98 characters (ccapp/skinpage.cpp): a longer one is
+// cut with "..." (the first midi-preview text had 323 characters, #65)
+TEST(diag_option_hints_fit_two_lcd_lines)
+{
+    for (const auto &o : plugin_options()) {
+        const auto lines = vti::cc::wrap_text(o.hint, 98, 2);
+        const bool cut = lines.empty() || lines.back().compare(lines.back().size() - 3, 3, "...") == 0;
+        if (cut)
+            fprintf(stderr, "option %s: hint does not fit two lines of 98\n", o.name);
+        CHECK(!cut);
+    }
+}
 
 TEST(diag_switch_and_paths)
 {

@@ -135,9 +135,8 @@ const std::vector<PluginOption> &plugin_options()
         // (src/midiports-win), not by the plug-in; does nothing once Windows has its own copy of the API
         {"midi-preview", "midi-preview.on", "Windows MIDI ports with Microsoft's preview (#65)", false,
          "Windows MIDI ports (preview)",
-         "Windows 11 25H2 or later: the MIDI ports \"TI Revive Synth\" and \"TI Revive MIDI\" through Microsoft's "
-         "preview of Windows MIDI Services (install its Tools from github.com/microsoft/MIDI first), until Windows "
-         "has them built in. Preview software; applies the next time TI Revive connects."},
+         "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). Without "
+         "Microsoft's November fix they may work only once per Windows start."},
     };
     return opts;
 }
