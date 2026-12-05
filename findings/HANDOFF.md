@@ -141,5 +141,5 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 7. Open from round 0.8.42: the 53 ms stall on the sim's Virus 2 (sim wants a rerun with VTISIM_WARMUP=1); two real
    Viruses, and two on Windows/macOS, untested (Mac Core Audio pick by USB serial unverified); Live on macOS may host
    waiting instances in another process ("another program's plug-in" lines, not checked); W2's largest ASIO buffer not
-   in the log; Windows MIDI ports wait for Windows' own MIDI Services (end of November update). #50 follow-up: fix
+   in the log; Windows MIDI ports wait for Windows' own MIDI Services API: NOT in Windows yet (2026-12-05: win11 VM 26300.9974 26H2 has midisrv but no System32 Windows.Devices.Midi2.dll, no pending update; microsoft/MIDI In-box Preview 15 of 12-04 "locks the API for shipping", no date/KB; its Tools installer puts the DLL only next to its apps, snapshot pre-midi-preview15 = before that install). #50 follow-up: fix
    core_audio_pick from the next log (E563: second start fails; AudioDeviceStart on two Virus devices in one process).
