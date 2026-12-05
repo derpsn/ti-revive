@@ -71,7 +71,15 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 10);
+    CHECK(opts.size() == 11);
+    // midi-preview (0.8.46, #65, user 2026-12-05): Windows MIDI ports with Microsoft's preview copy of the Windows MIDI
+    // Services API until Windows ships its own; OFF by default, read by the port helper at its start (not the
+    // plug-in, not at once), and the hint names the preview and where it comes from
+    CHECK(std::string(opts[10].name) == "midi-preview" && std::string(opts[10].file) == "midi-preview.on");
+    CHECK(!opts[10].default_on && !plugin_option("midi-preview"));
+    CHECK(std::string(opts[10].hint).find("preview") != std::string::npos &&
+          std::string(opts[10].hint).find("Microsoft") != std::string::npos);
+    CHECK(!option_applies_at_once("midi-preview"));
     // keep-rest (E589, 0.8.44, #37, user 2026-11-24): after a Play the timeline may stay behind inside the stamp lead
     // instead of correcting on the first notes; ON by default, keep-rest.off switches it off (live notes then never
     // pay the kept rest); the hint says the price

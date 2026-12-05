@@ -4,9 +4,10 @@
 // virtual MIDI device without a driver; this helper does that and sends what the broker writes to its standard input
 // (src/broker/midifeed.h), as UMP (umpconv.h). Read-only (user 2026-11-15): both function blocks are outputs of the
 // device, so no program can send anything to the Virus through them (rule 2). It ends when the broker closes the
-// pipe, and with it the ports. Only Windows' own copy of the API is used, never one shipped by us (user 2026-11-15):
-// without it, on an older Windows or in legacy MIDI mode, it logs why and exits; the installer does not even put it
-// there then (src/installer). Built with MSVC and C++/WinRT (native/CMakeLists.txt, target tirevive-midiports).
+// pipe, and with it the ports. Windows' own copy of the API, never one shipped by us (user 2026-11-15); Microsoft's
+// preview copy only with the option midi-preview (#65, user 2026-12-05). Without an API, on an older Windows or in
+// legacy MIDI mode, it logs why and exits; the installer puts it only on 25H2 or later outside legacy MIDI mode.
+// Built with MSVC and C++/WinRT (native/CMakeLists.txt, target tirevive-midiports).
 // Follows Microsoft's samples simple-app-to-app-midi and detect-midi-services (microsoft/MIDI, read 2026-11-15).
 #include <windows.h>
 #include <cstdarg>
@@ -22,6 +23,8 @@
 extern "C" {
 #include "midifeed.h"
 #include "devslot.h" // "-slot N": the ports of Virus N of several (#45)
+#include "settingsline.h" // the option midi-preview (#65)
+#include "midi2source.h"
 }
 #include "umpconv.h"
 
@@ -64,6 +67,41 @@ bool legacy_midi_mode() // the user (or an app) switched Windows back to the old
            v == 1;
 }
 
+// The option "midi-preview" (Control Center Options, #65, user 2026-12-05) in the plug-in's settings file
+// (native/src/cc/settings.h, %LOCALAPPDATA%\virus-ti-native\settings); VTI_MIDI2_ALLOW_SDK=1 (the VM test of
+// 2026-11-15) counts the same
+bool preview_allowed()
+{
+    const char *env = getenv("VTI_MIDI2_ALLOW_SDK");
+    if (env && !strcmp(env, "1"))
+        return true;
+    const wchar_t *base = _wgetenv(L"LOCALAPPDATA");
+    FILE *f = base ? _wfopen((std::wstring(base) + L"\\virus-ti-native\\settings").c_str(), L"rb") : nullptr;
+    if (!f)
+        return false;
+    char text[16384]; // shortcut: a settings file over 16 KB is read only in part; it holds a few short lines
+    const size_t n = fread(text, 1, sizeof text - 1, f);
+    fclose(f);
+    text[n] = 0;
+    return vti_settings_flag_on(text, "midi-preview") != 0;
+}
+
+// Microsoft's preview Tools installer (microsoft/MIDI releases) puts its copy of the API next to its apps, not into
+// Windows. Loaded here by its full path (its own folder first for what it needs), C++/WinRT's activation then gets
+// this module: the loader hands out a loaded module again for the same file name. Never unloaded.
+bool load_preview_api()
+{
+    wchar_t path[MAX_PATH];
+    const DWORD n = ExpandEnvironmentStringsW(LR"(%ProgramFiles%\Windows MIDI Services\Tools\Windows.Devices.Midi2.dll)",
+                                              path, MAX_PATH);
+    if (!n || n > MAX_PATH)
+        return false;
+    const HMODULE m =
+        LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    hlog("Microsoft's preview copy of the API (%ls): %s", path, m ? "loaded" : "not found");
+    return m != nullptr;
+}
+
 // Why this Windows cannot have the ports, or "" when it can (and the MIDI service runs)
 std::string unsupported()
 {
@@ -72,19 +110,25 @@ std::string unsupported()
         return "Windows build " + std::to_string(build) + " (needs Windows 11 25H2, build 26200, or later)";
     if (legacy_midi_mode())
         return "Windows is in legacy MIDI mode (UseLegacyMidi = 1)";
+    const bool preview = preview_allowed();
     winrt::hresult_error error{};
     auto statics = winrt::try_get_activation_factory<midi2::MidiApi, midi2::IMidiApiStatics>(error);
-    if (!statics)
-        return "this Windows has no Windows MIDI Services API yet (it comes with a Windows update)";
-    auto statics2 = statics.try_as<midi2::IMidiApiStatics2>();
-    if (!statics2 || !statics2.IsSystemProvided()) {
-        // TEST ONLY (user 2026-11-15: test in the VM before the API is in Windows): with VTI_MIDI2_ALLOW_SDK=1 a copy
-        // of the API next to the helper (from microsoft/MIDI's Preview 11 package) is taken too. Releases never put
-        // one there, and the installer installs the helper only where Windows has its own.
-        const char *allow = getenv("VTI_MIDI2_ALLOW_SDK");
-        if (!(allow && !strcmp(allow, "1")))
-            return "the Windows MIDI Services API found is not Windows' own copy";
-        hlog("TEST: VTI_MIDI2_ALLOW_SDK=1, taking a copy of the API that is not Windows' own");
+    if (!statics && preview && load_preview_api())
+        statics = winrt::try_get_activation_factory<midi2::MidiApi, midi2::IMidiApiStatics>(error);
+    auto statics2 = statics ? statics.try_as<midi2::IMidiApiStatics2>() : nullptr;
+    switch (vti_midi2_source(statics != nullptr, statics2 && statics2.IsSystemProvided(), preview)) {
+    case VTI_MIDI2_SYSTEM:
+        hlog("Windows' own copy of the Windows MIDI Services API");
+        break;
+    case VTI_MIDI2_PREVIEW:
+        hlog("option midi-preview: using a copy of the API that is not Windows' own (preview, #65)");
+        break;
+    default:
+        return statics ? "the Windows MIDI Services API found is not Windows' own copy (option midi-preview is off)"
+                       : preview ? "no Windows MIDI Services API: not in Windows yet, and Microsoft's preview Tools are "
+                                   "not installed"
+                                 : "this Windows has no Windows MIDI Services API yet (it comes with a Windows update; "
+                                   "the option midi-preview takes Microsoft's preview, #65)";
     }
     if (!statics.EnsureServiceAvailable())
         return "the Windows MIDI service (midisrv) does not start";

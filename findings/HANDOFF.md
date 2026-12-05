@@ -48,6 +48,7 @@ Last update: 2026-12-05: #61 asked about the 1-bar shift (issuecomment-743544891
 | #63 | macOS 15.8.3, Live 12, rc4: audio holes on the first start, fine after a Live restart; not reproduced on our Mac with rc5 | reporter: 4 questions (audio device, re-add, CC, 0.8.45) | 2026-12-04 |
 | #61 | Windows 11, Cubase 16, RME FF400: recording shifted exactly one bar, arp sync off | reporter: 4 questions + logs (no rush) | 2026-12-05 |
 | #37 | Catalina libusb pkg, Logic 10.6.3: rc6 (SIGPIPE fix for auval exit 141, AU probe for the frozen track value) | reporter: auval with the Virus off, 10 s automation log | 2026-12-04 |
+| #65 | ours (user 2026-12-05): Windows MIDI ports tracking; option midi-preview (Control Center Options, off) lets the helper load Microsoft's preview Tools copy of the API (midi2source.h, settingsline.h); MSI installs the helper on 25H2+ without the System32 check. Built + unit-tested on Linux; the helper (MSVC) only in CI; not run on the VM yet | us: CI build, VM test (Tools installed there), then a test build | 2026-12-05 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Closed issues and their history: log/2026-11.md (2026-11-22 entry). Quiet-issue rule: 7 days after our last
