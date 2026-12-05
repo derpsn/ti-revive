@@ -255,8 +255,8 @@ int wmain(int argc, wchar_t **argv)
         feed.conn[0] = open_port(session, wide(din_name).c_str(), (L"TIRevive-VirusTI-MIDI" + wide(sfx)).c_str(), din);
         if (!feed.conn[0] && !feed.conn[1])
             return 4;
-        hlog("MIDI ports there (read-only):%s%s%s%s%s", feed.conn[1] ? " \"" : "", feed.conn[1] ? synth_name : "",
-             feed.conn[1] ? "\"" : "", feed.conn[0] ? " \"" : "", feed.conn[0] ? din_name : "");
+        hlog("MIDI ports there (read-only):%s%s%s%s%s%s", feed.conn[1] ? " \"" : "", feed.conn[1] ? synth_name : "",
+             feed.conn[1] ? "\"" : "", feed.conn[0] ? " \"" : "", feed.conn[0] ? din_name : "", feed.conn[0] ? "\"" : "");
         vti_midifeed_reader reader;
         vti_midifeed_init(&reader);
         HANDLE in = GetStdHandle(STD_INPUT_HANDLE);

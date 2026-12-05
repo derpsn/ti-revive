@@ -112,6 +112,14 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
   on each port note on 90 3C 64, CC B0 01 40, note off 80 3C 00 and SysEx F0 7E 7F 06 01 F7 arrived unchanged.
   After a cold boot the first device came at attempt 2 (the retry works). Not tested: the broker's USB side with
   real key or DIN traffic (no keyed Virus, nothing at the DIN In), Windows' own copy of the API (not out yet).
+- Option midi-preview (#65, 2026-12-05, helper of 69764d88, CI 47558305485; win11 VM 26300.9974, Microsoft's Tools
+  0.99.107-preview.15 installed, no Virus): option off -> exit 3, "no Windows MIDI Services API yet ... the option
+  midi-preview takes Microsoft's preview". Option on -> the Tools copy loaded by full path, "MIDI ports there" after
+  0.1 s, WinMM inputs 0 -> 2 ("TI Revive Synth", "TI Revive MIDI"). Closing the pipe: "closing the ports" logged,
+  then the helper hung in the teardown (no exit within 15 s); "TI Revive Synth" stayed as an input after the process
+  was gone, and a second start hung before creating any port (20 s) - #1047 again, as on 2026-11-15: this VM (last
+  update 11-26) does not have Microsoft's fix yet (rolling out since 11-19, up to 45 days). A reboot cleared it.
+  So on a Windows without that fix the ports work once per Windows start.
 - Broker (`vtikeyport_win.c`): starts the helper when it lies next to `vtibroker.exe`, feeds it the frames of
   `midifeed.h` on a non-blocking stdin pipe; the helper ends when the pipe closes, so the ports live as long as the
   broker (as on macOS and Linux). `umpconv.h` turns the bytes into UMP (unit-tested).
