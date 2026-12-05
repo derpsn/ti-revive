@@ -1407,6 +1407,13 @@ int main(int argc, char **argv)
     sigaddset(&sigs, SIGHUP);
     pthread_sigmask(SIG_BLOCK, &sigs, NULL);
     vti_log = on_vti_log;
+#ifdef __linux__
+    // #64 test: unlink the Virus once and leave it unbound, so its MIDI In plays its own sound engine (freemidi.h);
+    // a running broker holds the Virus, then this fails without sending anything
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "-free-midi-in"))
+            return vti_free_midi_in_usb() ? 1 : 0;
+#endif
 #ifdef __APPLE__
     // the MIDI port helper of the libusb package's root service (keyporthelper.h, #37): only the ports, no USB, no
     // socket; it ends when the broker closes its standard input

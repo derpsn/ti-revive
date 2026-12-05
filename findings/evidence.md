@@ -6514,3 +6514,31 @@ arrives: automation values in vs value texts asked) in the next Catalina build, 
 - **Method:** REA static analysis (Hopper), SDK code reading
 - **Confidence:** HIGH (the wrapper's four callbacks and their AU events) / open (whether the original reports host automation back; what Logic 10.6.3 asks)
 - **Hardware:** no
+
+### E614
+
+#64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no DAW
+open, a keyboard on the Virus' MIDI In no longer plays the Virus; unplugging the USB cable brings it back, and routing
+the Virus' MIDI port back to the Virus in qpwgraph works around it. Cause (kernel source, read 2026-12-05 from
+git.kernel.org torvalds/linux master): `snd-usb-audio`'s boot quirk for 133e:0815, `snd_usb_accessmusic_boot_quirk`
+in sound/usb/quirks.c, sends the raw `4E 73 52 01` ("midi send enable") as an interrupt OUT on EP 0x05, and
+usb_audio_probe (sound/usb/card.c) applies the boot quirk at EVERY interface probe; no kernel code sends `52 00`
+(quirks.c, midi.c and quirks-table.h searched: the Virus' MIDI quirk is a fixed endpoint on interface 3 with
+out_cables/in_cables 0x0003 and interface 4 ignored, so ALSA exposes cables 0 and 1 only and the raw cable-4 unlink
+cannot be sent through ALSA). E028 saw the frame on the wire 1.3 ms after SET_CONFIGURATION. While the link global
+0x52 is set, the host CPU hands every MIDI In byte to the USB packer and none to the DSPs (E392 (3), E517 (1)), so on
+Linux the Virus is linked from the moment the kernel binds it. On Windows (the original's driver links only while a
+MIDI stream is open, E524) and with TI Revive's broker (started on demand, unlinks before it lets the Virus go, E524)
+the link is off without a client; TI Revive's Linux give-back (E312) hands the Virus to snd-usb-audio, which links it
+again. Test for the reporter: `vtibroker -free-midi-in` (src/broker/freemidi.h) takes all five interfaces from
+snd-usb-audio (3 and 4 first, so a running broker refuses before anything else is detached; only 3 and 4 would leave
+a dead card, E113), sends the original driver's raw unlink `4E 73 52 00` once (a known write, E524 (3): 16 times in
+captures of the original; our broker sends it at every close) and releases them without re-attaching; the Virus is
+then no Linux sound card until a replug or the next TI Revive session. Rule 2: 0x52 is not kept over a power cycle
+(boot forces 0x52 = 0, E392 (6), static MED, TI2 image).
+
+- **Date:** 2026-12-05
+- **Pointer:** #64, #62; Linux sound/usb/quirks.c (snd_usb_accessmusic_boot_quirk, snd_usb_apply_boot_quirk case 0x133e:0x0815), sound/usb/card.c (usb_audio_probe), sound/usb/quirks-table.h (VirusTI Desktop), sound/usb/midi.c (port names only); src/broker/freemidi.h, native/tests/test_freemidi.cpp; E028, E113, E312, E392, E517, E524
+- **Method:** kernel source reading; the reporter's description; code (unit test of the order)
+- **Confidence:** HIGH (the kernel links at every probe and never unlinks) / MED (that this silences MIDI In: firmware static + model for the TI2 image, matches the report; the TI1 image not read) / open: that `-free-midi-in` brings MIDI In back on a real Virus (no MIDI keyboard here; the reporter tests it)
+- **Hardware:** no

@@ -722,6 +722,37 @@ int vti_link(vti *v, int on)
 
 int vti_linked(vti *v) { return v && v->linked; }
 
+#ifdef __linux__
+#include "freemidi.h"
+static int fm_detach(void *h, int i) { return libusb_detach_kernel_driver((libusb_device_handle *)h, i); }
+static int fm_unlink(void *h)
+{
+    uint8_t m[4];
+    vti_link_msg(m, 0);
+    int got = 0;
+    return libusb_interrupt_transfer((libusb_device_handle *)h, VTI_EP_MI03_OUT, m, sizeof m, &got, 1000);
+}
+
+int vti_free_midi_in_usb(void)
+{
+    libusb_context *ctx;
+    if (libusb_init(&ctx))
+        return -1;
+    libusb_device_handle *h = open_slot(ctx);
+    int r = -1;
+    if (h) {
+        libusb_set_auto_detach_kernel_driver(h, 0); // a release must not give an interface back (freemidi.h)
+        const vti_freemidi_ops ops = {fm_detach, gb_claim, fm_unlink, gb_release};
+        r = vti_free_midi_in(&ops, h);
+        vti_log("vti: free MIDI In (4E 73 52 00): %s\n", r ? libusb_error_name(r) : "sent");
+        libusb_close(h);
+    } else
+        vti_log("vti: Virus %d not found or no access\n", vti_slot);
+    libusb_exit(ctx);
+    return r;
+}
+#endif
+
 int vti_is_dead(vti *v)
 {
     return v->dead != 0;

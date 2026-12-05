@@ -1,0 +1,33 @@
+// freemidi.h - `vtibroker -free-midi-in` (Linux, #64): give the Virus' MIDI In back to the Virus itself.
+// Linux' snd-usb-audio links the Virus when it binds it (boot quirk "midi send enable", raw 4E 73 52 01 on EP 0x05,
+// sound/usb/quirks.c) and sends it again at every interface probe (card.c). While linked, the Virus passes its MIDI In
+// only to USB, not to its own sound engine (E392 (3), E517), so a keyboard on its MIDI In stays silent whenever the
+// computer is on. This takes all five interfaces (taking only 3 and 4 leaves a dead card, E113), sends the original
+// driver's unlink once (E524), and releases them WITHOUT re-attaching, since any probe links again. Until a replug or
+// the next TI Revive session the Virus is then not a Linux sound card. 3 and 4 first: a running broker holds them,
+// so the claim of 3 fails before anything else was detached. Header-only so the order is tested without hardware.
+#pragma once
+
+typedef struct {
+    int (*detach)(void *ctx, int iface); // the kernel driver off; its result is not checked (none bound is fine)
+    int (*claim)(void *ctx, int iface);
+    int (*unlink)(void *ctx);
+    int (*release)(void *ctx, int iface);
+} vti_freemidi_ops;
+
+// 0 = unlink sent; else the first error (a refused claim: nothing sent)
+static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
+{
+    static const int order[5] = {3, 4, 0, 1, 2};
+    int n = 0, err = 0;
+    for (; n < 5; n++) {
+        ops->detach(ctx, order[n]);
+        if ((err = ops->claim(ctx, order[n])))
+            break;
+    }
+    if (!err)
+        err = ops->unlink(ctx);
+    for (int i = 0; i < n; i++)
+        ops->release(ctx, order[i]);
+    return err;
+}
