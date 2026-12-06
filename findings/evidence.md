@@ -6622,12 +6622,17 @@ in the Task Manager let it start. That is microsoft/MIDI#1047 (a closed virtual 
 service itself hangs, so every program that lists MIDI devices does. Change 2026-12-06: the first helper of a
 Windows session keeps the ports until sign-out and serves a named pipe; the helpers of later brokers hand their
 stream to it (src/midiports-win/tirevive-midiports.cpp, port_pipe_name/relay); the installer ends the helper with
-the broker. Not built or tested yet (MSVC + C++/WinRT: CI and the Windows VM).
+the broker. win11 VM test (2026-12-06, build 26300, preview Tools, no Virus; scratchpad t65.ps1: three helpers with
+stdin pipes as three broker sessions, note frames fed in, a WinMM input open on "TI Revive Synth"): with 3a0c1d8d
+(CI 47643911736) the later helpers got ERROR_PIPE_BUSY (231) from CreateNamedPipe, not ACCESS_DENIED, became owners,
+made second devices and the ports vanished (one helper hung in its teardown); with 4a10eff1 (CI 47644486808, both
+errors relay) A kept both ports after its stdin closed, B and C relayed (2 notes each reached WinMM, exit 0 at
+their end), both ports stayed listed throughout, and a fresh WinMM open+close took 12 ms at the end.
 
 - **Date:** 2026-12-06
 - **Pointer:** #65 (our comment of 2026-12-06 09:4x with tirevive-midiports.log, vtibroker.log; not in git); microsoft/MIDI#1047; src/midiports-win/tirevive-midiports.cpp, src/broker/vtikeyport_win.c, src/installer/TIRevive.wxs
 - **Method:** hardware test on Windows (logs, MIDI monitor, Task Manager)
-- **Confidence:** HIGH (the hang after the close and that ending midisrv cures it, one run) / open: whether keeping the ports avoids it (needs the new helper on the same Windows), whether Live sees ports that appear while it runs, MIDI through the ports, a sign-out
+- **Confidence:** HIGH (the hang after the close and that ending midisrv cures it, one run; the keep-and-relay helper in the VM, one run) / open: Live with the new helper on a Windows with a Virus, whether Live sees ports that appear while it runs, the real broker as the stdin writer, a sign-out, the MSI taskkill
 - **Hardware:** yes (Windows 11 26H2 build 26300.9974 with a Virus)
 
 ### E618
