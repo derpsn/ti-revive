@@ -772,8 +772,10 @@ int vti_free_midi_in_usb(int wait)
         r = vti_free_midi_in(&ops, h);
         vti_log("vti: free MIDI In (4E 73 52 00): %s\n", r ? libusb_error_name(r) : "sent");
         libusb_close(h);
-    } else
+    } else {
         vti_log("vti: Virus %d not found or no access\n", vti_slot);
+        r = VTI_FREEMIDI_NO_VIRUS;
+    }
     libusb_exit(ctx);
     return r;
 }

@@ -22,6 +22,7 @@
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "linkrule.h"
 #include "ratelever.h"
+#include "freemidi.h" // the exit code of -free-midi-in (#64)
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -1412,12 +1413,12 @@ int main(int argc, char **argv)
     // a running broker holds the Virus, then this fails without sending anything
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "-free-midi-in"))
-            return vti_free_midi_in_usb(0) ? 1 : 0;
+            return vti_free_midi_in_exit(vti_free_midi_in_usb(0), 0);
     // the same at plug-in and login (tirevive-free-midi-in.service, started by the optional udev rule), only when the
     // user switched the option on; quiet and 0 otherwise
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "-free-midi-in-auto"))
-            return vti_setting_on("free-midi-in") && vti_free_midi_in_usb(1) ? 1 : 0;
+            return vti_setting_on("free-midi-in") ? vti_free_midi_in_exit(vti_free_midi_in_usb(1), 1) : 0;
 #endif
 #ifdef __APPLE__
     // the MIDI port helper of the libusb package's root service (keyporthelper.h, #37): only the ports, no USB, no

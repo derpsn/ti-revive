@@ -72,3 +72,12 @@ TEST(freemidi_wait_gives_up_after_its_tries)
     CHECK(vti_wait_kernel_bound(w_bound, w_nap, &w, 5) == 0);
     CHECK(w.naps == 5);
 }
+
+TEST(freemidi_exit_code_no_virus_is_fine_only_for_auto)
+{
+    // #64: install.sh and the login start run the unit with the Virus off; that must not be a failed unit
+    CHECK(vti_free_midi_in_exit(VTI_FREEMIDI_NO_VIRUS, 1) == 0);
+    CHECK(vti_free_midi_in_exit(VTI_FREEMIDI_NO_VIRUS, 0) == 1); // the manual command says it did nothing
+    CHECK(vti_free_midi_in_exit(0, 0) == 0 && vti_free_midi_in_exit(0, 1) == 0);
+    CHECK(vti_free_midi_in_exit(-6, 1) == 1 && vti_free_midi_in_exit(-1, 0) == 1); // libusb errors stay failures
+}
