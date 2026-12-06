@@ -6749,3 +6749,25 @@ Access SysEx commands 0x00-0x7F on cables 0 and 1).
 - **Method:** byte scans of the images, static reading (simulator session)
 - **Confidence:** HIGH (scan counts) / MED (no MIDI message programs flash) / LOW-MED (none enters the bootloader, until O8)
 - **Hardware:** no
+
+### E623
+
+The #65 output port "TI Revive Synth" on the real Virus (Linux, own TI2 Desktop, dev broker 993c07a7 built with
+`make -C src/broker`, installed over rc10 for the test and restored afterwards; installed plug-in rc10 in nativehost;
+notes sent with `aseqsend -p 128:1`). (1) Both sequencer ports are listed as writable (`aconnect -o`). (2) Plug-in
+linked (nativehost, 35 s, no notes of its own, audio streaming): a C4 note on/off sent at t ~22 s reached the broker
+("first message from a program to the Virus", "2 from programs to the Virus", no refusal) and went to EP 0x05 cable 1
+without an error, but did not sound in the USB recording (peak 0.000 every second). Control with the same plug-in and
+--notes, 25 s: sound from t = 13 s (the sync marker comes ~7.5 s after the start; shorter runs are silent by design).
+So while the plug-in link is up the Virus does not play notes arriving on EP 0x05 cable 1, as E517/S133 found for the
+DIN MIDI In: in a session the DAW plays the Virus through the plug-in. (3) Link off (only `tirevive-cc watch`, an
+observer, connected): three C4 notes (0.8 s each) through the port played; the maintainer heard them on the Virus'
+outputs; log "6 from programs to the Virus". Earlier silence in this session came from too-short control runs, not
+from the Virus (a power cycle was done in between, not needed in hindsight). Not tested: SysEx and the "TI Revive
+MIDI" port to the DIN MIDI Out (no DIN device here), macOS and Windows (not built yet), the rate bucket under load.
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; broker journal 22:29-22:32; scratchpad recordings (not kept)
+- **Method:** hardware test, aseqsend, nativehost recordings, the maintainer's ears
+- **Confidence:** HIGH (port path works unlinked; not played while linked)
+- **Hardware:** yes (TI2 Desktop, Linux)
