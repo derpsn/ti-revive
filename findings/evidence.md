@@ -6677,3 +6677,24 @@ device on the DIN MIDI In ("TI Revive MIDI", E517).
 - **Method:** broker/helper logs, scripts/tirevive-portfeed.ps1, Windows MIDI Monitor (preview Tools), src/broker/keyport.h, native/plugin/source/virusplugin.cpp (panel_ on EP 0x86 cable 2)
 - **Confidence:** HIGH (helper -> Windows MIDI Services -> apps; knobs not on the key port) / MED (why E024 saw cable 1) / open: keys of a keyed Virus
 - **Hardware:** yes (TI2 Desktop, bare-metal Windows 11 26300)
+
+### E620
+
+The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ports
+are inputs only; user 2026-12-06: "check first if the original also supported out, then we should for sure do it").
+(1) Windows: the user's own vtimidi.inf (Virus TI MIDI USB Device Driver 1.0.64.0, binds USB\VID_133E&PID_0815&MI_03)
+registers two kernel-streaming filters, VTIMIDI01 = "Virus TI MIDI" and VTIMIDI02 = "Virus TI Synth", each under
+KSCATEGORY_RENDER (output to the device) and KSCATEGORY_CAPTURE (input), with wdmaud as WinMM driver: so WinMM listed
+both names as MIDI In and MIDI Out. (2) macOS: the Access MIDI driver (MidiDriver_x64, sha256 52a173fd..., the same
+slice as E514) creates its device in 0x3b70 ("SampleUSBMIDIDriver::CreateDevice") and adds two entities in a loop,
+each with 1 source and 1 destination (MIDIDeviceAddEntity call at 0x3f24); the driver also imports
+MIDIEntityGetDestination / MIDIEntityGetNumberOfDestinations. TI Revive's ports (all three platforms) are read-only
+since the 2026-11-15 decision (design-midi-ports.md), so output ports are a missing feature, not a choice of the
+original. Not checked: which messages the original driver passes from the host to the device (any filter, SysEx), and
+how host output on cables 0/1 interleaves with the plug-in's own traffic (cables 2/3).
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; vtimidi.inf (user's 5.1.7 MSI, read locally); REA ev_21279da6 (MIDIDeviceAddEntity xrefs), ev_1fe87847 (0x3b70)
+- **Method:** INF text; REA/Ghidra 12.1.4 static on MidiDriver_x64
+- **Confidence:** HIGH (both platforms offer outputs) / open: what the original forwards
+- **Hardware:** no (static)
