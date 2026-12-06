@@ -39,3 +39,15 @@ TEST(auprobe_more_properties_than_slots)
     p.set(1);
     CHECK(p.line(2000).find("properties none") != std::string::npos);
 }
+
+// the AU writes its line into the plug-in's diag.log itself: the SDK's SingleComponentEffect hides IConnectionPoint,
+// so rc6's message to the plug-in never arrived (#37); the Options switch plugin-log=off keeps it out as well
+TEST(auprobe_log_follows_the_plugin_log_switch)
+{
+    CHECK(au_log_allowed(nullptr)); // no settings file: the log is on by default
+    CHECK(au_log_allowed(""));
+    CHECK(au_log_allowed("live-notes=off\nplugin-log=on\n"));
+    CHECK(!au_log_allowed("plugin-log=off"));
+    CHECK(!au_log_allowed("keep-rest=off\r\nplugin-log=off\r\ntips-seen=a\n"));
+    CHECK(au_log_allowed("xplugin-log=off\n# plugin-log=off\n")); // only a whole key
+}

@@ -3,14 +3,29 @@
 // 0-3 a second, Logic 11: 78-240). This counts, in the AU layer the plug-in's own probe cannot see, the properties
 // the host reads (by ID), its parameter reads and the change notices sent, so one log shows what the old Logic uses.
 // set()/get()/prop() may run on any thread (atomics only); line() on the AU's UI timer gives at most one line a second,
-// only in seconds with automation. Header only: the AU and the tests use it.
+// only in seconds with automation. The AU appends the line to the plug-in's diag.log itself: the SDK's
+// SingleComponentEffect hides IConnectionPoint from the wrapper, so rc6 sent it to the plug-in in vain. Header only:
+// the AU and the tests use it.
 #pragma once
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace vti {
+
+// the settings file's text (native/src/cc/settings.h): false only with a whole line plugin-log=off, the Options
+// switch of the plug-in log (on by default)
+inline bool au_log_allowed(const char *settings)
+{
+    static const char key[] = "plugin-log=off";
+    for (const char *p = settings; p && *p; p = std::strchr(p, '\n'), p = p ? p + 1 : nullptr)
+        if (!std::strncmp(p, key, sizeof key - 1) &&
+            (p[sizeof key - 1] == 0 || p[sizeof key - 1] == '\n' || p[sizeof key - 1] == '\r'))
+            return false;
+    return true;
+}
 
 class AuProbe {
 public:

@@ -5315,19 +5315,6 @@ tresult PLUGIN_API VirusPlugin::getParamStringByValue(ParamID tag, ParamValue v,
     return kResultTrue;
 }
 
-tresult PLUGIN_API VirusPlugin::notify(IMessage *message)
-{
-    const void *data = nullptr;
-    uint32 size = 0;
-    const char *id = message ? message->getMessageID() : nullptr;
-    if (!id || strcmp(id, "vti.auprobe") ||
-        !message->getAttributes() || message->getAttributes()->getBinary("line", data, size) != kResultTrue)
-        return SingleComponentEffect::notify(message);
-    if (out_)
-        out_->log("Virus TI native: %.*s\n", (int)std::min<uint32>(size, 300), (const char *)data);
-    return kResultOk;
-}
-
 void VirusPlugin::log_text_probe()
 {
     if (const std::string l = text_probe_.line((uint32_t)now_ms()); !l.empty() && out_)

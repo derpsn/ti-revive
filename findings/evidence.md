@@ -6585,3 +6585,26 @@ no keyboard on MIDI In):
 - **Method:** the reporter's test; hardware test on our TI2 (journal, sysfs drivers, aconnect, udevadm info/test); unit tests
 - **Confidence:** HIGH (MIDI In plays after the unlink on the reporter's TI1; the option's session end, the interface-4 trigger and the way back on our TI2) / open: a real cable plug-in and a cold boot with the rule (not tried), MIDI In with the automatic option (no keyboard here; the reporter's next test)
 - **Hardware:** yes, TI2 Desktop (ours) and TI Desktop (reporter, the command only)
+
+### E616
+
+#37 rc6 (Logic 10.6.3, Catalina, reporter's log 2026-12-06 04:10 and Terminal output). (1) auval of "TI Revive"
+(`aumu VTIr TIRv`) with the Virus off: `AU VALIDATION SUCCEEDED`, exit code 0 (the SIGPIPE fix of rc6 works there);
+the reporter says "TI Revive Snow" still fails, but the Terminal output holds no Snow run (`aumu VTIs TIRv`), so
+what fails is unknown. (2) The rc5 notice from the AU's UI timer reaches Logic 10.6.3: the plug-in's value text probe
+logs "text asked" 0 in every rc4 session (38cccf77) and up to 432 a second in rc5/rc6 (dc21d940, f58a1d23); in the
+rc6 automation run Logic sets id 153 1-2 times a second (a slow ramp 0.00 -> 0.47) and asks its text 46-62 times a
+second, always for the current value, yet the reporter's track header stays still. (3) The rc6 AU probe (auprobe.h,
+what the host reads in the AU layer) logged NOTHING: the AU handed its line to the plug-in through
+IConnectionPoint::notify, but the SDK's SingleComponentEffect::queryInterface answers kNoInterface for
+IConnectionPoint ("no need to expose IConnectionPoint to the host", vst3sdk vstsinglecomponenteffect.cpp), so the
+FUnknownPtr was always null and the line was dropped without a trace; the unit test covered only the line text. Fixed
+2026-12-06: the AU appends the line to the plug-in's diag.log itself (same folder and line format, skipped with
+plugin-log=off). Still open: what Logic 10.6.3's track header reads (the fixed probe answers that), and the Snow
+failure (needs the reporter's `auval -v aumu VTIs TIRv` output).
+
+- **Date:** 2026-12-06
+- **Pointer:** #37 packman83 2026-12-06 00:47 (TI-Revive-logs-2026-12-06-0409.txt, Terminal Saved Output.txt; not in git); native/au/tirevive_au.mm (sendProbeLine), native/src/device/auprobe.h, native/tests/test_auprobe.cpp; vst3sdk public.sdk/source/vst/vstsinglecomponenteffect.cpp (queryInterface); E613
+- **Method:** reporter's log and Terminal output; SDK code reading
+- **Confidence:** HIGH (auval VTIr passes; the notice reaches 10.6.3; the probe line could never arrive) / open (what the header reads; the Snow failure)
+- **Hardware:** no (the reporter's Mac; the AU fix not built yet: macOS only, CI on the next tag)

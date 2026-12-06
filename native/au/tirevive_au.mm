@@ -10,8 +10,10 @@
 #include "public.sdk/source/vst/auwrapper/auwrapper.mm"
 #include "device/auprobe.h"
 #include "device/pendingids.h"
-#include "public.sdk/source/vst/hosting/hostclasses.h"
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 
 namespace Steinberg {
 namespace Vst {
@@ -115,19 +117,30 @@ public:
 	}
 
 private:
-	// the AU probe's line goes to the plug-in, which writes it into its diag log (VirusPlugin::notify)
+	// the AU probe's line goes straight into the plug-in's diag.log (its folder, its line format): the plug-in cannot
+	// be messaged, SingleComponentEffect hides IConnectionPoint (rc6 logged nothing, #37). At most once a second.
 	void sendProbeLine ()
 	{
 		const auto ms = std::chrono::duration_cast<std::chrono::milliseconds> (
 		    std::chrono::steady_clock::now ().time_since_epoch ()).count ();
 		const std::string l = probe.line ((uint32_t)ms);
-		FUnknownPtr<IConnectionPoint> cp (editController);
-		if (l.empty () || !cp)
+		const char* home = getenv ("HOME");
+		if (l.empty () || !home || !*home)
 			return;
-		IPtr<IMessage> m = owned (new HostMessage);
-		m->setMessageID ("vti.auprobe");
-		m->getAttributes ()->setBinary ("line", l.data (), (uint32)l.size ());
-		cp->notify (m);
+		const std::string dir = std::string (home) + "/Library/Application Support/virus-ti-native/";
+		char settings[8192] = {}; // shortcut: the first 8 KB, plugin-log sorts before the long tips-seen list
+		if (FILE* f = fopen ((dir + "settings").c_str (), "rb"))
+		{
+			fread (settings, 1, sizeof settings - 1, f);
+			fclose (f);
+		}
+		if (!vti::au_log_allowed (settings))
+			return;
+		if (FILE* f = fopen ((dir + "diag.log").c_str (), "a"))
+		{
+			fprintf (f, "%lld Virus TI native: %s\n", (long long)time (nullptr), l.c_str ());
+			fclose (f);
+		}
 	}
 
 	vti::AuProbe probe;
