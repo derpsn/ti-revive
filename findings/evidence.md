@@ -6690,13 +6690,19 @@ slice as E514) creates its device in 0x3b70 ("SampleUSBMIDIDriver::CreateDevice"
 each with 1 source and 1 destination (MIDIDeviceAddEntity call at 0x3f24); the driver also imports
 MIDIEntityGetDestination / MIDIEntityGetNumberOfDestinations. TI Revive's ports (all three platforms) are read-only
 since the 2026-11-15 decision (design-midi-ports.md), so output ports are a missing feature, not a choice of the
-original. Not checked: which messages the original driver passes from the host to the device (any filter, SysEx), and
-how host output on cables 0/1 interleaves with the plug-in's own traffic (cables 2/3).
+original. (3) What the Mac driver sends (REA, same slice): Send entry 0xcda0 queues every packet under a lock with the
+destination's port number and arms a write timer; the writer 0xd820 packs with Apple's generic USB-MIDI packer
+(driver vtable +0x88 = 0x4100 -> 0x10eb0: cable = port number in the high nibble, CIN by status, SysEx in CIN 4 pieces
+with 5/6/7 endings, stray data bytes skipped, zero padding) and writes asynchronously to the PUBLIC port's OUT pipe
+(interface at device +0x40 = MI_03, so EP 0x05; up to 8 writes in flight, completion 0xd950). No filter: no message
+type dropped, no check of Access SysEx, no rate or size limit. Port order 1 -> cable 0 "Virus TI MIDI", 2 -> cable 1
+"Virus TI Synth" likely (MED, not traced). Windows vtimidi.sys not analysed. Open: how host output on cables 0/1
+interleaves with the plug-in's own traffic.
 
 - **Date:** 2026-12-06
-- **Pointer:** #65; vtimidi.inf (user's 5.1.7 MSI, read locally); REA ev_21279da6 (MIDIDeviceAddEntity xrefs), ev_1fe87847 (0x3b70)
+- **Pointer:** #65; vtimidi.inf (user's 5.1.7 MSI, read locally); REA ev_21279da6 (MIDIDeviceAddEntity xrefs), ev_1fe87847 (0x3b70), ev_21a52a40 (0xcda0), ev_134a5f82 (0xd820), ev_d56bd638 (0x4100), ev_17fe2bd2 (0x10eb0), ev_d7bc6cbf (0xd950)
 - **Method:** INF text; REA/Ghidra 12.1.4 static on MidiDriver_x64
-- **Confidence:** HIGH (both platforms offer outputs) / open: what the original forwards
+- **Confidence:** HIGH (both platforms offer outputs; Mac: no filter, EP 0x05) / MED (cable per name) / open: Windows driver
 - **Hardware:** no (static)
 
 ### E621

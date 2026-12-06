@@ -45,7 +45,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E588](evidence.md#e588) Follow-up to E549 and issue #43, firmware 5.1.7.00 (MED; open; not on hardware)
 - [E591](evidence.md#e591) Lost SysEx answers ("Virus ready after 11.5 s (no reply to the probe)", "bank info RAM A: no reply", "single ... (LOW)
 
-## USB transport: endpoints, iso streams, stalls, errors (311)
+## USB transport: endpoints, iso streams, stalls, errors (312)
 
 - [E003](evidence.md#e003) MSI custom action `UpdateFirmware` (CAInstallerHelperDeferred!UpdateTIOS) runs at InstallExecuteSequence 6598 ...
 - [E004](evidence.md#e004) Drivers are installed by CAInstallerHelperDeferred (Prepare/Install/FinishDriverInstall, imports ...
@@ -358,6 +358,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E615](evidence.md#e615) #64 follow-up to E614 (open)
 - [E617](evidence.md#e617) #65, Windows MIDI Services with Microsoft's preview Tools (In-box Preview 15), our Windows 11 test (build ... (open)
 - [E619](evidence.md#e619) #65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 ... (MED; open)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 
 ## SysEx and parameter protocol (143)
 
@@ -503,7 +504,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 - [E615](evidence.md#e615) #64 follow-up to E614 (open)
 - [E619](evidence.md#e619) #65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 ... (MED; open)
-- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (open; not on hardware)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 
 ## Patch banks and start-up sync (180)
 
@@ -1401,7 +1402,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E612](evidence.md#e612) Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its ... (MED)
 - [E613](evidence.md#e613) How the original Access Audio Unit tells the host about parameter changes, and how TI Revive's AU ... (open; not on hardware)
 - [E618](evidence.md#e618) #66, the Control Center on a 200 % Linux desktop (reporter: Ubuntu 26.04.1, rc9, screenshot 2758x1932): the ... (open; not on hardware)
-- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (open; not on hardware)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 
 ## Windows (199)
 
@@ -1603,7 +1604,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E614](evidence.md#e614) #64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no ... (MED; open)
 - [E617](evidence.md#e617) #65, Windows MIDI Services with Microsoft's preview Tools (In-box Preview 15), our Windows 11 test (build ... (open)
 - [E619](evidence.md#e619) #65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 ... (MED; open)
-- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (open; not on hardware)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 
 ## macOS and Audio Unit (248)
 
@@ -1853,7 +1854,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E613](evidence.md#e613) How the original Access Audio Unit tells the host about parameter changes, and how TI Revive's AU ... (open; not on hardware)
 - [E616](evidence.md#e616) #37 rc6 (Logic 10.6.3, Catalina, reporter's log 2026-12-06 04:10 and Terminal output) (open; not on hardware)
 - [E619](evidence.md#e619) #65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 ... (MED; open)
-- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (open; not on hardware)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 - [E621](evidence.md#e621) #37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter ... (MED; open; not on hardware)
 
 ## Linux (250)
@@ -2855,7 +2856,7 @@ Entries: 618. Marks after an entry: its lowest confidence level when below HIGH,
 - [E617](evidence.md#e617) #65, Windows MIDI Services with Microsoft's preview Tools (In-box Preview 15), our Windows 11 test (build ... (open)
 - [E618](evidence.md#e618) #66, the Control Center on a 200 % Linux desktop (reporter: Ubuntu 26.04.1, rc9, screenshot 2758x1932): the ... (open; not on hardware)
 - [E619](evidence.md#e619) #65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 ... (MED; open)
-- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (open; not on hardware)
+- [E620](evidence.md#e620) The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ... (MED; open; not on hardware)
 - [E621](evidence.md#e621) #37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter ... (MED; open; not on hardware)
 
 ## Safety (rule 2): sends that can hurt the Virus (70)
