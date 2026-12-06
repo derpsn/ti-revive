@@ -6608,3 +6608,41 @@ failure (needs the reporter's `auval -v aumu VTIs TIRv` output).
 - **Method:** reporter's log and Terminal output; SDK code reading
 - **Confidence:** HIGH (auval VTIr passes; the notice reaches 10.6.3; the probe line could never arrive) / open (what the header reads; the Snow failure)
 - **Hardware:** no (the reporter's Mac; the AU fix not built yet: macOS only, CI on the next tag)
+
+### E617
+
+#65, Windows MIDI Services with Microsoft's preview Tools (In-box Preview 15), our Windows 11 test (build
+26300.9974, Ableton Live 12.4.16, a Virus attached, 2026-12-06), rc8 with the option midi-preview on. The helper
+loaded the preview API and created both ports at 07:57:29, when the plug-in in Live started the broker; Microsoft's
+MIDI monitor listed "TI Revive Synth" and "TI Revive MIDI", Live's MIDI preferences showed neither (the ports came
+after Live had listed its devices; whether Live picks up ports that appear while it runs was not checked). Live
+closed at 10:04:17, the broker 30 s later, the helper closed the ports at 10:04:46 (0 messages sent: no MIDI went
+through). Afterwards the monitor listed only "TI Revive Synth", and Live hung at its next start; ending MidiSrv.exe
+in the Task Manager let it start. That is microsoft/MIDI#1047 (a closed virtual device stays half there) and more: the
+service itself hangs, so every program that lists MIDI devices does. Change 2026-12-06: the first helper of a
+Windows session keeps the ports until sign-out and serves a named pipe; the helpers of later brokers hand their
+stream to it (src/midiports-win/tirevive-midiports.cpp, port_pipe_name/relay); the installer ends the helper with
+the broker. Not built or tested yet (MSVC + C++/WinRT: CI and the Windows VM).
+
+- **Date:** 2026-12-06
+- **Pointer:** #65 (our comment of 2026-12-06 09:4x with tirevive-midiports.log, vtibroker.log; not in git); microsoft/MIDI#1047; src/midiports-win/tirevive-midiports.cpp, src/broker/vtikeyport_win.c, src/installer/TIRevive.wxs
+- **Method:** hardware test on Windows (logs, MIDI monitor, Task Manager)
+- **Confidence:** HIGH (the hang after the close and that ending midisrv cures it, one run) / open: whether keeping the ports avoids it (needs the new helper on the same Windows), whether Live sees ports that appear while it runs, MIDI through the ports, a sign-out
+- **Hardware:** yes (Windows 11 26H2 build 26300.9974 with a Virus)
+
+### E618
+
+#66, the Control Center on a 200 % Linux desktop (reporter: Ubuntu 26.04.1, rc9, screenshot 2758x1932): the page
+was drawn at 1x in the top-left corner of a window four times its size. Reproduced in xvfb with GDK_SCALE=2: the
+X window came 2748x1852 for the 687x463 page. VSTGUI's GTK standalone window (vstgui standalone gdkwindow.cpp
+Window::setSize) multiplies the size it is given by GTK's scale factor, and GTK's resize takes scaled units and
+multiplies again; VSTGUI's X11 frame draws in device pixels without the scale. Fix 2026-12-06 (native/ccapp/ccapp.cpp
+fit): the size goes to VSTGUI divided by the scale once, and the scale becomes part of the frame's zoom (the size
+menu's 100-200 % on top). gui_test.sh cchidpi: window and frame both 1374x926 at GDK_SCALE=2, ccclose unchanged
+at 1x. GTK's scale is an integer: fractional desktop scaling (125, 150 %) is not covered beyond what GTK reports.
+
+- **Date:** 2026-12-06
+- **Pointer:** #66; native/ccapp/ccapp.cpp (gtk_scale, fit), native/tests/gui_test.sh (cchidpi), vst3sdk vstgui4 standalone/source/platform/gdk/gdkwindow.cpp (setSize, getScaleFactor)
+- **Method:** reporter's screenshot; xvfb test with GDK_SCALE=2 (xclose --size, the app's frame size)
+- **Confidence:** HIGH (cause and fix in xvfb) / open: the reporter's desktop, mouse hits at 2x (not clicked in the test), fractional scaling
+- **Hardware:** no (display only)

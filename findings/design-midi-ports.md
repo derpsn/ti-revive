@@ -120,9 +120,14 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
   was gone, and a second start hung before creating any port (20 s) - #1047 again, as on 2026-11-15: this VM (last
   update 11-26) does not have Microsoft's fix yet (rolling out since 11-19, up to 45 days). A reboot cleared it.
   So on a Windows without that fix the ports work once per Windows start.
+- 2026-12-06 (E617), our Windows 11 26H2 with a Virus and Live 12: after the close the MIDI service itself hung, and
+  Live hung at its next start until MidiSrv.exe was ended. Change: the first helper of a Windows session keeps the
+  ports until sign-out and serves the pipe `\\.\pipe\tirevive-midiports-<session><slot>`; the helper of every later
+  broker finds the pipe (FILE_FLAG_FIRST_PIPE_INSTANCE fails) and only hands its standard input over. No pipe: the
+  old way (ports close with the broker). The installer ends the helper with the broker. Not built or tested yet.
 - Broker (`vtikeyport_win.c`): starts the helper when it lies next to `vtibroker.exe`, feeds it the frames of
-  `midifeed.h` on a non-blocking stdin pipe; the helper ends when the pipe closes, so the ports live as long as the
-  broker (as on macOS and Linux). `umpconv.h` turns the bytes into UMP (unit-tested).
+  `midifeed.h` on a non-blocking stdin pipe; since 0.8.46 the ports stay until Windows signs out (E617), unlike macOS and
+  Linux. `umpconv.h` turns the bytes into UMP (unit-tested).
 - MSI (`native/packaging/windows/native.wxs`): the helper's component only when CurrentBuildNumber >= 26200,
   `System32\Windows.Devices.Midi2.dll` exists and UseLegacyMidi is not 1.
 - CI: the .winmd of microsoft/MIDI's API-lock package (In-box Preview 11, `0.99.92-preview.11`) and cppwinrt.exe

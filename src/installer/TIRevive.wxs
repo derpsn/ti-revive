@@ -68,8 +68,9 @@
     <!-- driver package + trusted cert (deferred, SYSTEM), and the reverse on uninstall -->
     <SetProperty Id="CA_DriverInstall" Sequence="execute" Before="CA_DriverInstall"
                  Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]tirevive-driver.ps1&quot; install" />
-    <!-- stop a running broker (0.3.0 and older started it at logon) before Windows checks files in use -->
-    <SetProperty Id="WixQuietExec64CmdLine" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM vtibroker.exe"
+    <!-- stop a running broker (0.3.0 and older started it at logon) before Windows checks files in use, and the MIDI
+         port helper, which stays until Windows signs out since 0.8.46 (#65) -->
+    <SetProperty Id="WixQuietExec64CmdLine" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM vtibroker.exe /IM tirevive-midiports.exe"
                  Before="CA_StopBroker" Sequence="execute" />
     <CustomAction Id="CA_StopBroker" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
     <CustomAction Id="CA_DriverInstall" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="check" />

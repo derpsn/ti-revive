@@ -3,8 +3,8 @@
 // macOS and Linux (src/broker/vtikeyport.h). Windows MIDI Services (Windows 11 25H2 and later) lets an app create a
 // virtual MIDI device without a driver; this helper does that and sends what the broker writes to its standard input
 // (src/broker/midifeed.h), as UMP (umpconv.h). Read-only (user 2026-11-15): both function blocks are outputs of the
-// device, so no program can send anything to the Virus through them (rule 2). It ends when the broker closes the
-// pipe, and with it the ports. Windows' own copy of the API, never one shipped by us (user 2026-11-15); Microsoft's
+// device, so no program can send anything to the Virus through them (rule 2). Since 0.8.46 the ports stay until
+// Windows signs out (#65, see port_pipe_name): later brokers' helpers hand their stream over. Windows' own copy of the API, never one shipped by us (user 2026-11-15); Microsoft's
 // preview copy only with the option midi-preview (#65, user 2026-12-05). Without an API, on an older Windows or in
 // legacy MIDI mode, it logs why and exits; the installer puts it only on 25H2 or later outside legacy MIDI mode.
 // Built with MSVC and C++/WinRT (native/CMakeLists.txt, target tirevive-midiports).
@@ -217,6 +217,40 @@ void on_frame(void *user, int port, const uint8_t *msg, int n)
     }
 }
 
+// #65: the ports stay for the whole Windows session. Closing them is what goes wrong on a Windows without Microsoft's
+// fix (microsoft/MIDI#1047): one port stayed listed, and Windows' MIDI service hung, so Ableton hung at its next start
+// until MidiSrv.exe was ended (our Windows 11 26H2, build 26300, Microsoft's preview Tools, 2026-12-06). The first
+// helper of a Windows session keeps the ports and serves this pipe; the helper of every later broker only hands its
+// standard input over. A pipe name is machine-wide, so it carries the Windows session.
+std::wstring port_pipe_name(const std::wstring &sfx)
+{
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    return L"\\\\.\\pipe\\tirevive-midiports-" + std::to_wstring(session) + sfx;
+}
+
+// a later broker's helper: its standard input to the owner of the ports, until the broker closes it. No log of its
+// own: the file belongs to the owner, which logs every broker that comes and goes.
+int relay(const std::wstring &pipe)
+{
+    HANDLE p = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 100 && p == INVALID_HANDLE_VALUE; i++) { // up to 10 s: the owner may still let the last go
+        p = CreateFileW(pipe.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (p == INVALID_HANDLE_VALUE)
+            Sleep(100);
+    }
+    if (p == INVALID_HANDLE_VALUE)
+        return 6;
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    uint8_t buf[4096];
+    DWORD n = 0, w = 0;
+    while (ReadFile(in, buf, sizeof buf, &n, nullptr) && n > 0)
+        if (!WriteFile(p, buf, n, &w, nullptr))
+            break;
+    CloseHandle(p);
+    return 0;
+}
+
 } // namespace
 
 int wmain(int argc, wchar_t **argv)
@@ -232,6 +266,14 @@ int wmain(int argc, wchar_t **argv)
     vti_slot_port_name(synth_name, sizeof synth_name, "Synth", slot);
     vti_slot_port_name(din_name, sizeof din_name, "MIDI", slot);
     const auto wide = [](const char *a) { return std::wstring(a, a + strlen(a)); }; // ASCII names
+    // the first helper of this Windows session owns the pipe (and then the ports); a pipe that is there already: relay
+    const std::wstring pipe = port_pipe_name(wide(sfx));
+    HANDLE server = CreateNamedPipeW(pipe.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 0,
+                                     64 * 1024, 0, nullptr);
+    const DWORD pipe_error = server == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    if (pipe_error == ERROR_ACCESS_DENIED)
+        return relay(pipe);
     wchar_t tmp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, tmp))
         g_log = _wfopen((std::wstring(tmp) + L"tirevive-midiports" + wide(sfx) + L".log").c_str(), L"w");
@@ -257,14 +299,34 @@ int wmain(int argc, wchar_t **argv)
             return 4;
         hlog("MIDI ports there (read-only):%s%s%s%s%s%s", feed.conn[1] ? " \"" : "", feed.conn[1] ? synth_name : "",
              feed.conn[1] ? "\"" : "", feed.conn[0] ? " \"" : "", feed.conn[0] ? din_name : "", feed.conn[0] ? "\"" : "");
-        vti_midifeed_reader reader;
-        vti_midifeed_init(&reader);
-        HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
-        uint8_t buf[4096];
-        DWORD n = 0;
-        while (ReadFile(in, buf, sizeof buf, &n, nullptr) && n > 0) // ends when the broker closes the pipe
-            vti_midifeed_read(&reader, buf, (int)n, on_frame, &feed);
-        hlog("the broker closed the pipe: %u messages sent, %u failed; closing the ports", feed.sent, feed.failed);
+        HANDLE in = GetStdHandle(STD_INPUT_HANDLE); // the broker that started this helper, then the pipe's ones
+        for (;;) {
+            vti_midifeed_reader reader; // each broker is a new stream: no half frame, running status or SysEx left
+            vti_midifeed_init(&reader);
+            feed.conv[0] = feed.conv[1] = vti::UmpConv(0);
+            feed.sent = feed.failed = 0;
+            uint8_t buf[4096];
+            DWORD n = 0;
+            while (ReadFile(in, buf, sizeof buf, &n, nullptr) && n > 0) // ends when the broker closes the pipe
+                vti_midifeed_read(&reader, buf, (int)n, on_frame, &feed);
+            if (server == INVALID_HANDLE_VALUE) { // no pipe: as before 0.8.46, the ports go with the broker
+                hlog("the broker closed the pipe: %u messages sent, %u failed; closing the ports (no pipe: %lu)",
+                     feed.sent, feed.failed, pipe_error);
+                break;
+            }
+            hlog("the broker left: %u messages sent, %u failed; the ports stay until Windows signs out (#65)",
+                 feed.sent, feed.failed);
+            if (in == server)
+                DisconnectNamedPipe(server);
+            while (!ConnectNamedPipe(server, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) {
+                if (GetLastError() == ERROR_NO_DATA) // one came and went before we listened: free the instance
+                    DisconnectNamedPipe(server);
+                else
+                    Sleep(1000); // not expected; never a reason to close the ports
+            }
+            in = server;
+            hlog("a broker is there again");
+        }
         for (auto &c : feed.conn)
             if (c)
                 session.DisconnectEndpointConnection(c.ConnectionId());

@@ -2,8 +2,9 @@
 // with the API in Windows itself), which needs C++/WinRT; the broker is plain C. So a small helper,
 // tirevive-midiports.exe (src/midiports-win), creates the virtual device, and the broker feeds it the messages on its
 // standard input (midifeed.h). The installer puts the helper next to the broker only on a Windows that supports it
-// (user 2026-11-15: "if not its not installed"); without it there are no ports, as before. The helper ends when the
-// broker closes the pipe (its exit, a crash too), so the ports live as long as the broker, as on macOS and Linux.
+// (user 2026-11-15: "if not its not installed"); without it there are no ports, as before. Since 0.8.46 the ports
+// stay until Windows signs out, unlike macOS and Linux: closing them hung Windows' MIDI service (#65). The first
+// helper keeps them, and the helper started here hands its standard input to that one when it is not the first.
 #include "vtikeyport.h"
 #include "midifeed.h"
 #include "vticore.h"

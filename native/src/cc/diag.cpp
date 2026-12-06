@@ -135,8 +135,8 @@ const std::vector<PluginOption> &plugin_options()
         // (src/midiports-win), not by the plug-in; does nothing once Windows has its own copy of the API
         {"midi-preview", "midi-preview.on", "Windows MIDI ports with Microsoft's preview (#65)", false,
          "Windows MIDI ports (preview)",
-         "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). Without "
-         "Microsoft's November fix they may work only once per Windows start."},
+         "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). They "
+         "stay until you sign out: closing them can hang Windows' MIDI service."},
         // off by default (0.8.46, #64, E614, user 2026-12-06): read by the Linux broker when a session ends and by
         // `vtibroker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
         {"free-midi-in", "free-midi-in.on", "Linux: the Virus plays its own MIDI In while TI Revive is closed (#64)",
