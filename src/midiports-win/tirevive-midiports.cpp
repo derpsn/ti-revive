@@ -272,7 +272,10 @@ int wmain(int argc, wchar_t **argv)
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 0,
                                      64 * 1024, 0, nullptr);
     const DWORD pipe_error = server == INVALID_HANDLE_VALUE ? GetLastError() : 0;
-    if (pipe_error == ERROR_ACCESS_DENIED)
+    // with one instance allowed, an existing owner answers PIPE_BUSY (231, win11 VM 2026-12-06: both later helpers
+    // became owners, made second devices and the ports vanished), not the documented ACCESS_DENIED of
+    // FILE_FLAG_FIRST_PIPE_INSTANCE; both mean the ports are there
+    if (pipe_error == ERROR_ACCESS_DENIED || pipe_error == ERROR_PIPE_BUSY)
         return relay(pipe);
     wchar_t tmp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, tmp))
