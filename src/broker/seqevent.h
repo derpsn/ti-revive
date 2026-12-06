@@ -82,3 +82,71 @@ static inline int vti_seq_encode(const uint8_t *msg, int n, int port, uint8_t *o
     memcpy(out, &ev, sizeof ev);
     return (int)sizeof ev;
 }
+
+// The other way, for the output ports (#65): one event of a read() on /dev/snd/seq (a variable-length one with its bytes
+// behind it) back to MIDI bytes. `*used` = the bytes of `in` it took (0: not a whole event yet). Returns the MIDI bytes in
+// `msg`, 0 for an event that is no MIDI (subscription notices and the like) or a SysEx longer than `cap`.
+// shortcut: the sequencer's NOTE (with duration), CONTROL14, NRPN/RPN events are skipped, upgrade if a program sends them
+static inline int vti_seq_decode(const uint8_t *in, int len, uint8_t *msg, int cap, int *used)
+{
+    struct snd_seq_event ev;
+    *used = 0;
+    if (len < (int)sizeof ev)
+        return 0;
+    memcpy(&ev, in, sizeof ev);
+    int extra = 0;
+    if ((ev.flags & SNDRV_SEQ_EVENT_LENGTH_MASK) == SNDRV_SEQ_EVENT_LENGTH_VARIABLE) {
+        extra = (int)ev.data.ext.len;
+        if (extra < 0 || len - (int)sizeof ev < extra)
+            return 0;
+    }
+    *used = (int)sizeof ev + extra;
+    const uint8_t ch = ev.data.note.channel & 0x0F; // note and control share the channel's place
+    uint8_t m[3];
+    int n = 0;
+    switch (ev.type) {
+    case SNDRV_SEQ_EVENT_NOTEON: m[0] = 0x90; n = 3; break;
+    case SNDRV_SEQ_EVENT_NOTEOFF: m[0] = 0x80; n = 3; break;
+    case SNDRV_SEQ_EVENT_KEYPRESS: m[0] = 0xA0; n = 3; break;
+    case SNDRV_SEQ_EVENT_CONTROLLER: m[0] = 0xB0; n = 3; break;
+    case SNDRV_SEQ_EVENT_PGMCHANGE: m[0] = 0xC0; n = 2; break;
+    case SNDRV_SEQ_EVENT_CHANPRESS: m[0] = 0xD0; n = 2; break;
+    case SNDRV_SEQ_EVENT_PITCHBEND: m[0] = 0xE0; n = 3; break;
+    case SNDRV_SEQ_EVENT_QFRAME: m[0] = 0xF1; n = 2; break;
+    case SNDRV_SEQ_EVENT_SONGPOS: m[0] = 0xF2; n = 3; break;
+    case SNDRV_SEQ_EVENT_SONGSEL: m[0] = 0xF3; n = 2; break;
+    case SNDRV_SEQ_EVENT_TUNE_REQUEST: m[0] = 0xF6; n = 1; break;
+    case SNDRV_SEQ_EVENT_CLOCK: m[0] = 0xF8; n = 1; break;
+    case SNDRV_SEQ_EVENT_START: m[0] = 0xFA; n = 1; break;
+    case SNDRV_SEQ_EVENT_CONTINUE: m[0] = 0xFB; n = 1; break;
+    case SNDRV_SEQ_EVENT_STOP: m[0] = 0xFC; n = 1; break;
+    case SNDRV_SEQ_EVENT_SENSING: m[0] = 0xFE; n = 1; break;
+    case SNDRV_SEQ_EVENT_RESET: m[0] = 0xFF; n = 1; break;
+    case SNDRV_SEQ_EVENT_SYSEX:
+        if (extra > cap)
+            return 0;
+        memcpy(msg, in + sizeof ev, (size_t)extra);
+        return extra;
+    default:
+        return 0;
+    }
+    if (m[0] < 0xF0)
+        m[0] |= ch;
+    if (m[0] >> 4 <= 0xA) {
+        m[1] = ev.data.note.note & 0x7F;
+        m[2] = ev.data.note.velocity & 0x7F;
+    } else if (m[0] >> 4 == 0xB) {
+        m[1] = (uint8_t)(ev.data.control.param & 0x7F);
+        m[2] = (uint8_t)(ev.data.control.value & 0x7F);
+    } else if (m[0] >> 4 == 0xE || m[0] == 0xF2) { // 14 bits; pitch bend is stored around 0
+        const int v = ev.data.control.value + (m[0] == 0xF2 ? 0 : 8192);
+        m[1] = (uint8_t)(v & 0x7F);
+        m[2] = (uint8_t)(v >> 7 & 0x7F);
+    } else {
+        m[1] = (uint8_t)(ev.data.control.value & 0x7F);
+    }
+    if (n > cap)
+        return 0;
+    memcpy(msg, m, (size_t)n);
+    return n;
+}

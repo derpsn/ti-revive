@@ -1,11 +1,14 @@
 // vtikeyport.h - the Virus as MIDI sources for the DAW, as the Access driver had them (keyport.h): "TI Revive Synth" for
 // the Virus keys (cable 1, #29) and "TI Revive MIDI" for what comes in at its DIN MIDI In (cable 0, E517, E521). macOS:
 // CoreMIDI virtual sources (vtikeyport_mac.c); Linux: ALSA sequencer ports (vtikeyport_linux.c). No driver, there while
-// the broker runs. Virus to DAW only: no destination, so this opens no way for another program to send anything to the
-// Virus (rule 2).
+// the broker runs. Both ways since #65 (E620: the original's ports were MIDI In and Out): what a program sends to a port
+// goes through portout.h (whole messages, F4/F5 dropped, MIDI cable speed) to vti_port_write; nothing on that path
+// reaches flash or the bootloader (USB vendor requests only, E459, E622).
 #pragma once
 #include <stdint.h>
 
+// the broker: one whole message (4-byte USB-MIDI packets, cable 0 or 1) from an output port to the Virus, EP 0x05
+void vti_port_write(const uint8_t *packets, int len);
 void vti_keyport_start(void);                     // in the background; a failure is only logged
 void vti_keyport_send(const uint8_t *msg, int n); // one complete channel message, from the USB reader thread
 void vti_dinport_send(const uint8_t *msg, int n); // the bytes of one cable-0 packet (a SysEx piece too), same thread

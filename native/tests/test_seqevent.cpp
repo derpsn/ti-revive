@@ -110,4 +110,48 @@ TEST(seqevent_drops_what_it_cannot_write)
     const uint8_t sx[] = {0xF0, 0x00, 0x20};
     CHECK_EQ(vti_seq_encode(sx, 3, 0, just, (int)sizeof just), 0); // no room for the SysEx bytes
 }
+
+// The output ports (#65): what a program writes to "TI Revive Synth"/"MIDI" comes back as MIDI bytes; every message
+// the encoder makes decodes to itself, a SysEx with its bytes, and a read of several events is walked one by one.
+TEST(seqevent_decode_is_the_encoders_inverse)
+{
+    const std::vector<std::vector<uint8_t>> msgs = {
+        {0x90, 60, 100}, {0x81, 61, 0}, {0xA2, 62, 30}, {0xB3, 7, 99}, {0xC4, 5}, {0xD5, 40}, {0xE6, 0x7F, 0x7F},
+        {0xE0, 0, 0},    {0xF1, 9},     {0xF2, 1, 2},   {0xF3, 4},     {0xF6},    {0xF8},     {0xFA}, {0xFC},
+        {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x00, 0xF7}};
+    std::vector<uint8_t> all;
+    for (auto &m : msgs) {
+        uint8_t buf[sizeof(snd_seq_event) + 64];
+        const int n = vti_seq_encode(m.data(), (int)m.size(), 1, buf, (int)sizeof buf);
+        CHECK(n > 0);
+        all.insert(all.end(), buf, buf + n);
+    }
+    int at = 0, k = 0;
+    while (at < (int)all.size() && k < (int)msgs.size()) {
+        uint8_t msg[64];
+        int used = 0;
+        const int n = vti_seq_decode(all.data() + at, (int)all.size() - at, msg, (int)sizeof msg, &used);
+        CHECK(used > 0);
+        if (used <= 0)
+            break;
+        CHECK(std::vector<uint8_t>(msg, msg + n) == msgs[k]);
+        at += used;
+        k++;
+    }
+    CHECK_EQ(k, (int)msgs.size());
+    CHECK_EQ(at, (int)all.size());
+}
+
+TEST(seqevent_decode_skips_what_is_not_midi_and_stops_at_a_short_read)
+{
+    snd_seq_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = SNDRV_SEQ_EVENT_PORT_SUBSCRIBED; // the sequencer's own notice: no MIDI bytes, but consumed
+    uint8_t msg[8];
+    int used = 0;
+    CHECK_EQ(vti_seq_decode((const uint8_t *)&ev, (int)sizeof ev, msg, (int)sizeof msg, &used), 0);
+    CHECK_EQ(used, (int)sizeof ev);
+    CHECK_EQ(vti_seq_decode((const uint8_t *)&ev, (int)sizeof ev - 1, msg, (int)sizeof msg, &used), 0);
+    CHECK_EQ(used, 0); // not a whole event
+}
 #endif

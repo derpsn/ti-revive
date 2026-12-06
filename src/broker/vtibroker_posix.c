@@ -906,6 +906,29 @@ static void tx_lock(const void *c)
         blog("a write waited %d s for another client's SysEx to end: sent anyway", VTI_SX_HOLD_MS / 1000);
 }
 
+// The output ports (#65, vtikeyport.h): one whole message to EP 0x05 like a client's write - the same rule 2 check
+// (ctrlguard.h: Multi 72 00 00-03, F4), never inside a client's SysEx (tx_lock). The ports count as one writer.
+static const char g_port_writer = 0;
+static vti_sxwatch g_port_sx; // only the port reader threads write, one message at a time under g_cs_tx
+void vti_port_write(const uint8_t *packets, int len)
+{
+    static int refused; // g_cs_tx
+    tx_lock(&g_port_writer);
+    if (vti_write_blocked(&g_port_sx, packets, len)) {
+        const int first = !refused++;
+        pthread_mutex_unlock(&g_cs_tx);
+        if (first) // once: a program may repeat it
+            blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
+        return;
+    }
+    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    if (!r)
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, uptime_ms());
+    else
+        vti_sx_gone(&g_sxhold, &g_port_writer);
+    pthread_mutex_unlock(&g_cs_tx);
+}
+
 static int client_count(void)
 {
     int n = 0;

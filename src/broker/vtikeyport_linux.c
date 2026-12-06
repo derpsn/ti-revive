@@ -2,25 +2,34 @@
 // kernel's own driver had them when it owned the Virus (E016: port 0 "Virus TI MIDI", port 1 "Virus TI Synth"); named
 // "TI Revive MIDI" / "TI Revive Synth" since 0.8.43 (branding cleanup). The broker owns the Virus' interfaces through libusb, and with them gone
 // from snd-usb-audio the kernel's ports are gone too. Straight on /dev/snd/seq with the kernel's ioctls (seqevent.h):
-// no alsa-lib in the broker. PipeWire and JACK bridges pick sequencer ports up like any other.
+// no alsa-lib in the broker. PipeWire and JACK bridges pick sequencer ports up like any other. Both ports also take what
+// programs send (#65): a reader thread hands it to portout.h and on to the Virus (vti_port_write).
 #include "vtikeyport.h"
 #include "seqevent.h"
+#include "portout.h"
 #include "vticore.h"
 #include "devslot.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
 
-#define PORT_MIDI 0  // cable 0: the DIN MIDI In
-#define PORT_SYNTH 1 // cable 1: the Virus keys
+#define PORT_MIDI 0  // cable 0: the DIN MIDI In / Out
+#define PORT_SYNTH 1 // cable 1: the Virus keys / the synth
 
 static atomic_int g_fd = -1;
 static atomic_uint g_sent[2], g_failed[2]; // for the log: did the messages get as far as the sequencer
+static atomic_uint g_in[2];                // messages from programs handed on to the Virus
 static atomic_int g_made[2];
+static vti_portout g_out[2]; // port k writes cable k; only the reader thread touches them
+static vti_rate g_rate[2];
 static char g_name[2][32] = {"TI Revive MIDI", "TI Revive Synth"}; // Virus N of several: "TI Revive N MIDI" (#45)
 
 static int make_port(int fd, int client, int port)
@@ -31,7 +40,8 @@ static int make_port(int fd, int client, int port)
     pi.addr.port = (unsigned char)port;
     pi.flags = SNDRV_SEQ_PORT_FLG_GIVEN_PORT; // the kernel driver's numbers, not the next free ones
     snprintf(pi.name, sizeof pi.name, "%s", g_name[port]);
-    pi.capability = SNDRV_SEQ_PORT_CAP_READ | SNDRV_SEQ_PORT_CAP_SUBS_READ; // a source only: nothing can write to it
+    pi.capability = SNDRV_SEQ_PORT_CAP_READ | SNDRV_SEQ_PORT_CAP_SUBS_READ | SNDRV_SEQ_PORT_CAP_WRITE |
+                    SNDRV_SEQ_PORT_CAP_SUBS_WRITE; // both ways, as the original's ports (E620)
     pi.type = SNDRV_SEQ_PORT_TYPE_MIDI_GENERIC | SNDRV_SEQ_PORT_TYPE_HARDWARE | SNDRV_SEQ_PORT_TYPE_PORT;
     pi.midi_channels = 16;
     if (ioctl(fd, SNDRV_SEQ_IOCTL_CREATE_PORT, &pi) < 0) {
@@ -41,13 +51,67 @@ static int make_port(int fd, int client, int port)
     return 1;
 }
 
+static int64_t now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+// one whole message from a program, at MIDI cable speed (portout.h), to the Virus
+static void to_virus(void *user, const uint8_t *packets, int len)
+{
+    const int port = (int)(intptr_t)user;
+    const int wait = vti_rate_wait_ms(&g_rate[port], len / 4 * 3, now_ms()); // at most 3 MIDI bytes per packet
+    if (wait > 0)
+        usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
+    vti_port_write(packets, len);
+    if (atomic_fetch_add(&g_in[port], 1) == 0)
+        vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[port]);
+}
+
+// What programs send to the ports (#65): every event to its port's portout.h, on its own thread (the rate may wait)
+static void *reader(void *arg)
+{
+    const int fd = (int)(intptr_t)arg;
+    static uint8_t buf[VTI_PORTOUT_SYSEX_MAX + 4096], msg[VTI_PORTOUT_SYSEX_MAX];
+    int overflow = 0;
+    for (;;) {
+        struct pollfd pf = {fd, POLLIN, 0};
+        if (poll(&pf, 1, -1) < 0 && errno != EINTR)
+            break;
+        const ssize_t r = read(fd, buf, sizeof buf);
+        if (r < 0) {
+            if (errno == ENOSPC && !overflow++) // the kernel's input pool ran over: events were lost
+                vti_log("MIDI port: the sequencer dropped messages to the Virus (a program sent faster than MIDI)\n");
+            if (errno == EAGAIN || errno == EINTR || errno == ENOSPC)
+                continue;
+            vti_log("MIDI port: reading the sequencer failed (%s), the ports no longer take messages\n", strerror(errno));
+            break;
+        }
+        for (int at = 0; at < r;) {
+            int used = 0;
+            const int n = vti_seq_decode(buf + at, (int)r - at, msg, (int)sizeof msg, &used);
+            if (!used)
+                break;
+            struct snd_seq_event ev;
+            memcpy(&ev, buf + at, sizeof ev);
+            const int port = ev.dest.port;
+            if (n > 0 && (port == PORT_MIDI || port == PORT_SYNTH))
+                vti_portout_feed(&g_out[port], msg, n, to_virus, (void *)(intptr_t)port);
+            at += used;
+        }
+    }
+    return NULL;
+}
+
 // Quick (no server to wait for, unlike CoreMIDI): runs on the broker's start-up path
 void vti_keyport_start(void)
 {
     vti_slot_port_name(g_name[0], sizeof g_name[0], "MIDI", vti_slot);
     vti_slot_port_name(g_name[1], sizeof g_name[1], "Synth", vti_slot);
     // non-blocking: the USB reader thread writes, and a full sequencer pool must cost a message, never a stall
-    const int fd = open("/dev/snd/seq", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    const int fd = open("/dev/snd/seq", O_RDWR | O_NONBLOCK | O_CLOEXEC); // the reader thread polls it
     if (fd < 0) {
         vti_log("MIDI port: no ALSA sequencer (/dev/snd/seq: %s)\n", strerror(errno));
         return;
@@ -71,7 +135,7 @@ void vti_keyport_start(void)
         if (make_port(fd, client, k)) {
             atomic_store(&g_made[k], 1);
             any = 1;
-            vti_log("MIDI port \"%s\" is there (sequencer %d:%d, %s to the DAW, read-only)\n", g_name[k], client, k,
+            vti_log("MIDI port \"%s\" is there (sequencer %d:%d, %s to the DAW and back)\n", g_name[k], client, k,
                     k == PORT_SYNTH ? "Virus keys" : "the Virus' MIDI In");
         }
     if (!any) {
@@ -79,6 +143,15 @@ void vti_keyport_start(void)
         return;
     }
     atomic_store(&g_fd, fd);
+    for (int k = 0; k < 2; k++) {
+        vti_portout_init(&g_out[k], (uint8_t)k);
+        vti_rate_init(&g_rate[k], 3125, 1000); // MIDI cable speed, bytes per second (design-midi-ports.md)
+    }
+    pthread_t t;
+    if (pthread_create(&t, NULL, reader, (void *)(intptr_t)fd) == 0)
+        pthread_detach(t);
+    else
+        vti_log("MIDI port: no reader thread, the ports only send to the DAW\n");
 }
 
 static void send_to(int port, const uint8_t *msg, int n)
@@ -107,6 +180,6 @@ void vti_keyport_log_counts(void)
 {
     for (int k = 0; k < 2; k++)
         if (atomic_load(&g_made[k]))
-            vti_log("MIDI port \"%s\": %u messages handed to the sequencer, %u failed\n", g_name[k],
-                    atomic_load(&g_sent[k]), atomic_load(&g_failed[k]));
+            vti_log("MIDI port \"%s\": %u messages handed to the sequencer, %u failed; %u from programs to the Virus\n",
+                    g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
 }
