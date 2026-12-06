@@ -58,14 +58,18 @@ hidpi)
     [ -z "$whole" ] || fail "enlarged whole over the tile limit (heights: $whole)"
     grep -q "image enlarged x2.00 in .* ms, [0-9]* tiles" "$out" || fail "no copy was made as tiles"
     ;;
-ccclose)
+ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was
     # created with instead of the start page's
+    # cchidpi: a 200 % desktop (GDK_SCALE=2): GTK doubles the window, and the page must be drawn over all of it, not
+    # at 1x in its top-left quarter (#66)
     # its own session bus: GTK runs one instance per session, and a second start (the test while the user's Control
     # Center is open) only hands over to that one and exits (2026-11-15)
+    scale=1
+    [ "$mode" = cchidpi ] && scale=2
     bus=""
     command -v dbus-run-session >/dev/null 2>&1 && bus="dbus-run-session --"
-    $bus timeout 90 xvfb-run -a sh -c '
+    GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
         "$1" >"$3" 2>&1 &
         app=$!
         sleep 4
@@ -76,11 +80,14 @@ ccclose)
     grep -q "^app exit 0$" "$out" || fail "the Control Center did not exit cleanly"
     want=$(sed -n 's/^TI Revive Control Center: window \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
     got=$(sed -n 's/^window [0-9a-f]* \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
+    frame=$(sed -n 's/^TI Revive Control Center: frame \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
     [ -n "$want" ] || fail "the app did not report its window size"
+    want=$(echo "$want" | awk -F x -v s=$scale '{ print $1 * s "x" $2 * s }') # GTK sizes the window in its scale
     [ "$want" = "$got" ] || fail "window $got, the page wants $want"
+    [ "$frame" = "$got" ] || fail "the page is drawn at $frame in a window of $got"
     ;;
 *)
-    echo "usage: gui_test.sh duplicate|hidpi NATIVEHOST PLUGIN | ccclose CONTROLCENTER XCLOSE"
+    echo "usage: gui_test.sh duplicate|hidpi NATIVEHOST PLUGIN | ccclose|cchidpi CONTROLCENTER XCLOSE"
     exit 2
     ;;
 esac

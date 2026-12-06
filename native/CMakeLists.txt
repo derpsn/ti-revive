@@ -268,6 +268,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_controlcenter_close
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh ccclose $<TARGET_FILE:TIReviveControlCenter>
                      $<TARGET_FILE:xclose>)
+    add_test(NAME gui_controlcenter_hidpi # #66: a 200 % desktop
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh cchidpi $<TARGET_FILE:TIReviveControlCenter>
+                     $<TARGET_FILE:xclose>)
+    # one at a time: two `xvfb-run -a` started together can pick the same display (ctest -j2 failed one)
+    set_tests_properties(gui_controlcenter_close gui_controlcenter_hidpi PROPERTIES RESOURCE_LOCK ccapp_xvfb)
     # the plug-in without the user's Access files: an empty instance, the host keeps running (rc7 crashed it)
     add_test(NAME no_access_files
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
