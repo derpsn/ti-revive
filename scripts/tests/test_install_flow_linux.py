@@ -154,6 +154,8 @@ class InstallFlow(unittest.TestCase):
         self.assertNotIn("[y/N]", out)
         self.assertNotIn("sudo install -m 0644 " + os.path.join(self.pkg, "udev/71"), self.calls())
         self.assertIn("systemctl --user enable tirevive-free-midi-in.service", self.calls())
+        # the Control Center switch is the user's: an update must not turn a switched-off option on again
+        self.assertNotIn("tirevive-cc option free-midi-in on", self.calls())
 
     def test_uninstall_removes_the_free_midi_in_rule(self):
         open(self.free_rule, "w").close()

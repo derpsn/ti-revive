@@ -140,8 +140,9 @@ fi
 # (a piped or silent install) nothing is asked and nothing changes; TIREVIVE_FREE_MIDI_IN=yes|no answers for scripts.
 FREE_RULE=${TIREVIVE_FREE_MIDI_RULE:-/etc/udev/rules.d/71-tirevive-free-midi-in.rules} # the variable: tests only
 FREE=${TIREVIVE_FREE_MIDI_IN:-}
+KEPT=""
 if [ -e "$FREE_RULE" ]; then
-    FREE=yes
+    FREE=yes KEPT=1 # the option itself stays as the user left it in the Control Center
 elif [ -z "$FREE" ] && [ -t 0 ]; then
     say "Optional: play the Virus from its MIDI In while TI Revive is closed"
     cat <<'EOT'
@@ -161,13 +162,13 @@ y | Y | yes | YES | Yes)
         sudo install -m 0644 "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE"
         sudo udevadm control --reload
     fi
-    "$HOME/.local/bin/tirevive-cc" option free-midi-in on >/dev/null ||
+    [ -n "$KEPT" ] || "$HOME/.local/bin/tirevive-cc" option free-midi-in on >/dev/null ||
         echo "WARNING: could not switch the option on; do it in the Control Center (Options)"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
         systemctl --user daemon-reload
         systemctl --user enable tirevive-free-midi-in.service >/dev/null
         systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
-        echo "MIDI In plays the Virus while TI Revive is closed (option free-midi-in)"
+        echo "MIDI In plays the Virus while TI Revive is closed: set up (switch: Control Center > Options)"
     else
         echo "no systemd user session: run $LIB/vtibroker -free-midi-in after plugging in the Virus"
     fi
