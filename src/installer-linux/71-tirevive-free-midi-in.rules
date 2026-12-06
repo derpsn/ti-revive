@@ -1,0 +1,6 @@
+# TI Revive (Linux, #64, optional, installed only when you choose it in install.sh): when the Access Virus TI
+# (133e:0815) appears, the logged-in user's systemd starts tirevive-free-midi-in.service, which unlinks the Virus again
+# so a keyboard on its MIDI In plays it while TI Revive is closed. It runs as you, not as root. Matched on interface 4
+# (the MIDI interface snd-usb-audio probes last), whose add event comes at a plug-in, at boot and after a logical
+# re-add of the interfaces; the device's own add event does not come for the latter.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceNumber}=="04", ATTRS{idVendor}=="133e", ATTRS{idProduct}=="0815", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="tirevive-free-midi-in.service"

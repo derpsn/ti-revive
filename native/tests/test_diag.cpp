@@ -86,7 +86,12 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 11);
+    CHECK(opts.size() == 12);
+    // free-midi-in (0.8.46, #64, E614, user 2026-12-06): Linux only, OFF by default (the Virus is then no ALSA card),
+    // read by the broker when a session ends, so no plug-in restart; the hint says the price
+    CHECK(std::string(opts[11].name) == "free-midi-in" && !opts[11].default_on && !plugin_option("free-midi-in"));
+    CHECK(std::string(opts[11].hint).find("sound card") != std::string::npos);
+    CHECK(option_applies_at_once("free-midi-in"));
     // midi-preview (0.8.46, #65, user 2026-12-05): Windows MIDI ports with Microsoft's preview copy of the Windows MIDI
     // Services API until Windows ships its own; OFF by default, read by the port helper at its start (not the
     // plug-in, not at once), and the hint names the preview and where it comes from

@@ -2,7 +2,8 @@
 # linux-build-release.sh - build the Linux release of TI Revive (findings/design-linux.md):
 #   TI-Revive-<version>-linux.tar.gz = install.sh, uninstall.sh, README-linux.txt,
 #     bin/vtibroker (native, libusb linked statically), native/TI Revive.vst3 (the plug-in),
-#     systemd/ (user socket + service), udev/70-tirevive-virus-ti.rules
+#     systemd/ (user socket + service, tirevive-free-midi-in.service), udev/70-tirevive-virus-ti.rules +
+#     71-tirevive-free-midi-in.rules (optional, #64)
 # (0.8.0: no Wine-side files - the classic plug-in under yabridge is replaced by the native plug-in)
 # usage: linux-build-release.sh <repo dir> <version> [out dir]
 # needs: gcc, make, curl, bzip2, cmake + the native plug-in's build dependencies (or NATIVE_PREBUILT)
@@ -58,8 +59,9 @@ install -m 0755 "$BUILD/vtibroker" "$P/bin/"
 install -m 0755 -s "$CC_BIN" "$P/bin/tirevive-cc"
 [ -f "$CCAPP_BIN" ] || { echo "TIReviveControlCenter missing (NATIVE_CCAPP with NATIVE_PREBUILT)"; exit 1; }
 install -m 0755 -s "$CCAPP_BIN" "$P/bin/tirevive-control-center"
-install -m 0644 "$I/tirevive-broker.socket" "$I/tirevive-broker.service" "$I/tirevive-broker@.socket" "$I/tirevive-broker@.service" "$P/systemd/"
-install -m 0644 "$I/70-tirevive-virus-ti.rules" "$P/udev/"
+install -m 0644 "$I/tirevive-broker.socket" "$I/tirevive-broker.service" "$I/tirevive-broker@.socket" "$I/tirevive-broker@.service" \
+    "$I/tirevive-free-midi-in.service" "$P/systemd/"
+install -m 0644 "$I/70-tirevive-virus-ti.rules" "$I/71-tirevive-free-midi-in.rules" "$P/udev/"
 install -m 0755 "$I/install.sh" "$I/uninstall.sh" "$P/"
 mkdir -p "$P/native" && cp -R "$NATIVE" "$P/native/"
 sed "s/@VERSION@/$VERSION/g" "$I/README-linux.txt" > "$P/README-linux.txt"

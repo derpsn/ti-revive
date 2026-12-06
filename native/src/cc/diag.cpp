@@ -137,11 +137,17 @@ const std::vector<PluginOption> &plugin_options()
          "Windows MIDI ports (preview)",
          "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). Without "
          "Microsoft's November fix they may work only once per Windows start."},
+        // off by default (0.8.46, #64, E614, user 2026-12-06): read by the Linux broker when a session ends and by
+        // `vtibroker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
+        {"free-midi-in", "free-midi-in.on", "Linux: the Virus plays its own MIDI In while TI Revive is closed (#64)",
+         false, "Linux: MIDI In plays the Virus",
+         "A keyboard on the Virus' MIDI In plays it while TI Revive is closed. The Virus is then no Linux sound card or "
+         "ALSA MIDI port."},
     };
     return opts;
 }
 
-bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow"; }
+bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow" || name == "free-midi-in"; }
 
 static const PluginOption *find_option(const std::string &name)
 {

@@ -5,7 +5,8 @@
 #
 # What it does (findings/design-linux.md):
 #   1. udev rule so you (not only root) may use the Virus over USB          (asks for your password once, sudo)
-#   2. TI Revive broker in ~/.local/lib/tirevive + systemd user socket (starts on demand, exits when idle)
+#   2. TI Revive broker in ~/.local/lib/tirevive + systemd user socket (starts on demand, exits when idle); asks whether
+#      the Virus should play its own MIDI In while TI Revive is closed (#64, one more udev rule, sudo)
 #   3. the files of your own Access "Virus TI Software Suite" .msi that the plug-in reads (skin + device description,
 #      ROM banks, manuals, factory patch libraries) - unpacked with msiextract (msitools) or Wine, NOT installed
 #   4. the plug-in "TI Revive" (Linux VST3, no Wine/yabridge) into ~/.vst3; the classic plug-in of
@@ -116,7 +117,8 @@ if [ -n "$CC_MISSING" ]; then
     echo "      The plug-in and tirevive-cc work without it."
 fi
 install -m 0644 "$HERE/systemd/tirevive-broker.socket" "$HERE/systemd/tirevive-broker.service" \
-    "$HERE/systemd/tirevive-broker@.socket" "$HERE/systemd/tirevive-broker@.service" "$UNITS/"
+    "$HERE/systemd/tirevive-broker@.socket" "$HERE/systemd/tirevive-broker@.service" \
+    "$HERE/systemd/tirevive-free-midi-in.service" "$UNITS/"
 rm -f "$CONF/broker.token" # TI Revive 0.7: the TCP socket for the plug-in under Wine is gone
 if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     # Virus 2-4 of several (#45): their brokers (template unit, instance = the Virus number) only start when a
@@ -132,6 +134,45 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
 else
     echo "no systemd user session: start $LIB/vtibroker yourself before using the plug-in"
 fi
+
+# --- 2b. optional (#64): the Virus plays its own MIDI In while TI Revive is closed ------------------------------------
+# Asked once; a rule already in place means it was chosen, so an update keeps it without asking. Without a terminal
+# (a piped or silent install) nothing is asked and nothing changes; TIREVIVE_FREE_MIDI_IN=yes|no answers for scripts.
+FREE_RULE=${TIREVIVE_FREE_MIDI_RULE:-/etc/udev/rules.d/71-tirevive-free-midi-in.rules} # the variable: tests only
+FREE=${TIREVIVE_FREE_MIDI_IN:-}
+if [ -e "$FREE_RULE" ]; then
+    FREE=yes
+elif [ -z "$FREE" ] && [ -t 0 ]; then
+    say "Optional: play the Virus from its MIDI In while TI Revive is closed"
+    cat <<'EOT'
+Linux links the Virus to the computer as soon as it sees it. While it is linked, a keyboard on the Virus'
+MIDI In does not play the Virus: its notes only go to the computer. With this option TI Revive unlinks the
+Virus when it is plugged in, when you log in and after every TI Revive session, so it plays on its own again.
+While unlinked, the Virus is no Linux sound card or ALSA MIDI port; TI Revive itself works as usual.
+It needs one more udev rule, so sudo asks for your password. You can switch it off later in the
+Control Center (Options).
+EOT
+    printf 'Set it up? [y/N] '
+    read -r FREE || FREE=no
+fi
+case "$FREE" in
+y | Y | yes | YES | Yes)
+    if ! cmp -s "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE" 2>/dev/null; then
+        sudo install -m 0644 "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE"
+        sudo udevadm control --reload
+    fi
+    "$HOME/.local/bin/tirevive-cc" option free-midi-in on >/dev/null ||
+        echo "WARNING: could not switch the option on; do it in the Control Center (Options)"
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+        systemctl --user enable tirevive-free-midi-in.service >/dev/null
+        systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
+        echo "MIDI In plays the Virus while TI Revive is closed (option free-midi-in)"
+    else
+        echo "no systemd user session: run $LIB/vtibroker -free-midi-in after plugging in the Virus"
+    fi
+    ;;
+esac
 
 # --- 3. the Access files ---------------------------------------------------------------------------------------------
 # the same Access file setup for the other platforms: "src/installer-mac/Set up Access Virus TI files.command",

@@ -31,3 +31,16 @@ static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
         ops->release(ctx, order[i]);
     return err;
 }
+
+// the plug-in/start trigger (tirevive-free-midi-in.service, #64): snd-usb-audio may still be loading or probing when
+// the unit starts, and each probe links again, so wait until it holds interface 4 (its last probe). `bound` answers
+// libusb_kernel_driver_active's way (1 = bound). 1 = bound, 0 = gave up after `tries` naps (unlink anyway)
+static inline int vti_wait_kernel_bound(int (*bound)(void *ctx, int iface), void (*nap)(void *ctx), void *ctx, int tries)
+{
+    for (int i = 0; i < tries; i++) {
+        if (bound(ctx, 4) == 1)
+            return 1;
+        nap(ctx);
+    }
+    return 0;
+}

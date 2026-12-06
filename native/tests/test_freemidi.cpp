@@ -44,3 +44,31 @@ TEST(freemidi_late_refusal_releases_what_it_took)
     CHECK(vti_free_midi_in(&ops, &r) == -6);
     CHECK(r.calls == "d3c3d4c4d0c0d1c1r3r4r0");
 }
+
+// the plug-in/start trigger: wait until snd-usb-audio holds interface 4 (its last probe, each probe links again)
+struct waiter {
+    int bound_after = 0, asked = 0, naps = 0;
+};
+static int w_bound(void *ctx, int i)
+{
+    waiter *w = (waiter *)ctx;
+    CHECK(i == 4);
+    return ++w->asked > w->bound_after ? 1 : 0;
+}
+static void w_nap(void *ctx) { ((waiter *)ctx)->naps++; }
+
+TEST(freemidi_wait_returns_once_the_kernel_holds_4)
+{
+    waiter w;
+    w.bound_after = 3;
+    CHECK(vti_wait_kernel_bound(w_bound, w_nap, &w, 100) == 1);
+    CHECK(w.naps == 3);
+}
+
+TEST(freemidi_wait_gives_up_after_its_tries)
+{
+    waiter w; // snd-usb-audio not loaded or blacklisted: unlink anyway after the wait
+    w.bound_after = 1000;
+    CHECK(vti_wait_kernel_bound(w_bound, w_nap, &w, 5) == 0);
+    CHECK(w.naps == 5);
+}

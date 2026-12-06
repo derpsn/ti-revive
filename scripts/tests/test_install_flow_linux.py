@@ -1,6 +1,7 @@
 """The whole Linux install and uninstall (src/installer-linux/install.sh, uninstall.sh) in a temporary HOME. sudo,
 systemctl, udevadm, yabridgectl, msiextract, ldd and xdg-user-dir are stand-ins on PATH that only record their arguments, and the
-udev rule path points into the temp folder (TIREVIVE_UDEV_RULE), so nothing of this machine is touched.
+udev rule paths point into the temp folder (TIREVIVE_UDEV_RULE, TIREVIVE_FREE_MIDI_RULE), so nothing of this machine is
+touched.
 Run: python3 -I -m unittest discover -s scripts/tests"""
 import os
 import shutil
@@ -46,11 +47,14 @@ class InstallFlow(unittest.TestCase):
         for s in ("install.sh", "uninstall.sh"):
             shutil.copy(os.path.join(SRC, s), self.pkg)
         for u in ("tirevive-broker.socket", "tirevive-broker.service", "tirevive-broker@.socket",
-                  "tirevive-broker@.service"):
+                  "tirevive-broker@.service", "tirevive-free-midi-in.service"):
             shutil.copy(os.path.join(SRC, u), os.path.join(self.pkg, "systemd"))
-        shutil.copy(os.path.join(SRC, "70-tirevive-virus-ti.rules"), os.path.join(self.pkg, "udev"))
-        for b in ("vtibroker", "tirevive-cc", "tirevive-control-center"):
+        for r in ("70-tirevive-virus-ti.rules", "71-tirevive-free-midi-in.rules"):
+            shutil.copy(os.path.join(SRC, r), os.path.join(self.pkg, "udev"))
+        for b in ("vtibroker", "tirevive-control-center"):
             open(os.path.join(self.pkg, "bin", b), "w").close()
+        with open(os.path.join(self.pkg, "bin", "tirevive-cc"), "w") as f:  # records the option switch
+            f.write('#!/bin/sh\necho "tirevive-cc $*" >> "$T/calls"\n')
         open(os.path.join(self.pkg, "native/TI Revive.vst3/Contents/x86_64-linux/TI Revive.so"), "w").close()
         open(os.path.join(self.t, "Virus TI Software Suite 5.1.7.00 64-bit.msi"), "w").close()
         stubs = os.path.join(self.t, "stubs")
@@ -61,12 +65,14 @@ class InstallFlow(unittest.TestCase):
                 f.write(f"#!/bin/sh\n{body}\n")
             os.chmod(p, 0o755)
         self.rule = os.path.join(self.t, "etc-rule")
+        self.free_rule = os.path.join(self.t, "etc-free-rule")
         self.env = {"HOME": self.home, "T": self.t, "PATH": stubs + ":/usr/bin:/bin", "LANG": "C",
-                    "TIREVIVE_UDEV_RULE": self.rule, "WINEPREFIX": os.path.join(self.home, ".wine")}
+                    "TIREVIVE_UDEV_RULE": self.rule, "TIREVIVE_FREE_MIDI_RULE": self.free_rule,
+                    "WINEPREFIX": os.path.join(self.home, ".wine")}
 
-    def sh(self, script, *args):
+    def sh(self, script, *args, stdin=None):
         r = subprocess.run(["sh", os.path.join(self.pkg, script), *args], env=self.env, cwd=self.t,
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, input=stdin)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout
 
@@ -116,3 +122,41 @@ class InstallFlow(unittest.TestCase):
         self.assertIn(lib, self.files())
         self.assertIn(f"sudo rm -f {self.rule}", self.calls())
         self.assertIn("systemctl --user disable --now tirevive-broker.socket", self.calls())
+
+    # #64: the optional rule for "MIDI In plays the Virus while TI Revive is closed" - asked, never assumed
+    MSI = "Virus TI Software Suite 5.1.7.00 64-bit.msi"
+
+    def test_free_midi_in_yes_installs_rule_unit_and_option(self):
+        self.env["TIREVIVE_FREE_MIDI_IN"] = "yes"
+        out = self.sh("install.sh", self.MSI)
+        self.assertIn("MIDI In", out)  # the explanation comes before the sudo
+        c = self.calls()
+        self.assertIn(f"sudo install -m 0644 {self.pkg}/udev/71-tirevive-free-midi-in.rules {self.free_rule}", c)
+        self.assertIn("systemctl --user enable tirevive-free-midi-in.service", c)
+        self.assertIn("tirevive-cc option free-midi-in on", c)
+        self.assertIn(".config/systemd/user/tirevive-free-midi-in.service", self.files())
+
+    def test_free_midi_in_no_touches_nothing(self):
+        self.env["TIREVIVE_FREE_MIDI_IN"] = "no"
+        self.sh("install.sh", self.MSI)
+        c = self.calls()
+        self.assertNotIn("71-tirevive-free-midi-in", c)
+        self.assertNotIn("free-midi-in", c)
+
+    def test_free_midi_in_not_asked_without_a_terminal(self):
+        out = self.sh("install.sh", self.MSI, stdin="y\n")  # a pipe is no answer: silent installs stay as they are
+        self.assertNotIn("free-midi-in", self.calls())
+        self.assertNotIn("[y/N]", out)
+
+    def test_free_midi_in_kept_once_chosen(self):
+        shutil.copy(os.path.join(SRC, "71-tirevive-free-midi-in.rules"), self.free_rule)
+        out = self.sh("install.sh", self.MSI)  # an update: not asked again, the rule stays, nothing needs sudo
+        self.assertNotIn("[y/N]", out)
+        self.assertNotIn("sudo install -m 0644 " + os.path.join(self.pkg, "udev/71"), self.calls())
+        self.assertIn("systemctl --user enable tirevive-free-midi-in.service", self.calls())
+
+    def test_uninstall_removes_the_free_midi_in_rule(self):
+        open(self.free_rule, "w").close()
+        self.sh("uninstall.sh")
+        self.assertIn(f"sudo rm -f {self.free_rule}", self.calls())
+        self.assertIn("tirevive-free-midi-in.service", self.calls())

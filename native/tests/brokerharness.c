@@ -27,7 +27,8 @@ int vti_is_dead(vti *v) { return v == NULL; }
 int vti_link(vti *v, int on) { return (void)v, (void)on, 0; }
 int vti_linked(vti *v) { return (void)v, 1; }
 int vti_reenumerate(vti *v) { return (void)v, -1; }
-int vti_free_midi_in_usb(void) { return -1; } // -free-midi-in (#64): never run by the harness
+int vti_free_midi_in_usb(int wait) { (void)wait; return -1; } // -free-midi-in (#64): never run by the harness
+int vti_setting_on(const char *key) { (void)key; return 0; }
 void vti_libusb(vti *v, struct libusb_context **ctx, struct libusb_device_handle **h)
 {
     (void)v;

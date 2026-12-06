@@ -162,6 +162,14 @@ msitools`) or Wine. Wine and yabridge are no longer needed for the plug-in. The 
 Any sample rate works; JACK through PipeWire (`pw-jack reaper`) works well, avoid PulseAudio as the DAW's audio
 system. While TI Revive uses the Virus, it is not available as a Linux sound card; it is handed back about 30 seconds
 after the plug-in is closed. Uninstall with `./uninstall.sh`. Details: `README-linux.txt` in the package.
+
+**Play the Virus from its MIDI In while TI Revive is closed** (Linux, since 0.8.46, [issue #64](https://github.com/derpsn/ti-revive/issues/64)).
+Linux links the Virus to the computer as soon as it sees it, and while it is linked a keyboard on the Virus' MIDI In
+does not play it. `install.sh` asks whether TI Revive should unlink it when it is plugged in, when you log in and
+after every TI Revive session (one more udev rule, so sudo asks for your password); the switch is in the Control
+Center's Options. The Virus is then no Linux sound card or ALSA MIDI port until TI Revive uses it again. Tested on
+Linux with our TI2 (after a session, after a USB re-connect, and the way back); that MIDI In plays again was
+confirmed by the reporter on a TI Desktop.
 Control Center in its plain look instead of the Access look: `install.sh` of 0.8.31 and older could miss
 `Virus Control Center.exe` in the `.msi` (issue #15); run `./install.sh` with the `.msi` again, it adds the file.
 TI Revive reads only the 64-bit `Virus Control.dll` (since 0.8.33); if the Control Center reports a 32-bit one, run

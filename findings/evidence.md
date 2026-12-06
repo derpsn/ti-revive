@@ -6549,3 +6549,39 @@ both MIDI ports back. So the command is safe and the Virus comes back; whether M
 - **Method:** kernel source reading; the reporter's description; code (unit test of the order)
 - **Confidence:** HIGH (the kernel links at every probe and never unlinks; the command and the recovery on a TI2) / MED (that this silences MIDI In: firmware static + model for the TI2 image, matches the report; the TI1 image not read) / open: that `-free-midi-in` brings MIDI In back on a real Virus (no MIDI keyboard here; the reporter tests it)
 - **Hardware:** yes, TI2 Desktop: the command and the recovery; MIDI In not tested
+
+### E615
+
+#64 follow-up to E614. (1) The reporter (TI Desktop = TI1, Linux) ran `vtibroker -free-midi-in` from 0.8.46-rc7
+(2026-12-05, issue comment): it printed `free MIDI In (4E 73 52 00): sent`, and afterwards the keyboard on the Virus'
+MIDI In played the Virus while the USB cable stayed in, both after closing the DAW and right after booting without
+any DAW or TI Revive. So the open point of E614 holds on a TI1: the kernel's link is what silences MIDI In, and the
+original driver's unlink brings it back.
+
+(2) The option `free-midi-in` (0.8.46, user 2026-12-06: the full feature, asked in install.sh before the sudo):
+the Linux broker's close skips the give-back to snd-usb-audio and releases all five interfaces without re-attaching
+and without the port reset (src/broker/giveback.h, keep op); `vtibroker -free-midi-in-auto` (user unit
+tirevive-free-midi-in.service, at login and from the optional udev rule 71-tirevive-free-midi-in.rules) waits until
+snd-usb-audio holds interface 4 (up to 10 s, freemidi.h) and then runs the E614 command.
+
+Runs on our TI2 Desktop (Linux, OS 5.1.7, Ubuntu with systemd 259, 2026-12-06, broker built from the round branch,
+no keyboard on MIDI In):
+- After a session (`tirevive-cc info`, option on): the broker logged `link off (4E 73 52 00) -> 0`, at its idle exit
+  `Virus not given back to snd-usb-audio ...`; all five interfaces unbound, no ALSA ports, no kernel error.
+- The user unit started by hand with nothing bound: it waited the 10 s, logged `snd-usb-audio did not take the Virus
+  within 10 s, unlinking anyway`, `sent`, exit 0.
+- A udev rule on the usb_device add event did NOT fire after `scripts/linux-usb-bounce.sh` (two tries): the sysfs
+  `authorized` 0/1 drop re-adds only the interfaces (udev initialized 1-8:1.0 and 1-8:1.4 at the bounce, 1-8 kept
+  its time from 06:46), and the kernel bound and linked the Virus again (interfaces 0-4 on snd-usb-audio, ALSA ports
+  back). A rule on the add event of interface 4 (`ATTR{bInterfaceNumber}=="04"`) fired: the unit started 5 ms after
+  the re-add, `free MIDI In (4E 73 52 00): sent` 29 ms later (snd-usb-audio already held 4, no wait), interfaces all
+  unbound, ALSA ports gone, no kernel error. A real cable plug-in and boot were not tried (the interfaces get add
+  events there too).
+- The way back: option off, one session: the broker gave the Virus back, interfaces 0, 3, 4 on snd-usb-audio, both
+  ALSA ports back; the unit did not start at that give-back.
+
+- **Date:** 2026-12-06
+- **Pointer:** #64; E614, E312, E113; src/broker/giveback.h, src/broker/freemidi.h, src/broker/vticore.c (vti_close, vti_free_midi_in_usb), src/installer-linux/71-tirevive-free-midi-in.rules, src/installer-linux/tirevive-free-midi-in.service, native/tests/test_giveback.cpp, native/tests/test_freemidi.cpp, scripts/tests/test_install_flow_linux.py
+- **Method:** the reporter's test; hardware test on our TI2 (journal, sysfs drivers, aconnect, udevadm info/test); unit tests
+- **Confidence:** HIGH (MIDI In plays after the unlink on the reporter's TI1; the option's session end, the interface-4 trigger and the way back on our TI2) / open: a real cable plug-in and a cold boot with the rule (not tried), MIDI In with the automatic option (no keyboard here; the reporter's next test)
+- **Hardware:** yes, TI2 Desktop (ours) and TI Desktop (reporter, the command only)
