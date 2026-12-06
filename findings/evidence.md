@@ -6725,3 +6725,27 @@ then Logic on our Mac and #37's 10.6.3); that the flag alone removes the 1 % ste
 - **Method:** log arithmetic; REA/Ghidra 12.1.4 static on the original AU; SDK source
 - **Confidence:** HIGH (original sets the flag; the skip pattern) / MED (the flag fixes Logic's steps) / open: header
 - **Hardware:** no
+
+### E622
+
+Which MIDI messages on the Virus' MIDI interface (MI_03, EP 0x05, cables 0/1) can reach flash or the bootloader, for
+the #65 output ports (simulator session S151, virus-ti-sim b05d136, static reading and byte scans only, nothing sent
+to a unit). (1) The normal-mode TI2 image (vti2_flash.bin, 8.25 MB) and the USB chip code (tusbcode.bin) contain no
+JEDEC erase/program sequence and no write to the uPSD VM register 0x02E2 (the switch into the flash write space)
+(sim tools/flash_scan.py + its test). (2) Stores (single, multi, global SysEx) write battery SRAM through MOVX, not
+flash (S011, E392 (6), E258): no flash wear, no wear limit needed. (3) The host SysEx parser (0x3ae4) knows only
+parameter pages 0x6E-0x74 and the dump/store states (E258); none leads to the bootloader. (4) The one compare with 0x55
+in the host common area (0x1b82, called from boot 0x4f8d) is the boot wait for 'U' from the USB chip. (5) Inferred:
+the bootloader and its flash writer sit outside the update image and are reached only by the vendor request OUT 0x41
+req 1 wIndex 0x27 = 0x55 (E459), which ctrlguard.h refuses for every client and the ports never send. Not bricking but
+kept off the ports: status 0xF4 (the DSPs' private commands, a wrong sequence hangs them, E236/E248) and 0xF5 (stamped
+traffic, a flood wraps the DSP queue and freezes the unit until power-off, E248); Multi "Original Patch" 72 00 03 (#7,
+ctrlguard). Global writes (command 0x12) are allowed (user 2026-12-06: use the hardware fully, only no update/bootloader).
+Open: the 0x27 handler in the USB chip is not traced (likely table-driven); O8 on the model asked (trace it, sweep
+Access SysEx commands 0x00-0x7F on cables 0 and 1).
+
+- **Date:** 2026-12-06
+- **Pointer:** virus-ti-sim S151 (commit b05d136), its docs/CLAIMS.md C1-C5
+- **Method:** byte scans of the images, static reading (simulator session)
+- **Confidence:** HIGH (scan counts) / MED (no MIDI message programs flash) / LOW-MED (none enters the bootloader, until O8)
+- **Hardware:** no

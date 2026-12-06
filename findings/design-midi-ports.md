@@ -135,3 +135,28 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
 - Known from the microsoft/MIDI repo (2026-11-14): the API comes in-box with the end-of-November 2026 update for
   25H2 (up to 45 days to reach every PC); virtual devices could hang the service at teardown before that update
   (#1047, #1236); WinMM apps fail to open ports after a `midisrv` restart until they restart (#1037, open).
+
+## Output ports (#65, decided by the user 2026-12-06; design, not built yet)
+
+Why: the original drivers offer both ports in both directions (E620: Windows INF render + capture, Mac entities with
+1 source + 1 destination); the Mac driver forwards host MIDI unfiltered to EP 0x05 with cable = port (E620 (3)).
+User: use the hardware fully, only prevent firmware update / bootloader. That path is USB vendor requests only
+(E459, E622), which ctrlguard.h already refuses and the ports never produce.
+
+- **Ports:** "TI Revive MIDI" (cable 0, out of the Virus' DIN MIDI Out) and "TI Revive Synth" (cable 1, the synth) become
+  destinations too: Linux ALSA port caps WRITE|SUBS_WRITE, macOS MIDIDestinationCreate (and the keyporthelper path of
+  the root broker), Windows: the helper's virtual devices take app MIDI and hand it back to the broker (new pipe
+  direction; the owner helper serves later brokers too, E617).
+- **Core (src/broker/portout.h, plain C, unit tests):** per port a byte-stream parser (running status, system common,
+  realtime, SysEx in pieces) -> USB-MIDI packets for its cable. Dropped: status 0xF4 and 0xF5 with their data (DSP-private,
+  E236/E248, E622), the Multi parameters 0-3 of page 0x72 (#7; a SysEx is held until its first 9 bytes decide, then
+  streamed, a forbidden one is dropped up to F7). Everything else passes, global writes (0x12) included.
+- **Rate:** token bucket per port at MIDI cable speed (3125 bytes/s, burst 1000): what a cable into the Virus' MIDI In
+  can deliver anyway, so a runaway program is slowed (the port's reader waits), never faster than real MIDI (rule 2).
+- **Write:** the broker's client path (tx_lock: never inside another client's SysEx; vti_write_keep) to EP 0x05, which
+  ctrlguard's vti_write_allowed gets for the broker's own port writer only (clients stay on EP 0x06).
+- **Lifetime:** the ports work while a broker runs (plug-in or Control Center open, +30 s), like the inputs; outside
+  that a write goes nowhere (Windows: the ports stay listed until sign-out, E617).
+- **Tests:** core unit tests (packing per CIN, running status, F4/F5 and 72 00 00-03 dropped, 72 00 04 passes, SysEx
+  over many reads, rate); Linux on the own TI2 through hil.sh only when the user says so (aseqsend a note into
+  "TI Revive Synth" -> the Virus sounds; a SysEx request -> the answer on the input port).
