@@ -133,7 +133,9 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a
    per-block trace first); our own 6 ms process() stall at block 64 during the bank sync. Not heard in Logic yet.
 3. Release text (build.yml + infopage.h): written for marker, pre-shift, first Play, #51, library saves, xrun crossfade,
-   Logic nudge, E581, keep-rest, #51 handover, E591/E592 (rc9); add anything later before the final tag. Local build shows a stale hash in its version line
+   Logic nudge, E581, keep-rest, #51 handover, E591/E592 (rc9); add anything later before the final tag. 0.8.46 RCs still
+   carry the 0.8.45 text: the 0.8.46 text must name #64 free-midi-in (+ auto exit 0), #65 preview ports kept until
+   sign-out, #66 CC HiDPI, besides the earlier 0.8.46 items in log/2026-12.md. Local build shows a stale hash in its version line
    (cmake configure-time; cosmetic).
 4. Website: rebuild (FAQ 'Every note sounds twice' is in build.py + README since 694a51e) after tirevive-site-check;
    fix the Mac install gaps (Open Anyway for pkg AND .command, restart after parking drivers, Access .pkg); check on
