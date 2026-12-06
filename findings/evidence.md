@@ -6651,3 +6651,29 @@ at 1x. GTK's scale is an integer: fractional desktop scaling (125, 150 %) is not
 - **Method:** reporter's screenshot; xvfb test with GDK_SCALE=2 (xclose --size, the app's frame size)
 - **Confidence:** HIGH (cause and fix in xvfb) / open: the reporter's desktop, mouse hits at 2x (not clicked in the test), fractional scaling
 - **Hardware:** no (display only)
+
+### E619
+
+#65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 Desktop,
+Live 12, 2026-12-06 19:20-19:35). (1) The "turn a Virus knob" test planned in HANDOFF cannot reach the ports: with
+the plug-in linked, panel knob moves come as CC on EP 0x86 cable 2 (Panel Data cable 0x3C = 2 from GlobalInit; E397
+on the Mac, E339/E340), and the editor's Cutoff followed the hardware knob here too, while the key-port filter
+(src/broker/keyport.h) takes channel messages from EP 0x85 cable 1 only (keys, wheels, pressure, pedals, E392 (3)).
+Broker log: no "first message handed to the helper" during the session, at the exit "0 messages handed to the helper"
+on both ports; the Windows MIDI Monitor on "TI Revive Synth" showed nothing, Live listed both ports (Track on).
+E024 and spec.md section 4 described knob CCs on EP 0x85 cable 1: that is the state before GlobalInit or after the
+close sequence (3C = 1), not a plug-in session (inferred from E039/E391/E397, no 0x3C write test). (2) The path behind
+the broker works: with no broker running, scripts/tirevive-portfeed.ps1 wrote 8 notes on/off and 8 CC 40 into the
+owner helper's pipe (`\.\pipe\tirevive-midiports-<session>`, the frames a later broker's helper relays). Helper log
+"first message sent to Windows", "24 messages sent, 0 failed"; the Windows MIDI Monitor on "TI Revive Synth" listed
+the 12 messages of that port in order (UMP 2090.. Note On 60/68, 2080.. Note Off, 20B028vv CC 40 = 0/32/64/96,
+group 1 channel 1, ~250 ms apart as sent); Live's MIDI-in indicators blinked on tracks from both ports (user).
+Not covered: the broker's stdin write (vtikeyport_win.c send_to) with real Virus messages, and whether a keyed Virus
+sends its keys on EP 0x85 cable 1 under TI Revive (E392 prediction, still not observed): needs a TI Keyboard/Polar or a
+device on the DIN MIDI In ("TI Revive MIDI", E517).
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; %TEMP%\vtibroker.log and tirevive-midiports.log on the bare-metal Windows; user screenshots (Live MIDI settings, Windows MIDI Monitor)
+- **Method:** broker/helper logs, scripts/tirevive-portfeed.ps1, Windows MIDI Monitor (preview Tools), src/broker/keyport.h, native/plugin/source/virusplugin.cpp (panel_ on EP 0x86 cable 2)
+- **Confidence:** HIGH (helper -> Windows MIDI Services -> apps; knobs not on the key port) / MED (why E024 saw cable 1) / open: keys of a keyed Virus
+- **Hardware:** yes (TI2 Desktop, bare-metal Windows 11 26300)

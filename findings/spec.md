@@ -16,7 +16,7 @@ Status: EMPTY. Fill only with evidence-backed content (cite evidence IDs).
 - Device answers on EP 0x85 cable 1: `F0 00 20 33 01 10 73 40 40 00 F7` (E022).
 - When the plugin opens: Identity Request `F0 7E 7F 06 01 F7` on EP 0x05 (cables 0 and 1), then a vendor control flash read (§2.1), then the SysEx sync (§6).
 ## 4. MI_03 (EP 0x05 / 0x85) framing
-Standard USB-MIDI 4-byte event packets (cable<<4 | CIN), interrupt EPs, bInterval 1. EP 0x05 OUT carries the handshake and the Identity Request; EP 0x85 IN cable 1 carries the handshake reply and hardware-knob CCs (E023, E024).
+Standard USB-MIDI 4-byte event packets (cable<<4 | CIN), interrupt EPs, bInterval 1. EP 0x05 OUT carries the handshake and the Identity Request; EP 0x85 IN cable 1 carries the handshake reply, and the hardware-knob CCs only while Panel Data cable (0x3C) is 1, i.e. before GlobalInit or after the close sequence (E023, E024); in a plug-in session (0x3C = 2) knob moves come on EP 0x86 cable 2 (E397, E619) and EP 0x85 cable 1 carries keys, wheels and pedals (E392).
 ## 5. MI_04 (EP 0x06 / 0x86) framing
 Same packet format. Host->device on EP 0x06: cable 2 (CC, Program Change, SysEx requests, FE, F8), cable 3 (Single Dumps to edit buffer), cable 5 (F5 xx yy). Device->host on EP 0x86: cable 2 (parameter reports, e.g. 72 00 21 pp), cable 3 (dumps, 74 reports). Device streams one 4-byte packet per IN transfer (E032).
 ## 6. SysEx (F0 00 20 33 ...) transport and chunking
