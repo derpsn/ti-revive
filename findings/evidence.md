@@ -6698,3 +6698,24 @@ how host output on cables 0/1 interleaves with the plug-in's own traffic (cables
 - **Method:** INF text; REA/Ghidra 12.1.4 static on MidiDriver_x64
 - **Confidence:** HIGH (both platforms offer outputs) / open: what the original forwards
 - **Hardware:** no (static)
+
+### E621
+
+#37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter (2, 7, 12,
+16, ...). (1) Pattern: exactly the values missed when 1 % steps of the 0..1 range are rounded onto 0..127
+(round(k x 1.27) jumps 1 -> 3, 6 -> 8, 10 -> 13, 13 -> 17); the rc9 value text probe in the reporter's log also moves
+in steps of 0.010. (2) The ORIGINAL Audio Unit (VirusTI_au_x64, sha256 4bdea3b9..., Access' own AUWrapper around their
+VST2, no symbols) answers the parameter info in 0x6c20: range 0..1 like TI Revive, unit Generic (CustomUnit with
+ValuesHaveStrings when the parameter has a label), and for automatable parameters the flag IsHighResolution
+(0x00800000), also when the plug-in reports properties with max <= 1 or more than 100 steps. The VST3 SDK's
+AUWrapper that TI Revive builds on never sets IsHighResolution (auwrapper.mm ~2633). Fix: TIReviveAU::GetParameterInfo
+(native/au/tirevive_au.mm) adds IsHighResolution next to ValuesHaveStrings; no value scaling, existing automation
+(0..1) unchanged. (3) The rc9 AU probe: per value Logic sets, it reads the value back once and gets one change notice
+from us, yet the track header stays still (separate, open). Not built or tested yet (macOS only: CI on the next tag,
+then Logic on our Mac and #37's 10.6.3); that the flag alone removes the 1 % steps is inferred, not tested.
+
+- **Date:** 2026-12-06
+- **Pointer:** #37 TI-Revive-logs-2026-12-06-2247.txt; REA ev_0aff378a8d21 (0x6c20), ev_79e0a0155c3c (byte search)
+- **Method:** log arithmetic; REA/Ghidra 12.1.4 static on the original AU; SDK source
+- **Confidence:** HIGH (original sets the flag; the skip pattern) / MED (the flag fixes Logic's steps) / open: header
+- **Hardware:** no

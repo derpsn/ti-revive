@@ -24,13 +24,14 @@ public:
 	TIReviveAU (ComponentInstanceRecord* ci) : AUWrapper (ci) {}
 
 	// the wrapper answers ParameterStringFromValue but never sets this flag, so Logic showed 0..1 instead of the
-	// Virus' own value text (getParamStringByValue, #37)
+	// Virus' own value text (getParamStringByValue, #37). IsHighResolution as the original AU sets it for its 0..1
+	// parameters (E621): without it Logic records automation in 1 % steps, which skips 2, 7, 12, 16.. of 0..127 (#37)
 	ComponentResult GetParameterInfo (AudioUnitScope inScope, AudioUnitParameterID inParameterID,
 	                                  AudioUnitParameterInfo& outParameterInfo) override
 	{
 		ComponentResult r = AUWrapper::GetParameterInfo (inScope, inParameterID, outParameterInfo);
 		if (r == noErr)
-			outParameterInfo.flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
+			outParameterInfo.flags |= kAudioUnitParameterFlag_ValuesHaveStrings | kAudioUnitParameterFlag_IsHighResolution;
 		return r;
 	}
 
