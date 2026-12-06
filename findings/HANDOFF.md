@@ -39,6 +39,7 @@ Last update: 2026-12-06 evening: issue check with the user: #67 (Polar, Cubase 1
   hook (installed here with `--install`, worktrees share it) and as Claude PreToolUse hook for `gh` posts; personal
   words in the git-ignored work/private-patterns.txt. A block means: move it to work/HANDOFF-private.md. 33 unit tests (93633f8: heredocs count only for gh stdin bodies).
 - Worktrees: ../virus-ti-re-round = round-0.8.46 (SDK as a hard-link copy, nested .git files removed); old branch notes in log/2026-12.md.
+- **Windows bare-metal bootstrap (user 2026-12-06):** the user gives Claude on Windows the path to `tirevive-windows-bootstrap.zip` (made on Linux 12-06: memory, work/private-patterns.txt + HANDOFF-private.md, .claude/settings.local.json hooks, #65 logs). Unzip it and follow its BOOTSTRAP.md (clone, round branch, copy files, hooks, gh as derpsn, memory), report, then the #65 MIDI-in test.
 
 ## Open issues (checked with the user 2026-12-05; check GitHub only together with the user)
 
