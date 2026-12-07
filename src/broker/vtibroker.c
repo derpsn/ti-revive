@@ -30,6 +30,7 @@
 #include "vtikeyport.h"
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "winread.h" // a full client queue drops a device packet, not the client (R12-7)
+#include "idleexit.h"
 #include <windows.h>
 #include <sddl.h>
 #include <stdarg.h>
@@ -38,7 +39,7 @@
 #include <string.h>
 
 #define MAX_CLIENTS 16
-#define IDLE_EXIT_MS 30000 // exit when no client has been connected for this long (started on demand by its clients)
+#define IDLE_EXIT_MS 30000 // exit when no client has been connected and no port message passed for this long (started on demand by its clients)
 
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 static int g_verbose;
@@ -522,13 +523,18 @@ static void obs_status(int dev_open) // once a second (device thread)
 
 static volatile LONG g_rate_lever; // a recovery switch ran (E331): log the Virus' report of the rate's global (E257)
 
+// a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
+static volatile LONG g_port_traffic;
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
+    g_port_traffic = 1;
     vti_keyport_send(msg, n);
 }
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
+    g_port_traffic = 1;
     (void)user;
     vti_dinport_send(msg, n);
 }
@@ -609,18 +615,17 @@ static int g_exiting; // under g_cs_clients: the idle exit is decided, no client
 static DWORD WINAPI device_thread(LPVOID unused)
 {
     (void)unused;
-    DWORD last_busy = GetTickCount();
+    uint32_t last_busy = GetTickCount();
     for (;;) {
-        if (client_count())
-            last_busy = GetTickCount();
-        else if (!g_stay && GetTickCount() - last_busy > IDLE_EXIT_MS) {
+        if (vti_idle_exit(g_stay, client_count(), InterlockedExchange(&g_port_traffic, 0) != 0, GetTickCount(),
+                          &last_busy, IDLE_EXIT_MS)) {
             // decided under the client lock, and from then on no client is taken (as on POSIX, audit #27). The lock is
             // not held to the end: vti_close waits for the USB readers, and a reader in on_rx waits for it
             EnterCriticalSection(&g_cs_clients);
             g_exiting = !client_count_locked();
             LeaveCriticalSection(&g_cs_clients);
             if (g_exiting) {
-                blog("no clients for %d s: exiting", IDLE_EXIT_MS / 1000);
+                blog("no clients or port messages for %d s: exiting", IDLE_EXIT_MS / 1000);
                 vti_keyport_log_counts();
                 g_quit = 1;
                 EnterCriticalSection(&g_cs_tx);
@@ -703,6 +708,7 @@ static vti_sxwatch g_port_sx;        // g_cs_tx
 void vti_port_write(const uint8_t *packets, int len)
 {
     static int refused; // g_cs_tx
+    g_port_traffic = 1;
     tx_lock((const client *)(const void *)&g_port_writer); // compared as an address only, never read
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;

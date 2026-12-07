@@ -1,6 +1,6 @@
 // vtibroker_posix.c - the broker for macOS (and Linux): owns the Virus TI's vendor interfaces MI_03/MI_04 over libusb
 // (vticore.c) and serves clients over a Unix domain socket with the same messages as on Windows (vtiproto.h).
-// Started on demand (LaunchAgent / first client) and exits when no client has been connected for IDLE_EXIT_S
+// Started on demand (LaunchAgent / first client) and exits when no client has been connected and no port message passed for IDLE_EXIT_S
 // seconds, like tirevive-broker.exe since 0.3.1 (E080). On macOS audio is not streamed here: the Virus' class-compliant
 // audio function stays with Apple's USB audio driver (Core Audio), see findings/design-macos.md. On Linux the broker
 // owns the whole device like on Windows (snd-usb-audio cannot share it, E113): VTIMSG_AUDIO streams the audio
@@ -54,6 +54,7 @@
 #include <sys/mman.h>
 #include "owneruid.h"
 #include "sendtimeout.h"
+#include "idleexit.h"
 static unsigned g_owner_uid; // the user served: getuid(), or SUDO_UID for the sudo broker (owneruid.h)
 static int g_usb_audio = 1;  // macOS: only with VTI_LIBUSB_AUDIO=1 (main)
 
@@ -531,13 +532,18 @@ static void f5_second(void);
 
 static volatile int g_rate_lever; // a recovery switch ran (E331): log the Virus' report of the rate's global (E257)
 
+// a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
+static int g_port_traffic; // __atomic
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     vti_keyport_send(msg, n);
 }
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     (void)user;
     vti_dinport_send(msg, n);
 }
@@ -913,6 +919,7 @@ static vti_sxwatch g_port_sx; // only the port reader threads write, one message
 void vti_port_write(const uint8_t *packets, int len)
 {
     static int refused; // g_cs_tx
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     tx_lock(&g_port_writer);
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
@@ -944,11 +951,10 @@ static int g_exiting; // under g_cs_clients: the idle exit is decided, no client
 static void *device_thread(void *unused)
 {
     (void)unused;
-    time_t last_busy = time(NULL);
+    uint32_t last_busy = (uint32_t)time(NULL);
     for (;;) {
-        if (client_count())
-            last_busy = time(NULL);
-        else if (!g_stay && time(NULL) - last_busy > IDLE_EXIT_S) {
+        if (vti_idle_exit(g_stay, client_count(), __atomic_exchange_n(&g_port_traffic, 0, __ATOMIC_RELAXED),
+                          (uint32_t)time(NULL), &last_busy, IDLE_EXIT_S)) {
             // decided under the client lock, and from then on no client is taken (audit #27). The lock is not held
             // to the end: vti_close joins the USB readers, and a reader in on_rx waits for it
             pthread_mutex_lock(&g_cs_clients);
@@ -958,7 +964,7 @@ static void *device_thread(void *unused)
             g_exiting = !n;
             pthread_mutex_unlock(&g_cs_clients);
             if (g_exiting) {
-                blog("no clients for %d s: exiting", IDLE_EXIT_S);
+                blog("no clients or port messages for %d s: exiting", IDLE_EXIT_S);
                 vti_keyport_log_counts();
                 g_quit = 1;
                 pthread_mutex_lock(&g_cs_tx);
