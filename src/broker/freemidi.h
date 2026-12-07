@@ -13,15 +13,18 @@ typedef struct {
     int (*claim)(void *ctx, int iface);
     int (*unlink)(void *ctx);
     int (*release)(void *ctx, int iface);
+    int (*attach)(void *ctx, int iface); // only after a failure: nothing was unlinked, so the card comes back
 } vti_freemidi_ops;
 
-// 0 = unlink sent; else the first error (a refused claim: nothing sent)
+// 0 = unlink sent; else the first error (a refused claim: nothing sent). On an error every interface this detached
+// gets its kernel driver back, so a failed unlink never leaves the Virus without a sound card until a replug.
 static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
 {
     static const int order[5] = {3, 4, 0, 1, 2};
+    int detached[5] = {0};
     int n = 0, err = 0;
     for (; n < 5; n++) {
-        ops->detach(ctx, order[n]);
+        detached[n] = ops->detach(ctx, order[n]) == 0;
         if ((err = ops->claim(ctx, order[n])))
             break;
     }
@@ -29,6 +32,9 @@ static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
         err = ops->unlink(ctx);
     for (int i = 0; i < n; i++)
         ops->release(ctx, order[i]);
+    for (int i = 0; err && i < 5; i++)
+        if (detached[i])
+            ops->attach(ctx, order[i]);
     return err;
 }
 

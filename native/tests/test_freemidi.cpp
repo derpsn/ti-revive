@@ -9,18 +9,26 @@ extern "C" {
 
 struct rec {
     std::string calls;
-    int refuse = -1; // this interface's claim fails
+    int refuse = -1;   // this interface's claim fails
+    int unbound = -1;  // no kernel driver on this interface: detach fails (LIBUSB_ERROR_NOT_FOUND, e.g. a broker's claim)
+    int unlink_err = 0;
 };
-static int rec_detach(void *ctx, int i) { ((rec *)ctx)->calls += "d" + std::to_string(i); return 0; }
+static int rec_detach(void *ctx, int i)
+{
+    rec *r = (rec *)ctx;
+    r->calls += "d" + std::to_string(i);
+    return i == r->unbound ? -5 : 0;
+}
 static int rec_claim(void *ctx, int i)
 {
     rec *r = (rec *)ctx;
     r->calls += "c" + std::to_string(i);
     return i == r->refuse ? -6 : 0; // LIBUSB_ERROR_BUSY
 }
-static int rec_unlink(void *ctx) { ((rec *)ctx)->calls += "U"; return 0; }
+static int rec_unlink(void *ctx) { ((rec *)ctx)->calls += "U"; return ((rec *)ctx)->unlink_err; }
 static int rec_release(void *ctx, int i) { ((rec *)ctx)->calls += "r" + std::to_string(i); return 0; }
-static const vti_freemidi_ops ops = {rec_detach, rec_claim, rec_unlink, rec_release};
+static int rec_attach(void *ctx, int i) { ((rec *)ctx)->calls += "a" + std::to_string(i); return 0; }
+static const vti_freemidi_ops ops = {rec_detach, rec_claim, rec_unlink, rec_release, rec_attach};
 
 TEST(freemidi_unlinks_after_all_claims)
 {
@@ -33,6 +41,7 @@ TEST(freemidi_busy_broker_sends_nothing)
 {
     rec r;
     r.refuse = 3;
+    r.unbound = 3; // the broker's usbfs claim, not a kernel driver: nothing detached, nothing to give back
     CHECK(vti_free_midi_in(&ops, &r) == -6);
     CHECK(r.calls == "d3c3");
 }
@@ -42,7 +51,18 @@ TEST(freemidi_late_refusal_releases_what_it_took)
     rec r;
     r.refuse = 1;
     CHECK(vti_free_midi_in(&ops, &r) == -6);
-    CHECK(r.calls == "d3c3d4c4d0c0d1c1r3r4r0");
+    CHECK(r.calls == "d3c3d4c4d0c0d1c1r3r4r0a3a4a0a1"); // every detached interface gets its driver back
+}
+
+TEST(freemidi_failed_unlink_reattaches_the_kernel_driver)
+{
+    // review finding 9: a failed unlink (e.g. the wrong transfer type on a Snow, E387) must not leave the Virus without
+    // snd-usb-audio until a replug
+    rec r;
+    r.unlink_err = -1; // LIBUSB_ERROR_IO
+    r.unbound = 2;     // never had a driver: not attached either
+    CHECK(vti_free_midi_in(&ops, &r) == -1);
+    CHECK(r.calls == "d3c3d4c4d0c0d1c1d2c2Ur3r4r0r1r2a3a4a0a1");
 }
 
 // the plug-in/start trigger: wait until snd-usb-audio holds interface 4 (its last probe, each probe links again)

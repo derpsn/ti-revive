@@ -741,12 +741,20 @@ int vti_linked(vti *v) { return v && v->linked; }
 #ifdef __linux__
 #include "freemidi.h"
 static int fm_detach(void *h, int i) { return libusb_detach_kernel_driver((libusb_device_handle *)h, i); }
+static int fm_attach(void *h, int i) { return libusb_attach_kernel_driver((libusb_device_handle *)h, i); }
 static int fm_unlink(void *h)
 {
     uint8_t m[4];
     vti_link_msg(m, 0);
     int got = 0;
-    return libusb_interrupt_transfer((libusb_device_handle *)h, VTI_EP_MI03_OUT, m, sizeof m, &got, 1000);
+    vti *v = calloc(1, sizeof *v); // only for find_bulk_endpoints/xfer: the Snow's EP 0x05 is bulk (E387, E388)
+    if (!v)
+        return LIBUSB_ERROR_NO_MEM;
+    v->h = h;
+    find_bulk_endpoints(v);
+    int r = xfer(v, VTI_EP_MI03_OUT, m, sizeof m, &got, 1000);
+    free(v);
+    return r;
 }
 
 static int fm_bound(void *h, int i) { return libusb_kernel_driver_active((libusb_device_handle *)h, i); }
@@ -768,7 +776,7 @@ int vti_free_midi_in_usb(int wait)
         vti_log("vti: snd-usb-audio did not take the Virus within 10 s, unlinking anyway\n");
     if (h) {
         libusb_set_auto_detach_kernel_driver(h, 0); // a release must not give an interface back (freemidi.h)
-        const vti_freemidi_ops ops = {fm_detach, gb_claim, fm_unlink, gb_release};
+        const vti_freemidi_ops ops = {fm_detach, gb_claim, fm_unlink, gb_release, fm_attach};
         r = vti_free_midi_in(&ops, h);
         vti_log("vti: free MIDI In (4E 73 52 00): %s\n", r ? libusb_error_name(r) : "sent");
         libusb_close(h);
