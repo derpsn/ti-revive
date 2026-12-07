@@ -234,7 +234,12 @@ static void start_broker(helper *h)
 #endif
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
-    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSID);
+    sigset_t def; // the helper ignores both; the broker starts with the defaults, as when the plug-in starts it
+    sigemptyset(&def);
+    sigaddset(&def, SIGPIPE);
+    sigaddset(&def, SIGCHLD);
+    posix_spawnattr_setsigdefault(&at, &def);
+    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGDEF);
     char *argv[] = {self, NULL};
     pid_t pid;
     const int e = posix_spawn(&pid, self, &fa, &at, argv, environ);
@@ -286,6 +291,8 @@ int vti_porthelper_main(int option_on)
     close(s);
     unlink(sa.sun_path);
     s = socket(AF_UNIX, SOCK_STREAM, 0);
+    // a broker it starts outlives it: an inherited listener would answer the next helper's check above
+    fcntl(s, F_SETFD, FD_CLOEXEC);
     const mode_t um = umask(077);
     const int bound = bind(s, (struct sockaddr *)&sa, sizeof sa);
     umask(um);
@@ -294,7 +301,7 @@ int vti_porthelper_main(int option_on)
         return 1;
     }
     int p[2]; // what programs send, from the platform's port threads to this loop
-    if (pipe(p) || !vti_ports_make(p[1])) {
+    if (pipe(p) || fcntl(p[0], F_SETFD, FD_CLOEXEC) || fcntl(p[1], F_SETFD, FD_CLOEXEC) || !vti_ports_make(p[1])) {
         vti_log("ports-signin: no MIDI ports\n");
         unlink(sa.sun_path);
         return 1;
