@@ -3,7 +3,8 @@
 // Nerd mode), Access SysEx by name, the rest as hex. It never sends anything to the Virus - the broker refuses an
 // observer's writes - so it can run next to a DAW during a hardware test.
 //   virusmon [seconds] [--clock] [--hex]   default 120 s; --clock also shows clock, Active Sensing and F5 lines;
-//                                          --hex adds every SysEx (dumps too) as hex on the next line
+//                                          --hex adds every SysEx (dumps too) as hex on the next line;
+//                                          --raw prints every USB transfer as its 4-byte USB-MIDI packets first
 #include "access/accessfiles.h"
 #include "cc/decode.h"
 #include "device/broker.h"
@@ -18,16 +19,18 @@
 int main(int argc, char **argv)
 {
     int seconds = 120;
-    bool clock = false, hex = false;
+    bool clock = false, hex = false, raw = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--clock"))
             clock = true;
         else if (!strcmp(argv[i], "--hex"))
             hex = true;
+        else if (!strcmp(argv[i], "--raw"))
+            raw = true;
         else if (atoi(argv[i]) > 0)
             seconds = atoi(argv[i]);
         else {
-            fprintf(stderr, "usage: virusmon [seconds] [--clock] [--hex]\n");
+            fprintf(stderr, "usage: virusmon [seconds] [--clock] [--hex] [--raw]\n");
             return 2;
         }
     }
@@ -41,7 +44,15 @@ int main(int argc, char **argv)
     auto show = [&](uint16_t type, const uint8_t *d, size_t n) {
         if (type == VTIMSG_OBS_LOG)
             printf("broker %.*s\n", (int)n, (const char *)d);
-        else if (type == VTIMSG_OBS_TRAFFIC)
+        else if (type == VTIMSG_OBS_TRAFFIC) {
+            if (raw && n > 6) { // the USB transfer as it came: kind, endpoint, then 4-byte USB-MIDI packets
+                uint32_t ms;
+                memcpy(&ms, d + 2, 4);
+                printf("%6u.%03u raw ep %02X", ms / 1000, ms % 1000, d[1]);
+                for (size_t i = 6; i < n; i++)
+                    printf("%s%02x", (i - 6) % 4 ? "" : " ", d[i]);
+                printf("\n");
+            }
             dec.feed(d, n, [clock, hex](vti::cc::TrafficLine &&t) {
                 if (t.kind == "clock" && !clock)
                     return;
@@ -54,6 +65,7 @@ int main(int argc, char **argv)
                     printf("\n");
                 }
             });
+        }
         fflush(stdout);
     };
     if (!broker.open(err) || !broker.observe(show, err)) {
