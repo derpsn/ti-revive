@@ -20,7 +20,7 @@ Last update: 2026-12-07 (Linux): #70 controller v1 built + TI2 listening test OK
 - Linux: ~/.vst3 = dev build 10e55b71 (9a87ec5: rc8 + E592 fixes; broker c5441638 installed), for the user's REAPER test 2026-11-24; REAPER 7.86 portable, 7.83 backup in ~/.local/opt/dl/reaper/backup-7.83-20261124); rc7 code 52fa05f5 in work/plugin-backup-rc7-52fa05f5; 40329e7a in work/plugin-backup-rc6b-40329e7a, rc6 code in work/plugin-backup-rc6-85bf0974. Backups: work/plugin-backup-ce68817b (rc3 code),
   work/rc2-plugin-backup, My Patches.mid in work/lib-test. ALSA test: Sound Core3D off in PipeWire with
   pactl set-card-profile alsa_card.pci-0000_07_00.0 off, back with output:analog-stereo+input:iec958-stereo.
-- win11 VM: 0.8.46-rc2 MSI installed (E610/E611), shut down (use Stop-Computer: virsh shutdown is ignored). Audit
+- win11 VM: 0.8.46-rc12 setup.exe installed 12-07; review 4+5 PASS, 12: taskkill /F of the helper wedges midisrv until reboot (E633) -> user decides the MSI step; running (use Stop-Computer: virsh shutdown is ignored). Audit
   test files in C:\vti\audit (asiohost.exe with `pairs`, difftest*.exe, t10 scripts; copies in work/vm-audit-20261202). TUNED 2026-11-14 (E533): vCPUs pinned to P-cores
   4-7, emulator 2-3, topology 1/2/2, no emulated sound / SPICE USB redirect / balloon, evmcs+avic off, ISOs off;
   guest High performance, USB selective suspend off (AC). Backup: work/vm/win11-before-tuning-20261114.xml.

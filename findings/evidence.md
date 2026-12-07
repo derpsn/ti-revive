@@ -6996,3 +6996,23 @@ left, as designed (idle exit) - a test needs an observer for its whole length.
 - **Method:** hardware listening test (read-only observer), the maintainer's panel actions
 - **Confidence:** HIGH (pages A, B, C as listed)
 - **Hardware:** yes (TI2 Desktop, Linux)
+
+### E633
+
+Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services API via
+the option midi-preview; no Virus; 2026-12-07). (1) Force-kill: a helper that made its ports and was then ended with
+`taskkill /F` (as the MSI's CA_StopBroker does before every update and uninstall) left Windows' MIDI service (midisrv)
+stuck: each later helper hung while creating its virtual device (no ports in 90 s, three tries, also 3.5 min after the
+kill; the hung helper did not even end when its broker left), and `Restart-Service midisrv` waited without end. A
+Windows restart cleared it (twice: the first helper after each boot had its ports in 11-12 s). Not tested: Windows'
+own copy of the API (this VM has none: "no Windows MIDI Services API yet"), sign-out, a crash of the helper. (2) Review
+finding 5: a client that opened the in pipe and never the "-out" pipe held the owner 3 s, then it went on "to programs
+only"; the next real relay got both ways and a program's note (a1 03 90 3c 64 / 80 3c 00) arrived on its broker's
+side. (3) Review finding 4: both pipes allow only SYSTEM and the signed-in user (full control), read from a client
+handle.
+
+- **Date:** 2026-12-07
+- **Pointer:** src/midiports-win/tirevive-midiports.cpp (open_port, relay, pipe_security), src/installer/TIRevive.wxs (CA_StopBroker); test scripts in the session scratchpad (not kept)
+- **Method:** VM test (helper started by a PowerShell script with redirected standard input/output, WinMM program sends notes)
+- **Confidence:** HIGH for the preview API copy; open for Windows' own copy
+- **Hardware:** no (VM, no Virus)
