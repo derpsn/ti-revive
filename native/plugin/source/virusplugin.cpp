@@ -1029,9 +1029,14 @@ void DeviceOut::run()
                 log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - slip-restart is "
                     "off, not restarted\n", how);
             else if (!slip_gate_.allow(now))
-                log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - %s\n",
-                    how, slip_gate_.count() >= 5 ? "restarted 5 times already, giving up"
-                                                                 : "restarted less than 10 s ago, waiting");
+            {
+                char why[64];
+                if (slip_gate_.count() >= 5)
+                    snprintf(why, sizeof why, "restarted 5 times already, giving up");
+                else
+                    snprintf(why, sizeof why, "restarted less than %d s ago, waiting", slip_gate_.wait_ms() / 1000);
+                log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - %s\n", how, why);
+            }
             else {
                 // the broker's normal stop and start (alt 0/1 + SET_CUR, as at every session start), then a new
                 // timeline and sync ping on the new stream, as after a rate change

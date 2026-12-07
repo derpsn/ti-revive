@@ -101,18 +101,20 @@ private:
 };
 
 // The cure after a slip: the broker's normal stream stop and start (the alt 0/1 + SET_CUR of every session start).
-// Bounded so it can never turn into a loop of restarts: at least 10 s apart, at most 5 per plug-in session.
+// Bounded so it can never turn into a loop of restarts: at most 5 per plug-in session; the first 3 at least 1 s apart
+// (#37: on a Catalina Mac two restarts in a row came back slipped, 25 s of crackle when each waited 10 s), then 10 s.
 class SlipRestartGate {
 public:
     bool allow(int64_t now_ms)
     {
-        if (count_ >= 5 || (count_ > 0 && now_ms - last_ms_ < 10000))
+        if (count_ >= 5 || (count_ > 0 && now_ms - last_ms_ < wait_ms()))
             return false;
         last_ms_ = now_ms;
         count_++;
         return true;
     }
     int count() const { return count_; }
+    int wait_ms() const { return count_ < 3 ? 1000 : 10000; } // before the next restart may run
 
 private:
     int64_t last_ms_ = 0;

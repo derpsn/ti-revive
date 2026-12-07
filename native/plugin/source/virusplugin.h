@@ -195,7 +195,7 @@ public:
     StallWatch stall_;              // worker: the stream stood still and runs on (sleep) -> generation + 1
     ReplugGate replug_gate_;        // worker, macOS: at most one software replug a minute (E472)
     SlipWatch slip_;                // worker (scan_audio): the stream arrives byte-slipped (E488)
-    SlipRestartGate slip_gate_;     // worker: restarts after a slip, 10 s apart, at most 5 a session
+    SlipRestartGate slip_gate_;     // worker: restarts after a slip, 3 quick then 10 s apart, at most 5
     bool slip_fired_ = false;       // worker: scan_audio saw a slip, the loop acts on it
     FreezeWatch freeze_;            // worker (scan_audio): the stream froze (E493), only a power cycle helped
     int slip_rate_ = 0;             // worker: the rate slip_ was set for

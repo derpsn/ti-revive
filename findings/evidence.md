@@ -6771,3 +6771,24 @@ MIDI" port to the DIN MIDI Out (no DIN device here), macOS and Windows (not buil
 - **Method:** hardware test, aseqsend, nativehost recordings, the maintainer's ears
 - **Confidence:** HIGH (port path works unlinked; not played while linked)
 - **Hardware:** yes (TI2 Desktop, Linux)
+
+### E624
+
+#37 test build 080f6763 (packman83, 2026-12-07; Intel MacBook, macOS 10.15.7, Logic 10.6.3, libusb package): the
+"distorted audio at the beginning of playback, gone after a few seconds" is E488's byte slip, not the Play burst. The
+plug-in's log: the first stream after the start arrived slipped (`byte slip, E488, marker`) and was restarted (1); the
+restarted stream was slipped again (detected about 1 s later), so was restart (2) 10 s later; restart (3) another 10 s
+later was clean (sync marker 5 s after it, then drops 0, fades 0 to the end; the broker's stream stopped "after 4877268
+frames" = 110 s, i.e. it began at restart 3). About 25 s of crackle, made long by SlipRestartGate's 10 s spacing. Byte
+slips appear in nearly every log of this reporter (rc2, rc6 x5, rc7, this one; E510: 9 of 22 starts), against about
+1 in 250 starts on our TI2 on Linux; why restarts come back slipped several times in a row on his Mac is not known.
+Change (round-0.8.46): the first 3 restarts of a session may follow 1 s apart, then 10 s as before, at most 5 per
+session (slipwatch.h SlipRestartGate::wait_ms, test sliprestartgate_spacing_and_limit red -> green). Each restart is
+the same broker stream stop/start (alt 0/1 + SET_CUR) as every session start. Not run on any Mac and not on a slipped
+stream (our TI2 rarely slips); his three tries would take about 3 s instead of 25 s (inferred).
+
+- **Date:** 2026-12-07
+- **Pointer:** #37 issuecomment-7472762570; work/issue37-hires/logs-0704.txt (plug-in lines 1774-1880, broker line 3007)
+- **Method:** log analysis; unit test (Linux, vtitests 1173 checks, ctest 12/12)
+- **Confidence:** HIGH (slip sequence in the log) / LOW (cause of repeated slips)
+- **Hardware:** no (the change is not run on hardware)
