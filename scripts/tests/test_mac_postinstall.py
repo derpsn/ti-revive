@@ -29,11 +29,11 @@ def run(console_user, libusb, bootstrap_fails=False, home=None):
         fail = '[ "$1" != bootstrap ]' if bootstrap_fails else "true"
         stubs = {"stat": f'echo "{console_user}"', "id": 'echo 501',
                  "launchctl": f'echo "launchctl $*" >> "{log}"; {fail}',
-                 "killall": "true", "pkill": "true", "sleep": "true", "chown": "true", "chmod": "true",
+                 "killall": "true", "sleep": "true", "chown": "true", "chmod": "true",
                  "install": "true", "find": "true", "mkdir": "true",
                  # what the account database says the home folder is (none: the command fails, as for no user)
                  "dscl": f'echo "NFSHomeDirectory: {home}"' if home else "false"}
-        for name in ("rm", "touch", "chown"):  # logged: where the script would delete, create and hand over
+        for name in ("rm", "touch", "chown", "pkill"):  # logged: where the script would delete, create and hand over
             stubs[name] = f'echo "{name} $*" >> "{log}"'
         for name, body in stubs.items():
             p = os.path.join(bin_, name)
@@ -86,6 +86,14 @@ class MacPostinstall(unittest.TestCase):
         code, out = run("alice", libusb=True)
         self.assertEqual(code, 0)
         self.assertEqual(out.count("launchctl bootstrap system"), 1)
+
+    # review finding 6 (round 0.8.46): the libusb branch quits every tirevive-broker; the #65 sign-in port helper
+    # (same name) must be started after that, or it stays dead until the next login
+    def test_ports_helper_starts_after_the_libusb_branch_quits_the_broker(self):
+        code, out = run("alice", libusb=True)
+        self.assertEqual(code, 0)
+        kill = out.index("pkill -x tirevive-broker")
+        self.assertGreater(out.index("launchctl bootstrap gui/501 /Library/LaunchAgents/io.github.derpsn.tirevive.midiports.plist"), kill)
 
     def test_normal_package_without_a_console_user_still_succeeds(self):
         code, _ = run("root", libusb=False)
