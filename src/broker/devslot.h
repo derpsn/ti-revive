@@ -76,3 +76,9 @@ static inline int vti_slot_port_id(int cable, int slot)
 {
     return slot > 1 ? (0x5654 << 16) | (('0' + slot) << 8) | ('0' + cable) : (0x565449 << 8) | ('0' + cable);
 }
+
+// the same for the output ports (#65, CoreMIDI destinations): "VTO<cable>" for Virus 1, "VO<N><cable>" for Virus N
+static inline int vti_slot_dest_id(int cable, int slot)
+{
+    return slot > 1 ? (0x564F << 16) | (('0' + slot) << 8) | ('0' + cable) : (0x56544F << 8) | ('0' + cable);
+}

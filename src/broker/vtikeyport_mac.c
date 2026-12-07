@@ -1,9 +1,13 @@
 // vtikeyport_mac.c - see vtikeyport.h. A broker of the user (the normal package) makes the CoreMIDI sources itself; the
 // libusb package's root LaunchDaemon cannot (its sources are not in the user's session, #37, E544), so it starts a
-// helper in the user's session and feeds it the messages (keyporthelper.h, midifeed.h).
+// helper in the user's session and feeds it the messages (keyporthelper.h, midifeed.h). Both ways since #65 (E620: the
+// original's Mac driver had 1 source + 1 destination per port): CoreMIDI destinations of the same names take what
+// programs send; their read proc writes it as midifeed frames into a pipe (our own, or the helper's standard output to
+// the root broker), and a reader thread hands it to portout.h and on to the Virus (vti_port_write), as on Linux.
 #include "vtikeyport.h"
 #include "keyporthelper.h"
 #include "midifeed.h"
+#include "portout.h"
 #include "owneruid.h"
 #include "vticore.h"
 #include "devslot.h"
@@ -43,8 +47,122 @@ static void names_init(void)
     vti_slot_port_name(g_name[1], sizeof g_name[1], "MIDI", vti_slot);
 }
 
+// --- the way back (#65): what programs send to the destinations ---
+static _Atomic(MIDIEndpointRef) g_dest[2]; // same order as g_source
+static atomic_int g_back_fd = -1;          // the read proc writes frames here: our pipe, or (helper) standard output
+static atomic_uint g_in[2];                // messages from programs handed on to the Virus (broker side)
+static vti_portout g_pout[2];              // port k (= cable k) of the feed; only the reader thread touches them
+static vti_rate g_rate[2];
+
+static int64_t now_ms_mono(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+// one whole message from a program, at MIDI cable speed (portout.h), to the Virus; `user` = the feed port (cable)
+static void to_virus(void *user, const uint8_t *packets, int len)
+{
+    const int port = (int)(intptr_t)user;
+    const int wait = vti_rate_wait_ms(&g_rate[port], len / 4 * 3, now_ms_mono()); // at most 3 MIDI bytes a packet
+    if (wait > 0)
+        usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
+    vti_port_write(packets, len);
+    const int k = vti_keyport_mac_source(port);
+    if (k >= 0 && atomic_fetch_add(&g_in[k], 1) == 0)
+        vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[k]);
+}
+
+static void back_frame(void *user, int port, const uint8_t *msg, int n)
+{
+    (void)user;
+    vti_portout_feed(&g_pout[port], msg, n, to_virus, (void *)(intptr_t)port);
+}
+
+// the broker's reader: frames from the pipe until its writer (our read proc, or the helper) is gone
+static void *back_reader(void *arg)
+{
+    const int fd = (int)(intptr_t)arg;
+    for (int k = 0; k < 2; k++) {
+        vti_portout_init(&g_pout[k], (uint8_t)k); // a new helper: no message left half
+        vti_rate_init(&g_rate[k], 3125, 1000);   // MIDI cable speed, bytes per second (design-midi-ports.md)
+    }
+    vti_midifeed_reader r;
+    vti_midifeed_init(&r);
+    uint8_t buf[4096];
+    for (;;) {
+        const ssize_t n = read(fd, buf, sizeof buf);
+        if (n > 0)
+            vti_midifeed_read(&r, buf, (int)n, back_frame, NULL);
+        else if (n == 0 || errno != EINTR)
+            break;
+    }
+    close(fd);
+    return NULL;
+}
+
+static int start_back_reader(int fd)
+{
+    pthread_t t;
+    if (pthread_create(&t, NULL, back_reader, (void *)(intptr_t)fd) != 0) {
+        vti_log("MIDI port: no reader thread, the ports only send to the DAW\n");
+        close(fd);
+        return 0;
+    }
+    pthread_detach(t);
+    return 1;
+}
+
+// CoreMIDI's thread: each packet's bytes as frames of 1-3 to the reader (blocking: when the reader waits at cable
+// speed, the program's MIDI waits too); `ref` = the feed port (cable)
+static void write_all_fd(int fd, const uint8_t *b, int n)
+{
+    while (n > 0) {
+        const ssize_t w = write(fd, b, (size_t)n);
+        if (w < 0 && errno == EINTR)
+            continue;
+        if (w <= 0)
+            return; // the reader is gone: the message goes nowhere
+        b += w;
+        n -= (int)w;
+    }
+}
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations" // MIDI 1.0 calls: the port speaks MIDI 1.0, macOS 10.x and up
+
+static void dest_read(const MIDIPacketList *list, void *ref, void *conn_ref)
+{
+    (void)conn_ref;
+    const int fd = atomic_load(&g_back_fd), port = (int)(intptr_t)ref;
+    if (fd < 0)
+        return;
+    const MIDIPacket *p = &list->packet[0];
+    for (UInt32 i = 0; i < list->numPackets; i++, p = MIDIPacketNext(p))
+        for (int at = 0; at < p->length; at += 3) {
+            uint8_t f[5];
+            const int len = vti_midifeed_frame(port, p->data + at, p->length - at < 3 ? p->length - at : 3, f, 5);
+            write_all_fd(fd, f, len);
+        }
+}
+
+static MIDIEndpointRef make_dest(MIDIClientRef client, int k, SInt32 id)
+{
+    MIDIEndpointRef dst = 0;
+    CFStringRef name = CFStringCreateWithCString(NULL, g_name[k], kCFStringEncodingUTF8);
+    const int port = k == 0 ? 1 : 0; // [0] Synth = cable 1
+    OSStatus st = MIDIDestinationCreate(client, name, dest_read, (void *)(intptr_t)port, &dst);
+    CFRelease(name);
+    if (st != noErr) {
+        vti_log("MIDI port \"%s\": no destination (%d), it only sends to the DAW\n", g_name[k], (int)st);
+        return 0;
+    }
+    st = MIDIObjectSetIntegerProperty(dst, kMIDIPropertyUniqueID, id);
+    if (st != noErr)
+        vti_log("MIDI port \"%s\": destination's unique ID not set (%d)\n", g_name[k], (int)st);
+    return dst;
+}
 
 static MIDIEndpointRef make_source(MIDIClientRef client, int k, SInt32 id)
 {
@@ -73,14 +191,18 @@ static int make_sources(void)
     }
     // both, as the original's Mac driver had them (E521 (4)); one failing leaves the other
     MIDIEndpointRef keys = make_source(client, 0, vti_slot_port_id(1, vti_slot));
+    MIDIEndpointRef keys_in = make_dest(client, 0, vti_slot_dest_id(1, vti_slot)); // #65: programs to the synth
     if (keys) {
         atomic_store(&g_source[0], keys);
-        vti_log("MIDI port \"%s\" is there (Virus keys to the DAW, read-only)\n", g_name[0]);
+        atomic_store(&g_dest[0], keys_in);
+        vti_log("MIDI port \"%s\" is there (Virus keys to the DAW%s)\n", g_name[0], keys_in ? ", and back" : "");
     }
     MIDIEndpointRef din = make_source(client, 1, vti_slot_port_id(0, vti_slot));
+    MIDIEndpointRef din_in = make_dest(client, 1, vti_slot_dest_id(0, vti_slot)); // #65: to the Virus' MIDI Out
     if (din) {
         atomic_store(&g_source[1], din);
-        vti_log("MIDI port \"%s\" is there (the Virus' MIDI In to the DAW, read-only)\n", g_name[1]);
+        atomic_store(&g_dest[1], din_in);
+        vti_log("MIDI port \"%s\" is there (the Virus' MIDI In to the DAW%s)\n", g_name[1], din_in ? ", and back" : "");
     }
     return keys || din;
 }
@@ -89,6 +211,15 @@ static int make_sources(void)
 static void *start_thread(void *arg)
 {
     (void)arg;
+    int p[2];
+    if (pipe(p) == 0) { // #65: the destinations' way to our reader, there before CoreMIDI can call the read proc
+        fcntl(p[0], F_SETFD, FD_CLOEXEC);
+        fcntl(p[1], F_SETFD, FD_CLOEXEC);
+        if (start_back_reader(p[0]))
+            atomic_store(&g_back_fd, p[1]);
+        else
+            close(p[1]);
+    }
     make_sources();
     return NULL;
 }
@@ -119,11 +250,13 @@ static void helper_start(void)
     const char *argv[VTI_KEYPORT_HELPER_ARGS];
     if (!vti_keyport_helper_argv(argv, uid, sizeof uid, g_self, g_owner))
         return;
-    int p[2];
+    int p[2], back[2] = {-1, -1};
     if (pipe(p)) {
         vti_log("MIDI ports: no pipe for the helper (%s)\n", strerror(errno));
         return;
     }
+    if (pipe(back)) // #65: the helper's standard output, what programs send to its destinations
+        back[0] = back[1] = -1;
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_adddup2(&fa, p[0], 0);
@@ -131,7 +264,13 @@ static void helper_start(void)
     posix_spawn_file_actions_addclose(&fa, p[1]);
     // only its standard input, output and error reach the helper: not the clients' sockets, the listener, USB or the
     // trace file (a client's socket kept open in the helper would not see the broker close it)
-    posix_spawn_file_actions_addinherit_np(&fa, 1);
+    if (back[1] >= 0) {
+        posix_spawn_file_actions_adddup2(&fa, back[1], 1);
+        posix_spawn_file_actions_addclose(&fa, back[0]);
+        posix_spawn_file_actions_addclose(&fa, back[1]);
+    } else {
+        posix_spawn_file_actions_addinherit_np(&fa, 1);
+    }
     posix_spawn_file_actions_addinherit_np(&fa, 2);
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
@@ -141,10 +280,18 @@ static void helper_start(void)
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
     close(p[0]);
+    if (back[1] >= 0)
+        close(back[1]); // the helper has it: our reader sees the end when the helper ends
     if (err) {
         close(p[1]);
+        if (back[0] >= 0)
+            close(back[0]);
         vti_log("MIDI ports: helper not started (%s)\n", strerror(err));
         return;
+    }
+    if (back[0] >= 0) {
+        fcntl(back[0], F_SETFD, FD_CLOEXEC);
+        start_back_reader(back[0]);
     }
     // never block the USB reader thread: a stuck helper costs messages, not the Virus' input
     fcntl(p[1], F_SETFL, fcntl(p[1], F_GETFL) | O_NONBLOCK);
@@ -234,11 +381,11 @@ void vti_keyport_log_counts(void)
 {
     for (int k = 0; k < 2; k++)
         if (g_via_helper)
-            vti_log("MIDI port \"%s\": %u messages handed to the helper, %u not\n", g_name[k],
-                    atomic_load(&g_sent[k]), atomic_load(&g_failed[k]));
+            vti_log("MIDI port \"%s\": %u messages handed to the helper, %u not; %u from programs to the Virus\n",
+                    g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
         else if (atomic_load(&g_source[k]))
-            vti_log("MIDI port \"%s\": %u messages handed to macOS, %u failed\n", g_name[k], atomic_load(&g_sent[k]),
-                    atomic_load(&g_failed[k]));
+            vti_log("MIDI port \"%s\": %u messages handed to macOS, %u failed; %u from programs to the Virus\n",
+                    g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
 }
 
 // --- the helper (vtibroker -midiports UID, started by the root broker through launchctl asuser) ---
@@ -266,6 +413,7 @@ int vti_keyport_helper_main(const char *uid_arg)
             return 2;
         }
     }
+    atomic_store(&g_back_fd, 1); // #65: what programs send to our destinations goes to the root broker's reader
     if (!make_sources())
         return 1;
     vti_midifeed_reader r;
