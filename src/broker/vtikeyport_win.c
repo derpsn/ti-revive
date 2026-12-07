@@ -28,7 +28,7 @@ static vti_rate g_rate[2];
 static void to_virus(void *user, const uint8_t *packets, int len)
 {
     const int port = (int)(intptr_t)user;
-    const int wait = vti_rate_wait_ms(&g_rate[port], len / 4 * 3, (int64_t)GetTickCount64()); // 3 bytes a packet
+    const int wait = vti_portout_pace(&g_rate[port], len, (int64_t)GetTickCount64());
     if (wait > 0)
         Sleep((DWORD)wait); // the program's MIDI waits here, like on a cable
     vti_port_write(packets, len);
@@ -124,7 +124,7 @@ void vti_keyport_start(void)
     if (back_rd) {
         for (int k = 0; k < 2; k++) {
             vti_portout_init(&g_pout[k], (uint8_t)k);
-            vti_rate_init(&g_rate[k], 3125, 1000); // MIDI cable speed, bytes per second (design-midi-ports.md)
+            vti_portout_rate_init(&g_rate[k]);
         }
         HANDLE t = CreateThread(NULL, 0, reader, back_rd, 0, NULL);
         if (t) {

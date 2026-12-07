@@ -89,3 +89,12 @@ TEST(portout_rate_bucket_waits_like_a_midi_cable)
     CHECK_EQ(vti_rate_wait_ms(&r, 3125, 0), 1000); // a second of cable time after it
     CHECK_EQ(vti_rate_wait_ms(&r, 10, 2000), 0); // refilled
 }
+
+TEST(portout_pace_counts_3_midi_bytes_a_packet_at_cable_speed)
+{
+    vti_rate r;
+    vti_portout_rate_init(&r);
+    CHECK_EQ(vti_portout_pace(&r, 4, 0), 0); // the first message goes at once
+    // a 1000-packet SysEx at the same moment: 3000 bytes, 997 left of the burst, 2003 over = 641 ms at 3125 bytes/s
+    CHECK_EQ(vti_portout_pace(&r, 4000, 0), 641);
+}

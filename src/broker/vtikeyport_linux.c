@@ -7,6 +7,7 @@
 #include "vtikeyport.h"
 #include "seqevent.h"
 #include "portout.h"
+#include "posixutil.h"
 #include "porthelper.h"
 #include "midifeed.h"
 #include "vticore.h"
@@ -20,7 +21,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <time.h>
 #include <unistd.h>
 
 #define PORT_MIDI 0  // cable 0: the DIN MIDI In / Out
@@ -56,18 +56,11 @@ static int make_port(int fd, int client, int port)
     return 1;
 }
 
-static int64_t now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 // one whole message from a program, at MIDI cable speed (portout.h), to the Virus
 static void to_virus(void *user, const uint8_t *packets, int len)
 {
     const int port = (int)(intptr_t)user;
-    const int wait = vti_rate_wait_ms(&g_rate[port], len / 4 * 3, now_ms()); // at most 3 MIDI bytes per packet
+    const int wait = vti_portout_pace(&g_rate[port], len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
     vti_port_write(packets, len);
@@ -163,7 +156,7 @@ static int make_ports(void)
     atomic_store(&g_fd, fd);
     for (int k = 0; k < 2; k++) {
         vti_portout_init(&g_out[k], (uint8_t)k);
-        vti_rate_init(&g_rate[k], 3125, 1000); // MIDI cable speed, bytes per second (design-midi-ports.md)
+        vti_portout_rate_init(&g_rate[k]);
     }
     pthread_t t;
     if (pthread_create(&t, NULL, reader, (void *)(intptr_t)fd) == 0)

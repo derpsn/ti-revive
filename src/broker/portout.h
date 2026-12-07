@@ -147,3 +147,12 @@ static inline int vti_rate_wait_ms(vti_rate *r, int bytes, int64_t now_ms)
     const double ms = -r->tokens * 1000.0 / r->rate;
     return (int)ms + (ms > (int)ms);
 }
+
+// a port's bucket: MIDI cable speed in bytes per second, 1000 bytes at once (design-midi-ports.md)
+static inline void vti_portout_rate_init(vti_rate *r) { vti_rate_init(r, 3125, 1000); }
+
+// one whole message of `len` packet bytes (vti_portout_cb) at `now_ms`: how long the port waits before sending it
+static inline int vti_portout_pace(vti_rate *r, int len, int64_t now_ms)
+{
+    return vti_rate_wait_ms(r, len / 4 * 3, now_ms); // at most 3 MIDI bytes a packet
+}

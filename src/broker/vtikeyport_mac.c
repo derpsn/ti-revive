@@ -9,6 +9,7 @@
 #include "porthelper.h"
 #include "midifeed.h"
 #include "portout.h"
+#include "posixutil.h"
 #include "owneruid.h"
 #include "vticore.h"
 #include "devslot.h"
@@ -28,7 +29,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 extern char **environ;
@@ -55,18 +55,11 @@ static atomic_uint g_in[2];                // messages from programs handed on t
 static vti_portout g_pout[2];              // port k (= cable k) of the feed; only the reader thread touches them
 static vti_rate g_rate[2];
 
-static int64_t now_ms_mono(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
 // one whole message from a program, at MIDI cable speed (portout.h), to the Virus; `user` = the feed port (cable)
 static void to_virus(void *user, const uint8_t *packets, int len)
 {
     const int port = (int)(intptr_t)user;
-    const int wait = vti_rate_wait_ms(&g_rate[port], len / 4 * 3, now_ms_mono()); // at most 3 MIDI bytes a packet
+    const int wait = vti_portout_pace(&g_rate[port], len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
     vti_port_write(packets, len);
@@ -87,7 +80,7 @@ static void *back_reader(void *arg)
     const int fd = (int)(intptr_t)arg;
     for (int k = 0; k < 2; k++) {
         vti_portout_init(&g_pout[k], (uint8_t)k); // a new helper: no message left half
-        vti_rate_init(&g_rate[k], 3125, 1000);   // MIDI cable speed, bytes per second (design-midi-ports.md)
+        vti_portout_rate_init(&g_rate[k]);
     }
     vti_midifeed_reader r;
     vti_midifeed_init(&r);
@@ -234,16 +227,9 @@ static int g_helper_fd = -1;        // the helper's standard input; only the USB
 static pid_t g_helper_pid = -1;
 static int64_t g_helper_started = -1; // ms, CLOCK_MONOTONIC
 
-static int64_t now_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
 static void helper_start(void)
 {
-    g_helper_started = now_ms();
+    g_helper_started = vti_mono_ms();
     if (g_helper_pid > 0) { // the one that ended: reaped, not left as a zombie
         waitpid(g_helper_pid, NULL, WNOHANG);
         g_helper_pid = -1;
@@ -337,7 +323,7 @@ void vti_keyport_start(void)
 static void helper_send(int k, const uint8_t *msg, int n)
 {
     if (g_helper_fd < 0) {
-        if (!vti_keyport_restart_due(now_ms(), g_helper_started))
+        if (!vti_keyport_restart_due(vti_mono_ms(), g_helper_started))
             return;
         helper_start();
         if (g_helper_fd < 0)

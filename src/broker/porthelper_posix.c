@@ -6,6 +6,7 @@
 #include "devslot.h"
 #include "midifeed.h"
 #include "portout.h"
+#include "posixutil.h"
 #include "portwait.h"
 #include "vticore.h"
 #include "vtikeyport.h"
@@ -22,20 +23,12 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
-#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
 
 extern char **environ;
-
-static int64_t mono_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
 
 static void ports_path(char *out, size_t cap, unsigned uid)
 {
@@ -97,7 +90,7 @@ static unsigned g_lin[2]; // messages from programs to the Virus, for the log; t
 static void link_to_virus(void *user, const uint8_t *packets, int len)
 {
     const int port = (int)(intptr_t)user;
-    const int wait = vti_rate_wait_ms(&g_lrate[port], len / 4 * 3, mono_ms()); // at most 3 MIDI bytes a packet
+    const int wait = vti_portout_pace(&g_lrate[port], len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
     vti_port_write(packets, len);
@@ -136,7 +129,7 @@ int vti_portlink_reader(int fd)
 {
     for (int k = 0; k < 2; k++) {
         vti_portout_init(&g_lout[k], (uint8_t)k);
-        vti_rate_init(&g_lrate[k], 3125, 1000); // MIDI cable speed, bytes per second (design-midi-ports.md)
+        vti_portout_rate_init(&g_lrate[k]);
     }
     pthread_t t;
     if (pthread_create(&t, NULL, link_reader, (void *)(intptr_t)fd) != 0)
@@ -260,7 +253,7 @@ static void from_program(void *user, int port, const uint8_t *msg, int n)
         return;
     if (h->conn >= 0 && h->greeted)
         write_all(h->conn, f, len);
-    else if (vti_portwait_hold(&h->wait, f, len, (uint32_t)(mono_ms() - h->t0)))
+    else if (vti_portwait_hold(&h->wait, f, len, (uint32_t)(vti_mono_ms() - h->t0)))
         start_broker(h);
 }
 
@@ -279,7 +272,7 @@ int vti_porthelper_main(int option_on)
     static helper h; // the hold buffer is 16 KB
     h.conn = -1;
     h.uid = (unsigned)getuid();
-    h.t0 = mono_ms();
+    h.t0 = vti_mono_ms();
     vti_portwait_init(&h.wait);
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     ports_path(sa.sun_path, sizeof sa.sun_path, h.uid);
@@ -334,7 +327,7 @@ int vti_porthelper_main(int option_on)
                     const int held = h.wait.len;
                     const unsigned dropped = h.wait.dropped;
                     vti_portwait_flush(&h.wait, flush_to, (void *)(intptr_t)h.conn,
-                                       (uint32_t)(mono_ms() - h.t0));
+                                       (uint32_t)(vti_mono_ms() - h.t0));
                     if (!held)
                         vti_log("ports-signin: a broker is there\n");
                     else
