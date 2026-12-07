@@ -4,8 +4,10 @@
 #include "editor/infopage.h"
 #include "editor/setuptips.h"
 #include "model/utf8.h"
+#include <chrono>
 #include <filesystem>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 namespace vti::cc {
@@ -101,19 +103,61 @@ static Settings legacy_settings(const fs::path &dir, std::vector<fs::path> &foun
     return s;
 }
 
-// `s` (the file's content) with the old files taken in and `changes` on top, written; the old files are removed only
-// once the file is written, so nothing is lost. Without changes and old files nothing is written.
+namespace {
+// review finding 11: "<settings>.lock", a folder (creating one is atomic on every platform), held around read, merge
+// and write, so two processes (two sandboxed plug-in instances, plug-in + Control Center) do not overwrite each
+// other's change. Waits up to ~1 s, then goes on without it (never blocks a start); one older than 3 s is left from a
+// crash and removed. shortcut: two waiters that both find it stale can both remove it, a rare lost change at most.
+struct SettingsLock {
+    fs::path dir;
+    bool held = false;
+    explicit SettingsLock(const std::string &settings) : dir(u8path(settings + ".lock"))
+    {
+        for (int i = 0; i < 50; i++) {
+            std::error_code ec;
+            if (fs::create_directory(dir, ec))
+                held = true;
+            if (held || ec) // ec: not creatable at all (read-only folder): no lock to wait for
+                return;
+            const auto t = fs::last_write_time(dir, ec);
+            if (!ec && fs::file_time_type::clock::now() - t > std::chrono::seconds(3))
+                fs::remove(dir, ec);
+            else
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    }
+    ~SettingsLock()
+    {
+        std::error_code ec;
+        if (held)
+            fs::remove(dir, ec);
+    }
+};
+} // namespace
+
+// the file read again under the lock (another process may have written it since `s` was read), the old files taken in
+// and `changes` on top, written into `s` and the file; the old files are removed only once the file is written, so
+// nothing is lost. Without changes and old files nothing is written and no lock is taken (a plain read).
 static bool write_settings(const std::string &path, Settings &s, const Settings *changes, std::string &error)
 {
+    const fs::path dir = u8path(path).parent_path();
     std::vector<fs::path> found;
-    const Settings old = legacy_settings(u8path(path).parent_path(), found);
-    if (!changes && found.empty())
+    if (!changes && (legacy_settings(dir, found), found.empty()))
         return true;
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const SettingsLock lock(path);
+    Settings now;
+    if (!read_settings(path, now, error))
+        return false;
+    s = now;
+    found.clear();
+    const Settings old = legacy_settings(dir, found);
+    if (!changes && found.empty())
+        return true; // another process took them in meanwhile; `s` has its result
     merge(s, old); // an old file is newer than the settings file: an older TI Revive (a downgrade) wrote it
     if (changes)
         merge(s, *changes);
-    std::error_code ec;
-    fs::create_directories(u8path(path).parent_path(), ec);
     const std::string t = settings_text(s);
     if (!u8write_atomic(path, std::vector<uint8_t>(t.begin(), t.end()), &error))
         return false;
@@ -141,15 +185,13 @@ std::string setting(const std::string &key)
 
 bool set_settings(const Settings &changes, std::string &error)
 {
-    // shortcut: read, change, write is not locked; two writers at the same moment can lose one change (a click in
-    // the Control Center while the plug-in saves its size). Upgrade to a lock file if a report ever shows that.
     const std::string path = plugin_file("settings");
     if (path.empty()) { // not the current folder instead (review B24)
         error = "no plug-in folder (HOME / LOCALAPPDATA not set)";
         return false;
     }
-    Settings s;
-    return read_settings(path, s, error) && write_settings(path, s, &changes, error);
+    Settings s; // read under the lock
+    return write_settings(path, s, &changes, error);
 }
 
 } // namespace vti::cc

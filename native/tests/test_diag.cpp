@@ -351,6 +351,47 @@ TEST(settings_change_keeps_the_rest)
     CHECK(files == 1);
 }
 
+// review finding 11: two writers at once (two plug-in processes, plug-in + Control Center) each read, change and
+// write the whole file; without a lock one overwrites the other's change
+TEST(settings_two_writers_lose_nothing)
+{
+    Home h("vtester");
+    const auto writer = [](const char *prefix) {
+        std::string err;
+        for (int i = 0; i < 100; i++)
+            set_settings({{prefix + std::to_string(i), "1"}}, err);
+    };
+    std::thread a(writer, "a"), b(writer, "b");
+    a.join();
+    b.join();
+    CHECK(load_settings().size() == 200);
+    CHECK(!fs::exists(fs::path(plugin_dir()) / "settings.lock"));
+}
+
+// ... and the first read's take-in of the old files races a set from another process: both read the file without
+// the old values, the later write must still keep them (the old files are gone by then)
+TEST(settings_take_in_races_a_set)
+{
+    Home h("vtester");
+    const fs::path d = plugin_dir();
+    int lost = 0;
+    for (int round = 0; round < 30; round++) {
+        fs::remove_all(d);
+        fs::create_directories(d);
+        std::ofstream(d / "ui-zoom") << "1.5\n";
+        std::thread a([] { load_settings(); });
+        std::thread b([] {
+            std::string err;
+            set_settings({{"usb-io", "1"}}, err);
+        });
+        a.join();
+        b.join();
+        const Settings s = load_settings();
+        lost += !s.count("ui-zoom") || !s.count("usb-io");
+    }
+    CHECK(lost == 0);
+}
+
 // the boundaries of anonymize(): a home folder of "/" (e.g. a service account) is not replaced, or every slash in the
 // report would become "~"; a user name of 3 characters is replaced (only 1-2 are too short)
 TEST(diag_anonymize_boundaries)
