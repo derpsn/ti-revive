@@ -12,6 +12,7 @@
 // Built with MSVC and C++/WinRT (native/CMakeLists.txt, target tirevive-midiports).
 // Follows Microsoft's samples simple-app-to-app-midi and detect-midi-services (microsoft/MIDI, read 2026-11-15).
 #include <windows.h>
+#include <sddl.h> // ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW (advapi32)
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -336,6 +337,42 @@ std::wstring port_pipe_name(const std::wstring &sfx)
     return L"\\\\.\\pipe\\tirevive-midiports-" + std::to_wstring(session) + sfx;
 }
 
+// the pipes' access: this user and SYSTEM, nobody else (a pipe name is machine-wide; nullptr = the default, read access
+// for everyone). A copy of pipe_security in src/broker/vtibroker.c, which is C and static there
+SECURITY_ATTRIBUTES *pipe_security()
+{
+    static SECURITY_ATTRIBUTES sa;
+    union {
+        TOKEN_USER u;
+        char b[256];
+    } tu;
+    HANDLE tok;
+    DWORD n;
+    wchar_t *sid = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok))
+        return nullptr;
+    const BOOL ok = GetTokenInformation(tok, TokenUser, &tu, sizeof tu, &n) && ConvertSidToStringSidW(tu.u.User.Sid, &sid);
+    CloseHandle(tok);
+    if (!ok)
+        return nullptr;
+    const std::wstring sddl = L"D:P(A;;GA;;;SY)(A;;GA;;;" + std::wstring(sid) + L")";
+    LocalFree(sid);
+    sa.nLength = sizeof sa;
+    return ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sa.lpSecurityDescriptor,
+                                                                nullptr)
+               ? &sa
+               : nullptr;
+}
+
+// a pipe we opened is served by a process of our own Windows session: another session's user could have made it first
+bool own_session_server(HANDLE pipe)
+{
+    ULONG pid = 0;
+    DWORD theirs = 0, ours = 0;
+    return GetNamedPipeServerProcessId(pipe, &pid) && ProcessIdToSessionId(pid, &theirs) &&
+           ProcessIdToSessionId(GetCurrentProcessId(), &ours) && theirs == ours;
+}
+
 // the way back through a relay: the owner's "-out" pipe to our standard output (the broker's reader), until either ends
 DWORD WINAPI relay_back(void *arg)
 {
@@ -361,6 +398,10 @@ int relay(const std::wstring &pipe)
     }
     if (p == INVALID_HANDLE_VALUE)
         return 6;
+    if (!own_session_server(p)) {
+        CloseHandle(p);
+        return 6;
+    }
     // right after the in pipe, as the owner expects. An owner from before #65 (it lives until sign-out) has no "-out"
     // pipe: after 2 s without, the ports work one way as before
     HANDLE back = INVALID_HANDLE_VALUE;
@@ -368,6 +409,10 @@ int relay(const std::wstring &pipe)
         back = CreateFileW((pipe + L"-out").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         if (back == INVALID_HANDLE_VALUE)
             Sleep(100);
+    }
+    if (back != INVALID_HANDLE_VALUE && !own_session_server(back)) {
+        CloseHandle(back);
+        back = INVALID_HANDLE_VALUE;
     }
     if (back != INVALID_HANDLE_VALUE) {
         HANDLE t = CreateThread(nullptr, 0, relay_back, back, 0, nullptr);
@@ -406,9 +451,10 @@ int wmain(int argc, wchar_t **argv)
     const auto wide = [](const char *a) { return std::wstring(a, a + strlen(a)); }; // ASCII names
     // the first helper of this Windows session owns the pipe (and then the ports); a pipe that is there already: relay
     const std::wstring pipe = port_pipe_name(wide(sfx));
+    SECURITY_ATTRIBUTES *const sec = pipe_security(); // once: both pipes share the descriptor
     HANDLE server = CreateNamedPipeW(pipe.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 0,
-                                     64 * 1024, 0, nullptr);
+                                     64 * 1024, 0, sec);
     const DWORD pipe_error = server == INVALID_HANDLE_VALUE ? GetLastError() : 0;
     // with one instance allowed, an existing owner answers PIPE_BUSY (231, win11 VM 2026-12-06: both later helpers
     // became owners, made second devices and the ports vanished), not the documented ACCESS_DENIED of
@@ -423,7 +469,7 @@ int wmain(int argc, wchar_t **argv)
                             : CreateNamedPipeW((pipe + L"-out").c_str(),
                                                PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                                PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 0,
-                                               0, nullptr);
+                                               0, sec);
     wchar_t tmp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, tmp))
         g_log = _wfopen((std::wstring(tmp) + L"tirevive-midiports" + wide(sfx) + L".log").c_str(), L"w");
