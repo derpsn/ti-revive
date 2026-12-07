@@ -287,6 +287,15 @@ static uint32_t uptime_ms(void)
     return (uint32_t)((ts.tv_sec - g_t0.tv_sec) * 1000 + (ts.tv_nsec - g_t0.tv_nsec) / 1000000);
 }
 
+// whole seconds for the idle exit: monotonic, so an NTP step back cannot end the broker at once; not uptime_ms()/1000,
+// which wraps after 49 days
+static uint32_t uptime_s(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint32_t)ts.tv_sec;
+}
+
 static void ring_put(obsq *q, const void *p, size_t n) // q->mu held, room checked
 {
     const uint8_t *b = p;
@@ -963,10 +972,10 @@ static int g_exiting; // under g_cs_clients: the idle exit is decided, no client
 static void *device_thread(void *unused)
 {
     (void)unused;
-    uint32_t last_busy = (uint32_t)time(NULL);
+    uint32_t last_busy = uptime_s();
     for (;;) {
         if (vti_idle_exit(g_stay, client_count(), __atomic_exchange_n(&g_port_traffic, 0, __ATOMIC_RELAXED),
-                          (uint32_t)time(NULL), &last_busy, IDLE_EXIT_S)) {
+                          uptime_s(), &last_busy, IDLE_EXIT_S)) {
             // decided under the client lock, and from then on no client is taken (audit #27). The lock is not held
             // to the end: vti_close joins the USB readers, and a reader in on_rx waits for it
             pthread_mutex_lock(&g_cs_clients);

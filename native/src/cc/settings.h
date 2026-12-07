@@ -21,5 +21,7 @@ std::string setting(const std::string &key); // "" when not set
 // sets the given keys ("" removes one) and writes the whole file through a temp file, so a reader sees the old or the
 // new file; false + error (and nothing changed) when the file is there but unreadable or cannot be written
 bool set_settings(const Settings &changes, std::string &error);
+// the old files are looked for at the first read of a process only (review finding 18); the tests' new HOME looks again
+void settings_look_for_old_files_again();
 
 } // namespace vti::cc

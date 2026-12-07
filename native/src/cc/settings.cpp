@@ -4,6 +4,7 @@
 #include "editor/infopage.h"
 #include "editor/setuptips.h"
 #include "model/utf8.h"
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <sstream>
@@ -135,6 +136,16 @@ struct SettingsLock {
 };
 } // namespace
 
+// review finding 18: true once the old files were looked for and none are left, so a plain read (every setting())
+// skips ~25 stats; a write still looks under the lock. shortcut: an old file a downgrade writes while this process
+// runs waits for its next write or start
+static std::atomic<bool> g_no_old_files{false};
+
+void settings_look_for_old_files_again()
+{
+    g_no_old_files = false;
+}
+
 // the file read again under the lock (another process may have written it since `s` was read), the old files taken in
 // and `changes` on top, written into `s` and the file; the old files are removed only once the file is written, so
 // nothing is lost. Without changes and old files nothing is written and no lock is taken (a plain read).
@@ -142,8 +153,10 @@ static bool write_settings(const std::string &path, Settings &s, const Settings 
 {
     const fs::path dir = u8path(path).parent_path();
     std::vector<fs::path> found;
-    if (!changes && (legacy_settings(dir, found), found.empty()))
+    if (!changes && (g_no_old_files || (legacy_settings(dir, found), found.empty()))) {
+        g_no_old_files = true;
         return true;
+    }
     std::error_code ec;
     fs::create_directories(dir, ec);
     const SettingsLock lock(path);
@@ -153,8 +166,10 @@ static bool write_settings(const std::string &path, Settings &s, const Settings 
     s = now;
     found.clear();
     const Settings old = legacy_settings(dir, found);
-    if (!changes && found.empty())
+    if (!changes && found.empty()) {
+        g_no_old_files = true;
         return true; // another process took them in meanwhile; `s` has its result
+    }
     merge(s, old); // an old file is newer than the settings file: an older TI Revive (a downgrade) wrote it
     if (changes)
         merge(s, *changes);
@@ -163,6 +178,7 @@ static bool write_settings(const std::string &path, Settings &s, const Settings 
         return false;
     for (const auto &f : found)
         fs::remove(f, ec);
+    g_no_old_files = true;
     return true;
 }
 

@@ -33,6 +33,7 @@ struct Home {
         fs::create_directories(dir);
         setenv("HOME", dir.string().c_str(), 1);
         setenv("USER", user, 1);
+        settings_look_for_old_files_again(); // a new folder: an earlier test's read must not skip its old files
     }
     ~Home()
     {
@@ -334,6 +335,24 @@ TEST(settings_take_in_the_old_files)
     CHECK(!fs::exists(d / "live-later.on") && !fs::exists(d / "low-latency.on"));
 }
 
+// review finding 18: the ~25 old files are looked for once per process, not at every read; an old file that appears
+// later (a downgrade) is taken in by the next set (it looks again under the lock) or the next start
+TEST(settings_old_files_looked_for_once)
+{
+    Home h("vtester");
+    const fs::path d = plugin_dir();
+    CHECK(load_settings().empty());
+    fs::create_directories(d);
+    std::ofstream(d / "live-notes.off").put('\n');
+    CHECK(load_settings().empty() && fs::exists(d / "live-notes.off"));
+    std::string err;
+    CHECK(set_settings({{"ui-zoom", "2"}}, err));
+    CHECK(setting("live-notes") == "off" && !fs::exists(d / "live-notes.off"));
+    std::ofstream(d / "usb-io") << "2\n";
+    settings_look_for_old_files_again(); // as at the next start
+    CHECK(setting("usb-io") == "2" && !fs::exists(d / "usb-io"));
+}
+
 // set_settings changes only the keys it gets; the rest of the file stays
 TEST(settings_change_keeps_the_rest)
 {
@@ -379,6 +398,7 @@ TEST(settings_take_in_races_a_set)
         fs::remove_all(d);
         fs::create_directories(d);
         std::ofstream(d / "ui-zoom") << "1.5\n";
+        settings_look_for_old_files_again();
         std::thread a([] { load_settings(); });
         std::thread b([] {
             std::string err;
