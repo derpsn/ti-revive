@@ -105,3 +105,19 @@ TEST(socket_path_in_the_runtime_dir_else_tmp)
     vti_sock_path(p, sizeof p, 1000, "", "run/user/1000");
     CHECK(!strcmp(p, "/tmp/vtibroker-1000.sock"));
 }
+
+// #65: the sign-in port helper's socket (porthelper_posix.c), beside the broker's and by the same rule; Virus 1 only
+TEST(ports_socket_path_beside_the_brokers)
+{
+    char p[108];
+    vti_ports_sock_path(p, sizeof p, 1000, "/run/user/1000");
+#ifdef __APPLE__
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
+#else
+    CHECK(!strcmp(p, "/run/user/1000/tirevive-ports-1000.sock"));
+#endif
+    vti_ports_sock_path(p, sizeof p, 1000, nullptr);
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
+    vti_ports_sock_path(p, sizeof p, 1000, "run/user/1000");
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
+}

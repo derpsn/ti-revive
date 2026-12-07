@@ -15,10 +15,10 @@ $(OUT)/linux/vtiprobe: vtiprobe.c vticore.c $(SRC_MIDI) $(H)
 		$(shell pkg-config --libs libusb-1.0) -lpthread
 
 # Broker for macOS / Linux on libusb (vtibroker_posix.c); on macOS: make -C src/broker mac (needs libusb from Homebrew)
-$(OUT)/linux/tirevive-broker: vtibroker_posix.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) vtikeyport_linux.c $(H)
+$(OUT)/linux/tirevive-broker: vtibroker_posix.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) vtikeyport_linux.c porthelper_posix.c $(H)
 	mkdir -p $(OUT)/linux
 	$(CC) $(CFLAGS) $(VDEF) $(shell pkg-config --cflags libusb-1.0) -o $@ vtibroker_posix.c vticore.c vtiusbaudio_libusb.c \
-		vtikeyport_linux.c $(SRC_MIDI) $(shell pkg-config --libs libusb-1.0) -lpthread
+		vtikeyport_linux.c porthelper_posix.c $(SRC_MIDI) $(shell pkg-config --libs libusb-1.0) -lpthread
 
 # Linux test client of the broker audio (protocol 3): vtiaudiotest-linux [seconds]
 $(OUT)/linux/vtiaudiotest: vtiaudiotest_posix.c $(H)
@@ -48,17 +48,17 @@ clean:
 
 
 # macOS (run on the Mac): native broker; libusb from Homebrew (brew install libusb pkg-config)
-mac: vtibroker_posix.c vtikeyport_mac.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
+mac: vtibroker_posix.c vtikeyport_mac.c porthelper_posix.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
 	mkdir -p $(OUT)/mac
-	clang $(CFLAGS) $(VDEF) $$(pkg-config --cflags libusb-1.0) -o $(OUT)/mac/tirevive-broker vtibroker_posix.c vtikeyport_mac.c vticore.c vtiusbaudio_libusb.c \
+	clang $(CFLAGS) $(VDEF) $$(pkg-config --cflags libusb-1.0) -o $(OUT)/mac/tirevive-broker vtibroker_posix.c vtikeyport_mac.c porthelper_posix.c vticore.c vtiusbaudio_libusb.c \
 		$(SRC_MIDI) $$(pkg-config --libs libusb-1.0) -lpthread -framework CoreFoundation -framework CoreMIDI
 
 # macOS release: libusb linked statically (users have no Homebrew), universal arm64 + x86_64 for Intel Macs (issue
 # #33); LIBUSB_PREFIX = a universal static libusb (scripts/mac-build-release.sh builds one)
 # universal by default; a Catalina test build (#37) passes MAC_ARCH_FLAGS="-arch x86_64"
 MAC_ARCH_FLAGS ?= -arch arm64 -arch x86_64
-mac-static: vtibroker_posix.c vtikeyport_mac.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
+mac-static: vtibroker_posix.c vtikeyport_mac.c porthelper_posix.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
 	mkdir -p $(OUT)/mac
 	clang $(CFLAGS) $(VDEF) $(MAC_ARCH_FLAGS) -I$(LIBUSB_PREFIX)/include/libusb-1.0 -o $(OUT)/mac/tirevive-broker vtibroker_posix.c \
-		vtikeyport_mac.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) $(LIBUSB_PREFIX)/lib/libusb-1.0.a -lpthread -framework CoreFoundation \
+		vtikeyport_mac.c porthelper_posix.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) $(LIBUSB_PREFIX)/lib/libusb-1.0.a -lpthread -framework CoreFoundation \
 		-framework IOKit -framework Security -framework CoreMIDI

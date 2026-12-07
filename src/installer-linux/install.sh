@@ -119,7 +119,7 @@ if [ -n "$CC_MISSING" ]; then
 fi
 install -m 0644 "$HERE/systemd/tirevive-broker.socket" "$HERE/systemd/tirevive-broker.service" \
     "$HERE/systemd/tirevive-broker@.socket" "$HERE/systemd/tirevive-broker@.service" \
-    "$HERE/systemd/tirevive-free-midi-in.service" "$UNITS/"
+    "$HERE/systemd/tirevive-free-midi-in.service" "$HERE/systemd/tirevive-midi-ports.service" "$UNITS/"
 rm -f "$CONF/broker.token" # TI Revive 0.7: the TCP socket for the plug-in under Wine is gone
 if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     # Virus 2-4 of several (#45): their brokers (template unit, instance = the Virus number) only start when a
@@ -129,6 +129,10 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
     if systemctl --user daemon-reload && systemctl --user enable $SOCKETS >/dev/null &&
         systemctl --user restart $SOCKETS; then
         echo "broker socket enabled (systemd user unit tirevive-broker.socket)"
+        # #65: the MIDI ports from login; ends at once unless the option midi-signin is on. Restarted so an update's
+        # helper and a switched option apply now
+        systemctl --user enable tirevive-midi-ports.service >/dev/null 2>&1 &&
+            systemctl --user restart tirevive-midi-ports.service 2>/dev/null || true
     else
         echo "WARNING: could not enable the systemd user socket; start $LIB/tirevive-broker yourself before using the plug-in"
     fi

@@ -28,7 +28,7 @@ fi
 echo "== broker"
 B="$REPO/src/broker"
 gcc -O2 -Wall -Wextra -DTIREVIVE_VERSION="\"$VERSION\"" -I"$LIBUSB/include/libusb-1.0" -o "$BUILD/tirevive-broker" "$B/vtibroker_posix.c" "$B/vticore.c" \
-    "$B/vtiusbaudio_libusb.c" "$B/vtikeyport_linux.c" "$B/vticore_midi.c" "$LIBUSB/lib/libusb-1.0.a" -lpthread
+    "$B/vtiusbaudio_libusb.c" "$B/vtikeyport_linux.c" "$B/porthelper_posix.c" "$B/vticore_midi.c" "$LIBUSB/lib/libusb-1.0.a" -lpthread
 ! ldd "$BUILD/tirevive-broker" | grep -q libusb || { echo "broker still links libusb dynamically"; exit 1; }
 NATIVE=""
 CC_BIN="" # tirevive-cc, the Control Center command line (native/tools)
@@ -60,7 +60,7 @@ install -m 0755 -s "$CC_BIN" "$P/bin/tirevive-cc"
 [ -f "$CCAPP_BIN" ] || { echo "TIReviveControlCenter missing (NATIVE_CCAPP with NATIVE_PREBUILT)"; exit 1; }
 install -m 0755 -s "$CCAPP_BIN" "$P/bin/tirevive-control-center"
 install -m 0644 "$I/tirevive-broker.socket" "$I/tirevive-broker.service" "$I/tirevive-broker@.socket" "$I/tirevive-broker@.service" \
-    "$I/tirevive-free-midi-in.service" "$P/systemd/"
+    "$I/tirevive-free-midi-in.service" "$I/tirevive-midi-ports.service" "$P/systemd/"
 install -m 0644 "$I/70-tirevive-virus-ti.rules" "$I/71-tirevive-free-midi-in.rules" "$P/udev/"
 install -m 0755 "$I/install.sh" "$I/uninstall.sh" "$P/"
 mkdir -p "$P/native" && cp -R "$NATIVE" "$P/native/"

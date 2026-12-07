@@ -143,12 +143,13 @@ const std::vector<PluginOption> &plugin_options()
          false, "Linux: MIDI In plays the Virus",
          "A keyboard on the Virus' MIDI In plays it while TI Revive is closed. The Virus is then no Linux sound card or "
          "ALSA MIDI port."},
-        // off by default (0.8.46, #65, user 2026-12-07): read at sign-in by the Windows MIDI port helper
-        // (tirevive-midiports -signin, Run key of native.wxs), not by the plug-in
+        // off by default (0.8.46, #65, user 2026-12-07): read at sign-in by the port helper (Windows: tirevive-midiports
+        // -signin from the Run key of native.wxs; Linux/macOS: tirevive-broker -ports-signin, porthelper.h), not by the
+        // plug-in
         {"midi-signin", "midi-signin.on", "MIDI ports from sign-in, for playing the Virus without the plug-in (#65)",
          false, "MIDI ports from sign-in",
-         "Windows: the MIDI ports are there from sign-in; a program's first note starts TI Revive's service, "
-         "which lets the Virus go 30 s after the last one."},
+         "The MIDI ports are there from sign-in; a program's first note starts TI Revive's service, which lets the "
+         "Virus go 30 s after the last one."},
     };
     return opts;
 }

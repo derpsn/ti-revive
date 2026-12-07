@@ -47,7 +47,7 @@ class InstallFlow(unittest.TestCase):
         for s in ("install.sh", "uninstall.sh"):
             shutil.copy(os.path.join(SRC, s), self.pkg)
         for u in ("tirevive-broker.socket", "tirevive-broker.service", "tirevive-broker@.socket",
-                  "tirevive-broker@.service", "tirevive-free-midi-in.service"):
+                  "tirevive-broker@.service", "tirevive-free-midi-in.service", "tirevive-midi-ports.service"):
             shutil.copy(os.path.join(SRC, u), os.path.join(self.pkg, "systemd"))
         for r in ("70-tirevive-virus-ti.rules", "71-tirevive-free-midi-in.rules"):
             shutil.copy(os.path.join(SRC, r), os.path.join(self.pkg, "udev"))
@@ -109,6 +109,9 @@ class InstallFlow(unittest.TestCase):
         self.assertIn("set up in", out)
         # audit 20: the socket moved to %t; the restart puts an upgraded install's listener there at once
         self.assertIn("systemctl --user restart tirevive-broker.socket", self.calls())
+        # #65: the MIDI ports from login (option midi-signin): enabled at every install, it ends at once when off
+        self.assertIn("systemctl --user enable tirevive-midi-ports.service", self.calls())
+        self.assertIn(".config/systemd/user/tirevive-midi-ports.service", self.files())
         lib = "Documents/Access Music/Virus TI/Patches/Factory.mdb"
         installed = self.files()
         for f in (".local/lib/tirevive/tirevive-broker", ".vst3/TI Revive.vst3", ".config/tirevive/access-dir",
@@ -122,6 +125,7 @@ class InstallFlow(unittest.TestCase):
         self.assertIn(lib, self.files())
         self.assertIn(f"sudo rm -f {self.rule}", self.calls())
         self.assertIn("systemctl --user disable --now tirevive-broker.socket", self.calls())
+        self.assertIn("systemctl --user disable --now tirevive-midi-ports.service", self.calls())
 
     # #64: the optional rule for "MIDI In plays the Virus while TI Revive is closed" - asked, never assumed
     MSI = "Virus TI Software Suite 5.1.7.00 64-bit.msi"

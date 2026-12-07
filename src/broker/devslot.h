@@ -57,6 +57,19 @@ static inline void vti_sock_path(char *out, size_t cap, unsigned uid, const char
         snprintf(out, cap, "/tmp/vtibroker-%u%s.sock", uid, sfx);
 }
 
+// #65: the socket of the port helper started at sign-in (option midi-signin, porthelper_posix.c), where a broker finds
+// the ports; same folder rule as the broker's. Virus 1 only.
+static inline void vti_ports_sock_path(char *out, size_t cap, unsigned uid, const char *runtime_dir)
+{
+#ifdef __APPLE__
+    runtime_dir = NULL;
+#endif
+    if (runtime_dir && runtime_dir[0] == '/')
+        snprintf(out, cap, "%s/tirevive-ports-%u.sock", runtime_dir, uid);
+    else
+        snprintf(out, cap, "/tmp/tirevive-ports-%u.sock", uid);
+}
+
 // a MIDI port or client name: "TI Revive <what>" for Virus 1, "TI Revive N <what>" for Virus N; `what` "" gives
 // "TI Revive" / "TI Revive N". Until 0.8.42 "Virus TI ..." like the Access driver (renamed 2026-11-19, branding); on
 // macOS DAWs keep finding the ports by their unique IDs (vti_slot_port_id, unchanged)

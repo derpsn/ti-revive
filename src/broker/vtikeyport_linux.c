@@ -7,6 +7,8 @@
 #include "vtikeyport.h"
 #include "seqevent.h"
 #include "portout.h"
+#include "porthelper.h"
+#include "midifeed.h"
 #include "vticore.h"
 #include "devslot.h"
 #include <errno.h>
@@ -31,6 +33,9 @@ static atomic_int g_made[2];
 static vti_portout g_out[2]; // port k writes cable k; only the reader thread touches them
 static vti_rate g_rate[2];
 static char g_name[2][32] = {"TI Revive MIDI", "TI Revive Synth"}; // Virus N of several: "TI Revive N MIDI" (#45)
+// #65 (porthelper.h): the broker uses the sign-in helper's ports (g_link_fd), or this process IS that helper and what
+// programs send goes to it as frames (g_back_fd) instead of to the Virus
+static int g_link_fd = -1, g_back_fd = -1;
 
 static int make_port(int fd, int client, int port)
 {
@@ -70,6 +75,17 @@ static void to_virus(void *user, const uint8_t *packets, int len)
         vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[port]);
 }
 
+// the sign-in helper (#65): the program's message as frames to its main loop (a pipe; blocking, as on a cable)
+static void to_helper_loop(int port, const uint8_t *msg, int n)
+{
+    for (int at = 0; at < n; at += 3) {
+        uint8_t f[5];
+        const int len = vti_midifeed_frame(port, msg + at, n - at < 3 ? n - at : 3, f, (int)sizeof f);
+        if (len > 0 && write(g_back_fd, f, (size_t)len) != len)
+            return;
+    }
+}
+
 // What programs send to the ports (#65): every event to its port's portout.h, on its own thread (the rate may wait)
 static void *reader(void *arg)
 {
@@ -97,7 +113,9 @@ static void *reader(void *arg)
             struct snd_seq_event ev;
             memcpy(&ev, buf + at, sizeof ev);
             const int port = ev.dest.port;
-            if (n > 0 && (port == PORT_MIDI || port == PORT_SYNTH))
+            if (n > 0 && (port == PORT_MIDI || port == PORT_SYNTH) && g_back_fd >= 0)
+                to_helper_loop(port, msg, n);
+            else if (n > 0 && (port == PORT_MIDI || port == PORT_SYNTH))
                 vti_portout_feed(&g_out[port], msg, n, to_virus, (void *)(intptr_t)port);
             at += used;
         }
@@ -106,7 +124,7 @@ static void *reader(void *arg)
 }
 
 // Quick (no server to wait for, unlike CoreMIDI): runs on the broker's start-up path
-void vti_keyport_start(void)
+static int make_ports(void)
 {
     vti_slot_port_name(g_name[0], sizeof g_name[0], "MIDI", vti_slot);
     vti_slot_port_name(g_name[1], sizeof g_name[1], "Synth", vti_slot);
@@ -114,7 +132,7 @@ void vti_keyport_start(void)
     const int fd = open("/dev/snd/seq", O_RDWR | O_NONBLOCK | O_CLOEXEC); // the reader thread polls it
     if (fd < 0) {
         vti_log("MIDI port: no ALSA sequencer (/dev/snd/seq: %s)\n", strerror(errno));
-        return;
+        return 0;
     }
     int client = -1;
     struct snd_seq_client_info ci;
@@ -122,7 +140,7 @@ void vti_keyport_start(void)
     if (ioctl(fd, SNDRV_SEQ_IOCTL_CLIENT_ID, &client) < 0 || client < 0) {
         vti_log("MIDI port: no sequencer client (%s)\n", strerror(errno));
         close(fd);
-        return;
+        return 0;
     }
     ci.client = client;
     if (ioctl(fd, SNDRV_SEQ_IOCTL_GET_CLIENT_INFO, &ci) == 0) {
@@ -140,7 +158,7 @@ void vti_keyport_start(void)
         }
     if (!any) {
         close(fd);
-        return;
+        return 0;
     }
     atomic_store(&g_fd, fd);
     for (int k = 0; k < 2; k++) {
@@ -152,10 +170,39 @@ void vti_keyport_start(void)
         pthread_detach(t);
     else
         vti_log("MIDI port: no reader thread, the ports only send to the DAW\n");
+    return 1;
+}
+
+void vti_keyport_start(void)
+{
+    // #65: the sign-in helper's ports (option midi-signin) when it runs, else our own as before. Virus 1 only
+    const int fd = vti_slot == 1 ? vti_portlink_open((unsigned)getuid()) : -1;
+    if (fd >= 0 && vti_portlink_reader(fd)) {
+        g_link_fd = fd;
+        return;
+    }
+    if (fd >= 0)
+        close(fd);
+    make_ports();
+}
+
+int vti_ports_make(int back_fd)
+{
+    g_back_fd = back_fd;
+    return make_ports();
 }
 
 static void send_to(int port, const uint8_t *msg, int n)
 {
+    if (g_link_fd >= 0) { // the sign-in helper's ports (#65)
+        if (vti_portlink_send(g_link_fd, port, msg, n)) {
+            if (atomic_fetch_add(&g_sent[port], 1) == 0)
+                vti_log("MIDI port \"%s\": first message handed to the sign-in helper\n", g_name[port]);
+        } else {
+            atomic_fetch_add(&g_failed[port], 1);
+        }
+        return;
+    }
     const int fd = atomic_load(&g_fd);
     if (fd < 0 || !atomic_load(&g_made[port]))
         return;
@@ -175,11 +222,15 @@ static void send_to(int port, const uint8_t *msg, int n)
 
 void vti_keyport_send(const uint8_t *msg, int n) { send_to(PORT_SYNTH, msg, n); }
 void vti_dinport_send(const uint8_t *msg, int n) { send_to(PORT_MIDI, msg, n); }
+void vti_ports_out(int port, const uint8_t *msg, int n) { send_to(port == PORT_SYNTH ? PORT_SYNTH : PORT_MIDI, msg, n); }
 
 void vti_keyport_log_counts(void)
 {
     for (int k = 0; k < 2; k++)
-        if (atomic_load(&g_made[k]))
+        if (g_link_fd >= 0)
+            vti_log("MIDI port \"%s\": %u messages handed to the sign-in helper, %u not\n", g_name[k],
+                    atomic_load(&g_sent[k]), atomic_load(&g_failed[k]));
+        else if (atomic_load(&g_made[k]))
             vti_log("MIDI port \"%s\": %u messages handed to the sequencer, %u failed; %u from programs to the Virus\n",
                     g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
 }

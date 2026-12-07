@@ -55,6 +55,7 @@
 #include "owneruid.h"
 #include "sendtimeout.h"
 #include "idleexit.h"
+#include "porthelper.h"
 static unsigned g_owner_uid; // the user served: getuid(), or SUDO_UID for the sudo broker (owneruid.h)
 static int g_usb_audio = 1;  // macOS: only with VTI_LIBUSB_AUDIO=1 (main)
 
@@ -920,6 +921,16 @@ void vti_port_write(const uint8_t *packets, int len)
 {
     static int refused; // g_cs_tx
     __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
+    // a broker the sign-in helper started for a program's first notes (#65) gets them before it has opened the Virus:
+    // they wait for it (about 0.1 s), only while the broker is new, so a Virus that is not there costs no wait later
+    for (int i = 0; i < 300 && uptime_ms() < 5000; i++) {
+        pthread_mutex_lock(&g_cs_dev);
+        const int open = g_dev != NULL;
+        pthread_mutex_unlock(&g_cs_dev);
+        if (open)
+            break;
+        usleep(10000);
+    }
     tx_lock(&g_port_writer);
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
@@ -1457,6 +1468,12 @@ int main(int argc, char **argv)
         return vti_keyport_helper_main(argv[2]);
     }
 #endif
+    // #65: the MIDI ports from sign-in (option midi-signin; tirevive-midi-ports.service, the macOS LaunchAgent): only
+    // the ports and a socket, no USB; a program's first message starts the broker (porthelper.h)
+    if (argc == 2 && !strcmp(argv[1], "-ports-signin")) {
+        pthread_sigmask(SIG_UNBLOCK, &sigs, NULL);
+        return vti_porthelper_main(vti_setting_on("midi-signin"));
+    }
     const char *tp = getenv("VTI_TRACE");
     if (tp && (g_trace = fopen(tp, "ab"))) {
         if (ftell(g_trace) == 0)

@@ -1,0 +1,13 @@
+# TI Revive (Linux, #65, optional): the MIDI ports "TI Revive Synth" / "TI Revive MIDI" from login, for playing the
+# Virus from other programs without the plug-in. Started at every login; ends at once unless the option midi-signin
+# is on (Control Center > Options). With it on it keeps the ports (no USB) and a program's first message starts the
+# broker through tirevive-broker.socket; the broker lets the Virus go 30 s after the last message.
+[Unit]
+Description=TI Revive: MIDI ports from login (option midi-signin)
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/tirevive/tirevive-broker -ports-signin
+
+[Install]
+WantedBy=default.target

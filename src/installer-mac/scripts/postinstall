@@ -47,6 +47,30 @@ rm -f "/Library/Application Support/TI Revive/vtibroker" # the broker's name unt
 rm -f "/Library/Application Support/TI Revive/vtihelper" "/Library/Application Support/TI Revive/Install Access Virus TI software.command"
 killall -9 AudioComponentRegistrar 2>/dev/null || true # make macOS rescan Audio Units (the new component)
 
+# #65: the MIDI ports from login, for playing the Virus from other programs without the plug-in. The agent runs at
+# every login and ends at once unless the option midi-signin is on (Control Center > Options); with it on it keeps the
+# ports (no USB) and a program's first message starts the broker (src/broker/porthelper.h)
+PORTS=io.github.derpsn.tirevive.midiports
+cat > "/Library/LaunchAgents/$PORTS.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$PORTS</string>
+    <key>ProgramArguments</key>
+    <array><string>/Library/Application Support/TI Revive/tirevive-broker</string><string>-ports-signin</string></array>
+    <key>RunAtLoad</key><true/>
+    <key>LimitLoadToSessionType</key><string>Aqua</string>
+    <key>StandardErrorPath</key><string>/tmp/tirevive-ports.log</string>
+</dict>
+</plist>
+PLIST
+chown root:wheel "/Library/LaunchAgents/$PORTS.plist" && chmod 644 "/Library/LaunchAgents/$PORTS.plist"
+if [ -n "${USER_ID:-}" ]; then # the user at the screen gets it now (a new helper after an update), not at next login
+    launchctl bootout "gui/$USER_ID/$PORTS" 2>/dev/null || true
+    launchctl bootstrap "gui/$USER_ID" "/Library/LaunchAgents/$PORTS.plist" 2>/dev/null || true
+fi
+
 # The libusb package (#37, E511; built with LIBUSB_AUDIO=1, a "libusb-audio" file next to this script): TI Revive's
 # service runs as root from launchd and takes the Virus' audio itself instead of Apple's USB audio driver, for Macs
 # where Apple's driver crackles (Catalina). The normal package has no such file and removes a service left from a

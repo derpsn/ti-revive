@@ -10,9 +10,10 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl --user disable --now $SOCKETS 2>/dev/null
     systemctl --user stop tirevive-broker.service 'tirevive-broker@*.service' 2>/dev/null
     systemctl --user disable tirevive-free-midi-in.service 2>/dev/null
+    systemctl --user disable --now tirevive-midi-ports.service 2>/dev/null
 fi
 rm -f "$UNITS/tirevive-broker.socket" "$UNITS/tirevive-broker.service" "$UNITS/tirevive-broker@.socket" \
-    "$UNITS/tirevive-broker@.service" "$UNITS/tirevive-free-midi-in.service"
+    "$UNITS/tirevive-broker@.service" "$UNITS/tirevive-free-midi-in.service" "$UNITS/tirevive-midi-ports.service"
 rm -f "$HOME/.local/bin/tirevive-cc" "$HOME/.local/bin/tirevive-control-center"
 rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/tirevive-control-center.desktop"
 command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload 2>/dev/null

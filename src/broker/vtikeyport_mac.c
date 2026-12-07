@@ -6,6 +6,7 @@
 // the root broker), and a reader thread hands it to portout.h and on to the Virus (vti_port_write), as on Linux.
 #include "vtikeyport.h"
 #include "keyporthelper.h"
+#include "porthelper.h"
 #include "midifeed.h"
 #include "portout.h"
 #include "owneruid.h"
@@ -225,6 +226,7 @@ static void *start_thread(void *arg)
 }
 
 // --- the root broker's side: the helper in the user's session (keyporthelper.h) ---
+static int g_link_fd = -1;          // #65: the sign-in helper's ports (porthelper.h) instead of our own
 static int g_via_helper;            // set once in vti_keyport_start, before the USB reader runs
 static unsigned g_owner;            // the user the helper runs for
 static char g_self[PATH_MAX];       // this program, the helper's binary
@@ -306,6 +308,14 @@ void vti_keyport_start(void)
     names_init();
     g_owner = vti_owner_uid((unsigned)geteuid(), (unsigned)getuid(),
                             vti_owner_env(getenv("VTI_OWNER_UID"), getenv("SUDO_UID")));
+    // #65: the sign-in helper's ports (option midi-signin) when it runs, also for the root service; Virus 1 only
+    const int link = vti_slot == 1 ? vti_portlink_open(g_owner) : -1;
+    if (link >= 0 && vti_portlink_reader(link)) {
+        g_link_fd = link;
+        return;
+    }
+    if (link >= 0)
+        close(link);
     if (vti_keyport_via_helper((unsigned)geteuid(), g_owner)) {
         char raw[PATH_MAX];
         uint32_t rsize = sizeof raw;
@@ -353,6 +363,15 @@ static void helper_send(int k, const uint8_t *msg, int n)
 
 static void send_to(int k, const uint8_t *msg, int n)
 {
+    if (g_link_fd >= 0) { // [0] Synth = cable 1
+        if (vti_portlink_send(g_link_fd, k == 0 ? 1 : 0, msg, n)) {
+            if (atomic_fetch_add(&g_sent[k], 1) == 0)
+                vti_log("MIDI port \"%s\": first message handed to the sign-in helper\n", g_name[k]);
+        } else {
+            atomic_fetch_add(&g_failed[k], 1);
+        }
+        return;
+    }
     if (g_via_helper) {
         helper_send(k, msg, n);
         return;
@@ -377,10 +396,28 @@ static void send_to(int k, const uint8_t *msg, int n)
 void vti_keyport_send(const uint8_t *msg, int n) { send_to(0, msg, n); }
 void vti_dinport_send(const uint8_t *msg, int n) { send_to(1, msg, n); }
 
+// the sign-in helper (porthelper.h, #65): our sources and destinations, what programs send as frames to `back_fd`
+int vti_ports_make(int back_fd)
+{
+    names_init();
+    atomic_store(&g_back_fd, back_fd);
+    return make_sources();
+}
+
+void vti_ports_out(int port, const uint8_t *msg, int n)
+{
+    const int k = vti_keyport_mac_source(port);
+    if (k >= 0)
+        send_to(k, msg, n);
+}
+
 void vti_keyport_log_counts(void)
 {
     for (int k = 0; k < 2; k++)
-        if (g_via_helper)
+        if (g_link_fd >= 0)
+            vti_log("MIDI port \"%s\": %u messages handed to the sign-in helper, %u not\n", g_name[k],
+                    atomic_load(&g_sent[k]), atomic_load(&g_failed[k]));
+        else if (g_via_helper)
             vti_log("MIDI port \"%s\": %u messages handed to the helper, %u not; %u from programs to the Virus\n",
                     g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
         else if (atomic_load(&g_source[k]))
