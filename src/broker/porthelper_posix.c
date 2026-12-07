@@ -92,6 +92,7 @@ int vti_portlink_open(unsigned uid)
 
 static vti_portout g_lout[2]; // cable k; only the link reader thread touches them
 static vti_rate g_lrate[2];
+static unsigned g_lin[2]; // messages from programs to the Virus, for the log; the link reader thread
 
 static void link_to_virus(void *user, const uint8_t *packets, int len)
 {
@@ -100,6 +101,9 @@ static void link_to_virus(void *user, const uint8_t *packets, int len)
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
     vti_port_write(packets, len);
+    if (g_lin[port]++ == 0)
+        vti_log("MIDI port %s: first message from a program to the Virus (through the sign-in helper)\n",
+                port ? "Synth" : "MIDI");
 }
 
 static void link_frame(void *user, int port, const uint8_t *msg, int n)
@@ -123,7 +127,8 @@ static void *link_reader(void *arg)
     }
     // shortcut: the helper ended (sign-out, crash) while this broker runs: no ports until the next broker; it could
     // make its own ports here if that ever matters
-    vti_log("MIDI ports: the sign-in helper is gone\n");
+    vti_log("MIDI ports: the sign-in helper is gone (%u + %u messages from programs to the Virus)\n", g_lin[1],
+            g_lin[0]);
     return NULL;
 }
 
