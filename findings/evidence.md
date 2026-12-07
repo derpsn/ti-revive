@@ -6851,3 +6851,28 @@ the notes on the Virus, clean, with no hanging or missing notes. Not tested: the
 - **Method:** hardware test, Ableton Live 12 as the sender, the maintainer's ears
 - **Confidence:** HIGH (rc11 Synth output from a DAW plays on bare metal)
 - **Hardware:** yes (TI2 Desktop, Windows 11 bare metal)
+
+### E628
+
+#65 the MIDI ports without the plug-in (round-0.8.46 code, option 3 of 2026-12-07), on our TI2 Desktop with note
+on/off pairs only (channel 1, middle C). **Linux** (this PC, broker 93d859c2 installed by hand, 13:23-13:27): option
+off, `tirevive-cc info` started the broker and left at 13:24:01; 6 pairs through "TI Revive Synth" (aseqsend) every
+10 s kept it running ("12 from programs to the Virus") and it exited 30 s after the last (13:25:25), where it used to
+exit 30 s after the client. Option midi-signin on, `tirevive-broker -ports-signin` (tirevive-midi-ports.service) made
+the ports without a broker; a note started the broker through systemd's socket 25 ms later, which used the helper's
+ports ("using the ports of the sign-in helper"), got the held 5 bytes and opened the Virus 7 ms later; it exited
+30 s after the note, the ports stayed, and the next note started a new one. **Windows** (win11 VM, build 26300,
+Microsoft's preview MIDI Tools, option midi-preview on, CI test build 47820453322 MSI, Virus passed into the VM, a
+WinMM sender in the signed-in session): option off, 6 pairs kept the broker after `tirevive-cc info` left (12
+messages, exit 30 s after the last, the helper kept the ports); with no broker, one note made the helper start
+tirevive-broker.exe 73 ms later and hand over the held 5 bytes 28 ms after that; with midi-signin on and a guest
+restart, the Run entry started only the helper ("started at sign-in: the ports wait for a program"), and a note
+started the broker 83 ms later, which played it. The maintainer heard every note on Linux; on Windows the logs show
+each note reaching the Virus (written with the Virus attached; heard: see the log). Not tested: macOS (code not run
+yet), "TI Revive MIDI" as an output, a DAW as the sender, several Viruses (the sign-in helper serves Virus 1 only).
+
+- **Date:** 2026-12-07
+- **Pointer:** findings/log/2026-12.md (#65 Linux on the TI2, #65 Windows VM); commits 00ac6834..cc7c8723
+- **Method:** hardware test (Linux bare metal, Windows 11 VM with the Virus passed through), aseqsend / WinMM, logs, ears
+- **Confidence:** HIGH (both platforms by log; Linux also heard)
+- **Hardware:** yes (TI2 Desktop; Linux bare metal, Windows 11 VM)
