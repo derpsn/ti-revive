@@ -80,25 +80,19 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   starts CI without touching this file is stopped once to update it.
 
 ## NEXT
-- **WINDOWS BARE METAL, NEXT (user 2026-12-07: boots this PC into Windows to test the #65 MIDI outputs; Claude Code
-  on Windows: do this with the user).** Rule 2: notes only, at cable speed; no SysEx, nothing stored. Steps:
-  1. Virus USB moved from the Mac to this PC, Virus on. Settings > Apps > TI Revive > Uninstall (rc10, same version),
-     install TI-Revive-0.8.46.msi of v0.8.46-rc11 (releases page), then RESTART Windows (ports stay until sign-out;
-     after it the new helper is started fresh by the new broker = the untested "first broker" path). Control Center >
-     Options: midi-preview still on.
-  2. Live 12 WITHOUT the TI Revive plug-in in the set (E623: the Virus ignores the ports while the plug-in is linked):
-     Preferences > Link/Tempo/MIDI must list outputs "TI Revive Synth" and "TI Revive MIDI".
-  3. Observer so the broker opens the Virus: "C:\Program Files\TI Revive\tirevive-cc.exe" watch --seconds 120. Live MIDI
-     track, MIDI To "TI Revive Synth" ch 1, play notes: the Virus must play them (part 1 sound).
-  4. Optional: "TI Revive MIDI" out only if something hangs on the Virus' MIDI Out socket (never tested).
-  5. Broker log C:\Windows\Temp\vtibroker.log (else %TEMP%): look for '"TI Revive Synth": first message from a program
-     to the Virus' and at exit '... N from programs to the Virus'. Write pass/fail per step + log lines as evidence
-     E627 (E625 = VM, E626 = Mac), copy the log to work/ (git-ignored), commit + push round-0.8.46, update HANDOFF.
+- **WINDOWS BARE METAL, NEXT (user 2026-12-07: tests the #65 MIDI outputs on this PC in Windows; Claude Code on Windows:
+  do this with the user).** Rule 2: notes only, cable speed; no SysEx, nothing stored.
+  1. Virus USB from the Mac to this PC, on. Settings > Apps > TI Revive > Uninstall (rc10, same version), install the
+     v0.8.46-rc11 MSI, RESTART Windows (ports stay until sign-out; then the new broker starts the helper fresh = the
+     untested "first broker" path). Control Center > Options: midi-preview still on.
+  2. Live 12 WITHOUT the plug-in (E623: the Virus ignores the ports while it is linked): Preferences > Link/Tempo/MIDI
+     lists outputs "TI Revive Synth" and "TI Revive MIDI".
+  3. Observer: "C:\Program Files\TI Revive\tirevive-cc.exe" watch --seconds 120. MIDI track, MIDI To "TI Revive Synth"
+     ch 1, play notes: the Virus plays them. Optional: "TI Revive MIDI" out if a device hangs on MIDI Out (never tested).
+  4. C:\Windows\Temp\vtibroker.log (else %TEMP%): '"TI Revive Synth": first message from a program to the Virus', at exit
+     '... N from programs to the Virus'. Pass/fail per step + lines as E627, log to work/, commit + push, HANDOFF.
 - **#61 (m67bauer-collab, test report):** TI2, Cubase 16 Pro, Win11, RME Fireface 400 (hears the Virus through the RME inputs, buffer 256): 'sync and timing bad' vs the original = the RECORDING lands 1 bar shifted, the Virus' own arp only sometimes in sync (2026-12-05). Too large for latency; guess (untested): song position/count-in, or the original's host table E364 (0x1801c5f20: per DAW/version flags TimeInfo/Event latency compensation; shifts F2/clock by 3072 frames where the DAW does not, Cubase >= 4500 listed) that TI Revive does not copy (transport.h same for every DAW); 3072 frames = ~70 ms, so it could explain the arp, not a whole bar. Next after his answer: REA the Cubase row + the unnamed flag. Asked 2026-12-05 (issuecomment-7435448916): what is recorded, always 1 bar / other tempos / arp+synced FX off, count-in, drift or fixed, logs. Waits: reporter.
-- **#62 (icaria36):** TI1, Ubuntu 26.04, Bitwig 6.1.10, 0.8.45: editor crash with the Virus connected, only on his two high-res displays. Kernel line: segfault at 1c in libcairo 1.18.4 = cairo_surface_mark_dirty(NULL) (REA; same lib here): VSTGUI's PixelAccess dtor after a failed lockPixels. Ours: an enlarged copy over cairo's 32767 px; only the 83x10624 strip can, scale > 3.08 (Bitwig scaling x ui-zoom). Fix: copies over tile_limit() come as tiles (viruseditor.cpp sharpen, test gui_hidpi_tiles red->green); TI2 connected (Linux, xvfb): pre-fix build (2cbb7ad2) zoom 3.5 = the SAME crash (segfault at 1c, libcairo [86f7c]), zoom 2/3 clean; fixed build zoom 2 + 3.5 clean, zoom 2 screenshots old vs new pixel-identical. His scale unknown. Workaround VTI_NATIVE_NO_HIDPI=1. In v0.8.46-rc5; reply POSTED (-7416932276): asked whether Bitwig still crashes. Waits on icaria36.
 - **#63 (new, sbostock76):** TI2 Desktop, M4 Pro, macOS 15.8.3, Live 12.4.16, rc4: defects on the first plug-in open after Live start, clean after a restart (like #53). work/issue63: plug-in stats identical bad/good (drops 0, filled 0, margin 256); bad.wav has exact-zero holes of 23-66 frames every 485/529/529 frames for 0.71 s, then 512-periodic defects (good.wav none) = the data Core Audio hands our IOProc. Bad session followed a fresh broker start (Control Center Nerd mode opened the device, flash read). Our Mac (macOS 27.2.1, TI2, installed 0.8.46 test 42906e7c, nativehost --notes 20 s via a Terminal .command): fresh broker start and warm broker both clean (no mid-note holes, no 512 rhythm) = NOT reproduced; rc5 + Live 12 (48 kHz, block 128) after a fresh broker start opened by Control Center Nerd mode (broker log 17:20:30, flash read 17:20:57) = the reporter's path: drops 0, filled 0, marker found, user heard no crackle = NOT reproduced. Reply POSTED (-7417414521, rc5 + 4 questions). Waits on sbostock76.
-- Audit 2026-11-29 (whole repo) DONE: 29 fixed, 3 skipped with reason, findings/audit-2026-11-29.md (skin items 2/13/14/27
-  on skin-modern). Linux ctest green. MSI rollback (19) RUN 2026-12-02 (E611); 10/15/20 RUN 2026-12-02 in the VM (E612); macOS scripts (9, 11, 12, 29) not run: need the user on the Mac.
 - Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
