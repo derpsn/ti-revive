@@ -300,6 +300,14 @@ int vti_porthelper_main(int option_on)
         vti_log("ports-signin: socket %s: %s\n", sa.sun_path, strerror(errno));
         return 1;
     }
+    // after the listener (a second helper still sees this one), before our ports: a second set of the same names would
+    // hold what programs send while that broker never comes to us. A broker started meanwhile connects; it waits in the
+    // backlog until the loop below accepts it
+    if (vti_ports_exist()) {
+        vti_log("ports-signin: a broker with its own ports runs; waiting until it exits\n");
+        while (vti_ports_exist())
+            sleep(1);
+    }
     int p[2]; // what programs send, from the platform's port threads to this loop
     if (pipe(p) || fcntl(p[0], F_SETFD, FD_CLOEXEC) || fcntl(p[1], F_SETFD, FD_CLOEXEC) || !vti_ports_make(p[1])) {
         vti_log("ports-signin: no MIDI ports\n");

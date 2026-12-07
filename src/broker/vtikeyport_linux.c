@@ -186,6 +186,23 @@ void vti_keyport_start(void)
     make_ports();
 }
 
+int vti_ports_exist(void)
+{
+    char want[sizeof ((struct snd_seq_client_info *)0)->name];
+    vti_slot_port_name(want, sizeof want, "", 1);
+    const int fd = open("/dev/snd/seq", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    struct snd_seq_client_info ci;
+    memset(&ci, 0, sizeof ci);
+    ci.client = -1;
+    int found = 0;
+    while (!found && ioctl(fd, SNDRV_SEQ_IOCTL_QUERY_NEXT_CLIENT, &ci) == 0)
+        found = strcmp(ci.name, want) == 0;
+    close(fd);
+    return found;
+}
+
 int vti_ports_make(int back_fd)
 {
     g_back_fd = back_fd;

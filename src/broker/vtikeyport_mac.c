@@ -397,6 +397,13 @@ void vti_keyport_send(const uint8_t *msg, int n) { send_to(0, msg, n); }
 void vti_dinport_send(const uint8_t *msg, int n) { send_to(1, msg, n); }
 
 // the sign-in helper (porthelper.h, #65): our sources and destinations, what programs send as frames to `back_fd`
+int vti_ports_exist(void)
+{
+    MIDIObjectRef obj;
+    MIDIObjectType type;
+    return MIDIObjectFindByUniqueID(vti_slot_port_id(1, 1), &obj, &type) == noErr; // Virus 1's "TI Revive Synth"
+}
+
 int vti_ports_make(int back_fd)
 {
     names_init();

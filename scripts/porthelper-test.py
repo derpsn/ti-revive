@@ -50,16 +50,36 @@ fake = socket.socket(socket.AF_UNIX)
 fake.bind(os.path.join(run, f"vtibroker-{uid}.sock"))
 fake.listen(4)
 fake.settimeout(3)
+# a broker that made its own ports before the helper ran: a second helper (own HOME and runtime folder) stands in for
+# it, its ALSA client "TI Revive" is all the helper looks at
+home2, run2 = os.path.join(t, "home2"), os.path.join(t, "run2")
+os.makedirs(os.path.join(home2, ".local/share/virus-ti-native"))
+os.makedirs(run2, mode=0o700)
+with open(os.path.join(home2, ".local/share/virus-ti-native/settings"), "w") as f:
+    f.write("midi-signin=on\n")
+blocker = subprocess.Popen([BROKER, "-ports-signin"], env=dict(env, HOME=home2, XDG_RUNTIME_DIR=run2),
+                           stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+for _ in range(30):
+    if ports_client():
+        break
+    time.sleep(0.1)
+other = ports_client()
 log = open(os.path.join(t, "helper.log"), "w")
 helper = subprocess.Popen([BROKER, "-ports-signin"], env=env, stderr=log, stdout=log)
 try:
+    # 0. other ports are there: the helper waits, no second set of "TI Revive" ports
+    time.sleep(2)
+    check(other is not None and revive_clients() == {other} and helper.poll() is None,
+          f"a broker's own ports there ({other}): the helper waits, makes none ({revive_clients()})")
+    blocker.terminate()
+    blocker.wait(5)
     client = None
     for _ in range(30):
         client = ports_client()
         if client:
             break
         time.sleep(0.1)
-    check(client is not None, f"option on: ALSA client 'TI Revive' there ({client})")
+    check(client is not None, f"option on: ALSA client 'TI Revive' there once the other ports are gone ({client})")
 
     # 2. a program's note with no broker: one start request, the note held
     subprocess.run(["aseqsend", "-p", f"{client}:1", "90 3C 64"], check=True)
@@ -128,6 +148,7 @@ try:
     except socket.timeout:
         check(False, "after the broker left, the next note asks for a broker again")
 finally:
+    blocker.kill()
     helper.terminate()
     helper.wait(5)
     log.close()

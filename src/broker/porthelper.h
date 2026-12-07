@@ -23,5 +23,8 @@ int vti_porthelper_main(int option_on);
 // the platform's ports for the helper (vtikeyport_linux.c, vtikeyport_mac.c): make them, and write what programs send
 // to `back_fd` as midifeed frames; 0 = none made
 int vti_ports_make(int back_fd);
+// Virus 1's ports are there already: a broker that made its own (it started before the helper). Not a probe of the
+// broker's socket: systemd's tirevive-broker.socket and the libusb package's launchd socket answer with no broker
+int vti_ports_exist(void);
 // one message from the broker to port `port` (cable 0/1), to the programs listening
 void vti_ports_out(int port, const uint8_t *msg, int n);
