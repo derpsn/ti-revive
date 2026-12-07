@@ -33,7 +33,15 @@ public:
 			probe.info (inParameterID);
 		ComponentResult r = AUWrapper::GetParameterInfo (inScope, inParameterID, outParameterInfo);
 		if (r == noErr)
+		{
 			outParameterInfo.flags |= kAudioUnitParameterFlag_ValuesHaveStrings | kAudioUnitParameterFlag_IsHighResolution;
+			// the wrapper makes every parameter CustomUnit with our "Part NN/" units text; the original AU, JUCE and
+			// iPlug2 say Generic for parameters without a label (E621). Logic 10.6.3's track header followed only
+			// after a hover (#37 video): Generic as the original, and no "Part 01/" after the lane values. The
+			// wrapper owns unitName (its cache releases it), so our copy just drops the pointer.
+			outParameterInfo.unit = kAudioUnitParameterUnit_Generic;
+			outParameterInfo.unitName = nullptr;
+		}
 		return r;
 	}
 
