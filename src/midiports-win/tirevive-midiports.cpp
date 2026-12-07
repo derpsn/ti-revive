@@ -257,7 +257,8 @@ void on_received(int port, midi2::MidiMessageReceivedEventArgs const &args)
         }
     }
     if (len > 0 && g_back.in++ == 0)
-        hlog("first message from a program, port %d, handed to the broker", port & 1);
+        hlog("first message from a program, port %d, %s", port & 1,
+             g_back.h != INVALID_HANDLE_VALUE ? "handed to the broker" : "held until a broker is there");
     ReleaseSRWLockExclusive(&g_back.lock);
     if (start)
         start_broker(); // outside the lock: Windows' MIDI threads keep going while it starts
