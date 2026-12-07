@@ -7009,7 +7009,14 @@ own copy of the API (this VM has none: "no Windows MIDI Services API yet"), sign
 finding 5: a client that opened the in pipe and never the "-out" pipe held the owner 3 s, then it went on "to programs
 only"; the next real relay got both ways and a program's note (a1 03 90 3c 64 / 80 3c 00) arrived on its broker's
 side. (3) Review finding 4: both pipes allow only SYSTEM and the signed-in user (full control), read from a client
-handle.
+handle. (4) The fix (maintainer's choice: the MSI no longer force-closes the helper), tried by editing a copy of the
+rc12 MSI (row SetWixQuietExec64CmdLine without the helper) and running it over rc12 with `REINSTALL=ALL /qn` while a
+helper held its ports: the helper kept running (same process), Windows Installer's Restart Manager tried to close it in
+the no-UI mode and gave up after 30 s ("Failed to shut down all applications in the service's session. Error: 351"),
+and a second helper (slot 2) made its ports at once, so the MIDI service was fine. That install itself then ended with
+1601 at InstallInitialize (cause not found; maybe the edited copy over a setup.exe install over SSH): the real update
+path (setup.exe of a build with the change) is still to be tested. Side note for tests: Windows ends every process an
+SSH session started when that session closes, which is also a force-kill of a test helper.
 
 - **Date:** 2026-12-07
 - **Pointer:** src/midiports-win/tirevive-midiports.cpp (open_port, relay, pipe_security), src/installer/TIRevive.wxs (CA_StopBroker); test scripts in the session scratchpad (not kept)
