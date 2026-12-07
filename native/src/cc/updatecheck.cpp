@@ -30,6 +30,8 @@ namespace vti::cc {
 
 namespace {
 const char *kApiUrl = "https://api.github.com/repos/derpsn/ti-revive/releases/latest";
+// "update-check-rc" (#71): the newest releases, pre-releases included (/releases/latest leaves them out)
+const char *kApiListUrl = "https://api.github.com/repos/derpsn/ti-revive/releases?per_page=10";
 
 // "x.y.z" or "x.y.z-rcN": the three numbers and the rc number (0 = final). False for anything else.
 bool parse_version(const std::string &v, long n[3], long &rc)
@@ -61,10 +63,10 @@ bool parse_version(const std::string &v, long n[3], long &rc)
     return rc > 0;
 }
 
-bool final_version(const std::string &v)
+bool valid_version(const std::string &v) // a final or an rc ("update-check-rc", #71)
 {
     long n[3], rc;
-    return parse_version(v, n, rc) && rc == 0;
+    return parse_version(v, n, rc);
 }
 
 // the value of "key": "..." (a string) or "key": true/false in a flat JSON object; no full parser needed for the
@@ -93,6 +95,116 @@ bool json_field(const std::string &json, const char *key, std::string &value)
     return true;
 }
 
+// a string field with its escapes decoded (the release text has quotes, line breaks and \uXXXX in it)
+bool json_string(const std::string &json, const char *key, std::string &out)
+{
+    const std::string k = std::string("\"") + key + "\"";
+    size_t p = json.find(k);
+    if (p == std::string::npos)
+        return false;
+    p = json.find_first_not_of(" \t\r\n", p + k.size());
+    if (p == std::string::npos || json[p] != ':')
+        return false;
+    p = json.find_first_not_of(" \t\r\n", p + 1);
+    if (p == std::string::npos || json[p] != '"')
+        return false;
+    out.clear();
+    auto put = [&out](unsigned long c) { // UTF-8
+        if (c < 0x80) {
+            out += (char)c;
+        } else if (c < 0x800) {
+            out += (char)(0xC0 | (c >> 6)), out += (char)(0x80 | (c & 63));
+        } else if (c < 0x10000) {
+            out += (char)(0xE0 | (c >> 12)), out += (char)(0x80 | ((c >> 6) & 63)), out += (char)(0x80 | (c & 63));
+        } else {
+            out += (char)(0xF0 | (c >> 18)), out += (char)(0x80 | ((c >> 12) & 63));
+            out += (char)(0x80 | ((c >> 6) & 63)), out += (char)(0x80 | (c & 63));
+        }
+    };
+    auto hex4 = [&json](size_t at, unsigned long &c) {
+        if (at + 4 > json.size())
+            return false;
+        c = 0;
+        for (size_t i = at; i < at + 4; i++) {
+            const char h = json[i];
+            const int d = h >= '0' && h <= '9'   ? h - '0'
+                          : h >= 'a' && h <= 'f' ? h - 'a' + 10
+                          : h >= 'A' && h <= 'F' ? h - 'A' + 10
+                                                 : -1;
+            if (d < 0)
+                return false;
+            c = c * 16 + (unsigned long)d;
+        }
+        return true;
+    };
+    for (size_t i = p + 1; i < json.size(); i++) {
+        const char c = json[i];
+        if (c == '"')
+            return true;
+        if (c != '\\') {
+            out += c;
+            continue;
+        }
+        if (++i >= json.size())
+            return false;
+        switch (json[i]) {
+        case 'n': out += '\n'; break;
+        case 'r': out += '\r'; break;
+        case 't': out += '\t'; break;
+        case 'b': case 'f': out += ' '; break;
+        case 'u': {
+            unsigned long u = 0, lo = 0;
+            if (!hex4(i + 1, u))
+                return false;
+            i += 4;
+            if (u >= 0xD800 && u < 0xDC00 && i + 6 < json.size() && json[i + 1] == '\\' && json[i + 2] == 'u' &&
+                hex4(i + 3, lo) && lo >= 0xDC00 && lo < 0xE000) { // a surrogate pair
+                u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
+                i += 6;
+            } else if (u >= 0xD800 && u < 0xE000) {
+                u = '?';
+            }
+            put(u);
+            break;
+        }
+        default: out += json[i]; // \" \\ \/
+        }
+    }
+    return false; // no closing quote
+}
+
+// the objects of a JSON array (GitHub's releases list), or the text itself when it is no array
+std::vector<std::string> json_objects(const std::string &json)
+{
+    const size_t start = json.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos || json[start] != '[')
+        return {json};
+    std::vector<std::string> objs;
+    int depth = 0;
+    bool str = false;
+    size_t from = 0;
+    for (size_t i = start + 1; i < json.size(); i++) {
+        const char c = json[i];
+        if (str) {
+            if (c == '\\')
+                i++;
+            else if (c == '"')
+                str = false;
+        } else if (c == '"') {
+            str = true;
+        } else if (c == '{' || c == '[') {
+            if (depth++ == 0)
+                from = i;
+        } else if (c == '}' || c == ']') {
+            if (depth == 0)
+                break; // the array's end
+            if (--depth == 0)
+                objs.push_back(json.substr(from, i - from + 1));
+        }
+    }
+    return objs;
+}
+
 std::string url_encode(const std::string &s)
 {
     static const char *hex = "0123456789ABCDEF";
@@ -113,18 +225,75 @@ std::string url_encode(const std::string &s)
 
 bool latest_from_release_json(const std::string &json, std::string &version)
 {
-    std::string tag, flag;
-    if (!json_field(json, "tag_name", tag) || tag.size() < 2 || tag[0] != 'v')
+    std::string newin;
+    return pick_release(json, false, version, newin);
+}
+
+bool pick_release(const std::string &json, bool test_builds, std::string &version, std::string &newin)
+{
+    std::string best, best_body;
+    for (const std::string &o : json_objects(json)) {
+        std::string tag, flag, body;
+        if (!json_field(o, "tag_name", tag) || tag.size() < 2 || tag[0] != 'v')
+            continue;
+        if (json_field(o, "draft", flag) && flag == "true")
+            continue;
+        if (!test_builds && json_field(o, "prerelease", flag) && flag == "true")
+            continue;
+        const std::string v = tag.substr(1);
+        long n[3], rc;
+        if (!parse_version(v, n, rc) || (!test_builds && rc != 0))
+            continue;
+        if (best.empty() || version_newer(v, best)) {
+            best = v;
+            best_body = json_string(o, "body", body) ? body : std::string();
+        }
+    }
+    if (best.empty())
         return false;
-    if (json_field(json, "prerelease", flag) && flag == "true")
-        return false;
-    if (json_field(json, "draft", flag) && flag == "true")
-        return false;
-    const std::string v = tag.substr(1);
-    if (!final_version(v))
-        return false;
-    version = v;
+    version = best;
+    newin = new_in_text(best_body);
     return true;
+}
+
+std::string new_in_text(const std::string &body)
+{
+    std::string b;
+    for (char c : body)
+        if (c != '\r')
+            b += c;
+    const size_t p = b.find("**New in ");
+    if (p == std::string::npos)
+        return "";
+    const size_t e = b.find("\n\n", p);
+    std::string t;
+    for (size_t i = p; i < (e == std::string::npos ? b.size() : e); i++) {
+        if (b.compare(i, 2, "**") == 0) { // markdown bold: plain text only
+            i++;
+            continue;
+        }
+        const char c = (unsigned char)b[i] < 0x20 ? ' ' : b[i];
+        if (c != ' ' || (!t.empty() && t.back() != ' '))
+            t += c;
+    }
+    while (!t.empty() && t.back() == ' ')
+        t.pop_back();
+    const size_t kMax = 400;
+    if (t.size() <= kMax)
+        return t;
+    for (size_t i = kMax - 1; i > kMax / 2; i--) // after the last whole sentence that fits
+        if ((t[i] == '.' || t[i] == '!' || t[i] == '?') && t[i + 1] == ' ')
+            return t.substr(0, i + 1);
+    const size_t sp = t.rfind(' ', kMax);
+    return t.substr(0, sp == std::string::npos ? kMax : sp) + "..."; // a space never splits a UTF-8 character
+}
+
+std::string release_page_url(const std::string &version)
+{
+    long n[3], rc;
+    if (parse_version(version, n, rc) && rc != 0)
+        return "https://github.com/derpsn/ti-revive/releases/tag/v" + version;
+    return kReleasesUrl;
 }
 
 bool version_newer(const std::string &a, const std::string &b)
@@ -150,6 +319,8 @@ std::string format_update_state(const UpdateState &s)
         o << "latest " << s.latest << "\n";
     if (!s.seen.empty())
         o << "seen " << s.seen << "\n";
+    if (!s.newin.empty())
+        o << "newin " << s.newin << "\n";
     return o.str();
 }
 
@@ -170,10 +341,14 @@ bool parse_update_state(const std::string &text, UpdateState &s)
             const long long t = strtoll(val.c_str(), &end, 10);
             if (end && *end == 0 && t >= 0)
                 s.checked = t;
-        } else if (key == "latest" && final_version(val)) {
+        } else if (key == "latest" && valid_version(val)) {
             s.latest = val;
-        } else if (key == "seen" && final_version(val)) {
+        } else if (key == "seen" && valid_version(val)) {
             s.seen = val;
+        } else if (key == "newin" && val.size() <= 1000) {
+            s.newin.clear();
+            for (char c : val) // one line of plain text: the file is ours, but check anyway
+                s.newin += (unsigned char)c < 0x20 ? ' ' : c;
         }
     }
     return true;
@@ -314,7 +489,9 @@ bool run_capture(const std::vector<std::string> &args, std::string &out, size_t 
 bool run_update_check(UpdateState &s, std::string &error)
 {
     std::string json;
-    const size_t cap = 256 * 1024; // the answer is a few KB; never more than this into memory
+    const size_t cap = 1024 * 1024; // one release is a few KB, the list of 10 some 100 KB; never more into memory
+    const bool test_builds = plugin_option("update-check-rc");
+    const char *url = test_builds ? kApiListUrl : kApiUrl;
     bool ok = false;
 #ifdef _WIN32
     // curl.exe is part of Windows 10 1803 and later and of Windows 11
@@ -322,18 +499,18 @@ bool run_update_check(UpdateState &s, std::string &error)
     const UINT n = GetSystemDirectoryW(sys, MAX_PATH);
     const std::wstring curl = std::wstring(sys, n) + L"\\curl.exe";
     ok = n > 0 && run_capture(curl, L"curl.exe -fsSL --max-time 20 -H \"Accept: application/vnd.github+json\" " +
-                                        widen(kApiUrl), json, cap);
+                                        widen(url), json, cap);
     if (!ok)
         error = GetFileAttributesW(curl.c_str()) == INVALID_FILE_ATTRIBUTES ? "curl.exe not found" : "no answer";
 #else
     bool missing = false;
-    ok = run_capture({"curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", kApiUrl}, json,
+    ok = run_capture({"curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", url}, json,
                      cap, missing);
 #ifndef __APPLE__ // macOS always has curl; some Linux desktops have only wget
     if (!ok && missing) {
         json.clear();
         missing = false;
-        ok = run_capture({"wget", "-q", "-T", "20", "-O", "-", "--header=Accept: application/vnd.github+json", kApiUrl},
+        ok = run_capture({"wget", "-q", "-T", "20", "-O", "-", "--header=Accept: application/vnd.github+json", url},
                          json, cap, missing);
         if (!ok && missing)
             error = "neither curl nor wget found";
@@ -344,20 +521,21 @@ bool run_update_check(UpdateState &s, std::string &error)
 #endif
     if (!ok)
         return false;
-    std::string v;
-    if (!latest_from_release_json(json, v)) {
+    std::string v, newin;
+    if (!pick_release(json, test_builds, v, newin)) {
         error = "an answer without a release";
         return false;
     }
     s.checked = (long long)time(nullptr);
     s.latest = v;
+    s.newin = newin;
     return true;
 }
 
 bool store_update_result(const UpdateState &answer)
 {
     UpdateState s = read_update_state();
-    s.checked = answer.checked, s.latest = answer.latest;
+    s.checked = answer.checked, s.latest = answer.latest, s.newin = answer.newin;
     return write_update_state(s);
 }
 

@@ -197,6 +197,17 @@ inline InfoPage whats_new_page(const std::string &from, const std::string &to)
     return p;
 }
 
+// #71: a newer release the opt-in update check found (cc/updatecheck.h) on top of What's New, with its "New in" text
+inline void add_update_news(InfoPage &p, const std::string &version, const std::string &text)
+{
+    if (version.empty())
+        return;
+    std::vector<InfoPara> top{{"TI Revive " + version + " is out: ? > Download TI Revive " + version, true, false}};
+    if (!text.empty())
+        top.push_back({text, false, false});
+    p.paras.insert(p.paras.begin(), top.begin(), top.end());
+}
+
 inline InfoPage welcome_page(const std::string &version)
 {
     InfoPage p;

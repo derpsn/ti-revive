@@ -373,3 +373,20 @@ TEST(infopage_scroll_offset_and_thumb)
     s.set(400, 300); // the text got shorter (a new page): the offset follows
     CHECK(s.offset == 100);
 }
+
+// #71 (0.8.46): when the opt-in update check found a newer release, What's New (from the ? menu) starts with it and
+// its "New in" text; the LCD note has room for two short lines only
+TEST(infopage_whats_new_starts_with_a_found_update)
+{
+    InfoPage p = whats_new_page("", "0.8.41");
+    const size_t n = p.paras.size();
+    add_update_news(p, "", "x"); // nothing found: unchanged
+    CHECK(p.paras.size() == n);
+    add_update_news(p, "0.8.47-rc1", "New in 0.8.47: things.");
+    CHECK(p.paras.size() == n + 2 && p.paras[0].bold && p.paras[0].text.find("0.8.47-rc1") != std::string::npos);
+    CHECK(p.paras[1].text == "New in 0.8.47: things." && !p.paras[1].bold);
+    CHECK(p.paras[2].text == "Version 0.8.41");
+    InfoPage q = whats_new_page("", "0.8.41");
+    add_update_news(q, "0.8.47", ""); // no text in the release: the heading alone
+    CHECK(q.paras.size() == n + 1);
+}

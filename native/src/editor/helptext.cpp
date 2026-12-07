@@ -22,10 +22,11 @@ const Entry ENTRIES[] = {
      "keep the note on screen, click ? again or press Esc to leave; clicks change no value meanwhile), Setup Tips "
      "for Your DAW, the Access manuals (Reference, Quickstart, Atomizer, tutorials; your own copies, listed only "
      "when TI Revive's setup found them in your Access installer), Download (only when the Control Center's opt-in "
-     "update check found a newer release), the MIDI Controller Chart (a PDF: which CC and channel each Virus "
-     "parameter sends with the option \"Panel as MIDI controller\"), the website, Report a Problem, Prepare a Bug "
-     "Report (saves the logs, then opens GitHub's form with the version filled in: attach the file there), the "
-     "detailed log and Panic (all notes off)."},
+     "update check found a newer release, a test build too with its option \"Include test builds\"; What's New "
+     "then starts with that release and what is new in it), the MIDI Controller Chart (a PDF: which CC and channel "
+     "each Virus parameter sends with the option \"Panel as MIDI controller\"), the website, Report a Problem, "
+     "Prepare a Bug Report (saves the logs, then opens GitHub's form with the version filled in: attach the file "
+     "there), the detailed log and Panic (all notes off)."},
     // the displays share their parameter with the knob around them: their own notes (help mode looks them up by type)
     {"VirusControl/Filter Display", "Filter display",
      "Shows how the filter shapes the sound: the point is the cutoff (left / right) and the resonance (up / down). "

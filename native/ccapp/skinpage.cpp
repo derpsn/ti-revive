@@ -885,6 +885,11 @@ private:
                      : "Check for updates: off - nothing is asked any more.";
             if (on)
                 vti::cc::start_update_check_if_due(true);
+        } else if (std::string(o.name) == "update-check-rc") { // #71: a new check at once (none while the check is off)
+            msg = !vti::cc::plugin_option("update-check") ? "Include test builds: only with \"Check for updates\" on."
+                  : on ? "Include test builds: on - checking now."
+                       : "Include test builds: off - checking now for the newest final release.";
+            vti::cc::start_update_check_if_due(true);
         } else {
             msg = std::string(o.title) + (on ? ": on" : ": off") + " - from the next start of the plug-in.";
         }

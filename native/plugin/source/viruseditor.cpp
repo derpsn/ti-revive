@@ -2154,6 +2154,10 @@ private:
                                  : vti::whats_new_page(st.last_version, tirevive_version());
         if (which == vti::InfoStart::WhatsNew && info_page_.paras.empty())
             return; // nothing written for this version
+        if (which == vti::InfoStart::WhatsNew && from_menu) { // #71: a newer release found, with its "New in" text
+            const vti::cc::UpdateState us = vti::cc::read_update_state(); // a file read, no network
+            vti::add_update_news(info_page_, vti::cc::update_available(VTI_NATIVE_VERSION, us), us.newin);
+        }
         if (which == vti::InfoStart::Welcome && st.last_version.empty()) {
             vti::InfoState s = st; // a new install: this version's news count as seen, the welcome stays on
             s.last_version = tirevive_version();
@@ -3143,8 +3147,10 @@ private:
         case vti::MenuAction::SaveLogs:
             save_logs_dialog();
             break;
-        case vti::MenuAction::Update:
-            open_url(vti::cc::kReleasesUrl);
+        case vti::MenuAction::Update: // an rc (#71: "update-check-rc") opens its own release page
+            open_url(vti::cc::release_page_url(
+                         vti::cc::update_available(VTI_NATIVE_VERSION, vti::cc::read_update_state()))
+                         .c_str());
             break;
         case vti::MenuAction::DiagLog:
             if (!vti::cc::set_plugin_log(!vti::cc::plugin_log_enabled(), err))

@@ -156,6 +156,11 @@ const std::vector<PluginOption> &plugin_options()
          "Panel as MIDI controller",
          "Knob moves on the Virus come out of the \"TI Revive Synth\" port as plain CCs for MIDI learn: page A on "
          "channel 14, B on 15, C on 16."},
+        // off by default (0.8.46, #71): the update check (above) also offers test builds; the Control Center's own job
+        {"update-check-rc", "update-check-rc.on", "Update check: include test builds (pre-releases, #71)", false,
+         "Include test builds",
+         "Only with \"Check for updates\" on: test builds (release candidates) count too. What's New in the plug-in's "
+         "? menu then names the newest release first."},
     };
     return opts;
 }

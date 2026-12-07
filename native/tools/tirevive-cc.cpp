@@ -63,7 +63,8 @@ static int usage()
                     "       tirevive-cc option [NAME on|off]\n"
                     "       tirevive-cc watch [--seconds N]\n"
                     "       tirevive-cc capture [--seconds N] [--out FILE]\n"
-                    "       tirevive-cc update-check   (asks GitHub once for the latest release, now)\n"
+                    "       tirevive-cc update-check   (asks GitHub once for the latest release, now; test builds too with\n"
+                    "                                  the option update-check-rc)\n"
                     "Only restore writes to the Virus (RAM, never flash). Close the TI Revive plug-in (or your DAW)\n"
                     "first: the bank list, backup and restore do not run while a plug-in uses the Virus.\n");
     return 2;
@@ -86,7 +87,9 @@ static int update_check()
         fprintf(stderr, "tirevive-cc: %s not written\n", vti::cc::update_state_path().c_str());
     const std::string v = vti::cc::update_available(TIREVIVE_VERSION, s);
     printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_VERSION,
-           v.empty() ? "up to date" : ("update available at " + std::string(vti::cc::kReleasesUrl)).c_str());
+           v.empty() ? "up to date" : ("update available at " + vti::cc::release_page_url(v)).c_str());
+    if (!v.empty() && !s.newin.empty())
+        printf("%s\n", s.newin.c_str());
     return 0;
 }
 

@@ -87,7 +87,12 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 14);
+    CHECK(opts.size() == 15);
+    // update-check-rc (0.8.46, #71): the update check also offers test builds (pre-releases), OFF by default; the
+    // Control Center's own job like update-check, and the hint says it needs the update check
+    CHECK(std::string(opts[14].name) == "update-check-rc" && !opts[14].default_on && !plugin_option("update-check-rc"));
+    CHECK(std::string(opts[14].hint).find("Check for updates") != std::string::npos);
+    CHECK(!option_applies_at_once("update-check-rc"));
     // ctrl-cc (0.8.46, #70, E629): the Virus' panel as CCs on the Synth port, OFF by default, read by the broker at its
     // start (not the plug-in, not at once); the hint names the channels
     CHECK(std::string(opts[13].name) == "ctrl-cc" && std::string(opts[13].file) == "ctrl-cc.on");
@@ -565,6 +570,24 @@ TEST(updatecheck_run_errors_say_why)
     t.tool("curl", R"(printf '%s' '{"message":"API rate limit exceeded"}')");
     err.clear();
     CHECK(!run_update_check(s, err) && err == "an answer without a release" && s.checked == 0);
+}
+
+// #71: with "update-check-rc" on, the releases list is asked for (newest non-draft, rc allowed) and its "New in"
+// text kept; off, /releases/latest as before, so a user on a final release never gets an rc
+TEST(updatecheck_run_test_builds_only_with_the_option)
+{
+    Home h("vtester");
+    FakeTools t(h.dir);
+    t.tool("curl", R"(case "$*" in
+*per_page=10*) printf '%s' '[{"tag_name":"v0.8.99-rc2","prerelease":true,"draft":false,"body":"**New in 0.8.99: news.**"},{"tag_name":"v0.8.98","prerelease":false}]' ;;
+*releases/latest*) printf '%s' '{"tag_name":"v0.8.98","prerelease":false,"body":"**New in 0.8.98: older news.**"}' ;;
+esac)");
+    UpdateState s;
+    std::string err;
+    CHECK(run_update_check(s, err) && s.latest == "0.8.98" && s.newin == "New in 0.8.98: older news.");
+    CHECK(set_plugin_option("update-check-rc", true, err));
+    CHECK(run_update_check(s, err) && s.latest == "0.8.99-rc2" && s.newin == "New in 0.8.99: news.");
+    CHECK(store_update_result(s) && read_update_state().newin == "New in 0.8.99: news.");
 }
 
 #ifndef __APPLE__

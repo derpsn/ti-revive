@@ -56,9 +56,15 @@ public:
             return;
         const bool on = c->getValue() >= 0.5f;
         std::string err;
-        const bool update = std::string(opts[(size_t)i].name) == "update-check"; // the Control Center's own job
+        const std::string name = opts[(size_t)i].name;
+        const bool update = name == "update-check" || name == "update-check-rc"; // the Control Center's own job
         if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err))
             message_->setText(("Not changed: " + err).c_str());
+        else if (name == "update-check-rc") // #71
+            message_->setText(!vti::cc::plugin_option("update-check")
+                                  ? "Include test builds: only with \"Check for updates\" on."
+                                  : on ? "Include test builds: on - checking now."
+                                       : "Include test builds: off - checking now for the newest final release.");
         else if (update)
             message_->setText(on ? "Check for updates: on - checking now, then once a day when the Control Center opens."
                                  : "Check for updates: off - nothing is asked any more.");
@@ -81,7 +87,7 @@ public:
             message_->setText((std::string(opts[(size_t)i].title) + (on ? ": on" : ": off") +
                                " - from the next start of the plug-in (reload it or restart the DAW).")
                                   .c_str());
-        if (update && on)
+        if (update && (on || name == "update-check-rc")) // does nothing while the update check is off
             vti::cc::start_update_check_if_due(true);
         refresh();
     }
