@@ -6831,3 +6831,23 @@ way back, "TI Revive MIDI" output, SysEx, a DAW as the sender, an Intel Mac.
 - **Method:** hardware test, CoreMIDI sender, the maintainer's ears
 - **Confidence:** HIGH (Synth output on the user broker path plays)
 - **Hardware:** yes (TI2 Desktop, macOS)
+
+### E627
+
+#65 Windows output ports from the rc11 release installer on bare metal (this PC booted into Windows 11 build 26300,
+Microsoft's preview MIDI Tools, option midi-preview on, own TI2 Desktop on USB, Ableton Live 12). The v0.8.46-rc11
+MSI was installed over rc10 (MSI log: "Installation completed successfully", exit 0, 09:48) and Windows was
+restarted, so the rc10 helper and its input-only ports were gone. The first broker after the restart (09:50:56, a
+13 s plug-in session) started the helper fresh: "MIDI ports there (in and out)", broker "to the DAW and back". A
+later broker started by `tirevive-cc watch` (observer, plug-in not linked; helper: "a broker is there again (both
+ways)") carried Live's notes on the output "TI Revive Synth": broker "first message from a program to the Virus"
+(09:54:17), at exit "1093 from programs to the Virus", 0 failed; helper "1093 from programs". The maintainer heard
+the notes on the Virus, clean, with no hanging or missing notes. Not tested: the "TI Revive MIDI" output (DIN MIDI Out,
+0 messages), SysEx, a program sending through the first broker after the restart (it was a plug-in session), what the
+1093 messages were (the log does not list them).
+
+- **Date:** 2026-12-07
+- **Pointer:** #65 issuecomment-7476913017; work/issue65-rc11-bare (vtibroker.log 09:50-09:55, tirevive-midiports.log)
+- **Method:** hardware test, Ableton Live 12 as the sender, the maintainer's ears
+- **Confidence:** HIGH (rc11 Synth output from a DAW plays on bare metal)
+- **Hardware:** yes (TI2 Desktop, Windows 11 bare metal)
