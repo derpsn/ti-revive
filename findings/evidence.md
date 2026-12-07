@@ -6792,3 +6792,23 @@ stream (our TI2 rarely slips); his three tries would take about 3 s instead of 2
 - **Method:** log analysis; unit test (Linux, vtitests 1173 checks, ctest 12/12)
 - **Confidence:** HIGH (slip sequence in the log) / LOW (cause of repeated slips)
 - **Hardware:** no (the change is not run on hardware)
+
+### E625
+
+#65 Windows output ports on the real Virus (win11 VM, Windows 11 build 26300, Microsoft's preview MIDI Tools with
+the option midi-preview, own TI2 Desktop attached; CI run 47760160836 of round-0.8.46 commit 99cefe7e: its
+vtibroker.exe and tirevive-midiports.exe copied over rc10 in C:\Program Files\TI Revive, rc10 kept as .bak-rc10; the
+MSI itself not installed: same version 0.8.46). The helper logs "MIDI ports there (in and out)"; Microsoft's
+midi1enum lists "TI Revive Synth" and "TI Revive MIDI" as WinMM inputs AND outputs (rc10: inputs only). A broker
+started by `tirevive-cc watch` (observer, plug-in not linked); a PowerShell WinMM sender (midiOutShortMsg) played 4
+note on/off pairs into output "TI Revive Synth" twice. Both times through a LATER broker, i.e. the relay and the new
+"-out" pipe (helper: "a broker is there again (both ways)", "first message from a program, port 1, handed to the
+broker"); broker: "first message from a program to the Virus", at exit "8 from programs to the Virus", no refusal.
+The maintainer heard the 4 notes on the Virus (second run, 07:12 VM time). Not tested: "TI Revive MIDI" output (cable
+0, DIN MIDI Out), SysEx, the first broker's stdout path with a program sending, a DAW as the sender, bare metal.
+
+- **Date:** 2026-12-07
+- **Pointer:** #65; VM %TEMP%\vtibroker.log and tirevive-midiports.log 07:08-07:12; scratchpad portsend.ps1 (not kept)
+- **Method:** hardware test in the VM, WinMM sender, the maintainer's ears
+- **Confidence:** HIGH (Synth output through the relay path plays)
+- **Hardware:** yes (TI2 Desktop, win11 VM)
