@@ -125,6 +125,8 @@ TEST(seqevent_decode_is_the_encoders_inverse)
         const int n = vti_seq_encode(m.data(), (int)m.size(), 1, buf, (int)sizeof buf);
         CHECK(n > 0);
         all.insert(all.end(), buf, buf + n);
+        // a read() pads a SysEx's bytes to whole events (snd_seq_expand_var_event, size_aligned); a write() does not
+        all.resize((all.size() + sizeof(snd_seq_event) - 1) / sizeof(snd_seq_event) * sizeof(snd_seq_event));
     }
     int at = 0, k = 0;
     while (at < (int)all.size() && k < (int)msgs.size()) {
@@ -153,5 +155,26 @@ TEST(seqevent_decode_skips_what_is_not_midi_and_stops_at_a_short_read)
     CHECK_EQ(used, (int)sizeof ev);
     CHECK_EQ(vti_seq_decode((const uint8_t *)&ev, (int)sizeof ev - 1, msg, (int)sizeof msg, &used), 0);
     CHECK_EQ(used, 0); // not a whole event
+}
+
+// What the kernel gave a read() on this machine (2026-12-07): F0 00 20 33 01 F7 then 90 3C 64 is header, the six
+// SysEx bytes padded to a whole event, and the note - three events' worth. The note after the SysEx must decode too.
+TEST(seqevent_decode_walks_a_padded_sysex_then_a_note)
+{
+    const size_t E = sizeof(snd_seq_event);
+    std::vector<uint8_t> rd(3 * E, 0);
+    const uint8_t sx[] = {0xF0, 0x00, 0x20, 0x33, 0x01, 0xF7}, on[] = {0x90, 0x3C, 0x64};
+    CHECK_EQ(vti_seq_encode(sx, 6, 0, rd.data(), (int)E + 6), (int)E + 6);
+    CHECK_EQ(vti_seq_encode(on, 3, 0, rd.data() + 2 * E, (int)E), (int)E);
+    uint8_t msg[16];
+    int used = 0;
+    CHECK_EQ(vti_seq_decode(rd.data(), (int)rd.size(), msg, (int)sizeof msg, &used), 6);
+    CHECK(std::vector<uint8_t>(msg, msg + 6) == std::vector<uint8_t>(sx, sx + 6));
+    CHECK_EQ(used, (int)(2 * E));
+    CHECK_EQ(vti_seq_decode(rd.data() + used, (int)rd.size() - used, msg, (int)sizeof msg, &used), 3);
+    CHECK(std::vector<uint8_t>(msg, msg + 3) == std::vector<uint8_t>(on, on + 3));
+    CHECK_EQ(used, (int)E);
+    CHECK_EQ(vti_seq_decode(rd.data(), (int)E + 6, msg, (int)sizeof msg, &used), 0); // padding not there yet
+    CHECK_EQ(used, 0);
 }
 #endif

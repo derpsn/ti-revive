@@ -94,13 +94,18 @@ static inline int vti_seq_decode(const uint8_t *in, int len, uint8_t *msg, int c
     if (len < (int)sizeof ev)
         return 0;
     memcpy(&ev, in, sizeof ev);
-    int extra = 0;
+    int extra = 0, padded = 0;
     if ((ev.flags & SNDRV_SEQ_EVENT_LENGTH_MASK) == SNDRV_SEQ_EVENT_LENGTH_VARIABLE) {
         extra = (int)ev.data.ext.len;
-        if (extra < 0 || len - (int)sizeof ev < extra)
+        if (extra < 0 || extra > len)
+            return 0;
+        // a read() pads the bytes to whole events (snd_seq_expand_var_event's size_aligned; 84 bytes for a 6-byte SysEx
+        // and a note, measured 2026-12-07), a write() does not
+        padded = (extra + (int)sizeof ev - 1) / (int)sizeof ev * (int)sizeof ev;
+        if (len - (int)sizeof ev < padded)
             return 0;
     }
-    *used = (int)sizeof ev + extra;
+    *used = (int)sizeof ev + padded;
     const uint8_t ch = ev.data.note.channel & 0x0F; // note and control share the channel's place
     uint8_t m[3];
     int n = 0;

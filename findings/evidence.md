@@ -6960,3 +6960,19 @@ bytes may come inside), since a shifted piece of pure data bytes fits its code i
 - **Method:** hardware capture of the raw USB transfers (read-only observer)
 - **Confidence:** HIGH (the inserted byte and shifted framing are the unit's own), MED (cause, firmware reading)
 - **Hardware:** yes (TI2 Desktop, Linux)
+
+### E631
+
+A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not. Measured on
+this PC (kernel 7.0.0-44, x86-64, no Virus, a throwaway client writing to its own port): sizeof(struct
+snd_seq_event) = 28; writing `F0 00 20 33 01 F7` then `90 3C 64` took 62 bytes (28 + 6 + 28), the read returned 84
+(header, the 6 bytes padded with zeros to 28, the note). Matches seq_kernel.h's `snd_seq_expand_var_event(...,
+size_aligned)`. TI Revive's decoder (seqevent.h, Linux output ports #65) stepped 28 + 6 and lost or misread the event
+after any SysEx in the same read (round review 2026-12-07, finding 1); now it steps over the padding (unit test
+seqevent_decode_walks_a_padded_sysex_then_a_note; porthelper-test.py sends a SysEx then a note end to end).
+
+- **Date:** 2026-12-07
+- **Pointer:** native/tests/test_seqevent.cpp; src/broker/seqevent.h
+- **Method:** measurement on the Linux kernel (raw sequencer read), unit test
+- **Confidence:** HIGH
+- **Hardware:** no (ALSA sequencer only)

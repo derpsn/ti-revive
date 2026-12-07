@@ -96,6 +96,17 @@ try:
     while len(got) < 5:
         got += b.recv(64)
     check(got == bytes([0xA0, 3, 0xB0, 0x07, 0x40]), f"live frame to the broker: {got.hex()}")
+    # a SysEx and a note behind it (end to end; aseqsend's events come in separate read()s here, so the padded
+    # SysEx-then-note in one read() is covered by test_seqevent.cpp, not by this step)
+    subprocess.run(["aseqsend", "-p", f"{client}:0", "F0 00 20 33 01 F7 90 3C 64"], check=True)
+    want = bytes([0xA0, 3, 0xF0, 0x00, 0x20, 0xA0, 3, 0x33, 0x01, 0xF7, 0xA0, 3, 0x90, 0x3C, 0x64])
+    got = b""
+    try:
+        while len(got) < len(want):
+            got += b.recv(64)
+    except socket.timeout:
+        pass
+    check(got == want, f"SysEx then a note to the broker: {got.hex()}")
     dump = subprocess.Popen(["aseqdump", "-p", f"{client}:0"], stdout=subprocess.PIPE, text=True)
     time.sleep(0.5)
     b.sendall(bytes([0xA0, 3, 0x90, 0x40, 0x50]))
