@@ -6929,3 +6929,24 @@ Multi mode only (HIGH on our TI2); Single mode sends none (model, E629 above). L
 - **Method:** hardware listening test (read-only observer), the maintainer's panel actions
 - **Confidence:** HIGH (page A CC, page B Poly Pressure, the SysEx seen), open (`73 40 10 01`, part pairing, truncation)
 - **Hardware:** yes (TI2 Desktop, Linux)
+
+### E630
+
+The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream. Raw
+capture (virusmon --raw, 3085bcb0; TI2 Desktop on Linux, broker link on, the maintainer switching Single to Multi,
+2026-12-07 15:04): the Virus streams one 4-byte packet per IN transfer and routes cable 1 to EP 0x85, cables 2/3 to
+EP 0x86 (spec 5). At the mode switch it sent `14 f0 f4 00` (EP 0x85), `20 14 33 01` (EP 0x86), `10 14 73 00`,
+`10 16 01 f7`, `00 00 00 00` (EP 0x85): the normal `14 f0 00 20 | 14 33 01 10 | 14 73 00 10 | 16 01 f7 00` of the
+sample-rate echo (E629) with one `F4` byte inserted after the `F0`, so every later packet header is off by one byte -
+and the device routed the shifted packet with header byte 0x20 to EP 0x86, so the shift happens before its cable
+routing, in the unit. The zero packet ends it; the next messages are framed correctly. Packets with CIN 0 (headers
+0x10, 0x20) are skipped by our decoder; others of the shifted stream (e.g. `c0 47 00`, `c7 7F` in E629's run) decode as
+messages without status bytes, and once (14:55:50) the broker handed something to the "TI Revive MIDI" port right
+then. F4 is the unit's internal parameter-word marker (`F4 F4` page words, E252); why one leaks into the USB stream
+is open.
+
+- **Date:** 2026-12-07
+- **Pointer:** work/issue70/run6-raw.txt lines 11-15 (git-ignored); run5-virusmon.txt 676.787-676.921
+- **Method:** hardware capture of the raw USB transfers (read-only observer)
+- **Confidence:** HIGH (the inserted byte and shifted framing are the unit's own), open (cause; what reaches the DAW)
+- **Hardware:** yes (TI2 Desktop, Linux)
