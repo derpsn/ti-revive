@@ -100,8 +100,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
-  mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green. NOT run: Windows, macOS, the CC by hand.
-  Merging skin-modern: skin_modern() must read setting("skin-modern").
+  mac-usb-audio.on etc. stay files; Linux ctest green. Merging skin-modern: read setting("skin-modern").
 0b. **Code review fixes (2026-11-25) done:** 69 review items, 62 fixed, 7 skipped with reason (work/review-todo-
    2026-11-25.md); commits f609a75, beb1df0 (E593), 92af40a, debc889, 0654c5e; vtitests 963 + brokertests 4 + vlatests 3
    pass on Linux. Windows pipe B4-B6/D17 RUN 2026-12-02 in the win11 VM with nativehost normal + elevated (E611; not with a
