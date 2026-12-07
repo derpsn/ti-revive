@@ -6867,8 +6867,7 @@ WinMM sender in the signed-in session): option off, 6 pairs kept the broker afte
 messages, exit 30 s after the last, the helper kept the ports); with no broker, one note made the helper start
 tirevive-broker.exe 73 ms later and hand over the held 5 bytes 28 ms after that; with midi-signin on and a guest
 restart, the Run entry started only the helper ("started at sign-in: the ports wait for a program"), and a note
-started the broker 83 ms later, which played it. The maintainer heard every note on Linux; on Windows the logs show
-each note reaching the Virus (written with the Virus attached; heard: see the log). **macOS** (our Mac, macOS 27.2.1 arm64, CI 47820453322 package
+started the broker 83 ms later, which played it. The maintainer heard every note on all three systems. **macOS** (our Mac, macOS 27.2.1 arm64, CI 47820453322 package
 installed by the maintainer, TI2 on the Mac, a CoreMIDI sender started in Terminal): option off, 6 pairs after
 `tirevive-cc info` left kept the broker (12 messages), exit 13:47:08, 30 s after the last; option on and the
 LaunchAgent restarted with `launchctl kickstart -k` (not a real sign-in): the helper made the ports without a broker,
@@ -6879,5 +6878,5 @@ wake; the helper kept the ports. Not tested: a real macOS sign-in, "TI Revive MI
 - **Date:** 2026-12-07
 - **Pointer:** findings/log/2026-12.md (#65 Linux on the TI2, #65 Windows VM); commits 00ac6834..cc7c8723
 - **Method:** hardware test (Linux bare metal, Windows 11 VM with the Virus passed through), aseqsend / WinMM, logs, ears
-- **Confidence:** HIGH (all three platforms by log; Linux also heard)
+- **Confidence:** HIGH (all three platforms by log and by ear)
 - **Hardware:** yes (TI2 Desktop; Linux bare metal, Windows 11 VM, macOS 27 on Apple Silicon)
