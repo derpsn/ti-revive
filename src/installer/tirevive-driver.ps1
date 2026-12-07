@@ -141,7 +141,7 @@ if ($Action -eq 'install') {
 } else {
     & (Join-Path $here 'tirevive-shortcuts.ps1') uninstall
     $p = Get-ItemProperty $reg -ErrorAction SilentlyContinue
-    Get-Process vtibroker -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process tirevive-broker, vtibroker -ErrorAction SilentlyContinue | Stop-Process -Force
     Remove-OurDriver $p
     pnputil /scan-devices | Out-Null
     Remove-Item $reg -Recurse -Force -ErrorAction SilentlyContinue

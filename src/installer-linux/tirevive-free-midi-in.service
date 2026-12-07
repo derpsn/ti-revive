@@ -7,7 +7,7 @@ Description=TI Revive: Virus TI plays its own MIDI In while TI Revive is closed
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/lib/tirevive/vtibroker -free-midi-in-auto
+ExecStart=%h/.local/lib/tirevive/tirevive-broker -free-midi-in-auto
 
 [Install]
 WantedBy=default.target

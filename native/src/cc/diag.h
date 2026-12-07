@@ -50,7 +50,7 @@ bool option_applies_at_once(const std::string &name);
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// Where the broker logs: a file on Windows (%TEMP%\vtibroker.log) and macOS (/tmp/tirevive-vtibroker.log), the user
+// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.
 std::string broker_log_location();
 // macOS: the user's own broker logs to /tmp; the libusb package's root service to a root-only folder (audit #6)

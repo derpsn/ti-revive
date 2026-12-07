@@ -61,7 +61,7 @@ static bool io_all(intptr_t fd, void *p, size_t n, bool wr)
     return ok;
 }
 
-// vtibroker.exe like TI Revive's own clients did: $VTI_BROKER, else InstallDir from
+// tirevive-broker.exe like TI Revive's own clients did: $VTI_BROKER, else InstallDir from
 // HKLM\SOFTWARE\TI Revive (written by the MSI), else %ProgramW6432%\TI Revive
 static bool broker_path(std::wstring &path)
 {
@@ -76,12 +76,12 @@ static bool broker_path(std::wstring &path)
         std::wstring d = dir;
         if (!d.empty() && d.back() != L'\\')
             d += L'\\';
-        if (GetFileAttributesW((d + L"vtibroker.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
-            return path = d + L"vtibroker.exe", true;
+        if (GetFileAttributesW((d + L"tirevive-broker.exe").c_str()) != INVALID_FILE_ATTRIBUTES)
+            return path = d + L"tirevive-broker.exe", true;
     }
     n = GetEnvironmentVariableW(L"ProgramW6432", dir, MAX_PATH);
     if (n && n < MAX_PATH) {
-        std::wstring p = std::wstring(dir) + L"\\TI Revive\\vtibroker.exe";
+        std::wstring p = std::wstring(dir) + L"\\TI Revive\\tirevive-broker.exe";
         if (GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES)
             return path = p, true;
     }
@@ -157,7 +157,7 @@ static intptr_t os_connect(const std::string &endpoint, int slot, std::string &e
             WaitNamedPipeA(pipe.c_str(), 100);
         else if (e == ERROR_FILE_NOT_FOUND && !started) {
             if (!(started = start_broker(slot))) {
-                error = "vtibroker.exe not found (TI Revive not installed?)";
+                error = "tirevive-broker.exe not found (TI Revive not installed?)";
                 return -1;
             }
             Sleep(100);
@@ -212,7 +212,7 @@ static bool start_broker(int slot)
 {
     const char *path = getenv("TIREVIVE_BROKER");
     if (!path || !*path)
-        path = "/Library/Application Support/TI Revive/vtibroker";
+        path = "/Library/Application Support/TI Revive/tirevive-broker";
     if (access(path, X_OK))
         return false;
     posix_spawnattr_t at;
@@ -224,7 +224,7 @@ static bool start_broker(int slot)
     posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
     char sfx[4], log[64], num[4];
     vti_slot_suffix(sfx, slot);
-    snprintf(log, sizeof log, "/tmp/tirevive-vtibroker%s.log", sfx); // Virus N of several: its own log (#45)
+    snprintf(log, sizeof log, "/tmp/tirevive-broker%s.log", sfx); // Virus N of several: its own log (#45)
     snprintf(num, sizeof num, "%d", slot);
     posix_spawn_file_actions_addopen(&fa, 2, log, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0644); // /tmp: no symlink (review A16)
     pid_t pid;

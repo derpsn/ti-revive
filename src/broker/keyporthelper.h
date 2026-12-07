@@ -1,7 +1,7 @@
 // keyporthelper.h - macOS, the libusb package (#37, E544): its broker runs as root from launchd (a LaunchDaemon), outside
 // the user's login session, and CoreMIDI shows a virtual source only in the session of the process that made it: the
 // ports "TI Revive Synth" / "TI Revive MIDI" never reached Logic. So a root broker that serves a user starts a helper in
-// that user's session (launchctl asuser UID vtibroker -midiports UID); the helper gives up root, makes the sources and
+// that user's session (launchctl asuser UID tirevive-broker -midiports UID); the helper gives up root, makes the sources and
 // gets the messages on its standard input in midifeed.h frames, as the Windows helper. A broker of the user itself (the
 // normal package) makes the sources as before. Read-only as before: the helper has no destination (rule 2).
 // Plain C, no I/O: the unit test calls it.

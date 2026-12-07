@@ -9,7 +9,7 @@
 // and streams it on WinUSB (vtiusbaudio.c) into the shared input ring of vtiaudioshm.h, signalling every audio
 // client's event per block, like VirusUSB.sys filled each client's mapped AudioSM.
 //
-// usage: vtibroker.exe [-v] [-slot N]  (-v: log every message; log file %TEMP%\vtibroker.log; Virus N > 1 of several
+// usage: tirevive-broker.exe [-v] [-slot N]  (-v: log every message; log file %TEMP%\tirevive-broker.log; Virus N > 1 of several
 // (devslot.h, #45): pipe, mutex, audio memory and log with "-N")
 #include "vticore.h"
 #include "vtiproto.h"
@@ -983,7 +983,7 @@ int main(int argc, char **argv)
         g_verbose |= !strcmp(argv[i], "-v");
         g_stay |= !strcmp(argv[i], "-stay");
         if (!strcmp(argv[i], "-slot") && i + 1 < argc && !(vti_slot = vti_slot_parse(argv[++i]))) {
-            fprintf(stderr, "vtibroker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
+            fprintf(stderr, "tirevive-broker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
             return 2;
         }
     }
@@ -1000,14 +1000,14 @@ int main(int argc, char **argv)
     InitializeCriticalSection(&g_cs_audio_ctl);
     char path[MAX_PATH + 32], tmp[MAX_PATH];
     GetTempPathA(sizeof tmp, tmp);
-    snprintf(path, sizeof path, "%svtibroker%s.log", tmp, sfx);
+    snprintf(path, sizeof path, "%stirevive-broker%s.log", tmp, sfx);
     g_log = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
     setvbuf(stdout, NULL, _IONBF, 0);
     // Single instance per session.
     snprintf(name, sizeof name, "Local\\vtibroker%s", sfx); // single instance per session and Virus
     HANDLE mtx = CreateMutexA(NULL, TRUE, name);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        blog("another vtibroker is running, exiting");
+        blog("another tirevive-broker is running, exiting");
         return 0;
     }
     (void)mtx;
@@ -1026,9 +1026,9 @@ int main(int argc, char **argv)
     g_shm->out_ch = VTI_AUDIO_OUT_CH;
     g_shm->ring_frames = VTI_AUDIO_RING;
     if (vti_slot > 1)
-        blog("vtibroker starting (protocol %d, Virus %d)", VTI_PROTO_VERSION, vti_slot);
+        blog("tirevive-broker starting (protocol %d, Virus %d)", VTI_PROTO_VERSION, vti_slot);
     else
-        blog("vtibroker starting (protocol %d)", VTI_PROTO_VERSION);
+        blog("tirevive-broker starting (protocol %d)", VTI_PROTO_VERSION);
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1) // as on macOS and Linux: a test switch; Virus 2+: once it is there
         vti_keyport_start();
     CloseHandle(CreateThread(NULL, 0, device_thread, NULL, 0, NULL));

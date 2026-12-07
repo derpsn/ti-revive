@@ -1,4 +1,4 @@
-# TI Revive broker (Linux): systemd starts vtibroker on the first connect of a plug-in (socket activation, like the
+# TI Revive broker (Linux): systemd starts tirevive-broker on the first connect of a plug-in (socket activation, like the
 # on-demand start on macOS and Windows); the broker exits by itself after 30 s without clients.
 # Unix socket only (0600, the user's own); the TCP socket of TI Revive 0.7 (plug-in under Wine) is gone.
 [Unit]

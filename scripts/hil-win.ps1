@@ -28,7 +28,7 @@ function Say([string]$s) { Write-Host $s; Add-Content -Path $summary -Value $s }
 
 # the broker exits 30 s after its last client; the plug-in starts it again on the next connect
 function BrokerGone {
-    for ($t = 0; Get-Process vtibroker -ErrorAction SilentlyContinue; $t += 2) {
+    for ($t = 0; Get-Process tirevive-broker -ErrorAction SilentlyContinue; $t += 2) {
         if ($t -ge 120) { Say '  broker still running after 120 s'; return $false }
         Start-Sleep 2
     }
@@ -68,7 +68,7 @@ RunItem H3 54 '--offline 12 --offline-end 36 --notes-off 36:40'
 Say 'H6 broker killed at 20 s while playing, playback to 60 s'
 $p = StartItem H6 60
 Start-Sleep 20
-Stop-Process -Name vtibroker -Force -ErrorAction SilentlyContinue
+Stop-Process -Name tirevive-broker -Force -ErrorAction SilentlyContinue
 if (-not (WaitItem $p 60)) { $script:fails++ }
 
 Say ''

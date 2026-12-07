@@ -153,7 +153,7 @@ class BrokerSlotUnits(unittest.TestCase):
         self.assertIn("ListenStream=%t/vtibroker-%U-%i.sock", self.read("tirevive-broker@.socket"))
         self.assertIn("ListenStream=%t/vtibroker-%U.sock", self.read("tirevive-broker.socket"))  # audit 20
         svc = self.read("tirevive-broker@.service")
-        self.assertIn("ExecStart=%h/.local/lib/tirevive/vtibroker -slot %i", svc)
+        self.assertIn("ExecStart=%h/.local/lib/tirevive/tirevive-broker -slot %i", svc)
         self.assertIn("Requires=tirevive-broker@%i.socket", svc)
 
     def test_installer_enables_virus_2_to_4_and_package_ships_them(self):

@@ -384,8 +384,8 @@ TEST(diag_broker_log_tail_line_ends)
 // (not root) keeps /tmp. Nerd mode and the bug report read the one that runs.
 TEST(diag_mac_broker_log_of_the_root_service_is_not_in_tmp)
 {
-    CHECK(mac_broker_log(false) == "/tmp/tirevive-vtibroker.log");
-    CHECK(mac_broker_log(true) == "/Library/Logs/TI Revive/vtibroker.log");
+    CHECK(mac_broker_log(false) == "/tmp/tirevive-broker.log");
+    CHECK(mac_broker_log(true) == "/Library/Logs/TI Revive/tirevive-broker.log");
 }
 
 // review B24: without a plug-in folder (HOME not set) nothing is written to the current directory, the calls fail

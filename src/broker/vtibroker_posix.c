@@ -1,7 +1,7 @@
 // vtibroker_posix.c - the broker for macOS (and Linux): owns the Virus TI's vendor interfaces MI_03/MI_04 over libusb
 // (vticore.c) and serves clients over a Unix domain socket with the same messages as on Windows (vtiproto.h).
 // Started on demand (LaunchAgent / first client) and exits when no client has been connected for IDLE_EXIT_S
-// seconds, like vtibroker.exe since 0.3.1 (E080). On macOS audio is not streamed here: the Virus' class-compliant
+// seconds, like tirevive-broker.exe since 0.3.1 (E080). On macOS audio is not streamed here: the Virus' class-compliant
 // audio function stays with Apple's USB audio driver (Core Audio), see findings/design-macos.md. On Linux the broker
 // owns the whole device like on Windows (snd-usb-audio cannot share it, E113): VTIMSG_AUDIO streams the audio
 // function on libusb (vtiusbaudio_libusb.c) into POSIX shared memory (vtiaudioshm.h), with VTIMSG_AUDIO_TICK to
@@ -1417,7 +1417,7 @@ int main(int argc, char **argv)
         g_verbose += !strcmp(argv[i], "-v") + 2 * !strcmp(argv[i], "-vv");
         g_stay |= !strcmp(argv[i], "-stay");
         if (!strcmp(argv[i], "-slot") && i + 1 < argc && !(vti_slot = vti_slot_parse(argv[++i]))) {
-            fprintf(stderr, "vtibroker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
+            fprintf(stderr, "tirevive-broker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
             return 2;
         }
     }
@@ -1504,7 +1504,7 @@ int main(int argc, char **argv)
         s = socket(AF_UNIX, SOCK_STREAM, 0);
         // single instance: if a broker answers on the socket, leave; else remove a stale socket file
         if (connect(s, (struct sockaddr *)&sa, sizeof sa) == 0) {
-            blog("another vtibroker is running, exiting");
+            blog("another tirevive-broker is running, exiting");
             return 0;
         }
         close(s);
@@ -1535,7 +1535,7 @@ int main(int argc, char **argv)
     if (tcp >= 0)
         blog("TCP listener on 127.0.0.1:%d (token required)", g_tcp_port);
 #endif
-    blog("vtibroker starting (protocol %d, %s)", VTI_PROTO_VERSION, sa.sun_path);
+    blog("tirevive-broker starting (protocol %d, %s)", VTI_PROTO_VERSION, sa.sun_path);
     // a test switch; the port is read-only and harmless when nothing listens. Virus 2+: once it is there (below)
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1)
         vti_keyport_start();

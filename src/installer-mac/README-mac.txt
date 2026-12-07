@@ -24,7 +24,7 @@ Install
 
 How it works
 "TI Revive" reads the skin, the parameter descriptions and the ROM banks from the files set up in step
-2 and talks to the Virus through TI Revive's broker (vtibroker, started on demand by the plug-in, ends 30 s after the
+2 and talks to the Virus through TI Revive's broker (tirevive-broker, started on demand by the plug-in, ends 30 s after the
 last use). Audio comes from macOS' built-in USB audio driver (the "Virus TI" audio device, 44.1 kHz).
 
 Backups
@@ -39,6 +39,6 @@ Double-click "Uninstall TI Revive.command" (also in /Library/Application Support
 your patch libraries stay.
 
 Logs (for bug reports): the Control Center's Nerd mode > "Save logs...", or diag.log in ~/Library/Application
-Support/virus-ti-native (on by default since 0.8.41) and /tmp/tirevive-vtibroker.log.
+Support/virus-ti-native (on by default since 0.8.41) and /tmp/tirevive-broker.log.
 
 Not affiliated with Access Music or Kemper. https://github.com/derpsn/ti-revive

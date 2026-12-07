@@ -63,7 +63,7 @@ if (Test-Path $diag) {
 } elseif (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'virus-ti-native\diag.on'))) {
     Add '   (plug-in log off: create an empty file diag.on in %LOCALAPPDATA%\virus-ti-native, reproduce, run this again)'
 }
-$blog = Join-Path $env:TEMP 'vtibroker.log'
+$blog = Join-Path $env:TEMP 'tirevive-broker.log'
 if (Test-Path $blog) {
     Add "   $blog"
     Select-String -Path $blog -Pattern 'device open|claim|not found|no device|error|failed' |
@@ -73,7 +73,7 @@ if (Test-Path $blog) {
 Get-ChildItem $env:TEMP -Filter 'vtiemu-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending |
     Select-Object -First 1 | ForEach-Object {
         Add "   $($_.FullName)"
-        Select-String -Path $_.FullName -Pattern 'device identity|device open|vtibroker|no device|not found' |
+        Select-String -Path $_.FullName -Pattern 'device identity|device open|tirevive-broker|vtibroker|no device|not found' |
             Select-Object -First 15 | ForEach-Object { Add "   $($_.Line.Trim())" }
     }
 

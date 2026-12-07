@@ -51,7 +51,7 @@ class InstallFlow(unittest.TestCase):
             shutil.copy(os.path.join(SRC, u), os.path.join(self.pkg, "systemd"))
         for r in ("70-tirevive-virus-ti.rules", "71-tirevive-free-midi-in.rules"):
             shutil.copy(os.path.join(SRC, r), os.path.join(self.pkg, "udev"))
-        for b in ("vtibroker", "tirevive-control-center"):
+        for b in ("tirevive-broker", "tirevive-control-center"):
             open(os.path.join(self.pkg, "bin", b), "w").close()
         with open(os.path.join(self.pkg, "bin", "tirevive-cc"), "w") as f:  # records the option switch
             f.write('#!/bin/sh\necho "tirevive-cc $*" >> "$T/calls"\n')
@@ -111,7 +111,7 @@ class InstallFlow(unittest.TestCase):
         self.assertIn("systemctl --user restart tirevive-broker.socket", self.calls())
         lib = "Documents/Access Music/Virus TI/Patches/Factory.mdb"
         installed = self.files()
-        for f in (".local/lib/tirevive/vtibroker", ".vst3/TI Revive.vst3", ".config/tirevive/access-dir",
+        for f in (".local/lib/tirevive/tirevive-broker", ".vst3/TI Revive.vst3", ".config/tirevive/access-dir",
                   ".config/systemd/user/tirevive-broker@.socket", lib,
                   ".local/share/tirevive/access/Access Music/Virus TI/Common/Virus Control.dll"):
             self.assertIn(f, installed)

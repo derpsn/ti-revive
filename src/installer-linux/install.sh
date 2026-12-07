@@ -93,7 +93,8 @@ fi
 # --- 2. broker + systemd user socket --------------------------------------------------------------------------------
 say "TI Revive broker"
 mkdir -p "$LIB" "$UNITS" "$CONF"
-install -m 0755 "$HERE/bin/vtibroker" "$LIB/vtibroker"
+install -m 0755 "$HERE/bin/tirevive-broker" "$LIB/tirevive-broker"
+rm -f "$LIB/vtibroker" # its name until 0.8.45
 # the Control Center command line (read-only: device info, backup of the RAM banks, library export)
 mkdir -p "$HOME/.local/bin" && install -m 0755 "$HERE/bin/tirevive-cc" "$HOME/.local/bin/tirevive-cc"
 # ... and the same in a window, with a menu entry; it needs GTK 3 / gtkmm (the plug-in does not)
@@ -129,10 +130,10 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
         systemctl --user restart $SOCKETS; then
         echo "broker socket enabled (systemd user unit tirevive-broker.socket)"
     else
-        echo "WARNING: could not enable the systemd user socket; start $LIB/vtibroker yourself before using the plug-in"
+        echo "WARNING: could not enable the systemd user socket; start $LIB/tirevive-broker yourself before using the plug-in"
     fi
 else
-    echo "no systemd user session: start $LIB/vtibroker yourself before using the plug-in"
+    echo "no systemd user session: start $LIB/tirevive-broker yourself before using the plug-in"
 fi
 
 # --- 2b. optional (#64): the Virus plays its own MIDI In while TI Revive is closed ------------------------------------
@@ -170,7 +171,7 @@ y | Y | yes | YES | Yes)
         systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
         echo "MIDI In plays the Virus while TI Revive is closed: set up (switch: Control Center > Options)"
     else
-        echo "no systemd user session: run $LIB/vtibroker -free-midi-in after plugging in the Virus"
+        echo "no systemd user session: run $LIB/tirevive-broker -free-midi-in after plugging in the Virus"
     fi
     ;;
 esac

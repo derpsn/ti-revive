@@ -7,7 +7,7 @@ SRC_MIDI = vticore_midi.c
 # every target rebuilds when any header changes (the explicit lists went stale)
 H = $(wildcard *.h)
 
-all: $(OUT)/linux/vtiprobe $(OUT)/linux/vtibroker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe $(OUT)/vtiflash.exe $(OUT)/vtibroker.exe
+all: $(OUT)/linux/vtiprobe $(OUT)/linux/tirevive-broker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe $(OUT)/vtiflash.exe $(OUT)/tirevive-broker.exe
 
 $(OUT)/linux/vtiprobe: vtiprobe.c vticore.c $(SRC_MIDI) $(H)
 	mkdir -p $(OUT)/linux
@@ -15,7 +15,7 @@ $(OUT)/linux/vtiprobe: vtiprobe.c vticore.c $(SRC_MIDI) $(H)
 		$(shell pkg-config --libs libusb-1.0) -lpthread
 
 # Broker for macOS / Linux on libusb (vtibroker_posix.c); on macOS: make -C src/broker mac (needs libusb from Homebrew)
-$(OUT)/linux/vtibroker: vtibroker_posix.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) vtikeyport_linux.c $(H)
+$(OUT)/linux/tirevive-broker: vtibroker_posix.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) vtikeyport_linux.c $(H)
 	mkdir -p $(OUT)/linux
 	$(CC) $(CFLAGS) $(VDEF) $(shell pkg-config --cflags libusb-1.0) -o $@ vtibroker_posix.c vticore.c vtiusbaudio_libusb.c \
 		vtikeyport_linux.c $(SRC_MIDI) $(shell pkg-config --libs libusb-1.0) -lpthread
@@ -38,19 +38,19 @@ $(OUT)/vtiflash.exe: vtiflash.c vticore_winusb.c $(SRC_MIDI) $(H)
 	x86_64-w64-mingw32-gcc $(CFLAGS) -o $@ vtiflash.c vticore_winusb.c $(SRC_MIDI) -lwinusb -lsetupapi -static -lpthread
 
 # Broker (owns WinUSB)
-$(OUT)/vtibroker.exe: vtibroker.c vticore_winusb.c $(SRC_MIDI) vtiusbaudio.c vtikeyport_win.c $(H)
+$(OUT)/tirevive-broker.exe: vtibroker.c vticore_winusb.c $(SRC_MIDI) vtiusbaudio.c vtikeyport_win.c $(H)
 	mkdir -p $(OUT)
 	x86_64-w64-mingw32-gcc $(CFLAGS) $(VDEF) -o $@ vtibroker.c vticore_winusb.c $(SRC_MIDI) vtiusbaudio.c vtikeyport_win.c -lwinusb -lsetupapi -static -lpthread
 
 clean:
-	rm -f $(OUT)/linux/vtiprobe $(OUT)/linux/vtibroker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe \
-		$(OUT)/vtiflash.exe $(OUT)/vtibroker.exe $(OUT)/mac/vtibroker
+	rm -f $(OUT)/linux/vtiprobe $(OUT)/linux/tirevive-broker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe \
+		$(OUT)/vtiflash.exe $(OUT)/tirevive-broker.exe $(OUT)/mac/tirevive-broker
 
 
 # macOS (run on the Mac): native broker; libusb from Homebrew (brew install libusb pkg-config)
 mac: vtibroker_posix.c vtikeyport_mac.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
 	mkdir -p $(OUT)/mac
-	clang $(CFLAGS) $(VDEF) $$(pkg-config --cflags libusb-1.0) -o $(OUT)/mac/vtibroker vtibroker_posix.c vtikeyport_mac.c vticore.c vtiusbaudio_libusb.c \
+	clang $(CFLAGS) $(VDEF) $$(pkg-config --cflags libusb-1.0) -o $(OUT)/mac/tirevive-broker vtibroker_posix.c vtikeyport_mac.c vticore.c vtiusbaudio_libusb.c \
 		$(SRC_MIDI) $$(pkg-config --libs libusb-1.0) -lpthread -framework CoreFoundation -framework CoreMIDI
 
 # macOS release: libusb linked statically (users have no Homebrew), universal arm64 + x86_64 for Intel Macs (issue
@@ -59,6 +59,6 @@ mac: vtibroker_posix.c vtikeyport_mac.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb
 MAC_ARCH_FLAGS ?= -arch arm64 -arch x86_64
 mac-static: vtibroker_posix.c vtikeyport_mac.c vticore.c $(SRC_MIDI) vtiusbaudio_libusb.c $(H)
 	mkdir -p $(OUT)/mac
-	clang $(CFLAGS) $(VDEF) $(MAC_ARCH_FLAGS) -I$(LIBUSB_PREFIX)/include/libusb-1.0 -o $(OUT)/mac/vtibroker vtibroker_posix.c \
+	clang $(CFLAGS) $(VDEF) $(MAC_ARCH_FLAGS) -I$(LIBUSB_PREFIX)/include/libusb-1.0 -o $(OUT)/mac/tirevive-broker vtibroker_posix.c \
 		vtikeyport_mac.c vticore.c vtiusbaudio_libusb.c $(SRC_MIDI) $(LIBUSB_PREFIX)/lib/libusb-1.0.a -lpthread -framework CoreFoundation \
 		-framework IOKit -framework Security -framework CoreMIDI

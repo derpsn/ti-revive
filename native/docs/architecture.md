@@ -218,7 +218,7 @@ editor or a switch to another window closes the menu. Submenus open, switch and 
 |---|---|
 | plug-in format | VST3 bundle in `C:\Program Files\Common Files\VST3\TI Revive.vst3` (`x86_64-win`), built with MSVC in CI (`.github/workflows/build.yml`, artifacts `VirusTINative-windows` + `tools-windows`) |
 | UI | VSTGUI with Direct2D; our own popup (above) in WS_POPUP windows that never activate (`popupwindow_win.cpp`); images taller than 16384 px (Direct2D's limit; the cutoff knob filmstrips are 16512 px) are split into tiles when loaded |
-| broker | named pipe `\\.\pipe\vtibroker`; like TI Revive's own clients the plug-in starts `vtibroker.exe` on demand (path from `HKLM\SOFTWARE\TI Revive\InstallDir`, else `%ProgramW6432%\TI Revive`), detached from the DAW's job object; the broker exits by itself when idle |
+| broker | named pipe `\\.\pipe\vtibroker`; like TI Revive's own clients the plug-in starts `tirevive-broker.exe` on demand (path from `HKLM\SOFTWARE\TI Revive\InstallDir`, else `%ProgramW6432%\TI Revive`), detached from the DAW's job object; the broker exits by itself when idle |
 | USB | TI Revive's WinUSB binding (MSI); no Access driver |
 | audio ring | file mapping `Local\vtibroker_audio`, plus a named event per plug-in process |
 | cache | `%LOCALAPPDATA%\virus-ti-native\cache` |
@@ -253,7 +253,7 @@ output crackles because QEMU's USB passthrough corrupts isochronous OUT data (TI
 | plug-in format | VST3 bundle `~/Library/Audio/Plug-Ins/VST3/TI Revive.vst3`, universal (runs natively on Apple Silicon, no Rosetta), built with Xcode in CI (artifacts `VirusTINative-macos`, `tools-macos`) |
 | UI | VSTGUI with Cocoa / CoreGraphics; our own popup (above) in non-activating NSPanels (`popupwindow_mac.mm`) |
 | permissions | the DAW needs microphone access (System Settings > Privacy > Microphone): without it Core Audio delivers silent input buffers |
-| broker | same program and protocol as on Linux (`/tmp/vtibroker-<uid>.sock`); no socket activation on macOS, so the plug-in starts `/Library/Application Support/TI Revive/vtibroker` itself when nobody answers (like TI Revive's libVirusUSB; `$TIREVIVE_BROKER` overrides) |
+| broker | same program and protocol as on Linux (`/tmp/vtibroker-<uid>.sock`); no socket activation on macOS, so the plug-in starts `/Library/Application Support/TI Revive/tirevive-broker` itself when nobody answers (like TI Revive's libVirusUSB; `$TIREVIVE_BROKER` overrides) |
 | audio | **not** through the broker: the Virus' USB audio function is class compliant, so Core Audio offers it as an input device. The plug-in finds it (name contains "Virus", 6 inputs), sets 44.1 kHz and fills the same ring structure (`vti_audio_shm`) from an IOProc in its own memory; drift handling and latency are shared with the other platforms |
 | cache | `~/Library/Application Support/virus-ti-native/cache` |
 | Access files | `/Library/Application Support/Access Music/Virus TI/Common/Virus Control.bundle/Contents/Resources` (+ `firmware.bin` next to it); only read, the Intel-only Access plug-in is never loaded |

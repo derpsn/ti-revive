@@ -1,4 +1,4 @@
-// vtiaudiotest_posix.c - Linux test client of the broker audio (protocol 3): connects to vtibroker, starts the
+// vtiaudiotest_posix.c - Linux test client of the broker audio (protocol 3): connects to tirevive-broker, starts the
 // audio stream, follows VTIMSG_AUDIO_TICK and reports the frame rate and per-channel peaks; writes the 6 input
 // channels to a WAV file, with -sine plays a 440 Hz tone into the output ring (towards the Virus), with -note plays
 // a C4 every second (USB-MIDI on EP 0x06, cable 2, as the plug-in does, E056).
@@ -71,7 +71,7 @@ int main(int argc, char **argv)
     vti_sock_path(sa.sun_path, sizeof sa.sun_path, (unsigned)getuid(), "", getenv("XDG_RUNTIME_DIR"));
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (connect(fd, (struct sockaddr *)&sa, sizeof sa)) {
-        perror("connect (is vtibroker running?)");
+        perror("connect (is tirevive-broker running?)");
         return 1;
     }
     uint32_t v = VTI_PROTO_VERSION;

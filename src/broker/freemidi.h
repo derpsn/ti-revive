@@ -1,4 +1,4 @@
-// freemidi.h - `vtibroker -free-midi-in` (Linux, #64): give the Virus' MIDI In back to the Virus itself.
+// freemidi.h - `tirevive-broker -free-midi-in` (Linux, #64): give the Virus' MIDI In back to the Virus itself.
 // Linux' snd-usb-audio links the Virus when it binds it (boot quirk "midi send enable", raw 4E 73 52 01 on EP 0x05,
 // sound/usb/quirks.c) and sends it again at every interface probe (card.c). While linked, the Virus passes its MIDI In
 // only to USB, not to its own sound engine (E392 (3), E517), so a keyboard on its MIDI In stays silent whenever the
@@ -35,7 +35,7 @@ static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
 // vti_free_midi_in_usb's result when no Virus is there (libusb errors are negative)
 #define VTI_FREEMIDI_NO_VIRUS 1
 
-// the exit code of `vtibroker -free-midi-in[-auto]`: for the auto start (login, plug-in, install.sh) no Virus means
+// the exit code of `tirevive-broker -free-midi-in[-auto]`: for the auto start (login, plug-in, install.sh) no Virus means
 // nothing to unlink, not a failed unit; the udev rule starts it again when the Virus is plugged in (#64)
 static inline int vti_free_midi_in_exit(int r, int automatic)
 {

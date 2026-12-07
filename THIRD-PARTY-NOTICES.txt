@@ -14,8 +14,8 @@ VST3 SDK (Steinberg)      3.8.1           MIT            plug-in "TI Revive" (al
 VSTGUI (Steinberg)        4 (VST3 SDK)    BSD-3-Clause   plug-in editor (all systems)
 pugixml                   1.15            MIT            plug-in, Control Center (all systems)
 AudioUnitSDK (Apple)      1.4.0           Apache-2.0     Audio Unit (macOS)
-libusb                    1.0.30          LGPL-2.1+      broker vtibroker (macOS, Linux), linked statically
-winpthreads (mingw-w64)   with mingw-w64  MIT, BSD-3     broker vtibroker.exe (Windows), linked statically
+libusb                    1.0.30          LGPL-2.1+      broker tirevive-broker (macOS, Linux), linked statically
+winpthreads (mingw-w64)   with mingw-w64  MIT, BSD-3     broker tirevive-broker.exe (Windows), linked statically
 
 libusb and the LGPL: the broker links libusb statically. The complete source of that libusb version is at
 https://github.com/libusb/libusb/releases/tag/v1.0.30 and, from TI Revive 0.8.19 on, attached to every TI Revive

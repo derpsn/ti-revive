@@ -1,4 +1,4 @@
-// `vtibroker -free-midi-in` (#64): Linux' snd-usb-audio links the Virus at every probe, so the unlink must come after
+// `tirevive-broker -free-midi-in` (#64): Linux' snd-usb-audio links the Virus at every probe, so the unlink must come after
 // all five interfaces are taken and nothing may give them back. Hardware-free: the order, and that a refused claim
 // (a running broker holds 3 and 4) sends nothing and detaches nothing else.
 #include "check.h"

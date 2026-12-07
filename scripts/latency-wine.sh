@@ -41,7 +41,7 @@ fi
 export VTI_FLASH_REPLAY="Z:$(printf '%s' "$table" | tr / '\\')"
 # Wine comes over TCP, which the broker only opens with VTI_BROKER_TCP=1 (it then makes ~/.config/tirevive/broker.token,
 # 0600). One stop of the normal broker and one restart at the end, not per run: never loop broker stops (E394).
-broker="$HOME/.local/lib/tirevive/vtibroker"
+broker="$HOME/.local/lib/tirevive/tirevive-broker"
 restore() {
     [ -n "${bp:-}" ] && kill "$bp" 2>/dev/null
     sleep 2

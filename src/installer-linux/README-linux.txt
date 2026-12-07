@@ -41,7 +41,7 @@ Good to know
 - A keyboard on the Virus' MIDI In stays silent while the computer is on: Linux links the Virus as soon as it sees
   it (issue #64). install.sh asks whether TI Revive should unlink it at plug-in, at login and after every session
   (one more udev rule, sudo; switch: Control Center > Options, "Linux: MIDI In plays the Virus"). The Virus is then
-  no Linux sound card or ALSA MIDI port until TI Revive uses it again. By hand: ~/.local/lib/tirevive/vtibroker
+  no Linux sound card or ALSA MIDI port until TI Revive uses it again. By hand: ~/.local/lib/tirevive/tirevive-broker
   -free-midi-in (with the DAW closed).
 - One DAW at a time uses the Virus; the plug-in in a second one shows "Virus unavailable". The Control Center works
   next to the DAW.

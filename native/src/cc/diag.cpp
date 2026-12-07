@@ -138,7 +138,7 @@ const std::vector<PluginOption> &plugin_options()
          "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). They "
          "stay until you sign out: closing them can hang Windows' MIDI service."},
         // off by default (0.8.46, #64, E614, user 2026-12-06): read by the Linux broker when a session ends and by
-        // `vtibroker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
+        // `tirevive-broker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
         {"free-midi-in", "free-midi-in.on", "Linux: the Virus plays its own MIDI In while TI Revive is closed (#64)",
          false, "Linux: MIDI In plays the Virus",
          "A keyboard on the Virus' MIDI In plays it while TI Revive is closed. The Virus is then no Linux sound card or "
@@ -183,7 +183,7 @@ std::string mac_broker_log(bool usb_audio)
 {
     // the root service's log must not sit in /tmp: the user's broker creates that file first, and a symlink there
     // made root append to any file (audit 2026-11-17 #6); postinstall creates the folder root:wheel 755
-    return usb_audio ? "/Library/Logs/TI Revive/vtibroker.log" : "/tmp/tirevive-vtibroker.log";
+    return usb_audio ? "/Library/Logs/TI Revive/tirevive-broker.log" : "/tmp/tirevive-broker.log";
 }
 
 #if defined(_WIN32) || defined(__APPLE__) // Linux: the journal
@@ -191,7 +191,7 @@ static std::string broker_log_file()
 {
 #ifdef _WIN32
     const std::string t = u8env("TEMP");
-    return t.empty() ? std::string() : t + "\\vtibroker.log";
+    return t.empty() ? std::string() : t + "\\tirevive-broker.log";
 #else
     return mac_broker_log(mac_usb_audio());
 #endif

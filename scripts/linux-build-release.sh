@@ -1,7 +1,7 @@
 #!/bin/bash
 # linux-build-release.sh - build the Linux release of TI Revive (findings/design-linux.md):
 #   TI-Revive-<version>-linux.tar.gz = install.sh, uninstall.sh, README-linux.txt,
-#     bin/vtibroker (native, libusb linked statically), native/TI Revive.vst3 (the plug-in),
+#     bin/tirevive-broker (native, libusb linked statically), native/TI Revive.vst3 (the plug-in),
 #     systemd/ (user socket + service, tirevive-free-midi-in.service), udev/70-tirevive-virus-ti.rules +
 #     71-tirevive-free-midi-in.rules (optional, #64)
 # (0.8.0: no Wine-side files - the classic plug-in under yabridge is replaced by the native plug-in)
@@ -27,9 +27,9 @@ if [ ! -f "$LIBUSB/lib/libusb-1.0.a" ]; then
 fi
 echo "== broker"
 B="$REPO/src/broker"
-gcc -O2 -Wall -Wextra -DTIREVIVE_VERSION="\"$VERSION\"" -I"$LIBUSB/include/libusb-1.0" -o "$BUILD/vtibroker" "$B/vtibroker_posix.c" "$B/vticore.c" \
+gcc -O2 -Wall -Wextra -DTIREVIVE_VERSION="\"$VERSION\"" -I"$LIBUSB/include/libusb-1.0" -o "$BUILD/tirevive-broker" "$B/vtibroker_posix.c" "$B/vticore.c" \
     "$B/vtiusbaudio_libusb.c" "$B/vtikeyport_linux.c" "$B/vticore_midi.c" "$LIBUSB/lib/libusb-1.0.a" -lpthread
-! ldd "$BUILD/vtibroker" | grep -q libusb || { echo "broker still links libusb dynamically"; exit 1; }
+! ldd "$BUILD/tirevive-broker" | grep -q libusb || { echo "broker still links libusb dynamically"; exit 1; }
 NATIVE=""
 CC_BIN="" # tirevive-cc, the Control Center command line (native/tools)
 CCAPP_BIN="" # the Control Center app (native/ccapp)
@@ -54,7 +54,7 @@ P="$BUILD/$NAME"
 I="$REPO/src/installer-linux"
 [ -n "$NATIVE" ] || { echo "the native plug-in is required (native/ or NATIVE_PREBUILT)"; exit 1; }
 mkdir -p "$P/bin" "$P/systemd" "$P/udev"
-install -m 0755 "$BUILD/vtibroker" "$P/bin/"
+install -m 0755 "$BUILD/tirevive-broker" "$P/bin/"
 [ -f "$CC_BIN" ] || { echo "tirevive-cc missing (NATIVE_CC with NATIVE_PREBUILT)"; exit 1; }
 install -m 0755 -s "$CC_BIN" "$P/bin/tirevive-cc"
 [ -f "$CCAPP_BIN" ] || { echo "TIReviveControlCenter missing (NATIVE_CCAPP with NATIVE_PREBUILT)"; exit 1; }

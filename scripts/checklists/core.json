@@ -22,7 +22,7 @@
      "id": "LC2", "key": "reopen",
      "title": "Core: reopen after the broker's idle exit (twice)",
      "steps": [
-      "Close REAPER, wait 60 s (<code>pgrep -a vtibroker</code> must show no broker), open the project, play about 10 s.",
+      "Close REAPER, wait 60 s (<code>pgrep -a tirevive-broker</code> must show no broker), open the project, play about 10 s.",
       "Do it once more (Virus stays on)."
      ],
      "expect": "both reopens play in time, no noise, no hang, no doubled notes."
@@ -112,7 +112,7 @@
      "id": "BC2", "key": "reopen",
      "title": "Core: reopen after the broker's idle exit (twice)",
      "steps": [
-      "Close Ableton, wait 60 s (Task Manager &gt; Details, <code>vtibroker.exe</code> must show no broker), open the project, play about 10 s.",
+      "Close Ableton, wait 60 s (Task Manager &gt; Details, <code>tirevive-broker.exe</code> must show no broker), open the project, play about 10 s.",
       "Do it once more (Virus stays on)."
      ],
      "expect": "both reopens play in time, no noise, no hang, no doubled notes."
@@ -162,7 +162,7 @@
      "id": "MC2", "key": "reopen",
      "title": "Core: reopen after the broker's idle exit (twice)",
      "steps": [
-      "Close Ableton, wait 60 s (<code>pgrep -a vtibroker</code> must show no broker), open the project, play about 10 s.",
+      "Close Ableton, wait 60 s (<code>pgrep -a tirevive-broker</code> must show no broker), open the project, play about 10 s.",
       "Do it once more (Virus stays on)."
      ],
      "expect": "both reopens play in time, no noise, no hang, no doubled notes."

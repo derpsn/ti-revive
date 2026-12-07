@@ -17,9 +17,9 @@ TI Revive version. Then make sure you have the logs (CONTRIBUTING.md lists where
   with 0.8.40 or older only after creating `diag.on` in its folder, see CONTRIBUTING.md; a report header "Plug-in log
   OFF" means it was switched off) - lifecycle, state sent, device connect, sync, timing stats.
 - **Windows:** `TI-Revive-usbinfo.txt` from `scripts/tirevive-usbinfo.ps1`, (0.7.x: the newest `%TEMP%\vtiemu-*.log`),
-  `%TEMP%\vtibroker.log`.
+  `%TEMP%\tirevive-broker.log`.
 - **macOS:** `/tmp/tirevive-bridge.log`, `/tmp/tirevive-helper.log`, `/tmp/tirevive-libvirususb.log`,
-  `/tmp/tirevive-vtibroker.log`; for connection problems also `ioreg -p IOUSB -l -w0` (Virus section) and
+  `/tmp/tirevive-broker.log`; for connection problems also `ioreg -p IOUSB -l -w0` (Virus section) and
   `ls "/Library/Audio/MIDI Drivers" "/Library/Audio/Plug-Ins/HAL"`.
 - **Linux:** `journalctl --user -u tirevive-broker -b` (0.7.x: `vtiemu-*.log` in the Wine prefix's Temp folder).
 

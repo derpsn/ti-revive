@@ -49,6 +49,6 @@ Revive version, sample rate and buffer size, USB connection (direct / hub).
 
 Open a GitHub issue with the template "Test report" (or paste this structure): setup facts, each stage with
 pass / fail / not tested and a one-line observation, then attach `diag.log` (plug-in folder), the broker log
-(Windows `%TEMP%\vtibroker.log`, macOS `/tmp/tirevive-vtibroker.log`, Linux `journalctl --user -u tirevive-broker -b`)
+(Windows `%TEMP%\tirevive-broker.log`, macOS `/tmp/tirevive-broker.log`, Linux `journalctl --user -u tirevive-broker -b`)
 and for stage 1 the usbinfo output. Let the user read the report before it is posted. If you found something new
 about the device, say so - a maintainer turns it into a `findings/evidence.md` entry.

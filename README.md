@@ -474,7 +474,7 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 - Access' **Virus Control Center** (32-bit) does not run on current macOS; for backups use `tirevive-cc` (above).
 - The Virus' audio comes from macOS' own USB audio driver (the "Virus TI" audio device, 44.1 or 48 kHz like the project); unplugging and
   replugging the Virus is detected by the plug-in.
-- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-vtibroker.log`.
+- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-broker.log`.
 
 ## Problems in the original Access plug-in
 
@@ -635,7 +635,7 @@ driver package described there are still the ones the native plug-in uses.
           │  an emulation of the old driver's interface (31 IOCTLs, shared audio memory)
           │
           ├── MIDI/remote: named pipe \\.\pipe\vtibroker
-          │      vtibroker.exe (per-user background process, started on demand, exits when idle): owns the MIDI interfaces,
+          │      tirevive-broker.exe (per-user background process, started on demand, exits when idle): owns the MIDI interfaces,
           │      keeps them drained, re-connects after unplug, serves plug-in + Control Center
           │        ▼  WinUSB (Microsoft, inbox)  ──  Virus TI MI_03 + MI_04
           │
@@ -679,7 +679,7 @@ Virus analog inputs, its 2 outputs play through the Virus outputs, 44.1 kHz, 256
 original's channels and buffer. Plug-in and ASIO driver run at the same time and follow the same synth clock.
 
 **The broker.** WinUSB allows one owner per interface, and the Virus stops accepting data when nobody
-reads its input endpoints. `vtibroker.exe` therefore owns the device while it is in use, sends the
+reads its input endpoints. `tirevive-broker.exe` therefore owns the device while it is in use, sends the
 initialisation handshake, keeps both IN endpoints drained, re-opens the device after unplug or
 errors, and multiplexes it for the plug-in and Control Center. It is not started at logon: the plug-in or
 Control Center starts it when they need the Virus, and it exits 30 seconds after the last of them has gone.
@@ -694,7 +694,7 @@ Control Center starts it when they need the Virus, and it exits 30 seconds after
  vtihelper (x86_64, under Rosetta 2) ── hosts the user's original "Virus TI.vst3" / Virus Control.bundle
           │  Virus Control links Access' driver library libVirusUSB.dylib - TI Revive installs its own in its place:
           ├── audio: an IOProc on macOS' own "Virus TI" USB audio device (Core Audio, 6 in / 2 out, 44.1 kHz)
-          └── USB control requests, device presence, MIDI ──▶ vtibroker (native, started on demand)
+          └── USB control requests, device presence, MIDI ──▶ tirevive-broker (native, started on demand)
                                                                  ▼  libusb  ──  Virus TI vendor interfaces 3 + 4
 ```
 
@@ -722,7 +722,7 @@ driver code). The macOS design is in [`findings/design-macos.md`](findings/desig
                                           │  the same driver emulation as on Windows; device access over a
                                           │  token-protected local socket, audio ring in /dev/shm
                                           ▼
-                              vtibroker (native, libusb, started by systemd on demand): the whole Virus TI -
+                              tirevive-broker (native, libusb, started by systemd on demand): the whole Virus TI -
                               MIDI on interfaces 3/4 and the USB audio, streamed isochronously like on Windows
 ```
 
@@ -777,7 +777,7 @@ workflow (job `native-linux`). Details: [`native/README.md`](native/README.md).
 **Broker and Windows tools.** Cross-compiled on Linux with mingw-w64 (the Linux broker with gcc and libusb):
 
 ```sh
-make -C src/broker      # vtibroker.exe + test tools (vtiprobe, vtisend, vtiflash), Linux broker / libusb probe
+make -C src/broker      # tirevive-broker.exe + test tools (vtiprobe, vtisend, vtiflash), Linux broker / libusb probe
 make -C src/wrapper     # the 0.7.x wrapper for the original under Wine + the test host vtihost (measurements only)
 make -C src/vtihook     # research tools: IOCTL tracer, injector
 ```

@@ -237,7 +237,7 @@ public:
             return 1;
         std::string err;
         broker_.set_name("TI Revive Virus Audio (ASIO)"); // the broker's internal name for it (owner.h): unchanged
-        if (!broker_.open(err)) { // starts vtibroker.exe on demand, like the plug-in
+        if (!broker_.open(err)) { // starts tirevive-broker.exe on demand, like the plug-in
             error_ = "TI Revive broker not available: " + err;
             return 0;
         }

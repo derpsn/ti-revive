@@ -54,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binaries
-          path: work/build/vtibroker.exe
+          path: work/build/tirevive-broker.exe
           if-no-files-found: error
 
   native-windows: # the native plug-in "TI Revive" + ASIO driver "TI Revive Audio" (native/, MSVC)
@@ -234,7 +234,7 @@ jobs:
         run: |
           set -x
           B=out/build
-          lipo -info "$B/mac/vtibroker"
+          lipo -info "$B/mac/tirevive-broker"
           P="$B/native/VST3/Release/TI Revive.vst3/Contents/MacOS/TI Revive"
           otool -l "$P" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" | head -12
           # Catalina has no UniformTypeIdentifiers (#37): it must not be linked
@@ -436,6 +436,7 @@ jobs:
           - **Linux: MIDI In while TI Revive is closed (#64):** with the new option *free-midi-in* (Control Center > Options) the Virus plays what arrives at its MIDI In socket while no TI Revive program uses it; an update keeps the option as you left it. Tested on our TI2; confirmed by the reporter.
           - **Linux on high-resolution screens:** the plug-in window no longer crashes when it opens in Bitwig on Ubuntu (#62), and the Control Center fills its window at 200 % desktop scaling (#66). Both confirmed by the reporter.
           - **Settings in one file:** the plug-in's and the Control Center's choices are kept in one settings file instead of a file each; your earlier choices are taken over at the first start.
+          - **One name for the broker:** TI Revive's background service is now called `tirevive-broker` everywhere (before: `vtibroker`), like its MIDI port helper and its Linux service; so are its logs (Windows `%TEMP%\tirevive-broker.log`, macOS `/tmp/tirevive-broker.log`). The update removes the old program.
           - **Audit of the whole repository:** among others .SYX export, project loading, the broker's safety checks for messages to the Virus, and the installers (the real home folder on macOS, dragged file paths, a declined administrator prompt, an interrupted Windows installation). Unit-tested; the Windows installer parts in a Windows 11 VM.
           - **Starting right on a note (#37):** as before, start a bar or two before the first note (pre-roll or count-in), as Access' manual also advises.
 

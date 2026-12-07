@@ -388,7 +388,7 @@ void vti_keyport_log_counts(void)
                     g_name[k], atomic_load(&g_sent[k]), atomic_load(&g_failed[k]), atomic_load(&g_in[k]));
 }
 
-// --- the helper (vtibroker -midiports UID, started by the root broker through launchctl asuser) ---
+// --- the helper (tirevive-broker -midiports UID, started by the root broker through launchctl asuser) ---
 static void on_frame(void *user, int port, const uint8_t *msg, int n)
 {
     (void)user;

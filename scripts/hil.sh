@@ -55,7 +55,7 @@ say() { echo "$*" | tee -a "$summary"; }
 # the broker exits 30 s after its last client (IDLE_EXIT_S); the next connect starts it fresh via systemd
 broker_gone() {
     local t=0
-    while pgrep -x vtibroker >/dev/null; do
+    while pgrep -x tirevive-broker >/dev/null; do
         [ $t -ge 120 ] && { say "  broker still running after 120 s"; return 1; }
         sleep 2; t=$((t + 2))
     done
@@ -119,7 +119,7 @@ fi
 # connect): the plug-in reconnects, sets up the Virus again and plays on (review 2026-10-19 H3)
 say "H6 broker killed at 20 s while playing, playback to 60 s"
 run H6 60 & pid=$!
-sleep 20; pkill -TERM -x vtibroker
+sleep 20; pkill -TERM -x tirevive-broker
 # judged from 34 s on: reconnect, flash read (~3 s), state and probe (~4 s), marker
 if wait $pid; then check H6 --seconds 60 --from 34; else fail H6; fi
 

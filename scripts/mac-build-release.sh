@@ -52,13 +52,13 @@ fi
 lipo -info "$LIBUSB/lib/libusb-1.0.a"
 echo "== broker (static libusb)"
 make -C "$REPO/src/broker" mac-static OUT="$BUILD" LIBUSB_PREFIX="$LIBUSB" MAC_ARCH_FLAGS="$(for A in $MAC_ARCHS; do printf -- '-arch %s ' $A; done)"
-otool -L "$BUILD/mac/vtibroker" | grep -q libusb && { echo "broker still links a libusb dylib"; exit 1; }
-ARCHS=$(lipo -archs "$BUILD/mac/vtibroker")
+otool -L "$BUILD/mac/tirevive-broker" | grep -q libusb && { echo "broker still links a libusb dylib"; exit 1; }
+ARCHS=$(lipo -archs "$BUILD/mac/tirevive-broker")
 for A in $MAC_ARCHS; do
     case " $ARCHS " in *" $A "*) ;; *) echo "broker is not universal (has: $ARCHS, lacks $A; issue #33)"; exit 1 ;; esac
 done
 echo "broker: $ARCHS"
-codesign --force --sign - "$BUILD/mac/vtibroker"
+codesign --force --sign - "$BUILD/mac/tirevive-broker"
 
 echo "== plug-in TI Revive: VST3 + Audio Unit ($MAC_ARCHS)"
 # the VST3 SDK's SMTG_BUILD_UNIVERSAL_BINARY (default ON) sets ARCHS = standard (arm64 + x86_64) on its targets and
@@ -85,7 +85,7 @@ mkdir -p "$ROOT/Library/Audio/Plug-Ins/VST3" "$ROOT/Library/Audio/Plug-Ins/Compo
 # 0.8.0: only the native plug-in (VST3 + Audio Unit, the codes / class ids of the classic bridge, which it replaces)
 cp -R "$VST3" "$ROOT/Library/Audio/Plug-Ins/VST3/"
 cp -R "$AU" "$AU_SNOW" "$ROOT/Library/Audio/Plug-Ins/Components/"
-cp "$BUILD/mac/vtibroker" "$SUP/TI Revive/vtibroker"
+cp "$BUILD/mac/tirevive-broker" "$SUP/TI Revive/tirevive-broker"
 cp "$CC_BIN" "$SUP/TI Revive/tirevive-cc"
 cp -R "$CCAPP" "$ROOT/Applications/"
 cp "$REPO/src/installer-mac/Uninstall TI Revive.command" "$REPO/src/installer-mac/Set up Access Virus TI files.command" \

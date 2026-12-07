@@ -30,7 +30,7 @@ say() { echo "$*" | tee -a "$summary"; }
 # the broker exits 30 s after its last client; the plug-in starts it again on the next connect
 broker_gone() {
     local t=0
-    while pgrep -x vtibroker >/dev/null; do
+    while pgrep -x tirevive-broker >/dev/null; do
         [ $t -ge 120 ] && { say "  broker still running after 120 s"; return 1; }
         sleep 2; t=$((t + 2))
     done
@@ -64,7 +64,7 @@ run_item H3 54 --offline 12 --offline-end 36 --notes-off 36:40 || fails=$((fails
 say "H6 broker killed at 20 s while playing, playback to 60 s"
 run_item H6 60 &
 item=$!
-sleep 20; pkill -TERM -x vtibroker
+sleep 20; pkill -TERM -x tirevive-broker
 wait $item || fails=$((fails + 1))
 
 say ""
