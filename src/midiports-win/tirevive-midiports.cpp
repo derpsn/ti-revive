@@ -70,14 +70,10 @@ bool legacy_midi_mode() // the user (or an app) switched Windows back to the old
            v == 1;
 }
 
-// The option "midi-preview" (Control Center Options, #65, user 2026-12-05) in the plug-in's settings file
-// (native/src/cc/settings.h, %LOCALAPPDATA%\virus-ti-native\settings); VTI_MIDI2_ALLOW_SDK=1 (the VM test of
-// 2026-11-15) counts the same
-bool preview_allowed()
+// an option of the Control Center (Options) in the plug-in's settings file (native/src/cc/settings.h,
+// %LOCALAPPDATA%\virus-ti-native\settings): only a "key=on" line counts, so both read here are off by default
+bool option_on(const char *key)
 {
-    const char *env = getenv("VTI_MIDI2_ALLOW_SDK");
-    if (env && !strcmp(env, "1"))
-        return true;
     const wchar_t *base = _wgetenv(L"LOCALAPPDATA");
     FILE *f = base ? _wfopen((std::wstring(base) + L"\\virus-ti-native\\settings").c_str(), L"rb") : nullptr;
     if (!f)
@@ -86,7 +82,14 @@ bool preview_allowed()
     const size_t n = fread(text, 1, sizeof text - 1, f);
     fclose(f);
     text[n] = 0;
-    return vti_settings_flag_on(text, "midi-preview") != 0;
+    return vti_settings_flag_on(text, key) != 0;
+}
+
+// "midi-preview" (#65, user 2026-12-05); VTI_MIDI2_ALLOW_SDK=1 (the VM test of 2026-11-15) counts the same
+bool preview_allowed()
+{
+    const char *env = getenv("VTI_MIDI2_ALLOW_SDK");
+    return (env && !strcmp(env, "1")) || option_on("midi-preview");
 }
 
 // Microsoft's preview Tools installer (microsoft/MIDI releases) puts its copy of the API next to its apps, not into
@@ -384,6 +387,8 @@ int wmain(int argc, wchar_t **argv)
     // "-signin": started at sign-in (Control Center option, #65), not by a broker: the ports without one, and the
     // first program message starts the broker (start_broker)
     const bool signin = argc == 2 && !wcscmp(argv[1], L"-signin");
+    if (signin && !option_on("midi-signin"))
+        return 0; // the MSI runs us at every sign-in (native.wxs); the option is off: nothing to do
     if (argc == 3 && !wcscmp(argv[1], L"-slot") && argv[2][0] && !argv[2][1]) {
         const char s[2] = {(char)argv[2][0], 0};
         const int p = vti_slot_parse(s);

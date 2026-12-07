@@ -66,6 +66,9 @@ public:
             message_->setText(on ? "MIDI In plays the Virus: on - from the end of the next TI Revive session (close the "
                                    "DAW); at plug-in and login too if install.sh set it up."
                                  : "MIDI In plays the Virus: off - Linux takes the Virus back after the next session.");
+        else if (std::string(opts[(size_t)i].name) == "midi-signin") // #65: the port helper reads it at sign-in
+            message_->setText(on ? "MIDI ports from sign-in: on - from the next sign-in (sign out and in, or restart)."
+                                 : "MIDI ports from sign-in: off - from the next sign-in.");
         else if (vti::cc::option_applies_at_once(opts[(size_t)i].name))
             message_->setText((std::string(opts[(size_t)i].title) + (on ? ": on" : ": off") +
                                " - TI Revive's service picks it up within a few seconds.")

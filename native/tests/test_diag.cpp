@@ -86,7 +86,12 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 12);
+    CHECK(opts.size() == 13);
+    // midi-signin (0.8.46, #65, user 2026-12-07): the ports from sign-in for MIDI-only use, OFF by default (no
+    // process stays at sign-in), read by the Windows port helper at sign-in, so not at once
+    CHECK(std::string(opts[12].name) == "midi-signin" && !opts[12].default_on && !plugin_option("midi-signin"));
+    CHECK(std::string(opts[12].hint).find("sign-in") != std::string::npos);
+    CHECK(!option_applies_at_once("midi-signin"));
     // free-midi-in (0.8.46, #64, E614, user 2026-12-06): Linux only, OFF by default (the Virus is then no ALSA card),
     // read by the broker when a session ends, so no plug-in restart; the hint says the price
     CHECK(std::string(opts[11].name) == "free-midi-in" && !opts[11].default_on && !plugin_option("free-midi-in"));

@@ -98,6 +98,10 @@
       <Component Directory="INSTALLFOLDER"
                  Condition="TIREVIVE_WINBUILD &gt;= 26200 AND NOT (TIREVIVE_LEGACYMIDI = &quot;#1&quot;)">
         <File Id="tirevivemidiports" Source="$(var.NativeBin)\tirevive-midiports.exe" KeyPath="yes" />
+        <!-- #65: at every sign-in; it ends at once unless the option midi-signin is on (Control Center > Options), then
+             it keeps the ports without a broker and starts one at a program's first note -->
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="TI Revive MIDI ports"
+                       Type="string" Value="&quot;[INSTALLFOLDER]tirevive-midiports.exe&quot; -signin" />
       </Component>
       <!-- Control Center, command line (read-only: device info, backup of the RAM banks, library export) -->
       <Component Directory="INSTALLFOLDER">
