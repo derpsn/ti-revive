@@ -6911,7 +6911,18 @@ a bank step `72 00 20 01` then `B0 00 00` + `B0 20 01`; with 0x41 = 0 or 0x4B of
 Change Enable) off changes nothing (the static reading's third gate was wrong); SINGLE mode never sends them. The
 arrow press echo is the stored global 0x10: `73 40 10 01` with 1, `73 40 10 00` with 0 (confirmed). HIGH on the
 model, MED for a real TI2; not covered: DIN output, other channels/parts, 0x5E/0x5F/0x79 on the model. 0x41 and the
-mode are in the plug-in's REMOTE restore list (E392 (7)), so a plug-in session resets them.
+mode are in the plug-in's REMOTE restore list (E392 (7)), so a plug-in session resets them. **Our TI2** (same day 14:41-14:57, the maintainer at
+the panel, user OK for both writes): Channel Mode and Keyb To Midi are not in the Desktop's menus (its EDIT MULTI
+"Switches" page shows Hold Pedal, Volume RX and Prog Change only), so both were set over USB with virusctl:
+`73 00 41 01` and `72 00 4B 01`. Every virusctl client sent link off at its end (`4E 73 52 00`), after which the panel
+sent nothing over USB until the broker restarted (handshake, link on). Then in Multi mode: the Value/Program buttons
+switch the Multi, and each switch sent `B0 00 00`, `B0 20 00`, `C0 00` on channel 1 (part 1's bank/program in that
+Multi; 16 switches, all bank 0 program 0) plus the `73 00 10 01` echo; Parameters/Bank sent nothing; changing part
+1's patch in EDIT MULTI sent `72 00 21 pp` followed by `C0 pp` with the same number (14 steps, 113 down to 71). The
+Synth port passed the CC/PC on. Afterwards both set back with `73 00 41 00` and `72 00 4B 00`; the maintainer
+switched back to Single mode. Garbled "other" lines (`c0 47 00`, `c7 00`, ...) came again after Multi/patch changes,
+the first time also on the "TI Revive MIDI" port: open. Result for #70: program changes from the panel exist in
+Multi mode only (HIGH on our TI2); Single mode sends none (model, E629 above). Logs: work/issue70 (git-ignored).
 
 - **Date:** 2026-12-07
 - **Pointer:** session scratchpad t70/virusmon.txt, run2-virusmon.txt, synth.txt (not kept in git); issue #70
