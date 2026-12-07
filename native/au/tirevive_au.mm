@@ -60,8 +60,11 @@ public:
 
 	// Logic 10.6.3 redraws a track's value only when the AU announces a change; the wrapper announces only the
 	// plug-in's own edits, never what the host sets (#37 rc4 probe: automation in, 0 value texts asked). So what the
-	// host sets is announced back from the wrapper's 20 ms UI timer; the wrapper's own listener then also updates the
-	// controller copy. Risk to check per host: Latch/Touch recording these back (Logic 11 on our Mac before an rc).
+	// host sets is announced back from the wrapper's 20 ms UI timer. Sent with the wrapper's own listener as sender, so
+	// that listener does NOT get it (AudioUnitUtilities.h): the host's listeners do, the controller copy is not updated.
+	// No other AU wrapper (JUCE, iPlug2, DPF, Steinberg) echoes host-set values, and Logic 10.7 fixed a track header
+	// display bug, so the 10.6.3 freeze may be Logic's own (#37, 2026-12-07). Risk to check per host: Latch/Touch
+	// recording these back (Logic 11 on our Mac before an rc).
 	ComponentResult SetParameter (AudioUnitParameterID inID, AudioUnitScope inScope, AudioUnitElement inElement,
 	                              AudioUnitParameterValue inValue, UInt32 inBufferOffsetInFrames) override
 	{
