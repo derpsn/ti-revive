@@ -79,4 +79,21 @@ std::string find_manual(const std::vector<std::string> &dirs, int m, bool snow, 
     return {};
 }
 
+// TI Revive's own PDF in the "?" menu: the CC chart of "Panel as MIDI controller" (#70, docs/controller-cc.md, made by
+// scripts/chart-pdf.py), in the plug-in bundle's Contents/Resources on every platform (plugin/CMakeLists.txt)
+inline constexpr const char *kChartFile = "controller-cc.pdf";
+
+// <bundle>/Contents/<platform folder>/<binary> -> <bundle>/Contents/Resources/<name>; "" if the path has no two
+// folders above the binary. Either separator (Windows paths).
+inline std::string bundle_resource(const std::string &binary, const std::string &name)
+{
+    const size_t a = binary.find_last_of("/\\");
+    if (a == std::string::npos || a == 0)
+        return {};
+    const size_t b = binary.find_last_of("/\\", a - 1); // .../Contents
+    if (b == std::string::npos || b == 0)
+        return {};
+    return binary.substr(0, b + 1) + "Resources" + binary[b] + name;
+}
+
 } // namespace vti

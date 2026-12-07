@@ -96,6 +96,20 @@ TEST(ctrlcc_page_c_sysex_goes_to_channel_16)
     CHECK(cc < 128 && !reserved(cc));
     auto o = run(&c, sysex(0x6E, 0x40, 0x7B, 3));
     CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBF, (uint8_t)cc, 3}));
+    // Reverb Send, 6E 40 02 vv: CC 2 is the breath controller, so it moves (heard on CC 2 before the move, #70)
+    const int send = vti_ctrlcc_map_c[0x02];
+    CHECK(send < 128 && send != 2);
+    o = run(&c, sysex(0x6E, 0x40, 0x02, 77));
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBF, (uint8_t)send, 77}));
+}
+
+TEST(ctrlcc_panel_navigation_sends_nothing)
+{
+    // Oscillators/Select (B 127, E629) and Filters/Select (B 122) pick what the knobs edit, they are no sound
+    auto c = on_with_defaults();
+    CHECK(run(&c, {0x1A, 0xA0, 127, 1}).empty());
+    CHECK(run(&c, {0x1A, 0xA0, 122, 1}).empty());
+    CHECK(run(&c, sysex(0x71, 0x40, 127, 2)).empty());
 }
 
 TEST(ctrlcc_pages_a_and_b_as_sysex_too)
@@ -163,19 +177,28 @@ TEST(ctrlcc_maps_avoid_reserved_numbers_and_never_share_one)
     for (auto *m : maps) {
         std::set<int> used;
         for (int n = 0; n < 128; n++) {
+            // only the panel's navigation (Oscillators/Select, Filters/Select) sends nothing: no parameter is dropped
+            CHECK(m[n] != VTI_CTRLCC_DROP || (m == vti_ctrlcc_map_b && (n == 122 || n == 127)));
             if (m[n] >= 128) // not a parameter (passes or drops), or one that found no free number
                 continue;
             params++;
             CHECK(!reserved(m[n]));
             // a moved parameter never lands on what synths take as a performance control on any channel
+            // page A keeps the Virus' own CC numbers; on pages B and C no target at all is one
             const int t = m[n];
-            CHECK(t == n || !(t == 1 || t == 2 || t == 4 || t == 7 || t == 10 || t == 11 || (t >= 64 && t <= 69)));
+            const bool perf = t == 1 || t == 2 || t == 4 || t == 7 || t == 10 || t == 11 || (t >= 64 && t <= 69);
+            // the one exception (maintainer, #70): page B has no other free CC for Patch Distortion/Intensity
+            const bool exception = m == vti_ctrlcc_map_b && n == 101 && t == 2;
+            CHECK(m == vti_ctrlcc_map_a ? t == n : !perf || exception);
             CHECK(used.insert(m[n]).second); // injective per page
         }
     }
     CHECK(params > 250); // pages A, B and C of the device model (E629: page A alone is over 100)
     CHECK_EQ((int)vti_ctrlcc_map_a[40], 40);
     CHECK_EQ((int)vti_ctrlcc_map_b[43], 43);
+    CHECK_EQ((int)vti_ctrlcc_map_b[101], 2);
+    CHECK_EQ((int)vti_ctrlcc_map_b[122], VTI_CTRLCC_DROP);
+    CHECK_EQ((int)vti_ctrlcc_map_b[127], VTI_CTRLCC_DROP);
     CHECK_EQ((int)vti_ctrlcc_map_a[1], VTI_CTRLCC_PASS); // mod wheel
     CHECK_EQ((int)vti_ctrlcc_map_a[7], VTI_CTRLCC_PASS); // volume
     CHECK_EQ((int)vti_ctrlcc_map_a[64], VTI_CTRLCC_PASS); // hold pedal

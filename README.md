@@ -241,7 +241,7 @@ control says why, for example "Inactive now: Chorus Type is Off." or "depends on
 
 **Libraries by drag and drop.** Drag a library's .mid or .syx file from Explorer, Finder or your file manager onto one of the two browser panes (since 0.8.35, our own addition: the original takes no file drops). While you drag, the LCD says "Drop to add a library". The file is copied into Personal Libraries (Access Music/Virus TI/Patches in your Documents folder), never over an existing file, and the pane you dropped it on shows it at once; a .syx is saved as a .mid so the original finds it too. Dropping the same library again only shows it. Tested on Linux (REAPER) and Windows 11 (VM, Ableton Live 11); not tested on macOS yet.
 
-**The ? menu.** Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.
+**The ? menu.** Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), the MIDI Controller Chart (since 0.8.46, a PDF), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.
 
 <p align="center">
   <img src="docs/images/plugin-help-menu.png" alt="The ? menu: Explain the Controls, website, Report a Problem, Save Logs, Detailed Log, Panic" width="680"><br>
@@ -450,8 +450,9 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 Options, and the Virus' knobs and buttons come out of the MIDI port "TI Revive Synth" as plain CCs that a DAW can
 MIDI-learn for other synths: page A on channel 14, page B on 15, page C on 16. Notes, wheels, pedals and program
 changes go on as before. TI Revive's service reads the option when it starts. Nothing is sent to the Virus for
-this. Which knob is which CC: [native/docs/controller-cc.md](native/docs/controller-cc.md). Not yet tested on a real
-Virus.
+this. Which knob is which CC: [native/docs/controller-cc.md](native/docs/controller-cc.md), also as a PDF in the
+plug-in's ? menu (MIDI Controller Chart). Tested on our TI2 Desktop on Linux (pages A, B and C); not yet on macOS and
+Windows.
 
 **Windows**
 

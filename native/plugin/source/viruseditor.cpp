@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #else
+#include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <thread>
@@ -84,6 +85,23 @@ static void open_url(const char *url)
     pid_t pid;
     if (posix_spawnp(&pid, tool, nullptr, nullptr, argv, environ) == 0)
         children.push_back(pid);
+#endif
+}
+
+// the path of this plug-in binary (inside its bundle), "" if unknown: the bundle's Resources hold the CC chart
+static std::string own_binary_path()
+{
+#if SMTG_OS_WINDOWS
+    HMODULE mod = nullptr;
+    std::wstring buf(32768, L'\0'); // long paths
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&own_binary_path), &mod))
+        return {};
+    const DWORD n = GetModuleFileNameW(mod, buf.data(), (DWORD)buf.size());
+    return n > 0 && n < buf.size() ? vti::narrow(buf.substr(0, n)) : std::string();
+#else
+    Dl_info info;
+    return dladdr((const void *)&own_binary_path, &info) && info.dli_fname ? info.dli_fname : "";
 #endif
 }
 
@@ -3079,6 +3097,9 @@ private:
             if (!manual_paths_[(size_t)k].empty())
                 st.manuals.push_back(k);
         }
+        chart_path_ = vti::bundle_resource(own_binary_path(), vti::kChartFile); // in every release package
+        std::error_code ec;
+        st.chart = !chart_path_.empty() && std::filesystem::is_regular_file(std::filesystem::u8path(chart_path_), ec);
         vti::BuiltMenu m = vti::help_menu(st);
         const int checked = m.checked;
         auto items = std::move(m.items); // before m moves into the callback (argument order is unspecified)
@@ -3086,6 +3107,7 @@ private:
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
     std::vector<std::string> manual_paths_; // the manuals found when the "?" menu last opened, by kManual*
+    std::string chart_path_;                 // the CC chart PDF in the plug-in bundle (enabled only when it is there)
 
     // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Size: index in kEditorSizes)
     void menu_action(vti::MenuAction a, int arg)
@@ -3107,6 +3129,10 @@ private:
         case vti::MenuAction::Manual: // the system's PDF viewer, as for a link
             if (arg >= 0 && arg < (int)manual_paths_.size() && !manual_paths_[(size_t)arg].empty())
                 open_url(manual_paths_[(size_t)arg].c_str());
+            break;
+        case vti::MenuAction::Chart: // the system's PDF viewer, as for the manuals
+            if (!chart_path_.empty())
+                open_url(chart_path_.c_str());
             break;
         case vti::MenuAction::Website:
             open_url(vti::website_url());

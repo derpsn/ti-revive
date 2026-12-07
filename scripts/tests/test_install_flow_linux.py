@@ -42,7 +42,8 @@ class InstallFlow(unittest.TestCase):
             f.write(pe_header(64))
         # the release package as linux-build-release.sh lays it out
         self.pkg = os.path.join(self.t, "pkg")
-        for d in ("bin", "systemd", "udev", "native/TI Revive.vst3/Contents/x86_64-linux"):
+        for d in ("bin", "systemd", "udev", "native/TI Revive.vst3/Contents/x86_64-linux",
+                  "native/TI Revive.vst3/Contents/Resources"):
             os.makedirs(os.path.join(self.pkg, d))
         for s in ("install.sh", "uninstall.sh"):
             shutil.copy(os.path.join(SRC, s), self.pkg)
@@ -56,6 +57,7 @@ class InstallFlow(unittest.TestCase):
         with open(os.path.join(self.pkg, "bin", "tirevive-cc"), "w") as f:  # records the option switch
             f.write('#!/bin/sh\necho "tirevive-cc $*" >> "$T/calls"\n')
         open(os.path.join(self.pkg, "native/TI Revive.vst3/Contents/x86_64-linux/TI Revive.so"), "w").close()
+        open(os.path.join(self.pkg, "native/TI Revive.vst3/Contents/Resources/controller-cc.pdf"), "w").close()
         open(os.path.join(self.t, "Virus TI Software Suite 5.1.7.00 64-bit.msi"), "w").close()
         stubs = os.path.join(self.t, "stubs")
         os.mkdir(stubs)
@@ -115,6 +117,7 @@ class InstallFlow(unittest.TestCase):
         lib = "Documents/Access Music/Virus TI/Patches/Factory.mdb"
         installed = self.files()
         for f in (".local/lib/tirevive/tirevive-broker", ".vst3/TI Revive.vst3", ".config/tirevive/access-dir",
+                  ".vst3/TI Revive.vst3/Contents/Resources/controller-cc.pdf",  # the "?" menu's CC chart (#70)
                   ".config/systemd/user/tirevive-broker@.socket", lib,
                   ".local/share/tirevive/access/Access Music/Virus TI/Common/Virus Control.dll"):
             self.assertIn(f, installed)

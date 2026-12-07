@@ -60,6 +60,10 @@
       <Component Directory="NATIVERES">
         <File Id="nativemoduleinfo" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\moduleinfo.json" />
       </Component>
+      <!-- the CC chart of "Panel as MIDI controller" (#70), opened from the plug-in's "?" menu -->
+      <Component Directory="NATIVERES">
+        <File Id="nativechart" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\controller-cc.pdf" />
+      </Component>
       <Component Directory="NATIVEBUNDLE">
         <File Id="nativeicon" Source="$(var.NativeBin)\TI Revive.vst3\PlugIn.ico" />
       </Component>
