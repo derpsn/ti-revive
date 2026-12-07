@@ -136,7 +136,7 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
   25H2 (up to 45 days to reach every PC); virtual devices could hang the service at teardown before that update
   (#1047, #1236); WinMM apps fail to open ports after a `midisrv` restart until they restart (#1037, open).
 
-## Output ports (#65, decided by the user 2026-12-06; design, not built yet)
+## Output ports (#65, decided by the user 2026-12-06; Linux built + heard E623, Windows built 2026-12-07, macOS open)
 
 Why: the original drivers offer both ports in both directions (E620: Windows INF render + capture, Mac entities with
 1 source + 1 destination); the Mac driver forwards host MIDI unfiltered to EP 0x05 with cable = port (E620 (3)).
@@ -157,6 +157,14 @@ User: use the hardware fully, only prevent firmware update / bootloader. That pa
   ctrlguard's vti_write_allowed gets for the broker's own port writer only (clients stay on EP 0x06).
 - **Lifetime:** the ports work while a broker runs (plug-in or Control Center open, +30 s), like the inputs; outside
   that a write goes nowhere (Windows: the ports stay listed until sign-out, E617).
+- **Windows (2026-12-07, round-0.8.46):** the helper's function blocks are Bidirectional; what a program sends arrives
+  on the device connection (MessageReceived), goes back to MIDI 1.0 bytes (umpconv.h UmpBytes: types 1, 2, 3; utility,
+  MIDI 2.0 channel voice and stream messages have none) and in midifeed frames (1-3 bytes) to the broker: on the
+  helper's standard output for the broker that started it, through a second pipe `...-out` for later brokers (their
+  relay copies it to its standard output). The broker's reader thread (vtikeyport_win.c) feeds portout.h and the rate,
+  then vti_port_write (vtibroker.c, as on Linux). Ports created by a helper from before this change stay one way (and
+  keep their old name text) until Windows signs out. Known limit: an older broker after a newer one in the same session
+  (a downgrade) makes the owner wait for its "-out" connect, the ports stand still until sign-out.
 - **Tests:** core unit tests (packing per CIN, running status, F4/F5 and 72 00 00-03 dropped, 72 00 04 passes, SysEx
   over many reads, rate); Linux on the own TI2 through hil.sh only when the user says so (aseqsend a note into
   "TI Revive Synth" -> the Virus sounds; a SysEx request -> the answer on the input port).

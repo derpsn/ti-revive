@@ -86,4 +86,51 @@ private:
     }
 };
 
+// The other way (#65 output ports): what a program sends to the port arrives as UMP; this gives the MIDI 1.0 bytes
+// back for src/broker/portout.h. MIDI 1.0 channel voice (type 2) and system (type 1) words as their bytes, 7-bit
+// SysEx packets (type 3) with F0 at a start or complete packet and F7 at an end or complete one. The group is
+// ignored (each port is one device with one group). No MIDI 1.0 bytes: utility (type 0, timestamps), MIDI 2.0
+// channel voice (type 4: the device declares MIDI 1.0 only), stream messages (type F, the device plug-in answers
+// those). A continue or end without a start is dropped.
+class UmpBytes {
+public:
+    // One UMP message (`n` words as the endpoint delivered them); its bytes go to `out`. Returns the byte count.
+    int pull(const uint32_t *w, int n, uint8_t *out, int cap)
+    {
+        if (n < 1 || cap < 8)
+            return 0;
+        const uint32_t type = w[0] >> 28;
+        const uint8_t st = (uint8_t)(w[0] >> 16), d1 = (uint8_t)(w[0] >> 8 & 0x7F), d2 = (uint8_t)(w[0] & 0x7F);
+        if (type == 2 && st >= 0x80 && st < 0xF0) {
+            const int len = (st & 0xE0) == 0xC0 ? 2 : 3; // program change, channel pressure
+            out[0] = st, out[1] = d1, out[2] = d2;
+            return len;
+        }
+        if (type == 1 && st > 0xF0 && st != 0xF7) {
+            static const int len[16] = {0, 2, 3, 2, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1};
+            out[0] = st, out[1] = d1, out[2] = d2;
+            return len[st & 15];
+        }
+        if (type != 3 || n < 2)
+            return 0;
+        const int status = (int)(w[0] >> 20 & 15), count = (int)(w[0] >> 16 & 15);
+        if (count > 6 || status > 3 || ((status == 2 || status == 3) && !in_sysex_))
+            return 0;
+        const uint8_t d[6] = {d1, d2, (uint8_t)(w[1] >> 24 & 0x7F), (uint8_t)(w[1] >> 16 & 0x7F),
+                              (uint8_t)(w[1] >> 8 & 0x7F), (uint8_t)(w[1] & 0x7F)};
+        int o = 0;
+        if (status <= 1) // complete or start
+            out[o++] = 0xF0;
+        for (int i = 0; i < count; i++)
+            out[o++] = d[i];
+        if (status == 0 || status == 3) // complete or end
+            out[o++] = 0xF7;
+        in_sysex_ = status == 1 || status == 2;
+        return o;
+    }
+
+private:
+    bool in_sysex_ = false;
+};
+
 } // namespace vti

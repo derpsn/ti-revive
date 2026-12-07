@@ -1,4 +1,4 @@
-// Windows MIDI ports (user 2026-11-15: only where Windows supports it, read-only): the broker hands the Virus keys and
+// Windows MIDI ports (user 2026-11-15: only where Windows supports it; both ways since #65): the broker hands the Virus keys and
 // its DIN MIDI In to the helper tirevive-midiports.exe over a pipe (src/broker/midifeed.h), and the helper sends them to
 // Windows MIDI Services as UMP words (src/midiports-win/umpconv.h): channel messages as MIDI 1.0 channel voice (type 2),
 // system messages as type 1, SysEx as 7-bit data packets (type 3, up to 6 bytes each). Hardware-free, all platforms.
@@ -122,6 +122,60 @@ TEST(umpconv_sysex_continue_packets)
     CHECK((all[0] >> 20) == 0x301 && ((all[0] >> 16) & 15) == 6);
     CHECK((all[2] >> 20) == 0x302 && ((all[2] >> 16) & 15) == 6);
     CHECK((all[4] >> 20) == 0x303 && ((all[4] >> 16) & 15) == 2);
+}
+
+namespace {
+std::vector<uint8_t> bytes(vti::UmpBytes &c, std::vector<uint32_t> w)
+{
+    uint8_t b[16];
+    const int n = c.pull(w.data(), (int)w.size(), b, 16);
+    return std::vector<uint8_t>(b, b + (n > 0 ? n : 0));
+}
+} // namespace
+
+// #65 output ports: what a program sends to the port arrives as UMP; back to MIDI 1.0 bytes for portout.h
+TEST(umpbytes_channel_and_system_messages)
+{
+    vti::UmpBytes c;
+    CHECK(bytes(c, {0x20903C64u}) == (std::vector<uint8_t>{0x90, 0x3C, 0x64}));  // note on
+    CHECK(bytes(c, {0x23C50700u}) == (std::vector<uint8_t>{0xC5, 0x07}));        // program change, any group
+    CHECK(bytes(c, {0x20D12000u}) == (std::vector<uint8_t>{0xD1, 0x20}));        // channel pressure
+    CHECK(bytes(c, {0x10F80000u}) == (std::vector<uint8_t>{0xF8}));              // clock
+    CHECK(bytes(c, {0x10F20102u}) == (std::vector<uint8_t>{0xF2, 0x01, 0x02}));  // song position
+    CHECK(bytes(c, {0x10F30500u}) == (std::vector<uint8_t>{0xF3, 0x05}));        // song select
+    // no MIDI 1.0 bytes for these: utility (JR timestamps), MIDI 2.0 channel voice, stream messages
+    CHECK(bytes(c, {0x00200000u}).empty());
+    CHECK(bytes(c, {0x40903C00u, 0x80000000u}).empty());
+    CHECK(bytes(c, {0xF0000000u, 0, 0, 0}).empty());
+}
+
+TEST(umpbytes_sysex_round_trip)
+{
+    // complete, start + end, start + continue + end: what UmpConv packs, UmpBytes unpacks, F0 and F7 included
+    for (int len : {4, 8, 14}) {
+        std::vector<uint8_t> sx = {0xF0};
+        for (int i = 1; i <= len; i++)
+            sx.push_back((uint8_t)i);
+        sx.push_back(0xF7);
+        vti::UmpConv to(0);
+        std::vector<uint32_t> w = ump(to, sx);
+        vti::UmpBytes from;
+        std::vector<uint8_t> back;
+        for (size_t i = 0; i < w.size(); i += 2) {
+            auto p = bytes(from, {w[i], w[i + 1]});
+            back.insert(back.end(), p.begin(), p.end());
+        }
+        CHECK(back == sx);
+    }
+    // a continue or end without a start is dropped; a new start just begins again (portout.h discards the
+    // unfinished one unsent at the next status byte, so no F7 that would send it cut short)
+    vti::UmpBytes c;
+    CHECK(bytes(c, {0x30220102u, 0}).empty());
+    CHECK(bytes(c, {0x30320102u, 0}).empty());
+    CHECK(bytes(c, {0x30160102u, 0x03040506u}) == (std::vector<uint8_t>{0xF0, 1, 2, 3, 4, 5, 6}));
+    CHECK(bytes(c, {0x30160102u, 0x03040506u}) == (std::vector<uint8_t>{0xF0, 1, 2, 3, 4, 5, 6}));
+    // one word of a two-word SysEx packet gives nothing
+    CHECK(bytes(c, {0x30010900u}).empty());
 }
 
 namespace {
