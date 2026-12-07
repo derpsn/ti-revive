@@ -40,10 +40,14 @@ static inline int vti_portwait_hold(vti_portwait *w, const uint8_t *f, int n, ui
     return start;
 }
 
-// a broker is there: everything held to `out` in one piece, then nothing is starting any more
-static inline void vti_portwait_flush(vti_portwait *w, void (*out)(void *, const uint8_t *, int), void *user)
+// a broker is there: everything held to `out` in one piece, then nothing is starting any more. Held over 10 s (the
+// start failed and no frame came since to retry): dropped like in hold, a late note-on would hang on the Virus
+static inline void vti_portwait_flush(vti_portwait *w, void (*out)(void *, const uint8_t *, int), void *user,
+                                      uint32_t now_ms)
 {
-    if (w->len)
+    if (w->starting && now_ms - w->since > VTI_PORTWAIT_RETRY_MS)
+        w->dropped += w->frames;
+    else if (w->len)
         out(user, w->buf, w->len);
     w->len = w->frames = 0;
     w->starting = 0;

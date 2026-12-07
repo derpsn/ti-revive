@@ -316,11 +316,17 @@ int vti_porthelper_main(int option_on)
             if (n > 0) {
                 if (!h.greeted) {
                     h.greeted = 1;
-                    if (h.wait.len)
-                        vti_log("ports-signin: a broker is there, %d bytes held for it handed on\n", h.wait.len);
-                    else
+                    const int held = h.wait.len;
+                    const unsigned dropped = h.wait.dropped;
+                    vti_portwait_flush(&h.wait, flush_to, (void *)(intptr_t)h.conn,
+                                       (uint32_t)(mono_ms() - h.t0));
+                    if (!held)
                         vti_log("ports-signin: a broker is there\n");
-                    vti_portwait_flush(&h.wait, flush_to, (void *)(intptr_t)h.conn);
+                    else
+                        vti_log(h.wait.dropped != dropped
+                                    ? "ports-signin: a broker is there, %d bytes held over 10 s dropped\n"
+                                    : "ports-signin: a broker is there, %d bytes held for it handed on\n",
+                                held);
                 }
                 vti_midifeed_read(&from_broker, buf, (int)n, to_programs, NULL);
             } else if (n == 0 || errno != EINTR) {

@@ -223,9 +223,13 @@ void set_back(HANDLE h)
     AcquireSRWLockExclusive(&g_back.lock);
     g_back.h = h;
     if (h != INVALID_HANDLE_VALUE) { // the notes held for this broker first, in order (they began in a whole frame)
-        if (g_back.wait.len)
-            hlog("%d bytes held for the broker handed to it", g_back.wait.len);
-        vti_portwait_flush(&g_back.wait, write_held, h);
+        const int held = g_back.wait.len;
+        const unsigned dropped = g_back.wait.dropped;
+        vti_portwait_flush(&g_back.wait, write_held, h, GetTickCount());
+        if (held)
+            hlog(g_back.wait.dropped != dropped ? "%d bytes held over 10 s dropped (a late note would hang)"
+                                                : "%d bytes held for the broker handed to it",
+                 held);
     } else {
         g_back.conv[0] = g_back.conv[1] = vti::UmpBytes(); // the next broker: no SysEx left open
     }
