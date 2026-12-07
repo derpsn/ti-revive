@@ -525,6 +525,7 @@ static volatile LONG g_rate_lever; // a recovery switch ran (E331): log the Viru
 
 // a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
 static volatile LONG g_port_traffic;
+static DWORD g_started; // GetTickCount at the start
 
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
@@ -709,6 +710,16 @@ void vti_port_write(const uint8_t *packets, int len)
 {
     static int refused; // g_cs_tx
     g_port_traffic = 1;
+    // a broker the port helper started for a program's first notes (#65) gets them before it has opened the Virus:
+    // they wait for it (about 0.1 s), only while the broker is new, so a Virus that is not there costs no wait later
+    for (int i = 0; i < 300 && GetTickCount() - g_started < 5000; i++) {
+        EnterCriticalSection(&g_cs_dev);
+        const int open = g_dev != NULL;
+        LeaveCriticalSection(&g_cs_dev);
+        if (open)
+            break;
+        Sleep(10);
+    }
     tx_lock((const client *)(const void *)&g_port_writer); // compared as an address only, never read
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
@@ -1035,6 +1046,7 @@ int main(int argc, char **argv)
         blog("tirevive-broker starting (protocol %d, Virus %d)", VTI_PROTO_VERSION, vti_slot);
     else
         blog("tirevive-broker starting (protocol %d)", VTI_PROTO_VERSION);
+    g_started = GetTickCount();
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1) // as on macOS and Linux: a test switch; Virus 2+: once it is there
         vti_keyport_start();
     CloseHandle(CreateThread(NULL, 0, device_thread, NULL, 0, NULL));

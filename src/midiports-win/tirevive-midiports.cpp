@@ -24,6 +24,7 @@
 #include <winrt/Windows.Devices.Midi2.Transports.Virtual.h>
 extern "C" {
 #include "midifeed.h"
+#include "portwait.h" // a program's notes while no broker is there (#65)
 #include "devslot.h" // "-slot N": the ports of Virus N of several (#45)
 #include "settingsline.h" // the option midi-preview (#65)
 #include "midi2source.h"
@@ -174,14 +175,57 @@ struct Back {
     HANDLE h = INVALID_HANDLE_VALUE;
     vti::UmpBytes conv[2]; // [0] "TI Revive MIDI", [1] "TI Revive Synth"
     unsigned in = 0, lost = 0;
+    vti_portwait wait; // while h is INVALID_HANDLE_VALUE (#65)
 };
 Back g_back;
+int g_slot = 1; // the broker passes "-slot N" for Virus N > 1
+
+// #65: a program sends to the ports and no broker is there (it quit 30 s after its last client and port message, or
+// none ran yet: the helper started at sign-in): start one, detached and without a window, as the plug-in does. It
+// opens the Virus, its own helper hands its stream to us (relay), and set_back gives it what was held meanwhile.
+void start_broker()
+{
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    wchar_t *slash = n && n < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
+    if (!slash)
+        return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"tirevive-broker.exe"); // installed next to us (TIRevive.wxs)
+    std::wstring cmd = L"\"" + std::wstring(path) + L"\"";
+    if (g_slot > 1)
+        cmd += L" -slot " + std::to_wstring(g_slot);
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    const DWORD flags = DETACHED_PROCESS | CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
+    if (!CreateProcessW(path, &cmd[0], nullptr, nullptr, FALSE, flags | CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si,
+                        &pi) &&
+        !CreateProcessW(path, &cmd[0], nullptr, nullptr, FALSE, flags, nullptr, nullptr, &si, &pi)) {
+        hlog("a program sends, but the broker did not start (%lu)", GetLastError());
+        return;
+    }
+    hlog("a program sends and no broker is there: started one");
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+void write_held(void *h, const uint8_t *b, int n)
+{
+    DWORD wr = 0;
+    WriteFile(static_cast<HANDLE>(h), b, (DWORD)n, &wr, nullptr);
+}
 
 void set_back(HANDLE h)
 {
     AcquireSRWLockExclusive(&g_back.lock);
     g_back.h = h;
-    g_back.conv[0] = g_back.conv[1] = vti::UmpBytes(); // a new broker: no SysEx left open
+    if (h != INVALID_HANDLE_VALUE) { // the notes held for this broker first, in order (they began in a whole frame)
+        if (g_back.wait.len)
+            hlog("%d bytes held for the broker handed to it", g_back.wait.len);
+        vti_portwait_flush(&g_back.wait, write_held, h);
+    } else {
+        g_back.conv[0] = g_back.conv[1] = vti::UmpBytes(); // the next broker: no SysEx left open
+    }
     g_back.in = g_back.lost = 0;
     ReleaseSRWLockExclusive(&g_back.lock);
 }
@@ -194,9 +238,14 @@ void on_received(int port, midi2::MidiMessageReceivedEventArgs const &args)
     AcquireSRWLockExclusive(&g_back.lock);
     uint8_t b[16];
     const int len = g_back.conv[port & 1].pull(w, n, b, (int)sizeof b);
-    for (int i = 0; i < len && g_back.h != INVALID_HANDLE_VALUE; i += 3) {
+    bool start = false;
+    for (int i = 0; i < len; i += 3) {
         uint8_t f[5];
         const int fl = vti_midifeed_frame(port & 1, b + i, len - i < 3 ? len - i : 3, f, (int)sizeof f);
+        if (g_back.h == INVALID_HANDLE_VALUE) { // no broker: held until one is there (#65)
+            start |= vti_portwait_hold(&g_back.wait, f, fl, GetTickCount()) != 0;
+            continue;
+        }
         DWORD wr = 0;
         if (!WriteFile(g_back.h, f, (DWORD)fl, &wr, nullptr) || wr != (DWORD)fl) {
             if (g_back.lost++ == 0)
@@ -207,6 +256,8 @@ void on_received(int port, midi2::MidiMessageReceivedEventArgs const &args)
     if (len > 0 && g_back.in++ == 0)
         hlog("first message from a program, port %d, handed to the broker", port & 1);
     ReleaseSRWLockExclusive(&g_back.lock);
+    if (start)
+        start_broker(); // outside the lock: Windows' MIDI threads keep going while it starts
 }
 
 // Creates the device and opens its connection. Right after EnsureServiceAvailable() started the service, creation
@@ -329,7 +380,10 @@ int relay(const std::wstring &pipe)
 
 int wmain(int argc, wchar_t **argv)
 {
-    int slot = 1; // the broker passes "-slot N" for Virus N > 1
+    int &slot = g_slot;
+    // "-signin": started at sign-in (Control Center option, #65), not by a broker: the ports without one, and the
+    // first program message starts the broker (start_broker)
+    const bool signin = argc == 2 && !wcscmp(argv[1], L"-signin");
     if (argc == 3 && !wcscmp(argv[1], L"-slot") && argv[2][0] && !argv[2][1]) {
         const char s[2] = {(char)argv[2][0], 0};
         const int p = vti_slot_parse(s);
@@ -350,7 +404,9 @@ int wmain(int argc, wchar_t **argv)
     // became owners, made second devices and the ports vanished), not the documented ACCESS_DENIED of
     // FILE_FLAG_FIRST_PIPE_INSTANCE; both mean the ports are there
     if (pipe_error == ERROR_ACCESS_DENIED || pipe_error == ERROR_PIPE_BUSY)
-        return relay(pipe);
+        return signin ? 0 : relay(pipe); // at sign-in: the ports are there already
+    if (signin && server == INVALID_HANDLE_VALUE)
+        return 6; // without the pipe no broker could reach the ports
     // the way back for later brokers (#65): their relay opens it right after the in pipe
     HANDLE out_server = server == INVALID_HANDLE_VALUE
                             ? INVALID_HANDLE_VALUE
@@ -377,7 +433,8 @@ int wmain(int argc, wchar_t **argv)
         Feed feed;
         MidiVirtualDevice synth{nullptr}, din{nullptr};
         // Virus 1 keeps the IDs programs remember; Virus N gets "-N"
-        set_back(GetStdHandle(STD_OUTPUT_HANDLE)); // the broker that started us reads it (#65)
+        vti_portwait_init(&g_back.wait);
+        set_back(signin ? INVALID_HANDLE_VALUE : GetStdHandle(STD_OUTPUT_HANDLE)); // the broker that started us reads it
         feed.conn[1] =
             open_port(session, wide(synth_name).c_str(), (L"TIRevive-VirusTI-Synth" + wide(sfx)).c_str(), synth, 1);
         feed.conn[0] = open_port(session, wide(din_name).c_str(), (L"TIRevive-VirusTI-MIDI" + wide(sfx)).c_str(), din, 0);
@@ -387,7 +444,9 @@ int wmain(int argc, wchar_t **argv)
              out_server == INVALID_HANDLE_VALUE ? "; out only for this broker: no \"-out\" pipe" : "",
              feed.conn[1] ? " \"" : "", feed.conn[1] ? synth_name : "", feed.conn[1] ? "\"" : "",
              feed.conn[0] ? " \"" : "", feed.conn[0] ? din_name : "", feed.conn[0] ? "\"" : "");
-        HANDLE in = GetStdHandle(STD_INPUT_HANDLE); // the broker that started this helper, then the pipe's ones
+        HANDLE in = signin ? INVALID_HANDLE_VALUE : GetStdHandle(STD_INPUT_HANDLE); // the broker that started us,
+        if (signin)                                                                 // then the pipe's ones
+            hlog("started at sign-in: the ports wait for a program (no broker yet)");
         for (;;) {
             vti_midifeed_reader reader; // each broker is a new stream: no half frame, running status or SysEx left
             vti_midifeed_init(&reader);
@@ -395,15 +454,16 @@ int wmain(int argc, wchar_t **argv)
             feed.sent = feed.failed = 0;
             uint8_t buf[4096];
             DWORD n = 0;
-            while (ReadFile(in, buf, sizeof buf, &n, nullptr) && n > 0) // ends when the broker closes the pipe
-                vti_midifeed_read(&reader, buf, (int)n, on_frame, &feed);
+            while (in != INVALID_HANDLE_VALUE && ReadFile(in, buf, sizeof buf, &n, nullptr) && n > 0) // until the
+                vti_midifeed_read(&reader, buf, (int)n, on_frame, &feed); // broker closes the pipe
             if (server == INVALID_HANDLE_VALUE) { // no pipe: as before 0.8.46, the ports go with the broker
                 hlog("the broker closed the pipe: %u messages sent, %u failed; closing the ports (no pipe: %lu)",
                      feed.sent, feed.failed, pipe_error);
                 break;
             }
-            hlog("the broker left: %u messages sent, %u failed, %u from programs; the ports stay until Windows signs "
-                 "out (#65)", feed.sent, feed.failed, g_back.in);
+            if (in != INVALID_HANDLE_VALUE)
+                hlog("the broker left: %u messages sent, %u failed, %u from programs; the ports stay until Windows "
+                     "signs out (#65)", feed.sent, feed.failed, g_back.in);
             const bool had_out = g_back.h == out_server && out_server != INVALID_HANDLE_VALUE;
             set_back(INVALID_HANDLE_VALUE); // until the next broker: what programs send goes nowhere
             if (had_out)
