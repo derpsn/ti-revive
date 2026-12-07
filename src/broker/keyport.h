@@ -31,6 +31,30 @@ static inline void vti_keyport_filter(uint8_t ep, const uint8_t *packets, int le
 // to USB, EP 0x85 cable 0, and plays none of it itself. The original's Mac driver gave cable 0 its own source and
 // passed every code index but 0 and 1 (E521 (4)): SysEx in its pieces and single bytes too, as they come from a
 // keyboard or another device. `cb` gets the packet's MIDI bytes; a SysEx piece is not a whole message.
+// Does a cable-0 packet hold what its code index says? The Virus sometimes puts its DSP's one-byte acknowledgement F4
+// into the middle of a frame, and every later header is then off by one (E630): bytes from inside other messages land
+// on cable 0, and bare data bytes would reach the DAW as running status. Status bytes stand only where they belong.
+static inline int vti_din_packet_ok(int cin, const uint8_t *m, int n)
+{
+    int data_from = 1; // bytes from here on must be data
+    switch (cin) {
+    case 0x2: if (m[0] != 0xF1 && m[0] != 0xF3) return 0; break;   // MTC quarter frame, song select
+    case 0x3: if (m[0] != 0xF2) return 0; break;                   // song position
+    case 0x4: data_from = m[0] == 0xF0; break;                     // SysEx start or continue: F0 only first
+    case 0x5: return m[0] == 0xF7 || m[0] == 0xF6;                 // SysEx end with 1 byte, tune request
+    case 0x6: case 0x7:                                            // SysEx ends: F7 last, F0 only first
+        if (m[n - 1] != 0xF7) return 0;
+        n--, data_from = m[0] == 0xF0;
+        break;
+    case 0xF: return m[0] >= 0xF8 && m[0] != 0xF9 && m[0] != 0xFD; // real-time only
+    default:                                                       // 8..E: a channel message fits its code index
+        if (m[0] >> 4 != cin) return 0;
+    }
+    for (int i = data_from; i < n; i++)
+        if (m[i] & 0x80) return 0;
+    return 1;
+}
+
 static inline void vti_dinport_filter(uint8_t ep, const uint8_t *packets, int len, vti_keyport_cb cb, void *user)
 {
     // bytes per code index (USB-MIDI 1.0 table 4-1): 2/3 system common, 4 SysEx on, 5-7 SysEx ends, 8-E channel, F one byte
@@ -43,10 +67,8 @@ static inline void vti_dinport_filter(uint8_t ep, const uint8_t *packets, int le
         if (p[0] >> 4 != 0 || !bytes[cin]) // cable 0 only; code index 0/1 are reserved (and padding)
             continue;
         const int n = bytes[cin];
-        if (cin >= 0x8 && cin <= 0xE) { // a channel message must fit its code index, as on the key port
-            if ((p[1] & 0xF0) >> 4 != cin || p[2] & 0x80 || (n == 3 && p[3] & 0x80))
-                continue;
-        }
+        if (!vti_din_packet_ok(cin, p + 1, n))
+            continue;
         cb(user, p + 1, n);
     }
 }

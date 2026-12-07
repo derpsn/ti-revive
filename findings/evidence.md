@@ -6942,11 +6942,19 @@ and the device routed the shifted packet with header byte 0x20 to EP 0x86, so th
 routing, in the unit. The zero packet ends it; the next messages are framed correctly. Packets with CIN 0 (headers
 0x10, 0x20) are skipped by our decoder; others of the shifted stream (e.g. `c0 47 00`, `c7 7F` in E629's run) decode as
 messages without status bytes, and once (14:55:50) the broker handed something to the "TI Revive MIDI" port right
-then. F4 is the unit's internal parameter-word marker (`F4 F4` page words, E252); why one leaks into the USB stream
-is open.
+then. Firmware reading by the sim (S153, sim commit 2c81318, static; the model did not
+reproduce it): the F4 is the DSP's one-word "buffer received" acknowledgement (0x529ed, called from the receive
+parser's 0x52740 when a host upload is complete), put at the READ end of its transmit ring (X:$4C800, pointer X:$2A)
+without regard to where the transmit interrupt is inside a 4-word frame; the 8051 frames per byte (FUN_2644 classifies
+only the first byte: F5 + 1, F4 + 3, else a USB-MIDI header + 3, passed unchanged) and only a timeout (FUN_2632)
+or another inserted/lost byte ends the shift. Triggers are host uploads to the DSP (mode switches, panel patch
+changes, likely our edit-buffer dumps). HIGH for the code paths, MED that this race is the cause. Fix on our side
+(this round): vti_dinport_filter (keyport.h) passes cable-0 packets only when their bytes fit the code index (system
+common with its status, SysEx pieces with F0 only first and F7 only last, real-time single bytes); unit test
+dinport_drops_packets_shifted_by_the_virus with the captured shapes. The key port already dropped them.
 
 - **Date:** 2026-12-07
 - **Pointer:** work/issue70/run6-raw.txt lines 11-15 (git-ignored); run5-virusmon.txt 676.787-676.921
 - **Method:** hardware capture of the raw USB transfers (read-only observer)
-- **Confidence:** HIGH (the inserted byte and shifted framing are the unit's own), open (cause; what reaches the DAW)
+- **Confidence:** HIGH (the inserted byte and shifted framing are the unit's own), MED (cause, firmware reading)
 - **Hardware:** yes (TI2 Desktop, Linux)
