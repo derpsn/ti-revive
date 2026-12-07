@@ -55,7 +55,10 @@ static inline int vti_din_packet_ok(int cin, const uint8_t *m, int n)
     return 1;
 }
 
-static inline void vti_dinport_filter(uint8_t ep, const uint8_t *packets, int len, vti_keyport_cb cb, void *user)
+// `in_sysex` (one per port, starts at 0) remembers an F0 without its F7 yet: a SysEx piece without an F0 before it is
+// stray data from a shifted stream (E630), and a channel message ends a SysEx as in MIDI 1.0.
+static inline void vti_dinport_filter(uint8_t ep, const uint8_t *packets, int len, int *in_sysex, vti_keyport_cb cb,
+                                      void *user)
 {
     // bytes per code index (USB-MIDI 1.0 table 4-1): 2/3 system common, 4 SysEx on, 5-7 SysEx ends, 8-E channel, F one byte
     static const uint8_t bytes[16] = {0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};
@@ -69,6 +72,15 @@ static inline void vti_dinport_filter(uint8_t ep, const uint8_t *packets, int le
         const int n = bytes[cin];
         if (!vti_din_packet_ok(cin, p + 1, n))
             continue;
+        if (cin >= 0x4 && cin <= 0x7 && p[1] != 0xF6) { // a SysEx piece (CIN 5 may also be a tune request)
+            if (p[1] == 0xF0)
+                *in_sysex = 1;
+            else if (!*in_sysex)
+                continue;
+            if (cin != 0x4)
+                *in_sysex = 0;
+        } else if (cin != 0xF) // real-time bytes may come inside a SysEx
+            *in_sysex = 0;
         cb(user, p + 1, n);
     }
 }

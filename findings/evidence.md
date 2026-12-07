@@ -6951,7 +6951,9 @@ or another inserted/lost byte ends the shift. Triggers are host uploads to the D
 changes, likely our edit-buffer dumps). HIGH for the code paths, MED that this race is the cause. Fix on our side
 (this round): vti_dinport_filter (keyport.h) passes cable-0 packets only when their bytes fit the code index (system
 common with its status, SysEx pieces with F0 only first and F7 only last, real-time single bytes); unit test
-dinport_drops_packets_shifted_by_the_virus with the captured shapes. The key port already dropped them.
+dinport_drops_packets_shifted_by_the_virus with the captured shapes. The key port already dropped them. After the
+sim's remark: SysEx pieces pass only after an F0 on cable 0 (state per port; a channel message ends it, real-time
+bytes may come inside), since a shifted piece of pure data bytes fits its code index.
 
 - **Date:** 2026-12-07
 - **Pointer:** work/issue70/run6-raw.txt lines 11-15 (git-ignored); run5-virusmon.txt 676.787-676.921

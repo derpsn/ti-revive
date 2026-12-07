@@ -533,6 +533,7 @@ static void keyport_out(void *user, const uint8_t *msg, int n)
     g_port_traffic = 1;
     vti_keyport_send(msg, n);
 }
+static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
     g_port_traffic = 1;
@@ -544,7 +545,7 @@ static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
 {
     (void)user;
     vti_keyport_filter(ep, data, len, keyport_out, NULL); // the Virus keys to the MIDI ports (vtikeyport_win.c)
-    vti_dinport_filter(ep, data, len, dinport_out, NULL); // its DIN MIDI In
+    vti_dinport_filter(ep, data, len, &g_din_sysex, dinport_out, NULL); // its DIN MIDI In
     if (g_verbose)
         blog("rx ep%02x %d bytes", ep, len);
     if (g_rate_lever && ep == VTI_EP_MI04_IN) {
