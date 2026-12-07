@@ -38,8 +38,10 @@ public:
 			// the wrapper makes every parameter CustomUnit with our "Part NN/" units text; the original AU, JUCE and
 			// iPlug2 say Generic for parameters without a label (E621). Logic 10.6.3's track header followed only
 			// after a hover (#37 video): Generic as the original, and no "Part 01/" after the lane values. The
-			// wrapper owns unitName (its cache releases it), so our copy just drops the pointer.
+			// wrapper's cache keeps its own reference; the one it retained for this copy is ours to give back.
 			outParameterInfo.unit = kAudioUnitParameterUnit_Generic;
+			if (outParameterInfo.unitName)
+				CFRelease (outParameterInfo.unitName);
 			outParameterInfo.unitName = nullptr;
 		}
 		return r;
@@ -82,9 +84,20 @@ public:
 		if (inScope == kAudioUnitScope_Global)
 		{
 			hostSet.mark (inID);
-			probe.set (inID);
+			if (!inOwnEdit)
+				probe.set (inID);
 		}
 		return AUWrapper::SetParameter (inID, inScope, inElement, inValue, inBufferOffsetInFrames);
+	}
+
+	// the plug-in's own edits (UI, MIDI-mapped controllers) reach SetParameter above through the wrapper's
+	// AUParameterSet, synchronously on the same thread: they are not host automation, so the probe skips them (#37)
+	tresult PLUGIN_API performEdit (ParamID tag, ParamValue valueNormalized) override
+	{
+		inOwnEdit = true;
+		tresult r = AUWrapper::performEdit (tag, valueNormalized);
+		inOwnEdit = false;
+		return r;
 	}
 
 	void onTimer (Timer* t) override
@@ -158,6 +171,7 @@ private:
 		}
 	}
 
+	static inline thread_local bool inOwnEdit = false; // UI thread and audio thread (MIDI-mapped CCs) each have one
 	vti::AuProbe probe;
 	vti::PendingIds<1024> hostSet; // ~1500 parameters, few automated at once: collisions rare (pendingids.h)
 };
