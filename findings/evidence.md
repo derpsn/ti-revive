@@ -6976,3 +6976,23 @@ seqevent_decode_walks_a_padded_sysex_then_a_note; porthelper-test.py sends a Sys
 - **Method:** measurement on the Linux kernel (raw sequencer read), unit test
 - **Confidence:** HIGH
 - **Hardware:** no (ALSA sequencer only)
+
+### E632
+
+#70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, 2026-12-07
+18:11-18:20, the maintainer at the panel, Single mode; read-only: the test broker plus virusmon as observer and aseqdump on
+the "TI Revive Synth" port, nothing new sent to the Virus). Page A knobs arrived as their own CC numbers on channel 14
+(Filter 1 Cutoff 40, Noise Volume 37, Filter Env Attack 54, Amp Env Attack 59, Amp Env Decay 60, Chorus LFO Rate 106,
+Chorus Feedback 109); page B (Poly Pressure from the Virus) as CCs on channel 15 (Oscillator 3 Semitone 43, Oscillator
+Select 127 moved to 102); page C (SysEx 6E) as CCs on channel 16 (Reverb Send 2, Time 4, Damping 5, FX Upper Select
+117) - each count matched the observer's count of the Virus' messages. After this the maintainer decided that pages B
+and C also move off the performance numbers 1, 2, 4, 7, 10, 11, 64-69 (Reverb Send no longer CC 2); page A keeps the
+Virus' own numbers. Not tested: notes and performance controls passing unchanged (no keyboard; unit test only), Multi
+mode, DIN, macOS/Windows. Side finding: the test broker exited 30 s after its only client (virusmon, 120 s default)
+left, as designed (idle exit) - a test needs an observer for its whole length.
+
+- **Date:** 2026-12-07
+- **Pointer:** src/broker/ctrlcc.h, native/docs/controller-cc.md; logs in the session scratchpad (not kept)
+- **Method:** hardware listening test (read-only observer), the maintainer's panel actions
+- **Confidence:** HIGH (pages A, B, C as listed)
+- **Hardware:** yes (TI2 Desktop, Linux)
