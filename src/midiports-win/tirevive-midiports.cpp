@@ -180,6 +180,7 @@ struct Back {
     vti::UmpBytes conv[2]; // [0] "TI Revive MIDI", [1] "TI Revive Synth"
     unsigned in = 0, lost = 0;
     vti_portwait wait; // while h is INVALID_HANDLE_VALUE (#65)
+    HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr); // write_back's, used under the lock only
 };
 Back g_back;
 int g_slot = 1; // the broker passes "-slot N" for Virus N > 1
@@ -213,10 +214,21 @@ void start_broker()
     CloseHandle(pi.hProcess);
 }
 
+// a blocking write to the way back, under g_back.lock. The "-out" pipe is overlapped (its connect has a timeout in
+// wmain), which needs an OVERLAPPED on every write; on our standard output (synchronous) it completes in WriteFile.
+bool write_back(HANDLE h, const uint8_t *b, DWORD n)
+{
+    OVERLAPPED ov{};
+    ov.hEvent = g_back.ev;
+    DWORD wr = 0;
+    if (!WriteFile(h, b, n, nullptr, &ov) && GetLastError() != ERROR_IO_PENDING)
+        return false;
+    return GetOverlappedResult(h, &ov, &wr, TRUE) && wr == n;
+}
+
 void write_held(void *h, const uint8_t *b, int n)
 {
-    DWORD wr = 0;
-    WriteFile(static_cast<HANDLE>(h), b, (DWORD)n, &wr, nullptr);
+    write_back(static_cast<HANDLE>(h), b, (DWORD)n);
 }
 
 void set_back(HANDLE h)
@@ -254,8 +266,7 @@ void on_received(int port, midi2::MidiMessageReceivedEventArgs const &args)
             start |= vti_portwait_hold(&g_back.wait, f, fl, GetTickCount()) != 0;
             continue;
         }
-        DWORD wr = 0;
-        if (!WriteFile(g_back.h, f, (DWORD)fl, &wr, nullptr) || wr != (DWORD)fl) {
+        if (!write_back(g_back.h, f, (DWORD)fl)) {
             if (g_back.lost++ == 0)
                 hlog("a message from a program could not go to the broker (%lu)", GetLastError());
             break;
@@ -467,7 +478,8 @@ int wmain(int argc, wchar_t **argv)
     HANDLE out_server = server == INVALID_HANDLE_VALUE
                             ? INVALID_HANDLE_VALUE
                             : CreateNamedPipeW((pipe + L"-out").c_str(),
-                                               PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                               PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE |
+                                                   FILE_FLAG_OVERLAPPED, // for the connect timeout below
                                                PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 0,
                                                0, sec);
     wchar_t tmp[MAX_PATH];
@@ -503,6 +515,7 @@ int wmain(int argc, wchar_t **argv)
         HANDLE in = signin ? INVALID_HANDLE_VALUE : GetStdHandle(STD_INPUT_HANDLE); // the broker that started us,
         if (signin)                                                                 // then the pipe's ones
             hlog("started at sign-in: the ports wait for a program (no broker yet)");
+        const HANDLE connect_ev = CreateEventW(nullptr, TRUE, FALSE, nullptr); // the "-out" connect's (manual reset)
         for (;;) {
             vti_midifeed_reader reader; // each broker is a new stream: no half frame, running status or SysEx left
             vti_midifeed_init(&reader);
@@ -533,12 +546,26 @@ int wmain(int argc, wchar_t **argv)
                     Sleep(1000); // not expected; never a reason to close the ports
             }
             in = server;
-            // its relay opens "-out" right after the in pipe (relay()). shortcut: a relay from before #65 never does,
-            // so after a downgrade within one Windows session the owner waits here and the ports stand still until
-            // sign-out; an overlapped connect with a timeout would avoid it if downgrades ever matter
-            if (out_server != INVALID_HANDLE_VALUE &&
-                (ConnectNamedPipe(out_server, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED))
-                set_back(out_server);
+            // its relay opens "-out" right after the in pipe (relay(), up to 2 s). One that never does (a relay from
+            // before #65, one that died or refused us in its session check) must not hold us here: after 3 s the
+            // broker gets the ports one way, and we go on reading the in pipe
+            if (out_server != INVALID_HANDLE_VALUE) {
+                OVERLAPPED ov{};
+                ov.hEvent = connect_ev;
+                const BOOL ok = ConnectNamedPipe(out_server, &ov);
+                const DWORD err = ok ? 0 : GetLastError();
+                bool connected = ok || err == ERROR_PIPE_CONNECTED;
+                if (err == ERROR_IO_PENDING) {
+                    if (WaitForSingleObject(connect_ev, 3000) != WAIT_OBJECT_0)
+                        CancelIo(out_server);
+                    DWORD unused = 0;
+                    connected = GetOverlappedResult(out_server, &ov, &unused, TRUE) != FALSE; // also waits the cancel
+                }
+                if (connected)
+                    set_back(out_server);
+                else
+                    DisconnectNamedPipe(out_server); // listening again, clean, for the next broker
+            }
             hlog("a broker is there again%s", g_back.h == out_server ? " (both ways)" : " (to programs only)");
         }
         for (auto &c : feed.conn)
