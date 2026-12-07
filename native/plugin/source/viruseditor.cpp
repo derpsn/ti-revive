@@ -443,8 +443,11 @@ private:
         auto fmt = IPlatformBitmapPixelAccess::kBGRA;
         if (t != tiles_.end() || !have) {
             im = read_pixels(src->getPlatformBitmap().get(), fmt);
-            if (im.w <= 0)
+            if (im.w <= 0) {
+                if (split)
+                    tiles_.erase(t); // an empty entry would divide by its h = 0 in blit(); drawn whole at 1x
                 return;
+            }
             const int alpha = fmt == IPlatformBitmapPixelAccess::kARGB || fmt == IPlatformBitmapPixelAccess::kABGR ? 0 : 3;
             hi = vti::upscale(im, scale, f, alpha);
         }
