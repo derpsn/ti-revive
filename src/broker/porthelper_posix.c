@@ -353,9 +353,7 @@ int vti_porthelper_main(int option_on)
         }
         if (pf[0].revents & POLLIN) {
             const int c = accept(s, NULL, NULL);
-            // one broker at a time: a connect while a greeted broker is there is a second helper checking whether
-            // we run (it only needs the connect); one not greeted yet may be such a check and makes room
-            if (c >= 0 && ((h.conn >= 0 && h.greeted) || !peer_is(c, h.uid))) {
+            if (c >= 0 && vti_porthelper_refuse(h.conn, h.greeted, peer_is(c, h.uid))) {
                 close(c);
             } else if (c >= 0) {
                 if (h.conn >= 0)

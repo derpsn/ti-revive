@@ -127,6 +127,17 @@ try:
     except socket.timeout:
         pass
     check(got == want, f"SysEx then a note to the broker: {got.hex()}")
+    # a long SysEx (40 bytes): 3-byte frames in order, the last one shorter
+    sx = bytes([0xF0, 0x00, 0x20, 0x33, 0x01]) + bytes(range(34)) + bytes([0xF7])
+    subprocess.run(["aseqsend", "-p", f"{client}:0", sx.hex(" ")], check=True)
+    want = b"".join(bytes([0xA0, len(sx[i:i + 3])]) + sx[i:i + 3] for i in range(0, len(sx), 3))
+    got = b""
+    try:
+        while len(got) < len(want):
+            got += b.recv(256)
+    except socket.timeout:
+        pass
+    check(got == want, f"40-byte SysEx to the broker as {len(want) // 5 + 1} frames: {got.hex()}")
     dump = subprocess.Popen(["aseqdump", "-p", f"{client}:0"], stdout=subprocess.PIPE, text=True)
     time.sleep(0.5)
     b.sendall(bytes([0xA0, 3, 0x90, 0x40, 0x50]))
@@ -141,12 +152,31 @@ try:
     check(ports_client() == client and helper.poll() is None, "broker left: ports and helper stay")
     fake.settimeout(3)
     subprocess.run(["aseqsend", "-p", f"{client}:1", "90 3E 64"], check=True)
+    pokes = 0
     try:
         c, _ = fake.accept()
         c.close()
-        check(True, "after the broker left, the next note asks for a broker again")
+        pokes += 1
+        fake.settimeout(0.5)
+        c, _ = fake.accept()
+        c.close()
+        pokes += 1
     except socket.timeout:
-        check(False, "after the broker left, the next note asks for a broker again")
+        pass
+    check(pokes == 1, f"after the broker left, the next note asks for a broker again, once ({pokes})")
+    # a new broker greets: the held note comes
+    b = socket.socket(socket.AF_UNIX)
+    b.connect(os.path.join(run, f"tirevive-ports-{uid}.sock"))
+    b.sendall(b"\0")
+    b.settimeout(2)
+    got = b""
+    try:
+        while len(got) < 5:
+            got += b.recv(64)
+    except socket.timeout:
+        pass
+    check(got == bytes([0xA1, 3, 0x90, 0x3E, 0x64]), f"the new broker gets the held note: {got.hex()}")
+    b.close()
 finally:
     blocker.kill()
     helper.terminate()

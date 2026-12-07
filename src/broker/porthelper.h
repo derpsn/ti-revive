@@ -19,6 +19,13 @@ int vti_portlink_send(int fd, int port, const uint8_t *msg, int n);
 // --- the helper (`tirevive-broker -ports-signin`) ---
 // `option_on`: midi-signin; off = exit 0 at once (the unit / agent runs at every sign-in)
 int vti_porthelper_main(int option_on);
+// the helper's accept loop: refuse a new connection (1) or let it replace the current one (0). One broker at a time: a
+// connect while a greeted broker is there is a second helper checking whether we run (it only needs the connect); one
+// not greeted yet may be such a check and makes room; another user's connect never counts. `conn` = current or -1
+static inline int vti_porthelper_refuse(int conn, int greeted, int peer_ok)
+{
+    return (conn >= 0 && greeted) || !peer_ok;
+}
 
 // the platform's ports for the helper (vtikeyport_linux.c, vtikeyport_mac.c): make them, and write what programs send
 // to `back_fd` as midifeed frames; 0 = none made
