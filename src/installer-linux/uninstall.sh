@@ -5,12 +5,13 @@ set -u
 PREFIX="${WINEPREFIX:-$HOME/.wine}"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 if command -v systemctl >/dev/null 2>&1; then
+    # the #65 port helper first: while it runs it can start a broker of its own once the sockets are gone
+    systemctl --user disable --now tirevive-midi-ports.service 2>/dev/null
     SOCKETS=tirevive-broker.socket # Virus 2-4 (#45): instances of the template unit
     for n in 2 3 4; do SOCKETS="$SOCKETS tirevive-broker@$n.socket"; done
     systemctl --user disable --now $SOCKETS 2>/dev/null
     systemctl --user stop tirevive-broker.service 'tirevive-broker@*.service' 2>/dev/null
     systemctl --user disable tirevive-free-midi-in.service 2>/dev/null
-    systemctl --user disable --now tirevive-midi-ports.service 2>/dev/null
 fi
 rm -f "$UNITS/tirevive-broker.socket" "$UNITS/tirevive-broker.service" "$UNITS/tirevive-broker@.socket" \
     "$UNITS/tirevive-broker@.service" "$UNITS/tirevive-free-midi-in.service" "$UNITS/tirevive-midi-ports.service"

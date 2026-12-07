@@ -298,6 +298,29 @@ class ClaudeHook(Base):
         self.assertEqual(self.bash("gh issue comment 5 --body `cat /tmp/reply.md`").returncode, 2)
         self.assertEqual(self.bash('v=$(gh release view --json tagName); echo "$v"').returncode, 0)  # reads only
 
+    # review finding 22 (round 0.8.46): a body file the hook cannot read was skipped, so it went out unchecked
+    def test_gh_unreadable_body_file_blocks(self):
+        for cmd in ("gh issue comment 41 --body-file /dev/stdin < reply.md",
+                    "gh issue comment 41 --body-file <(cat reply.md)",
+                    "gh issue comment 41 --body-file=/dev/fd/3 3< reply.md",
+                    "gh pr create --title t -F /nonexistent/reply.md",
+                    "gh api repos/o/r/issues/1/comments -F body=@/dev/stdin",
+                    "gh issue comment 41 -F - < <(cat reply.md)"):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+        self.assertIn("regular file", self.bash("gh issue comment 41 --body-file /dev/stdin").stderr)
+
+    def test_gh_stdin_body_from_clean_heredoc_passes(self):
+        self.assertEqual(self.bash("gh issue comment 41 -F - <<'EOF'\nThanks, rc3 fixed it.\nEOF").returncode, 0)
+        self.assertEqual(self.bash("gh issue comment 41 -F - <<'EOF'\nfrom secretname\nEOF").returncode, 2)
+
+    def test_gh_api_field_from_clean_file_passes(self):
+        body = os.path.join(self.tmp.name, "reply.md").replace(os.sep, "/")
+        with open(body, "w") as f:
+            f.write("Thanks, rc3 fixed it.\n")
+        self.assertEqual(self.bash(f"gh api repos/o/r/issues/1/comments -F body=@{body}").returncode, 0)
+        self.assertEqual(self.bash("gh api repos/o/r/issues -F title=hello").returncode, 0)
+
     def test_gh_file_argument_is_read(self):  # gh gist create FILE publishes the file, not its name
         body = os.path.join(self.tmp.name, "notes.md").replace(os.sep, "/")
         with open(body, "w") as f:

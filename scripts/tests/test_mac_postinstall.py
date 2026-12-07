@@ -95,6 +95,19 @@ class MacPostinstall(unittest.TestCase):
         kill = out.index("pkill -x tirevive-broker")
         self.assertGreater(out.index("launchctl bootstrap gui/501 /Library/LaunchAgents/io.github.derpsn.tirevive.midiports.plist"), kill)
 
+    # review finding 21 (round 0.8.46): only root's old /tmp log (name until 0.8.45) goes, never the user broker's
+    # current /tmp/tirevive-broker.log
+    def test_old_root_log_removed_current_log_kept(self):
+        code, out = run("alice", libusb=True)
+        self.assertEqual(code, 0)
+        self.assertIn("rm -f /tmp/tirevive-vtibroker.log", out)
+        self.assertNotIn("/tmp/tirevive-broker.log", out)
+        uninstall = os.path.join(os.path.dirname(POSTINSTALL), "..", "Uninstall TI Revive.command")
+        for path in (POSTINSTALL, uninstall):
+            for line in open(path):
+                if "rm " in line:
+                    self.assertNotIn("/tmp/tirevive-broker.log", line, path)
+
     def test_normal_package_without_a_console_user_still_succeeds(self):
         code, _ = run("root", libusb=False)
         self.assertEqual(code, 0)

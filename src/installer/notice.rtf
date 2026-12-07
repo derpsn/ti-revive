@@ -1,7 +1,7 @@
 {\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\fs18
 {\b TI Revive} - the Access Virus TI on Windows 11\par
 \par
-TI Revive lets the Access Virus TI work on current Windows without the original Access kernel driver, which Windows 11 blocks. It binds Windows' own Microsoft-signed WinUSB and USB audio drivers to the synthesizer and runs the original Virus TI plug-in and Virus Control Center through a user-mode bridge.\par
+TI Revive lets the Access Virus TI work on current Windows without the original Access kernel driver, which Windows 11 blocks. It binds Windows' own Microsoft-signed WinUSB and USB audio drivers to the synthesizer and brings its own plug-in and Control Center, which load the Access files from your installer.\par
 \par
 {\b Not affiliated} with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI" are trademarks of their owners and are used here only to describe compatibility.\par
 \par
@@ -9,8 +9,9 @@ TI Revive contains {\b no Access software}. You need your own copy of the Access
 \par
 What TI Revive changes on this computer:\par
 - adds a driver package that assigns Windows' WinUSB driver to the Virus TI MIDI interfaces, signed with a certificate created on this computer (its private key is deleted right after signing),\par
-- starts a small background process (tirevive-broker) at logon,\par
-- installs the plug-in "Virus TI (TI Revive)" (VST3) and Start menu entries.\par
+- adds a small background program (tirevive-broker) that the plug-in or Control Center starts when they need the Virus; it ends 30 seconds after the last of them has gone,\par
+- on Windows 11 25H2 or later: adds a MIDI port helper (tirevive-midiports) that Windows starts at every sign-in; it ends at once unless "MIDI ports from sign-in" is switched on in the Control Center's Options,\par
+- installs the plug-in "TI Revive" (VST3) and Start menu entries.\par
 Uninstalling TI Revive removes all of this again.\par
 \par
 Provided as is, without warranty. Use at your own risk.\par

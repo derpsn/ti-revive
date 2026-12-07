@@ -243,6 +243,20 @@ def read_file(path):
         return ""
 
 
+def read_body_file(path, unreadable):
+    """A gh body file's text; a path the check cannot read (missing, /dev/stdin, <(...), a fifo) goes to `unreadable`,
+    since gh would still post what it reads there (review finding 22, round 0.8.46)."""
+    p = os.path.realpath(os.path.expanduser(path))
+    if os.path.isfile(p) and not p.startswith(("/dev/", "/proc/")):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            pass
+    unreadable.append(path)
+    return ""
+
+
 # Commands that run the command after them: name -> options that take a value, number of positional arguments
 WRAPPERS = {"timeout": ({"-s", "--signal", "-k", "--kill-after"}, 1), "env": ({"-u", "--unset", "-C", "--chdir"}, 0),
             "command": (set(), 0), "exec": (set(), 0), "nice": ({"-n", "--adjustment"}, 0), "nohup": (set(), 0),
@@ -325,8 +339,9 @@ def skips_hooks(seg):
     return False
 
 
-def texts_to_check(seg):
-    """The texts a gh or git commit command would publish (file contents, not their paths)."""
+def texts_to_check(seg, unreadable):
+    """The texts a gh or git commit command would publish (file contents, not their paths); body files it cannot
+    read go to `unreadable`."""
     if not seg:
         return []
     is_gh = seg[0] == "gh"
@@ -345,9 +360,9 @@ def texts_to_check(seg):
             if flag in BODY_FILE_FLAGS:
                 key, kv, v = arg.partition("=")
                 if kv and flag == "-F":  # gh api -F key=@file or key=value
-                    out.append(read_file(v[1:]) if v.startswith("@") else v)
-                elif arg and arg != "-":
-                    out.append(read_file(arg))
+                    out.append(read_body_file(v[1:], unreadable) if v.startswith("@") else v)
+                elif arg != "-":  # "-": stdin, checked in claude_mode
+                    out.append(read_body_file(arg, unreadable))
             else:
                 out.append(arg)
         elif is_gh and not tok.startswith("-"):
@@ -373,8 +388,11 @@ def claude_mode(personal):
     for seg in simple_commands(command):
         if skips_hooks(seg):
             findings.append("git commit/push --no-verify skips the private-data git hooks; commit without it")
-        for text in texts_to_check(seg):
+        unreadable = []
+        for text in texts_to_check(seg, unreadable):
             findings += scan_text(text, personal, " ".join(seg[:2]))
+        findings += ["gh body file " + p + ": the check cannot read it; use --body-file with a regular file so it can be "
+                     "checked" for p in unreadable]
         if seg[:1] != ["gh"] or not any(a in BODY_FILE_FLAGS and b == "-" for a, b in zip(seg, seg[1:])):
             continue
         # gh reads its body from stdin: a heredoc, a "< FILE" redirect, or a pipe the hook cannot see into

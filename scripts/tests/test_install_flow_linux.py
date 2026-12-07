@@ -126,6 +126,10 @@ class InstallFlow(unittest.TestCase):
         self.assertIn(f"sudo rm -f {self.rule}", self.calls())
         self.assertIn("systemctl --user disable --now tirevive-broker.socket", self.calls())
         self.assertIn("systemctl --user disable --now tirevive-midi-ports.service", self.calls())
+        # review finding 19: the port helper stops first, else it can spawn a broker after the sockets are gone
+        c = self.calls()
+        self.assertLess(c.index("disable --now tirevive-midi-ports.service"),
+                        c.index("disable --now tirevive-broker.socket"))
 
     # #64: the optional rule for "MIDI In plays the Virus while TI Revive is closed" - asked, never assumed
     MSI = "Virus TI Software Suite 5.1.7.00 64-bit.msi"
