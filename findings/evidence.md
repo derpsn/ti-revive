@@ -6812,3 +6812,22 @@ The maintainer heard the 4 notes on the Virus (second run, 07:12 VM time). Not t
 - **Method:** hardware test in the VM, WinMM sender, the maintainer's ears
 - **Confidence:** HIGH (Synth output through the relay path plays)
 - **Hardware:** yes (TI2 Desktop, win11 VM)
+
+### E626
+
+#65 macOS output ports on the real Virus (MacBook Air M3, macOS 27.2.1, own TI2 Desktop on the Mac's USB; dev broker
+of round-0.8.46 commit 3f439315 built on the Mac with `make -C src/broker mac` against MacOSX26.5.sdk (the 27.0 SDK's
+.tbd stubs fail with this Command Line Tools linker: "tapi error: malformed file"), started by hand as the user, the
+installed tirevive-cc 0.8.46 as an observer client; all in a .command opened in the GUI session). The broker made
+both ports as source AND destination ("is there (... to the DAW, and back)"); a CoreMIDI sender (MIDISend) listed the
+destinations "TI Revive Synth" id 0x56544F31 ("VTO1") and "TI Revive MIDI" id 0x56544F30 ("VTO0", vti_slot_dest_id)
+and played 4 note on/off pairs into "TI Revive Synth" (07:25:17-21): broker "first message from a program to the
+Virus", at exit "8 from programs to the Virus", no refusal; the maintainer heard the 4 notes. This is the user
+broker path (normal package); not tested: the libusb package's root broker with the helper's standard output as the
+way back, "TI Revive MIDI" output, SysEx, a DAW as the sender, an Intel Mac.
+
+- **Date:** 2026-12-07
+- **Pointer:** #65; Mac ~/tirevive-out65/broker.log, result.txt
+- **Method:** hardware test, CoreMIDI sender, the maintainer's ears
+- **Confidence:** HIGH (Synth output on the user broker path plays)
+- **Hardware:** yes (TI2 Desktop, macOS)
