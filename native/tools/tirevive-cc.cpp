@@ -339,7 +339,7 @@ static int option(int argc, char **argv)
         for (auto &o : vti::cc::plugin_options())
             printf("%-18s %-3s  %s\n", o.name, vti::cc::plugin_option(o.name) ? "on" : "off", o.label);
         printf("Options take effect when the plug-in starts (snow-idle-slow within seconds, free-midi-in when a TI Revive "
-               "session ends, midi-signin at the next sign-in).\n");
+               "session ends, midi-signin at the next sign-in, ctrl-cc when TI Revive's service starts).\n");
         return 0;
     }
     if (argc != 4 || (strcmp(argv[3], "on") && strcmp(argv[3], "off")))
@@ -352,6 +352,7 @@ static int option(int argc, char **argv)
     printf("%s %s; %s.\n", argv[2], argv[3],
            !strcmp(argv[2], "free-midi-in")              ? "takes effect when the next TI Revive session ends"
            : !strcmp(argv[2], "midi-signin")             ? "takes effect at the next sign-in"
+           : !strcmp(argv[2], "ctrl-cc")                 ? "takes effect when TI Revive's service starts next"
            : vti::cc::option_applies_at_once(argv[2]) ? "TI Revive's service picks it up within a few seconds"
                                                       : "takes effect when the plug-in starts");
     return 0;

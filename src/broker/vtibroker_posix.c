@@ -19,6 +19,7 @@
 #include "owner.h"
 #include "trafficring.h"
 #include "keyport.h"
+#include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "linkrule.h"
 #include "ratelever.h"
@@ -551,6 +552,7 @@ static void keyport_out(void *user, const uint8_t *msg, int n)
     __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     vti_keyport_send(msg, n);
 }
+static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before the device thread, then only the reader uses it
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
@@ -568,7 +570,7 @@ static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
         if (v >= 0)
             blog("usbaudio: the Virus reports System Clock/Frequency = %s", v ? "48 kHz" : "44.1 kHz");
     }
-    vti_keyport_filter(ep, data, (int)len, keyport_out, NULL); // the Virus keys to the DAW (#29)
+    vti_ctrlcc_filter(&g_ctrlcc, ep, data, (int)len, keyport_out, NULL); // the Virus keys to the DAW (#29), panel CCs (#70)
     vti_dinport_filter(ep, data, (int)len, &g_din_sysex, dinport_out, NULL); // its DIN MIDI In to the DAW (E517)
     pthread_mutex_lock(&g_cs_clients); // the owner and every sharing client
     for (int i = 0; i < MAX_CLIENTS; i++)
@@ -1569,6 +1571,14 @@ int main(int argc, char **argv)
         blog("TCP listener on 127.0.0.1:%d (token required)", g_tcp_port);
 #endif
     blog("tirevive-broker starting (protocol %d, %s)", VTI_PROTO_VERSION, sa.sun_path);
+    { // read once: the option applies from the next start of the broker (it ends 30 s after its last client)
+        char settings[8192];
+        vti_settings_text(settings, sizeof settings);
+        vti_ctrlcc_config(&g_ctrlcc, settings);
+        if (g_ctrlcc.on)
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port",
+                 g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+    }
     // a test switch; the port is read-only and harmless when nothing listens. Virus 2+: once it is there (below)
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1)
         vti_keyport_start();

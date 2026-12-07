@@ -221,6 +221,23 @@ static int settings_flag_on(const char *path, const char *key)
     return vti_settings_flag_on(text, key);
 }
 
+void vti_settings_text(char *buf, size_t size)
+{
+    char path[1024];
+    FILE *f;
+#ifdef __APPLE__
+    const int mac = 1;
+#else
+    const int mac = 0;
+#endif
+    size_t n = 0;
+    if (!vti_pace_option_path(path, sizeof path, getenv("HOME"), mac) && (f = fopen(path, "rb"))) {
+        n = fread(buf, 1, size - 1, f);
+        fclose(f);
+    }
+    buf[n] = 0;
+}
+
 int vti_setting_on(const char *key)
 {
     char path[1024];

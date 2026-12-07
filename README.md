@@ -446,6 +446,13 @@ copy its `.mid` files into the `Patches` folder. Only `tirevive-cc restore` writ
 RAM (since 0.8.30). Firmware/OS updates, "Burn To Flash" and factory reset are not supported, on purpose: they write
 the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the Control Center. Details: [native/docs/controlcenter.md](native/docs/controlcenter.md).
 
+**The Virus as a MIDI controller** (since 0.8.46, #70): switch on "Panel as MIDI controller" in the Control Center's
+Options, and the Virus' knobs and buttons come out of the MIDI port "TI Revive Synth" as plain CCs that a DAW can
+MIDI-learn for other synths: page A on channel 14, page B on 15, page C on 16. Notes, wheels, pedals and program
+changes go on as before. TI Revive's service reads the option when it starts. Nothing is sent to the Virus for
+this. Which knob is which CC: [native/docs/controller-cc.md](native/docs/controller-cc.md). Not yet tested on a real
+Virus.
+
 **Windows**
 
 - REAPER loads and connects the plug-in; make sure the track is record-armed with a MIDI input and monitoring on.

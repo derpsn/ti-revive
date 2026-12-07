@@ -27,6 +27,7 @@
 #include "ratesw.h"
 #include "linkrule.h"
 #include "keyport.h"
+#include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "vtikeyport.h"
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "winread.h" // a full client queue drops a device packet, not the client (R12-7)
@@ -533,6 +534,7 @@ static void keyport_out(void *user, const uint8_t *msg, int n)
     g_port_traffic = 1;
     vti_keyport_send(msg, n);
 }
+static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before the device thread, then only the reader uses it
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
@@ -544,7 +546,7 @@ static void dinport_out(void *user, const uint8_t *msg, int n)
 static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
 {
     (void)user;
-    vti_keyport_filter(ep, data, len, keyport_out, NULL); // the Virus keys to the MIDI ports (vtikeyport_win.c)
+    vti_ctrlcc_filter(&g_ctrlcc, ep, data, len, keyport_out, NULL); // the Virus keys to the MIDI ports, panel CCs (#70)
     vti_dinport_filter(ep, data, len, &g_din_sysex, dinport_out, NULL); // its DIN MIDI In
     if (g_verbose)
         blog("rx ep%02x %d bytes", ep, len);
@@ -1048,6 +1050,23 @@ int main(int argc, char **argv)
     else
         blog("tirevive-broker starting (protocol %d)", VTI_PROTO_VERSION);
     g_started = GetTickCount();
+    { // the plug-in's settings file (native/src/cc/settings.h), read once: ctrl-cc applies from the next broker start
+        char settings[8192], path[MAX_PATH];
+        size_t n = 0;
+        const char *base = getenv("LOCALAPPDATA");
+        FILE *f = base && snprintf(path, sizeof path, "%s\\virus-ti-native\\settings", base) < (int)sizeof path
+                      ? fopen(path, "rb")
+                      : NULL;
+        if (f) {
+            n = fread(settings, 1, sizeof settings - 1, f);
+            fclose(f);
+        }
+        settings[n] = 0;
+        vti_ctrlcc_config(&g_ctrlcc, settings);
+        if (g_ctrlcc.on)
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port",
+                 g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+    }
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1) // as on macOS and Linux: a test switch; Virus 2+: once it is there
         vti_keyport_start();
     CloseHandle(CreateThread(NULL, 0, device_thread, NULL, 0, NULL));

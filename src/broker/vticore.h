@@ -37,6 +37,8 @@ int vti_linked(vti *v);
 int vti_free_midi_in_usb(int wait);
 // 1 when the user's settings file has the line KEY=on (native/src/cc/settings.h)
 int vti_setting_on(const char *key);
+// the whole settings file (the first size-1 bytes), "" without one; for options with values (ctrlcc.h)
+void vti_settings_text(char *buf, size_t size);
 // macOS: let the system re-enumerate the Virus (a software replug after a sleep, E472); at most once a minute;
 // 0 = done, -2 = skipped by the gap, other < 0 = libusb error or not supported (Linux, Windows)
 int vti_reenumerate(vti *v);

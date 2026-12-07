@@ -87,7 +87,12 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 13);
+    CHECK(opts.size() == 14);
+    // ctrl-cc (0.8.46, #70, E629): the Virus' panel as CCs on the Synth port, OFF by default, read by the broker at its
+    // start (not the plug-in, not at once); the hint names the channels
+    CHECK(std::string(opts[13].name) == "ctrl-cc" && std::string(opts[13].file) == "ctrl-cc.on");
+    CHECK(!opts[13].default_on && !plugin_option("ctrl-cc") && !option_applies_at_once("ctrl-cc"));
+    CHECK(std::string(opts[13].hint).find("14") != std::string::npos);
     // midi-signin (0.8.46, #65, user 2026-12-07): the ports from sign-in for MIDI-only use, OFF by default (no
     // process stays at sign-in), read by the Windows port helper at sign-in, so not at once
     CHECK(std::string(opts[12].name) == "midi-signin" && !opts[12].default_on && !plugin_option("midi-signin"));

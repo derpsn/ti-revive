@@ -150,6 +150,12 @@ const std::vector<PluginOption> &plugin_options()
          false, "MIDI ports from sign-in",
          "The MIDI ports are there from sign-in; a program's first note starts TI Revive's service, which lets the "
          "Virus go 30 s after the last one."},
+        // off by default (0.8.46, #70, E629): read by the broker at its start (src/broker/ctrlcc.h), not by the
+        // plug-in; channels from the settings keys ctrl-cc-ch-a/b/c (no page for them yet)
+        {"ctrl-cc", "ctrl-cc.on", "The Virus' panel as MIDI CCs on the Synth port, for other synths (#70)", false,
+         "Panel as MIDI controller",
+         "Knob moves on the Virus come out of the \"TI Revive Synth\" port as plain CCs for MIDI learn: page A on "
+         "channel 14, B on 15, C on 16."},
     };
     return opts;
 }
