@@ -163,17 +163,21 @@ EOT
 fi
 case "$FREE" in
 y | Y | yes | YES | Yes)
+    # optional: a cancelled sudo or a failing systemctl only warns, the install goes on (review finding 7)
     if ! cmp -s "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE" 2>/dev/null; then
-        sudo install -m 0644 "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE"
-        sudo udevadm control --reload
+        { sudo install -m 0644 "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE" &&
+            sudo udevadm control --reload; } ||
+            echo "WARNING: udev rule for MIDI In not installed; run ./install.sh again to set it up" >&2
     fi
     [ -n "$KEPT" ] || "$HOME/.local/bin/tirevive-cc" option free-midi-in on >/dev/null ||
         echo "WARNING: could not switch the option on; do it in the Control Center (Options)"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
-        systemctl --user daemon-reload
-        systemctl --user enable tirevive-free-midi-in.service >/dev/null
-        systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
-        echo "MIDI In plays the Virus while TI Revive is closed: set up (switch: Control Center > Options)"
+        if systemctl --user daemon-reload && systemctl --user enable tirevive-free-midi-in.service >/dev/null; then
+            systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
+            echo "MIDI In plays the Virus while TI Revive is closed: set up (switch: Control Center > Options)"
+        else
+            echo "WARNING: could not enable tirevive-free-midi-in.service; run: systemctl --user enable tirevive-free-midi-in.service" >&2
+        fi
     else
         echo "no systemd user session: run $LIB/tirevive-broker -free-midi-in after plugging in the Virus"
     fi

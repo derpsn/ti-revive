@@ -140,6 +140,19 @@ class InstallFlow(unittest.TestCase):
         self.assertIn("tirevive-cc option free-midi-in on", c)
         self.assertIn(".config/systemd/user/tirevive-free-midi-in.service", self.files())
 
+    # review finding 7: the optional step must not abort the install (sudo cancelled, systemctl failing)
+    def test_free_midi_in_failure_only_warns(self):
+        self.env["TIREVIVE_FREE_MIDI_IN"] = "yes"
+        stubs = os.path.join(self.t, "stubs")
+        for name, fail in (("sudo", "*71-tirevive-free-midi-in*"), ("systemctl", "*free-midi-in*")):
+            with open(os.path.join(stubs, name), "w") as f:
+                f.write(f'#!/bin/sh\necho "{name} $*" >> "$T/calls"\ncase "$*" in {fail}) exit 1 ;; esac\n')
+        r = subprocess.run(["sh", os.path.join(self.pkg, "install.sh"), self.MSI], env=self.env, cwd=self.t,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("warning", r.stderr.lower())
+        self.assertIn(".vst3/TI Revive.vst3", self.files())
+
     def test_free_midi_in_no_touches_nothing(self):
         self.env["TIREVIVE_FREE_MIDI_IN"] = "no"
         self.sh("install.sh", self.MSI)
