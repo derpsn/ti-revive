@@ -92,15 +92,16 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   MSI, macOS. Windows VM PASS by the logs (E628, CI 47820453322 green incl. the helper + macOS builds; steps 2-4:
   notes keep the broker, a note starts it, midi-signin from sign-in); asked the user whether they heard them. VM off,
   macOS PASS too, all notes heard on all three (E628; Mac sign-in via kickstart only).
-- #70 (Virus as controller): listening test done (E629); design with the user next, then rc12.
+- #70 (Virus as controller): listening test + sim firmware reading in E629; reply to the reporter drafted
+  (NRPN vs CCs, PC, part select), waits for the user's OK; sim offered to test the Virus' own PC send. Then rc12.
 - **#65 outputs DONE on all 3 OS** (E623, E625, E626, E627 bare-metal Live). Open: "TI Revive MIDI" out (DIN device), keyed testers.
 - **#61 (m67bauer-collab, test report):** TI2, Cubase 16 Pro, Win11, RME Fireface 400 (hears the Virus through the RME inputs, buffer 256): 'sync and timing bad' vs the original = the RECORDING lands 1 bar shifted, the Virus' own arp only sometimes in sync (2026-12-05). Too large for latency; guess (untested): song position/count-in, or the original's host table E364 (0x1801c5f20: per DAW/version flags TimeInfo/Event latency compensation; shifts F2/clock by 3072 frames where the DAW does not, Cubase >= 4500 listed) that TI Revive does not copy (transport.h same for every DAW); 3072 frames = ~70 ms, so it could explain the arp, not a whole bar. Next after his answer: REA the Cubase row + the unnamed flag. Asked 2026-12-05 (issuecomment-7435448916): what is recorded, always 1 bar / other tempos / arp+synced FX off, count-in, drift or fixed, logs. Waits: reporter.
 - **#63 (new, sbostock76):** TI2 Desktop, M4 Pro, macOS 15.8.3, Live 12.4.16, rc4: defects on the first plug-in open after Live start, clean after a restart (like #53). work/issue63: plug-in stats identical bad/good (drops 0, filled 0, margin 256); bad.wav has exact-zero holes of 23-66 frames every 485/529/529 frames for 0.71 s, then 512-periodic defects (good.wav none) = the data Core Audio hands our IOProc. Bad session followed a fresh broker start (Control Center Nerd mode opened the device, flash read). Our Mac (macOS 27.2.1, TI2, installed 0.8.46 test 42906e7c, nativehost --notes 20 s via a Terminal .command): fresh broker start and warm broker both clean (no mid-note holes, no 512 rhythm) = NOT reproduced; rc5 + Live 12 (48 kHz, block 128) after a fresh broker start opened by Control Center Nerd mode (broker log 17:20:30, flash read 17:20:57) = the reporter's path: drops 0, filled 0, marker found, user heard no crackle = NOT reproduced. Reply POSTED (-7417414521, rc5 + 4 questions). Waits on sbostock76.
 - Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there.
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
-  mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green (gui tests with the TI2). NOT run: Windows,
-  macOS, the Control Center by hand. Merging skin-modern: skin_modern() must read setting("skin-modern").
+  mac-usb-audio.on, diag.on, update.txt stay files. Linux ctest green. NOT run: Windows, macOS, the CC by hand.
+  Merging skin-modern: skin_modern() must read setting("skin-modern").
 0b. **Code review fixes (2026-11-25) done:** 69 review items, 62 fixed, 7 skipped with reason (work/review-todo-
    2026-11-25.md); commits f609a75, beb1df0 (E593), 92af40a, debc889, 0654c5e; vtitests 963 + brokertests 4 + vlatests 3
    pass on Linux. Windows pipe B4-B6/D17 RUN 2026-12-02 in the win11 VM with nativehost normal + elevated (E611; not with a
