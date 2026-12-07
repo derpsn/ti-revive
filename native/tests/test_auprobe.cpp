@@ -27,6 +27,22 @@ TEST(auprobe_line_a_second_only_with_automation)
     CHECK(p.line(3000).empty()); // counted afresh
 }
 
+// the hover over Logic's track header value makes it follow (#37 video, 2026-12-07): parameter info goes past
+// GetProperty (AUBase calls GetParameterInfo), so it is counted on its own, like the value reads
+TEST(auprobe_counts_parameter_info_reads)
+{
+    AuProbe p;
+    p.line(0);
+    p.set(153);
+    CHECK(p.line(1000).find(", info reads") == std::string::npos); // none: the line stays as before
+    p.set(153);
+    p.info(153);
+    p.info(153);
+    p.info(9);
+    const std::string l = p.line(2000);
+    CHECK(l.find("notices sent 0, info reads 3 (2 of that id), properties none") != std::string::npos);
+}
+
 TEST(auprobe_more_properties_than_slots)
 {
     AuProbe p;

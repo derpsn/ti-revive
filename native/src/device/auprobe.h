@@ -42,6 +42,13 @@ public:
             get_same_.fetch_add(1, std::memory_order_relaxed);
     }
 
+    void info(uint32_t id) // the host read a parameter's info (name, range, flags): AUBase's GetParameterInfo
+    {
+        info_n_.fetch_add(1, std::memory_order_relaxed);
+        if (id == set_id_.load(std::memory_order_relaxed))
+            info_same_.fetch_add(1, std::memory_order_relaxed);
+    }
+
     void notice() { notices_.fetch_add(1, std::memory_order_relaxed); } // a change notice we sent
 
     void prop(uint32_t id) // the host read a property; IDs past the table are counted as "other"
@@ -71,6 +78,8 @@ public:
         const unsigned gets = get_n_.exchange(0, std::memory_order_relaxed);
         const unsigned same = get_same_.exchange(0, std::memory_order_relaxed);
         const unsigned notes = notices_.exchange(0, std::memory_order_relaxed);
+        const unsigned infos = info_n_.exchange(0, std::memory_order_relaxed);
+        const unsigned info_same = info_same_.exchange(0, std::memory_order_relaxed);
         std::string props;
         for (Slot &s : slots_)
             if (const unsigned n = s.n.exchange(0, std::memory_order_relaxed))
@@ -82,7 +91,12 @@ public:
         char b[120];
         std::snprintf(b, sizeof b, "AU probe: set %u (last id %u), value reads %u (%u of that id), notices sent %u,",
                       sets, (unsigned)set_id_.load(std::memory_order_relaxed), gets, same, notes);
-        return b + std::string(" properties") + (props.empty() ? " none" : props);
+        std::string s = b;
+        if (infos) { // what a hover over Logic's track header value asks may be here (#37 video)
+            s.pop_back();
+            s += ", info reads " + std::to_string(infos) + " (" + std::to_string(info_same) + " of that id),";
+        }
+        return s + std::string(" properties") + (props.empty() ? " none" : props);
     }
 
 private:
@@ -93,7 +107,7 @@ private:
     Slot slots_[24];
     std::atomic<unsigned> other_{0};
     std::atomic<uint32_t> set_id_{0xffffffff};
-    std::atomic<unsigned> set_n_{0}, get_n_{0}, get_same_{0}, notices_{0};
+    std::atomic<unsigned> set_n_{0}, get_n_{0}, get_same_{0}, notices_{0}, info_n_{0}, info_same_{0};
     bool started_ = false;
     uint32_t since_ = 0;
 };
