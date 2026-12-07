@@ -6895,7 +6895,16 @@ Synth port. Patch arrow buttons: per press one SysEx `73 40 10 01` (4 presses, 4
 `72 pp 1D vv` "Panel Part", each sent twice (part byte 0..3, values 1, 2, 3, 2 for "1 to 2 and back" - the pairing is
 open). Not on the Synth port: all SysEx. midi.guide's Virus TI chart (CC-BY-SA, pencilresearch/midi) lists page A only
 (126 CCs), no oscillator 3, no NRPN or program change. Also seen: truncated messages (`F0 F4 00`, `F0 F4 0C ...`, and
-unreadable bytes for 8 s in the first run) around mode/menu changes; open whether the Virus or our decoder causes them.
+unreadable bytes for 8 s in the first run) around mode/menu changes; open whether the Virus or our decoder causes them. Firmware
+reading by the sim session (TI2 image listings, static only, nothing run): the DSP's reporter (0x52453) picks the form:
+page 0x70 as CC when global 0x5E ("Midi Control Low Page", name from Gearmulator) is on, page 0x71 as Poly Pressure
+when global 0x5F ("High Page") is on, otherwise SysEx; pages 0x6E/0x6F/0x72 always SysEx; global 0x79 ("Panel
+Destination") 0 sends nothing (0x5244f). The unit has code to send Bank Select + Program Change itself (0x52dc0,
+0x52dd7), gated by a global flag (X:$48354, also behind Channel Mode 0x41) and per part by multi 0x4B "Keyb To Midi"
+and 0x4E "Part Prog Change Enable" - likely Multi mode only (LOW, not run). `73 40 10 01` is the DSP echoing the
+sample-rate word (01 = 48 kHz, E331) after a patch load re-sends the globals (FUN_2bf9, FUN_5953): not a patch event
+(MED-HIGH). Multi 0x1D is the one Panel Part of the multi, the value byte is the new part (MED); the part byte as the
+old part is a guess.
 
 - **Date:** 2026-12-07
 - **Pointer:** session scratchpad t70/virusmon.txt, run2-virusmon.txt, synth.txt (not kept in git); issue #70
