@@ -30,7 +30,16 @@ target_link_libraries(VirusTINative PRIVATE sdk vstgui_support vticore)
 # the CC chart of "Panel as MIDI controller" (#70) for the "?" menu, in Contents/Resources on every platform, so every
 # package that carries the bundle carries it (the Windows MSI lists it: native/packaging/windows/native.wxs); made from
 # docs/controller-cc.md by scripts/chart-pdf.py
-smtg_target_add_plugin_resource(VirusTINative ../docs/controller-cc.pdf)
+if(MSVC)
+    # the SDK's resource step breaks on the space in "TI Revive.vst3" under MSBuild (CI 47881351339): copy it ourselves,
+    # next to the binary's Contents/x86_64-win folder
+    add_custom_command(TARGET VirusTINative POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:VirusTINative>/../Resources"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../docs/controller-cc.pdf"
+                "$<TARGET_FILE_DIR:VirusTINative>/../Resources/controller-cc.pdf")
+else()
+    smtg_target_add_plugin_resource(VirusTINative ../docs/controller-cc.pdf)
+endif()
 # the commit in diag.log, so test builds of one version can be told apart (#50, E563)
 # shortcut: read at configure time only; a local build reconfigured later keeps the old commit (CI configures fresh)
 execute_process(COMMAND git rev-parse --short=8 HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
