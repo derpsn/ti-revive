@@ -6880,3 +6880,25 @@ wake; the helper kept the ports. Not tested: a real macOS sign-in, "TI Revive MI
 - **Method:** hardware test (Linux bare metal, Windows 11 VM with the Virus passed through), aseqsend / WinMM, logs, ears
 - **Confidence:** HIGH (all three platforms by log and by ear)
 - **Hardware:** yes (TI2 Desktop; Linux bare metal, Windows 11 VM, macOS 27 on Apple Silicon)
+
+### E629
+
+#70 (the Virus as a controller): what the TI2's front panel sends over USB without a plug-in, listened to read-only
+(virusmon as a broker observer plus aseqdump on the "TI Revive Synth" ALSA port; round-0.8.46 broker, TI2 Desktop on
+Linux, the maintainer at the panel, 2026-12-07 14:00-14:16). Filter 1 Cutoff: CC 40 on channel 1, on the Synth port as
+CC 40. Oscillator select: Poly Pressure note 127; Oscillator 3 Semitone: Poly Pressure note 43; Arpeggiator Mode and
+Octave Range: Poly Pressure notes 15 and 3 - page B goes out as Poly Pressure with the parameter number as the note
+byte, and the Synth port passes it on as such. Arpeggiator "BackupMode": SysEx `6E 40 7B vv` (page C), not on the
+Synth port. Patch arrow buttons: per press one SysEx `73 40 10 01` (4 presses, 4 messages; our decoder names it
+"Global System Clock/Frequency", the meaning is open), no patch number; with a plug-in linked the Virus reports
+`72 00 21 pp` instead (E033, E152), so a program change for the DAW is only known in that mode. Part select (Multi): SysEx
+`72 pp 1D vv` "Panel Part", each sent twice (part byte 0..3, values 1, 2, 3, 2 for "1 to 2 and back" - the pairing is
+open). Not on the Synth port: all SysEx. midi.guide's Virus TI chart (CC-BY-SA, pencilresearch/midi) lists page A only
+(126 CCs), no oscillator 3, no NRPN or program change. Also seen: truncated messages (`F0 F4 00`, `F0 F4 0C ...`, and
+unreadable bytes for 8 s in the first run) around mode/menu changes; open whether the Virus or our decoder causes them.
+
+- **Date:** 2026-12-07
+- **Pointer:** session scratchpad t70/virusmon.txt, run2-virusmon.txt, synth.txt (not kept in git); issue #70
+- **Method:** hardware listening test (read-only observer), the maintainer's panel actions
+- **Confidence:** HIGH (page A CC, page B Poly Pressure, the SysEx seen), open (`73 40 10 01`, part pairing, truncation)
+- **Hardware:** yes (TI2 Desktop, Linux)
