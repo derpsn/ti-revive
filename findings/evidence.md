@@ -6904,7 +6904,14 @@ Destination") 0 sends nothing (0x5244f). The unit has code to send Bank Select +
 and 0x4E "Part Prog Change Enable" - likely Multi mode only (LOW, not run). `73 40 10 01` is the DSP echoing the
 sample-rate word (01 = 48 kHz, E331) after a patch load re-sends the globals (FUN_2bf9, FUN_5953): not a patch event
 (MED-HIGH). Multi 0x1D is the one Panel Part of the multi, the value byte is the new part (MED); the part byte as the
-old part is a guess.
+old part is a guess. Model run by the sim (S152, sim commit 4d65a1c, TI2 image with the emulated DSP core,
+nothing on hardware, link up by the broker handshake): in MULTI mode with global 0x41 (Channel Mode) = 1 and the
+part's multi 0x4B (Keyb To Midi) on, each panel program step sends `72 00 21 vv` then `C0 vv` on the part's channel,
+a bank step `72 00 20 01` then `B0 00 00` + `B0 20 01`; with 0x41 = 0 or 0x4B off: SysEx only; multi 0x4E (Prog
+Change Enable) off changes nothing (the static reading's third gate was wrong); SINGLE mode never sends them. The
+arrow press echo is the stored global 0x10: `73 40 10 01` with 1, `73 40 10 00` with 0 (confirmed). HIGH on the
+model, MED for a real TI2; not covered: DIN output, other channels/parts, 0x5E/0x5F/0x79 on the model. 0x41 and the
+mode are in the plug-in's REMOTE restore list (E392 (7)), so a plug-in session resets them.
 
 - **Date:** 2026-12-07
 - **Pointer:** session scratchpad t70/virusmon.txt, run2-virusmon.txt, synth.txt (not kept in git); issue #70
