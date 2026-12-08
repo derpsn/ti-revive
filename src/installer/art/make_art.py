@@ -5,16 +5,24 @@ WiX UI bitmaps:
   dialog.bmp 493x312  Welcome/Finish pages: WiX draws its text on the white right part (x >= 164),
                       so the art lives in the left 164 px panel.
   banner.bmp 493x58   inner pages: WiX draws the title black on the left, so the art sits on the right.
-Font: Noto Sans (SIL Open Font License). Run: python3 src/installer/art/make_art.py
+Burn bundle (TIReviveSetup.wxs):
+  splash.bmp 400x200  splash screen of TI-Revive-setup.exe: without one Windows does not bring the MSI dialogs
+                      to the front (WixInternalUIBootstrapperApplication docs), so a setup started behind
+                      another window stays hidden there.
+  tirevive.ico        icon of setup.exe and its "Installed apps" entry; text-free (unreadable at 16 px).
+Font: Noto Sans (SIL Open Font License). Run: python3 src/installer/art/make_art.py [dialog banner splash icon]
 """
 import math
 import os
+import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
-FONT_REG = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
+# TIREVIVE_FONT_DIR: folder with NotoSans-Bold.ttf / -Regular.ttf where they are not installed (Windows)
+FONT_DIR = os.environ.get("TIREVIVE_FONT_DIR", "/usr/share/fonts/truetype/noto")
+FONT_BOLD = os.path.join(FONT_DIR, "NotoSans-Bold.ttf")
+FONT_REG = os.path.join(FONT_DIR, "NotoSans-Regular.ttf")
 
 BG_TOP = (14, 18, 27)      # near-black blue
 BG_BOTTOM = (28, 36, 52)
@@ -90,7 +98,37 @@ def banner():
     img.save(os.path.join(HERE, "banner.bmp"))
 
 
+def splash():
+    w, h = 400, 200
+    art = gradient(w, h, BG_TOP, BG_BOTTOM).convert("RGBA")
+    art = Image.alpha_composite(art, wave_layer(w, h, 140, 22, 3.0, (120, 70, 90), 2, 1.2, 0.0))
+    art = Image.alpha_composite(art, wave_layer(w, h, 140, 30, 2.2, ACCENT, 3, 0.0, 0.85))
+    d = ImageDraw.Draw(art)
+    big = ImageFont.truetype(FONT_BOLD, 54)
+    word = ImageFont.truetype(FONT_BOLD, 26)
+    d.text((24, 14), "TI", font=big, fill=WHITE)
+    d.text((26 + d.textlength("TI", font=big) + 8, 40), "Revive", font=word, fill=ACCENT)
+    img = art.convert("RGB")
+    ImageDraw.Draw(img).rectangle([0, 0, w - 1, h - 1], outline=ACCENT, width=1)
+    img.save(os.path.join(HERE, "splash.bmp"))
+
+
+def icon():
+    s = 256
+    pad, radius = 8, 44
+    tile = gradient(s, s, BG_TOP, BG_BOTTOM).convert("RGBA")
+    tile = Image.alpha_composite(tile, wave_layer(s, s, s // 2, 62, 1.6, ACCENT, 14, 0.0, 0.85))
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([pad, pad, s - 1 - pad, s - 1 - pad], radius=radius, fill=255)
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    img.paste(tile, (0, 0), mask)
+    img.save(os.path.join(HERE, "tirevive.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
+
+
 if __name__ == "__main__":
-    dialog()
-    banner()
-    print("wrote", os.path.join(HERE, "dialog.bmp"), os.path.join(HERE, "banner.bmp"))
+    jobs = {"dialog": (dialog, "dialog.bmp"), "banner": (banner, "banner.bmp"),
+            "splash": (splash, "splash.bmp"), "icon": (icon, "tirevive.ico")}
+    for name in sys.argv[1:] or list(jobs):
+        fn, out = jobs[name]
+        fn()
+        print("wrote", os.path.join(HERE, out))
