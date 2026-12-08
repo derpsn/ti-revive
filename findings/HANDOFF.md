@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-08 (Linux, #37): packman83 video = only Filter1 Cutoff (and Resonance) frozen in Read while all other lanes follow (E640) = a held touch; not reproduced on our Mac (Logic 12.4). Built: GestureLog diag line + editor mouse-cancel ends drag gestures; release text extended; rc17 tagged on dd7a4228, CI 48120342918 10/10 green, 8 assets; #37 reply POSTED (-7525724785). #70 reply drafted (options at sign-in, free-midi-in vs ctrl-cc, Bitwig raw MIDI only), waits for the user. rc17 not installed on any machine yet.
+Last update: 2026-12-08 (Linux, #37): packman83 video = only Filter1 Cutoff (and Resonance) frozen in Read while all other lanes follow (E640) = a held touch; not reproduced on our Mac (Logic 12.4). Built: GestureLog diag line + editor mouse-cancel ends drag gestures; release text extended; rc17 tagged on dd7a4228, CI 48120342918 10/10 green, 8 assets; #37 reply POSTED (-7525724785). #70 reply POSTED (-7525822188: options apply at sign-in, free-midi-in vs ctrl-cc fight (code reading, untested), Bitwig lists only raw MIDI -> snd-virmidi workaround untested); waits on icaria36. rc17 not installed on any machine yet.
 
 ## Where things stand
 
