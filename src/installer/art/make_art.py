@@ -5,12 +5,10 @@ WiX UI bitmaps:
   dialog.bmp 493x312  Welcome/Finish pages: WiX draws its text on the white right part (x >= 164),
                       so the art lives in the left 164 px panel.
   banner.bmp 493x58   inner pages: WiX draws the title black on the left, so the art sits on the right.
-Burn bundle (TIReviveSetup.wxs):
-  splash.bmp 400x200  splash screen of TI-Revive-setup.exe: without one Windows does not bring the MSI dialogs
-                      to the front (WixInternalUIBootstrapperApplication docs), so a setup started behind
-                      another window stays hidden there.
+Burn bundle (TIReviveSetup.wxs, own window: bundle/theme.xml):
   tirevive.ico        icon of setup.exe and its "Installed apps" entry; text-free (unreadable at 16 px).
-Font: Noto Sans (SIL Open Font License). Run: python3 src/installer/art/make_art.py [dialog banner splash icon]
+  logo.png 64x64      top left of the setup window (bundle/theme.xml), the icon's picture.
+Font: Noto Sans (SIL Open Font License). Run: python3 src/installer/art/make_art.py [dialog banner icon logo]
 """
 import math
 import os
@@ -98,21 +96,6 @@ def banner():
     img.save(os.path.join(HERE, "banner.bmp"))
 
 
-def splash():
-    w, h = 400, 200
-    art = gradient(w, h, BG_TOP, BG_BOTTOM).convert("RGBA")
-    art = Image.alpha_composite(art, wave_layer(w, h, 140, 22, 3.0, (120, 70, 90), 2, 1.2, 0.0))
-    art = Image.alpha_composite(art, wave_layer(w, h, 140, 30, 2.2, ACCENT, 3, 0.0, 0.85))
-    d = ImageDraw.Draw(art)
-    big = ImageFont.truetype(FONT_BOLD, 54)
-    word = ImageFont.truetype(FONT_BOLD, 26)
-    d.text((24, 14), "TI", font=big, fill=WHITE)
-    d.text((26 + d.textlength("TI", font=big) + 8, 40), "Revive", font=word, fill=ACCENT)
-    img = art.convert("RGB")
-    ImageDraw.Draw(img).rectangle([0, 0, w - 1, h - 1], outline=ACCENT, width=1)
-    img.save(os.path.join(HERE, "splash.bmp"))
-
-
 def icon():
     s = 256
     pad, radius = 8, 44
@@ -123,11 +106,16 @@ def icon():
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     img.paste(tile, (0, 0), mask)
     img.save(os.path.join(HERE, "tirevive.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
+    return img
+
+
+def logo():
+    icon().resize((64, 64), Image.LANCZOS).save(os.path.join(HERE, "logo.png"))
 
 
 if __name__ == "__main__":
-    jobs = {"dialog": (dialog, "dialog.bmp"), "banner": (banner, "banner.bmp"),
-            "splash": (splash, "splash.bmp"), "icon": (icon, "tirevive.ico")}
+    jobs = {"dialog": (dialog, "dialog.bmp"), "banner": (banner, "banner.bmp"), "icon": (icon, "tirevive.ico"),
+            "logo": (logo, "logo.png")}
     for name in sys.argv[1:] or list(jobs):
         fn, out = jobs[name]
         fn()
