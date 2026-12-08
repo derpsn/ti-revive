@@ -10,12 +10,15 @@
   bare metal, 2026-12-08). The MSI now runs without its dialogs, so its exit dialog's "Set up the Access Virus TI
   files now" is the Success page's button here (LaunchTarget, run as the user like the MSI's CA_LaunchAccess;
   tirevive-access.ps1 asks for elevation itself). Art: art/make_art.py.
+  Theme="rtfLicense" on purpose: ThemeFile/LocalizationFile/LogoFile/LicenseFile only replace that built-in
+  theme's payloads; Theme="none" drops its WixStdbaInformation data and the setup ends at once with 0x80070490
+  ("manifest is missing wixstdba information", CI build of 2026-12-08).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
   <Bundle Name="TI Revive" Manufacturer="TI Revive" Version="$(var.Version)" UpgradeCode="B785EEA0-32B6-4B72-BD0E-62ADA99417BA"
           AboutUrl="https://github.com/derpsn/ti-revive" IconSourceFile="$(sys.SOURCEFILEDIR)art\tirevive.ico">
     <BootstrapperApplication>
-      <bal:WixStandardBootstrapperApplication Theme="none"
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
           ThemeFile="$(sys.SOURCEFILEDIR)bundle\theme.xml" LocalizationFile="$(sys.SOURCEFILEDIR)bundle\theme.wxl"
           LicenseFile="$(sys.SOURCEFILEDIR)notice.rtf" LogoFile="$(sys.SOURCEFILEDIR)art\logo.png"
           ShowVersion="yes" SuppressOptionsUI="yes" SuppressRepair="yes"
