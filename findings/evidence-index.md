@@ -2177,7 +2177,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
-## Models: Snow, Polar, Keyboard, TI2 (307)
+## Models: Snow, Polar, Keyboard, TI2 (308)
 
 - [E013](evidence.md#e013) Remotedevice XML (3 blobs) embedded in Virus Control.dll at file offsets 0xc248a4, 0xcbee00 (TI ...
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
@@ -2483,11 +2483,12 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E629](evidence.md#e629) #70 (the Virus as a controller): what the TI2's front panel sends over USB without a plug-in, listened to ... (open)
 - [E630](evidence.md#e630) The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream (MED)
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
+- [E633](evidence.md#e633) Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services ... (open; not on hardware)
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)
 - [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
-## DAWs (276)
+## DAWs (277)
 
 - [E031](evidence.md#e031) Ableton Live 11 + plugin, after clean re-attach (E030 procedure; Waveform buffer-size warning "use ... (MED)
 - [E033](evidence.md#e033) Preset switching after sync (Ableton, 180 s, user switched in plugin, on hardware, and ping-pong) (MED)
@@ -2760,6 +2761,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E621](evidence.md#e621) #37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter ... (MED; open; not on hardware)
 - [E624](evidence.md#e624) #37 test build 080f6763 (packman83, 2026-12-07; Intel MacBook, macOS 10.15.7, Logic 10.6.3, libusb package): ... (LOW; not on hardware)
 - [E627](evidence.md#e627) #65 Windows output ports from the rc11 release installer on bare metal (this PC booted into Windows 11 build ...
+- [E633](evidence.md#e633) Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services ... (open; not on hardware)
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E636](evidence.md#e636) #37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 ... (open; not on hardware)
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)

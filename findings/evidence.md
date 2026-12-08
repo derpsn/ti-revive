@@ -7020,6 +7020,20 @@ SSH session started when that session closes, which is also a force-kill of a te
 
 **Update 2026-12-08 (rc14 MSI, win11 VM; and the maintainer's bare-metal PC):** in the VM (two older 0.8.46 products installed, rc12 and the edited copy) the helper ran from sign-in (option midi-signin, console session, ports in 11 s); `msiexec /i rc14.msi /qn /norestart MSIRESTARTMANAGERCONTROL=DisableShutdown /l*v` ended 0, and rc14's own CA_StopBroker named only the broker. But the major upgrade's RemoveExistingProducts ran the OLD product's sequence, whose CA_StopBroker still force-killed `tirevive-midiports.exe` (log: process ended, PID of the sign-in helper). A new helper started in the console session 1 min later hung after loading the API, no ports in 2.5 min = the same midisrv wedge as (1). So the fix holds only when the installed version already has it (rc13 or later): an update from rc8-rc12 (the RCs with the helper) still kills it and wedges midisrv until a restart; 0.8.45 and older have no helper. On the maintainer's bare-metal PC (rc14 setup.exe over rc13 with the helper running, interactive) Restart Manager's dialog offered to close the TI Revive MIDI helper or restart later (later chosen, setup completed; ports before the restart not checked). MSI log: work/rc14-vm-msi/ (git-ignored).
 
+**Update 2026-12-08 (rc16 setup.exe, bare metal, own TI2 Desktop on USB):** Windows had started at 13:07 (after the
+rc14 install); rc16 setup.exe over rc14 at 13:10-13:11 ("Installation completed successfully", no Restart Manager
+event; no helper was running, option midi-signin off), no restart after it. Live 12 loading the plug-in at 13:17:07
+started the broker and a fresh helper: "MIDI ports there (in and out)", midi1enum lists "TI Revive Synth" and
+"TI Revive MIDI" as WinMM inputs and outputs = midisrv fine. A WinMM sender (midiOutShortMsg, note on/off only) into
+"TI Revive Synth": during the plug-in session reached the broker but did not sound (= E623, the Virus does not play
+cable 1 while linked); after the plug-in left (12 s after link off, same broker) and through a broker the helper
+started for the held first note ("no broker is there: started one", "5 bytes held for the broker handed to it" in
+16 ms) the notes reached the Virus; heard on the Virus' headphones once the notes were 2 s long (the patch had a very
+long attack, which hid the 0.5 s notes of the earlier rounds). Broker exit 30 s after the last port message, "24 from
+programs to the Virus", 0 failed. Note: the broker counts a port message after vti_write without checking its
+result, so the count alone does not prove the USB write. Not tested: "TI Revive MIDI" output (no DIN device), the
+input direction (Desktop has no keys; panel moves in a session go to cable 2, E619).
+
 - **Date:** 2026-12-07
 - **Pointer:** src/midiports-win/tirevive-midiports.cpp (open_port, relay, pipe_security), src/installer/TIRevive.wxs (CA_StopBroker); test scripts in the session scratchpad (not kept)
 - **Method:** VM test (helper started by a PowerShell script with redirected standard input/output, WinMM program sends notes)
@@ -7142,7 +7156,12 @@ Lanczos copies are gone (upscale.h removed, the system scales). Measured (Linux,
 page, first frame per open, before -> after): zoom 1 20.7/18.3 ms -> 12.7/2.8 ms (first open/reopen); zoom 2
 128.5/110.7 ms -> 19.2/9.5 ms; peak memory at zoom 2 307 MB -> 201 MB (the same as zoom 1). Test gui_editor_reopen
 (no picture decoded twice, none enlarged, the over-limit picture tiled). Not measured: Windows (Direct2D) and macOS. rc16 on our Mac (Logic 12.4, 2026-12-08, user by eye): the editor
-reopens fast; not timed.
+reopens fast; not timed. **Windows bare metal, rc16 (2026-12-08, this PC booted into Windows 11 build 26300,
+Ableton Live 12, TI2 Desktop on USB, Direct2D):** the maintainer opened and closed the editor ~20 times at 100 %
+display scaling and ~23 times at 150 % and 200 %; diag.log's 10 s "stats: draws" windows show the longest single draw
+29.4 ms (the window with the first open after loading), otherwise 13.0-20.6 ms, averages ~3-8 ms per full draw (the
+log counts per 10 s window, not per open). At 150 %/200 % the system's usual scaling softness, no broken or misplaced
+pictures (user by eye: "looks good"). rc11 on a Mac (packman83's log) had 220-320 ms per open.
 
 - **Date:** 2026-12-08
 - **Pointer:** native/plugin/source/viruseditor.cpp (SkinPictures, VstguiCanvas::image), native/plugin/source/virusplugin.h (skin_pictures), native/tests/gui_test.sh reopen
