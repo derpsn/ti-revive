@@ -1,6 +1,6 @@
-// auname.h - the Audio Unit names a part parameter like the original AU (E639): Virus Control reports "Part NN/<name>"
-// with category part + 1, and the original AU shows <name> in clump NN named "Part NN". Our VST3 titles are
-// "[N] <name>" (virusplugin.cpp), so the AU splits them here. Pure logic, unit-tested (test_auname.cpp).
+// auname.h - the Audio Unit groups a part parameter like the original AU (E639): Virus Control names it
+// "Part NN/[N] <name>" with category part + 1, and the original AU shows "[N] <name>" in clump NN named "Part NN". Our
+// VST3 titles are "[N] <name>" (virusplugin.cpp), so the AU reads the part from them. Pure logic (test_auname.cpp).
 #pragma once
 #include <cstdio>
 #include <string>

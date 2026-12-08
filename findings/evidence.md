@@ -7192,10 +7192,14 @@ clump = part with clump name "Part NN", flags of an automatable part parameter 0
 HasCFNameString, ValuesHaveStrings, HasClump, IsHighResolution when (max-min)/step > 100, CFNameRelease). No scaling
 between AU and VST values. 125 dynamic slots, automatable only when mapped (context menu). Ours (wrapper + override)
 already has the same range, default, unit and flags except CFNameRelease (the wrapper owns its cached names);
-unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Names too (user 2026-12-08: "follow the same name as the original"): the AU now gives "[N] name" as
-"name" in clump N with clump name "Part NN" (auname.h; our plug-in has no VST3 units, so before there was NO clump and
-no clump name at all) and CFNameRelease on that name. Still different: our fixed parameter set, our name texts
-(automation_title) vs Virus Control's own, the original's 51-character Latin-1 name limit. E636's
+unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Names (user 2026-12-08: "follow the same name as the original"; REA on VirusControl_x64 getParameterName
+0xaac7a -> per-part instance name 0x9f230): Virus Control names a part parameter "Part 01/[1] <text>" ("[%d] " from
+the part index, <text> = the XML "shortname" attribute, else "name", stored by the parser 0xabde0 at +0x38; no other
+change), and the original AU cuts "Part 01" + "/" off: Logic sees "[1] <text>" in clump 1 "Part 01". That is our
+title exactly (automation_title: shortname, else the last path segment = name; no empty shortname in any of 27 copies
+of the XML here). So the AU keeps the name and only adds the clump (auname.h; our plug-in has no VST3 units, so
+before there was NO clump and no clump name), answers ClumpName with "Part NN" and sets CFNameRelease. Not copied:
+the original's 51-character Latin-1 limit; our parameter set is fixed, the original's 125 slots are mapped by menu. E636's
 "getParameterName branch" is not the one taken with Virus Control.
 
 - **Date:** 2026-12-08

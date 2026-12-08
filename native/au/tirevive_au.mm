@@ -44,25 +44,19 @@ public:
 			if (outParameterInfo.unitName)
 				CFRelease (outParameterInfo.unitName);
 			outParameterInfo.unitName = CFSTR ("");
-			// Name and clump as the original AU shows them (E639): "[N] Filter1 Cutoff" is "Filter1 Cutoff" in clump N,
-			// named "Part NN" (ClumpName below); our plug-in has no VST3 units, so the wrapper sets no clump itself.
-			// The wrapper retained its cached name for this copy; ours replaces it and the host releases it
-			// (CFNameRelease, as the original sets it).
+			// Clump as the original AU (E639): Virus Control names a part parameter "Part 01/[1] Filter1 Cutoff" and the
+			// original AU shows "[1] Filter1 Cutoff" (our title as it is) in clump 1 named "Part 01" (ClumpName below);
+			// our plug-in has no VST3 units, so the wrapper sets no clump itself. CFNameRelease as the original: the
+			// wrapper retained its cached name for this copy, so the host's release balances it.
 			char title[256];
 			int part = 0;
-			std::string name;
+			std::string rest;
 			if (outParameterInfo.cfNameString &&
 			    CFStringGetCString (outParameterInfo.cfNameString, title, sizeof title, kCFStringEncodingUTF8) &&
-			    vti::split_part_title (title, part, name))
-			{
-				if (CFStringRef n = CFStringCreateWithCString (nullptr, name.c_str (), kCFStringEncodingUTF8))
-				{
-					CFRelease (outParameterInfo.cfNameString);
-					outParameterInfo.cfNameString = n;
-					outParameterInfo.flags |= kAudioUnitParameterFlag_CFNameRelease;
-				}
+			    vti::split_part_title (title, part, rest))
 				AUBase::HasClump (outParameterInfo, part);
-			}
+			if (outParameterInfo.cfNameString)
+				outParameterInfo.flags |= kAudioUnitParameterFlag_CFNameRelease;
 		}
 		return r;
 	}

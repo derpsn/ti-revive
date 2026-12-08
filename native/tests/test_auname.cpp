@@ -1,4 +1,4 @@
-// auname.h: the AU shows a part parameter like the original AU, the name without its part in clump "Part NN" (E639)
+// auname.h: the AU groups a part parameter like the original AU, "[N] name" in clump N named "Part NN" (E639)
 #include "check.h"
 #include "device/auname.h"
 using namespace vti;
