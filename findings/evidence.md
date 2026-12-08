@@ -7265,3 +7265,21 @@ shows whether the plug-in holds Cutoff. Not run on hardware; the cancel path not
 - **Method:** video frames; code reading; Logic 12.4 test on our Mac (maintainer)
 - **Confidence:** HIGH (only Cutoff froze in the video, Logic touch look) / open (who holds it in his session)
 - **Hardware:** no
+
+### E641
+
+#68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 local =
+UTC+1). After 16 clean minutes (bank sync 3.7 s, queue 0, normal peaks) all three MIDI endpoints failed in the same
+millisecond: `20:43:45.120 vticore: vti: write ep 06: error 31`, `read ep 86: error 31`, `read ep 85: error 31`. The
+isochronous audio kept running (`errors 1, stalled 0 ms`) but carried only silence; the broker reopened the Virus every
+31 s (`device open, handshake sent`, so Windows still enumerated it) and every write was refused for 30 s; the plug-in
+ended at the E591 warning. After a cable pull and a PC restart the Virus refused the very first transfer of every
+reconnect (`read ep 85: error 31`, `control c0/81 wIndex 0001: error 31`, until 21:04): only the Virus' own power
+cycle clears it (as E179). Not a message flood, not a rate or stream stall; the trigger is unknown (8 sync reports in
+the 2.5 min before vs 2 in the 12 min earlier, LOW). Nothing in round-0.8.46 changes this path (E592 D is libusb only).
+
+- **Date:** 2026-12-08
+- **Pointer:** #68 (DerWhistler 2026-12-08 19:51-20:07 UTC; logs in work/issue68-1208, not in git); reply issuecomment-7529919530
+- **Method:** reporter's plug-in diag.log and broker log
+- **Confidence:** HIGH (what happened) / open (why; hub or not unknown)
+- **Hardware:** yes (reporter's TI Keyboard on Windows 11)
