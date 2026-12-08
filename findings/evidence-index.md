@@ -2487,7 +2487,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)
 - [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
-## DAWs (275)
+## DAWs (276)
 
 - [E031](evidence.md#e031) Ableton Live 11 + plugin, after clean re-attach (E030 procedure; Waveform buffer-size warning "use ... (MED)
 - [E033](evidence.md#e033) Preset switching after sync (Ableton, 180 s, user switched in plugin, on hardware, and ping-pong) (MED)
@@ -2763,6 +2763,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E636](evidence.md#e636) #37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 ... (open; not on hardware)
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)
+- [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 - [E639](evidence.md#e639) #37, Logic 10.6.3 header text: how the original Audio Unit tells the host about values, compared with ours, ... (open; not on hardware)
 
 ## User reports (GitHub issues, forums) (193)
