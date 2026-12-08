@@ -7148,3 +7148,33 @@ page, first frame per open, before -> after): zoom 1 20.7/18.3 ms -> 12.7/2.8 ms
 - **Method:** static analysis (REA: imports, xrefs, decompiler) + Xvfb timing of our editor (VTI_NATIVE_DRAWTIME)
 - **Confidence:** HIGH (per-instance manager and name map, no scaled copies) / open (macOS build, first read time)
 - **Hardware:** no
+
+### E639
+
+#37, Logic 10.6.3 header text: how the original Audio Unit tells the host about values, compared with ours, other AU
+layers and Logic's release notes (four read-only agents, 2026-12-08, user: "send 4 sub agents"). (1) Original AU
+(REA/Ghidra 12.1.4 on VirusTI_au_x64, sha256 4bdea3b9..., static): Apple's old AUBase/MusicDeviceBase plus Access' own
+wrapper around their VST2. Property 33 (StringFromValue) formats the value the host passes and does not handle a NULL
+value (GetProperty override 0x7ffa, info 0x87e0); 16 (ValueStrings), 34 and 38 are not supported. Parameter info
+0x6c20: HasCFNameString + ValuesHaveStrings + CFNameRelease always, Readable/Writable only for automatable ones,
+IsHighResolution only when the VST answers getParameterProperties. Host SetParameter (0x78b8 -> 0x3b4c) only passes
+the value on, no notice. VST "automate" -> 0x4088: ParameterValueChange event (or AUParameterSet without QuickTime 7,
+flag from Gestalt 'qtim' at 0xa02e), sender NULL; begin/end edit -> gesture events (0x3fb0, 0x3ed8). VST
+updateDisplay (opcode 42) -> 0x48aa: PropertyChanged ParameterInfo (4) and ParameterList (3), then for every
+automatable parameter PropertyChange events for 4 and 16 with that parameter as element, i.e. a "re-read everything"
+broadcast. OURS never sends such info/value-strings notices, only ParameterValueChange (and echoes host-set values on
+a 20 ms timer, tirevive_au.mm onTimer; the rc4 build without the echo and rc11 with it both got 0 text requests in
+10.6.3). Open: whether and when Virus Control (VST2) calls updateDisplay or automate, e.g. during playback. (2) Other
+AU layers (source reading): JUCE, iPlug2, the VST3 SDK wrapper, DPF and Apple's AudioUnitSDK send no notice for
+values the host set; only JUCE sets ValuesHaveStrings on continuous parameters; JUCE and iPlug2 give stepped
+parameters unit Indexed + ValueStrings. (3) Logic release notes (support.apple.com/en-us/106014): 10.7 "Automation is
+now reliably chased and displayed in the track header control when playback is started at any point in a project";
+10.7.4 "Automation and Smart Controls are now available for all Audio Units Instrument parameters". No report found
+of exactly our symptom. Reading: Logic before 10.7 had known header display faults, so 10.6.3 may be Logic; the
+original's updateDisplay broadcast is the one AU-side difference that could make 10.6.3 re-read the text.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37; native/au/tirevive_au.mm (GetParameterInfo, property 33, SetParameter/onTimer); E621, E636, E637
+- **Method:** static analysis (REA) of the user's own Access file; reading public AU framework sources; Apple release notes
+- **Confidence:** HIGH (original's wrapper behaviour, other layers' code) / open (Virus Control's updateDisplay calls, Logic 10.6.3 cause)
+- **Hardware:** no
