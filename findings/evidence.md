@@ -7199,7 +7199,14 @@ change), and the original AU cuts "Part 01" + "/" off: Logic sees "[1] <text>" i
 title exactly (automation_title: shortname, else the last path segment = name; no empty shortname in any of 27 copies
 of the XML here). So the AU keeps the name and only adds the clump (auname.h; our plug-in has no VST3 units, so
 before there was NO clump and no clump name), answers ClumpName with "Part NN" and sets CFNameRelease. Not copied:
-the original's 51-character Latin-1 limit; our parameter set is fixed, the original's 125 slots are mapped by menu. E636's
+the original's 51-character Latin-1 limit; our parameter set is fixed, the original's 125 slots are mapped by menu.
+rc15 in Logic 12.4 on our Mac (2026-12-08, maintainer at the Mac, screenshots): the automation menu shows "1 TI
+Revive" > "Part 01".."Part 16" submenus with "[1] A-Boost Intens", "[1] AmpEnv Attack", ...; lanes and the "used"
+list show the full names ("1 TI Revive: [2] Filter1 Cutoff"); automation in Latch/Touch plays with the editor closed
+and open, value text in the header ("+7"). The narrow track header shortens "[1] Filter2 Offset FL" to
+"[] Filter2 Off..." (Logic's own abbreviation; the menu names are whole). Odd: our 16 "Aftertouch" and 16
+"Pitchbend" parameters (one per channel, not in the original) had no clump and stood as 32 bare entries around the
+Part submenus; now each channel's pair is in its part's clump (midi_param_part, auname.h). E636's
 "getParameterName branch" is not the one taken with Virus Control.
 
 - **Date:** 2026-12-08

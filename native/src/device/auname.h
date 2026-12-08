@@ -38,4 +38,15 @@ inline std::string clump_name(int part)
     return b;
 }
 
+// the part of a channel's Aftertouch or Pitchbend parameter (IDs 0x100000 + channel * 0x1000 + 0x80 / 0x81, see
+// MIDI_MAP_BASE in virusplugin.cpp; part n listens on channel n), 0 for any other ID. The original has no such
+// parameters; grouped with their part, Logic does not list 32 bare "Aftertouch"/"Pitchbend" entries (rc15).
+inline int midi_param_part(unsigned id)
+{
+    const unsigned base = 0x100000, ch = (id - base) / 0x1000, ctl = (id - base) % 0x1000;
+    if (id < base || ch > 15 || (ctl != 0x80 && ctl != 0x81))
+        return 0;
+    return (int)ch + 1;
+}
+
 } // namespace vti

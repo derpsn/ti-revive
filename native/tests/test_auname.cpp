@@ -31,3 +31,13 @@ TEST(auname_other_titles_stay)
     CHECK(clump_name(0).empty());
     CHECK(clump_name(17).empty());
 }
+
+TEST(auname_channel_aftertouch_and_bend_go_to_their_part)
+{
+    CHECK_EQ(midi_param_part(0x100000 + 0x80), 1);              // channel 1 aftertouch -> part 1
+    CHECK_EQ(midi_param_part(0x100000 + 0x81), 1);              // channel 1 bend
+    CHECK_EQ(midi_param_part(0x100000 + 15 * 0x1000 + 0x81), 16); // channel 16
+    CHECK_EQ(midi_param_part(0x100000 + 3 * 0x1000 + 7), 0);    // a hidden CC: not grouped
+    CHECK_EQ(midi_param_part(0x100000 + 16 * 0x1000 + 0x80), 0); // no channel 17
+    CHECK_EQ(midi_param_part(153), 0);                          // a Virus parameter (its part comes from the title)
+}

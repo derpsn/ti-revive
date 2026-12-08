@@ -55,6 +55,8 @@ public:
 			    CFStringGetCString (outParameterInfo.cfNameString, title, sizeof title, kCFStringEncodingUTF8) &&
 			    vti::split_part_title (title, part, rest))
 				AUBase::HasClump (outParameterInfo, part);
+			else if (int p = vti::midi_param_part (inParameterID))
+				AUBase::HasClump (outParameterInfo, p); // a channel's Aftertouch/Pitchbend with its part
 			if (outParameterInfo.cfNameString)
 				outParameterInfo.flags |= kAudioUnitParameterFlag_CFNameRelease;
 		}
