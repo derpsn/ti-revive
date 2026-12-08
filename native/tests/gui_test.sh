@@ -3,7 +3,7 @@
 # registered with ctest). Skipped (exit 77) without xvfb-run; duplicate also without a reachable Virus.
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
-#   gui_test.sh hidpi NATIVEHOST PLUGIN.vst3       enlarged copies over the tile limit come as tiles (#62)
+#   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -39,13 +39,14 @@ duplicate)
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the two editors' opening is not logged"
     grep -q "editor closed" "$out" || fail "the first editor's close is not logged"
     ;;
-hidpi)
-    # #62: an enlarged copy over the bitmap limit crashed Bitwig on Linux (cairo cannot make an image over 32767 px,
-    # VSTGUI's failed pixel lock then reads a NULL surface). Copies taller than the tile limit must come as tiles:
-    # here with the limit lowered to 1000 px, the 864 px strip of the "not connected" page enlarged x2 is one
+reopen)
+    # #37: every editor open decoded all pictures again and enlarged them for the display (~50 ms per open at 200 %);
+    # the original keeps its pictures per plug-in instance and makes no enlarged copies (E638). At 200 % with the
+    # tile limit lowered to 500 px (the 864 px strip of the "not connected" page must come as tiles, #62), the
+    # reopened editor (a DAW's FX window closed and opened) must neither decode nor tile any picture a second time
     plugin=$(cd "$2" && pwd)
-    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=1000 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" "$plugin" --editor \
-        --seconds 4 >"$out" 2>&1
+    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
+        "$plugin" --editor --reopen 4 --seconds 7 >"$out" 2>&1
     rc=$?
     if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
         cat "$out"
@@ -53,10 +54,16 @@ hidpi)
         exit 77
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
-    grep -q "image enlarged x2.00" "$out" || fail "no image was enlarged"
-    whole=$(sed -n 's/^editor: [0-9]*x\([0-9]*\) image enlarged x2.00 in .* ms$/\1/p' "$out" | awk '$1 * 2 > 1000')
-    [ -z "$whole" ] || fail "enlarged whole over the tile limit (heights: $whole)"
-    grep -q "image enlarged x2.00 in .* ms, [0-9]* tiles" "$out" || fail "no copy was made as tiles"
+    [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the editor was not reopened"
+    first=$(awk '/editor opened/ { n++ } n == 1' "$out")
+    again=$(awk '/editor opened/ { n++ } n >= 2' "$out")
+    echo "$first" | grep -q "editor: decoded" || fail "no picture decoded at the first open"
+    grep -q "split into [0-9]* tiles$" "$out" || fail "the picture over the tile limit did not come as tiles"
+    echo "$again" | grep -q "editor draw .* ms" || fail "the reopened editor did not draw"
+    # the first window's idle preload may still be running at the reopen (a loaded machine): new names are fine there
+    twice=$(sed -n 's/^editor: decoded //p' "$out" | sort | uniq -d)
+    [ -z "$twice" ] || fail "pictures decoded again: $twice"
+    ! grep "image enlarged" "$out" || fail "pictures were enlarged (the system scales them, E638)"
     ;;
 ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was

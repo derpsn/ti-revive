@@ -1912,7 +1912,7 @@ Entries: 635. Marks after an entry: its lowest confidence level when below HIGH,
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)
 - [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
-## Linux (258)
+## Linux (259)
 
 - [E015](evidence.md#e015) Passthrough was not live during the p0 knob test: host kernel had all 5 interfaces (1-9:1.0..1.4) bound to ...
 - [E016](evidence.md#e016) Linux snd-usb-audio (host kernel 7.0.0-38) claims all 5 interfaces, including vendor-class MI_03/MI_04 (class ...
@@ -2172,8 +2172,9 @@ Entries: 635. Marks after an entry: its lowest confidence level when below HIGH,
 - [E631](evidence.md#e631) A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not (not on hardware)
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
+- [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
-## Models: Snow, Polar, Keyboard, TI2 (306)
+## Models: Snow, Polar, Keyboard, TI2 (307)
 
 - [E013](evidence.md#e013) Remotedevice XML (3 blobs) embedded in Virus Control.dll at file offsets 0xc248a4, 0xcbee00 (TI ...
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
@@ -2481,6 +2482,7 @@ Entries: 635. Marks after an entry: its lowest confidence level when below HIGH,
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E637](evidence.md#e637) #37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, ... (open)
+- [E638](evidence.md#e638) How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (open; not on hardware)
 
 ## DAWs (274)
 

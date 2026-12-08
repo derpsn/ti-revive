@@ -7135,10 +7135,16 @@ shows VSTGUI draws with Direct2D by default, GDI+ as the fallback. Difference to
 decoded pictures in the editor view (bitmaps_), so every editor open decodes again, and on a scaled display it also
 makes Lanczos-enlarged copies (upscale.h) again, ~50 ms per open at zoom 2 under Xvfb (7 ms at zoom 1, 9-11 ms with
 VTI_NATIVE_NO_HIDPI). Not checked: the macOS build (CoreGraphics, Retina), D2D's interpolation setting, when the
-skin list is first read (instance start or first editor open).
+skin list is first read (instance start or first editor open). Update 2026-12-08 (round 0.8.46, user: "do both and
+the caching the original also did"): TI Revive now does the same - the decoded 1x pictures (and the tiles of pictures
+over the bitmap limit, #62) belong to the plug-in instance until terminate() (VirusPlugin::skin_pictures), and the
+Lanczos copies are gone (upscale.h removed, the system scales). Measured (Linux, Xvfb, nativehost, TI2 on USB, EASY
+page, first frame per open, before -> after): zoom 1 20.7/18.3 ms -> 12.7/2.8 ms (first open/reopen); zoom 2
+128.5/110.7 ms -> 19.2/9.5 ms; peak memory at zoom 2 307 MB -> 201 MB (the same as zoom 1). Test gui_editor_reopen
+(no picture decoded twice, none enlarged, the over-limit picture tiled). Not measured: Windows (Direct2D) and macOS.
 
 - **Date:** 2026-12-08
-- **Pointer:** native/plugin/source/viruseditor.cpp (VstguiCanvas::image, sharpen, bitmaps_), native/src/editor/upscale.h
+- **Pointer:** native/plugin/source/viruseditor.cpp (SkinPictures, VstguiCanvas::image), native/plugin/source/virusplugin.h (skin_pictures), native/tests/gui_test.sh reopen
 - **Method:** static analysis (REA: imports, xrefs, decompiler) + Xvfb timing of our editor (VTI_NATIVE_DRAWTIME)
 - **Confidence:** HIGH (per-instance manager and name map, no scaled copies) / open (macOS build, first read time)
 - **Hardware:** no

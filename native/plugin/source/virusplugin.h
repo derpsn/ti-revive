@@ -90,6 +90,8 @@
 
 namespace vti {
 
+struct SkinPictures; // viruseditor.cpp
+
 // Class ids (formats.md). Ours is the 0.7.x plug-in's (Windows/Linux: the original's last byte XOR 0x5A; macOS the
 // bridge's), so it can sit next to the original, which keeps its own id.
 extern const Steinberg::FUID kVirusTIClassId;
@@ -461,6 +463,9 @@ public:
     // editor support (viruseditor.cpp)
     const AccessFiles &files() const { return *files_; }
     const EditorLayout &layout() const { return layout_; }
+    // the skin's decoded pictures, kept for the instance's life like the original's KBitmapManager (E638): a
+    // reopened editor draws at once instead of decoding them again (#37). UI thread only; let go in terminate()
+    std::shared_ptr<SkinPictures> skin_pictures;
     // the editor's open and close in the log: REAPER's crash after a render needs the editor open (E287)
     void editor_event(const char *what)
     {

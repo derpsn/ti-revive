@@ -1700,6 +1700,7 @@ tresult PLUGIN_API VirusPlugin::terminate()
     gestures_.flush([this](uint32_t id) { endEdit(id); });
     note_probe_flush();
     shutdown();
+    skin_pictures.reset(); // terminate() runs on the UI thread, where the pictures were made (an open editor keeps its own)
     return SingleComponentEffect::terminate();
 }
 
