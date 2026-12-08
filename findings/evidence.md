@@ -7171,7 +7171,10 @@ parameters unit Indexed + ValueStrings. (3) Logic release notes (support.apple.c
 now reliably chased and displayed in the track header control when playback is started at any point in a project";
 10.7.4 "Automation and Smart Controls are now available for all Audio Units Instrument parameters". No report found
 of exactly our symptom. Reading: Logic before 10.7 had known header display faults, so 10.6.3 may be Logic; the
-original's updateDisplay broadcast is the one AU-side difference that could make 10.6.3 re-read the text.
+original's updateDisplay broadcast is the one AU-side difference that could make 10.6.3 re-read the text. But the
+reporter's AUFilter and Spire do follow in his 10.6.3 (#37 video 2026-12-07), so it is not Logic alone. rc11 probe:
+when Logic asks for text it asks 50-60 times in a second (hover), never GetParameterInfo. Decided (user 2026-12-08):
+the echo of host-set values (rc5-rc14, pendingids.h) is removed, as it did not help and no other AU layer does it.
 
 - **Date:** 2026-12-08
 - **Pointer:** #37; native/au/tirevive_au.mm (GetParameterInfo, property 33, SetParameter/onTimer); E621, E636, E637

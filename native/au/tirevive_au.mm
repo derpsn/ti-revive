@@ -9,7 +9,6 @@
 // plug-in reads unchanged.
 #include "public.sdk/source/vst/auwrapper/auwrapper.mm"
 #include "device/auprobe.h"
-#include "device/pendingids.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -70,23 +69,14 @@ public:
 		return AUWrapper::GetProperty (inID, inScope, inElement, outData);
 	}
 
-	// Logic 10.6.3 redraws a track's value only when the AU announces a change; the wrapper announces only the
-	// plug-in's own edits, never what the host sets (#37 rc4 probe: automation in, 0 value texts asked). So what the
-	// host sets is announced back from the wrapper's 20 ms UI timer. Sent with the wrapper's own listener as sender, so
-	// that listener does NOT get it (AudioUnitUtilities.h): the host's listeners do, the controller copy is not updated.
-	// No other AU wrapper (JUCE, iPlug2, DPF, Steinberg) echoes host-set values. The reporter's AUFilter and Spire
-	// follow in Logic 10.6.3 and ours follows after one hover over the field (#37 video, 2026-12-07), so the freeze is
-	// ours: the probe counts GetParameterInfo to see what the hover asks. Risk to check per host: Latch/Touch recording
-	// these back (Logic 11 on our Mac before an rc).
+	// What the host sets is not announced back: no other AU layer does (JUCE, iPlug2, DPF, Steinberg, Apple's SDK,
+	// the original's wrapper, E639), and the echo from rc5 to rc14 did not make Logic 10.6.3 ask for the value text
+	// (#37 rc11 probe: 0 text requests during playback). The probe still counts what the host sets and reads.
 	ComponentResult SetParameter (AudioUnitParameterID inID, AudioUnitScope inScope, AudioUnitElement inElement,
 	                              AudioUnitParameterValue inValue, UInt32 inBufferOffsetInFrames) override
 	{
-		if (inScope == kAudioUnitScope_Global)
-		{
-			hostSet.mark (inID);
-			if (!inOwnEdit)
-				probe.set (inID);
-		}
+		if (inScope == kAudioUnitScope_Global && !inOwnEdit)
+			probe.set (inID);
 		return AUWrapper::SetParameter (inID, inScope, inElement, inValue, inBufferOffsetInFrames);
 	}
 
@@ -103,15 +93,6 @@ public:
 	void onTimer (Timer* t) override
 	{
 		AUWrapper::onTimer (t);
-		if (!paramListenerRef)
-			return;
-		hostSet.drain ([this] (uint32_t id) {
-			AudioUnitEvent e = {};
-			e.mEventType = kAudioUnitEvent_ParameterValueChange;
-			e.mArgument.mParameter = {GetComponentInstance (), id, kAudioUnitScope_Global, 0};
-			AUEventListenerNotify (paramListenerRef, nullptr, &e);
-			probe.notice ();
-		});
 		sendProbeLine ();
 	}
 
@@ -173,7 +154,6 @@ private:
 
 	static inline thread_local bool inOwnEdit = false; // UI thread and audio thread (MIDI-mapped CCs) each have one
 	vti::AuProbe probe;
-	vti::PendingIds<1024> hostSet; // ~1500 parameters, few automated at once: collisions rare (pendingids.h)
 };
 
 } // namespace Vst
