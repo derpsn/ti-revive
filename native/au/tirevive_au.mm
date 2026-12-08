@@ -38,10 +38,11 @@ public:
 			// iPlug2 say Generic for parameters without a label (E621). Logic 10.6.3's track header followed only
 			// after a hover (#37 video): Generic as the original, and no "Part 01/" after the lane values. The
 			// wrapper's cache keeps its own reference; the one it retained for this copy is ours to give back.
+			// Unit name: an empty string, not none, as the original AU sets it from Virus Control's empty label (E639)
 			outParameterInfo.unit = kAudioUnitParameterUnit_Generic;
 			if (outParameterInfo.unitName)
 				CFRelease (outParameterInfo.unitName);
-			outParameterInfo.unitName = nullptr;
+			outParameterInfo.unitName = CFSTR ("");
 		}
 		return r;
 	}

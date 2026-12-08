@@ -7183,7 +7183,18 @@ setParameter (0x527be -> 0xaae38 -> 0xe9452) first consumes an echo counter of i
 the value silently (0x9f302); it reaches neither the automate report nor updateDisplay. So during automation playback
 the original sends Logic nothing either: the broadcast is not why its header would follow in 10.6.3 (HIGH). Cause
 still open; the remaining differences are parameter info only (unit CustomUnit with label vs our Generic, range,
-IsHighResolution only when the VST answers getParameterProperties).
+IsHighResolution only when the VST answers getParameterProperties). Correction (REA, 2026-12-08, AU 0x6c20 + Virus
+Control getParameterProperties 0x5253c, label 0x52746, names 0xaac7a): Virus Control DOES answer
+getParameterProperties (only UsesFloatStep; label = its parameter name; category = part + 1, categoryLabel
+"Part %02d"), so the AU always takes that branch: range 0..1, default 0, unit Generic (getParameterLabel is always
+empty, so never CustomUnit), unitName an EMPTY CFString, name = the parameter name without its "Part NN/" prefix,
+clump = part with clump name "Part NN", flags of an automatable part parameter 0xC8B00010 (Readable, Writable,
+HasCFNameString, ValuesHaveStrings, HasClump, IsHighResolution when (max-min)/step > 100, CFNameRelease). No scaling
+between AU and VST values. 125 dynamic slots, automatable only when mapped (context menu). Ours (wrapper + override)
+already has the same range, default, unit and flags except CFNameRelease (the wrapper owns its cached names);
+unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Still different: the names
+("[1] Filter1 Cutoff" in clump "Part 01/" vs "Cutoff" in "Part 01") and our fixed parameter set. E636's
+"getParameterName branch" is not the one taken with Virus Control.
 
 - **Date:** 2026-12-08
 - **Pointer:** #37; native/au/tirevive_au.mm (GetParameterInfo, property 33, SetParameter/onTimer); E621, E636, E637
