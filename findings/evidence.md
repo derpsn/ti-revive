@@ -7093,3 +7093,24 @@ without clumps proposed on 2026-12-08 is dropped; cause still open.
 - **Method:** static analysis (REA, Ghidra 12.1.4) of the user's own Access file
 - **Confidence:** HIGH (the original sets HasClump) / open (why Logic does not ask for our text)
 - **Hardware:** no
+
+### E637
+
+#37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, TI2
+Desktop on the Mac; 2026-12-08 07:45-08:00, the maintainer at the Mac). One TI Revive instance as a multi-timbral
+instrument (tracks "Inst 1 | Ch1" to "Ch4", every header showing "[1] Filter1 Cutoff"), a ramp drawn on Ch1, Read,
+played: Ch1's header followed (12), Ch2 and Ch3 stayed at 93. AU probe per second during the ramp: set ~128, value
+reads ~750 (all id 153), notices sent 50, value text asked ~85 (property 33) - Logic 12.4 asks for the text all the
+time, unlike 10.6.3 (rc11 log of the reporter: about 1 read per set, 0 text). Stopped, Cutoff turned in the plug-in
+and on the Virus: only the SELECTED track's header ("Ch3") followed, the others did not. The same with Apple's
+DLSMusicDevice as a multi-timbral instrument (ramp on Ch1): the other Ch tracks' headers do not follow either. So in
+Logic 12.4 a header follows only on the selected track and on the track whose lane plays the value; that is Logic's
+own behaviour, not TI Revive's. Our notices reach Logic (the selected track follows an edit from the plug-in). The
+reporter's case (10.6.3: no text asked even on the playing track) stays open; which track's header he watches is
+not known.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37; our Mac diag.log AU probe lines (not in git), screenshot in the session scratchpad (not kept); native/au/tirevive_au.mm (onTimer notices)
+- **Method:** hardware test in Logic 12.4 with a reference Audio Unit (Apple DLSMusicDevice)
+- **Confidence:** HIGH (Logic 12.4 behaviour, same with Apple's AU) / open (Logic 10.6.3)
+- **Hardware:** yes (macOS 27.2.1, TI2 Desktop)
