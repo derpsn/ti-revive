@@ -7175,6 +7175,15 @@ original's updateDisplay broadcast is the one AU-side difference that could make
 reporter's AUFilter and Spire do follow in his 10.6.3 (#37 video 2026-12-07), so it is not Logic alone. rc11 probe:
 when Logic asks for text it asks 50-60 times in a second (hover), never GetParameterInfo. Decided (user 2026-12-08):
 the echo of host-set values (rc5-rc14, pendingids.h) is removed, as it did not help and no other AU layer does it.
+Follow-up (REA on the Mac VirusControl_x64, sha256 52bd4a7d..., static): Virus Control calls updateDisplay only after
+a state load (setChunk, near 0x509ce) and after the parameter context menu adds/removes automation (0x9ffb2 ->
+0xe9540 -> 0x9a124); never on a timer, program change or MIDI input. Its automate reports (0xe9996, from three
+parameter set-and-report methods) close a gesture after 250 ms of silence (pending list drained by 0xe9a58). A host
+setParameter (0x527be -> 0xaae38 -> 0xe9452) first consumes an echo counter of its own earlier report, else applies
+the value silently (0x9f302); it reaches neither the automate report nor updateDisplay. So during automation playback
+the original sends Logic nothing either: the broadcast is not why its header would follow in 10.6.3 (HIGH). Cause
+still open; the remaining differences are parameter info only (unit CustomUnit with label vs our Generic, range,
+IsHighResolution only when the VST answers getParameterProperties).
 
 - **Date:** 2026-12-08
 - **Pointer:** #37; native/au/tirevive_au.mm (GetParameterInfo, property 33, SetParameter/onTimer); E621, E636, E637
