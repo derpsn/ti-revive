@@ -7192,8 +7192,10 @@ clump = part with clump name "Part NN", flags of an automatable part parameter 0
 HasCFNameString, ValuesHaveStrings, HasClump, IsHighResolution when (max-min)/step > 100, CFNameRelease). No scaling
 between AU and VST values. 125 dynamic slots, automatable only when mapped (context menu). Ours (wrapper + override)
 already has the same range, default, unit and flags except CFNameRelease (the wrapper owns its cached names);
-unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Still different: the names
-("[1] Filter1 Cutoff" in clump "Part 01/" vs "Cutoff" in "Part 01") and our fixed parameter set. E636's
+unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Names too (user 2026-12-08: "follow the same name as the original"): the AU now gives "[N] name" as
+"name" in clump N with clump name "Part NN" (auname.h; our plug-in has no VST3 units, so before there was NO clump and
+no clump name at all) and CFNameRelease on that name. Still different: our fixed parameter set, our name texts
+(automation_title) vs Virus Control's own, the original's 51-character Latin-1 name limit. E636's
 "getParameterName branch" is not the one taken with Virus Control.
 
 - **Date:** 2026-12-08
