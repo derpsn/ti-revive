@@ -115,6 +115,13 @@
     <Property Id="TIREVIVE_SOURCEDIR" Secure="yes" />
     <!-- set by TI-Revive-setup.exe on every action: Burn handles its own and older bundles' entries (CA_StaleBundles) -->
     <Property Id="TIREVIVE_BUNDLE" Secure="yes" />
+    <!-- No Restart Manager: it finds the MIDI ports helper (tirevive-midiports.exe, no window, runs until sign-out) and
+         offers to close it, but any end of the helper before sign-out, clean or forced, hangs Windows' MIDI service on
+         builds without the microsoft/MIDI#1047 fix (E617, E633). Its file is replaced anyway (the running copy is moved
+         to Config.Msi and deleted at the next restart), the old helper keeps serving the ports until sign-out. The older
+         files-in-use check lists programs with a window, so a DAW still holding the plug-in or the ASIO driver is named.
+         (user, Windows bare metal, 2026-12-08: "Files In Use: tirevive-midiports.exe" at every update) -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.Src)\installer\notice.rtf" />
     <!-- own artwork (src/installer/art/make_art.py), no Access/Kemper material -->
     <WixVariable Id="WixUIBannerBmp" Value="$(var.Src)\installer\art\banner.bmp" />

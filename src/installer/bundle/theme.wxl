@@ -39,7 +39,7 @@
   <String Id="SuccessUninstallHeader" Value="Uninstall Successfully Completed" />
   <String Id="SuccessUnsafeUninstallHeader" Value="Uninstall Successfully Completed" />
   <String Id="SuccessLaunchButton" Value="&amp;Set up the Access Virus TI files" />
-  <String Id="SuccessAccessText" Value="Recommended next step: set up the files of your own Access Virus TI software (Virus Control.dll, firmware.bin, patches). Updating from 0.8.32 or older? Keep the Access 64-bit .msi next to this setup or in Downloads: older setups could copy the 32-bit Virus Control.dll, which TI Revive no longer reads." />
+  <String Id="SuccessAccessText" Value="Recommended next step: set up the files of your own Access Virus TI software (Virus Control.dll, firmware.bin, patches). Updating from 0.8.32 or older? Keep the Access 64-bit .msi next to this setup or in Downloads: older setups could copy the 32-bit Virus Control.dll, which TI Revive no longer reads.&#10;&#10;Were TI Revive's MIDI ports in use? They keep running in the old version until you sign out or restart Windows." />
   <String Id="SuccessRestartText" Value="You must restart your computer before you can use the software." />
   <String Id="SuccessUninstallRestartText" Value="You must restart your computer to complete the removal of the software." />
   <String Id="SuccessRestartButton" Value="&amp;Restart" />
