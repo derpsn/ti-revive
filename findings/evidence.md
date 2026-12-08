@@ -7116,3 +7116,29 @@ not known.
 - **Method:** hardware test in Logic 12.4 with a reference Audio Unit (Apple DLSMusicDevice)
 - **Confidence:** HIGH (Logic 12.4 behaviour, same with Apple's AU) / open (Logic 10.6.3)
 - **Hardware:** yes (macOS 27.2.1, TI2 Desktop)
+
+### E638
+
+How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 x64,
+sha256 a622f9a2..., static only; asked because TI Revive's editor redoes 50 ms of work at every open, #37 lag). (1)
+Ownership: the plug-in instance's start-up (CVSTPlugIn constructor 0x180029970 -> init 0x180029af0) creates one
+KBitmapManager (class table 0x18015a088) and keeps it in the instance (offset 0x480) for the instance's whole life,
+next to its preferences object; it is not made per editor open and not shared between instances. (2) The manager
+holds a map name -> KBitmap (lookup/create 0x180032e10): the first request for a name creates the KBitmap (0x180032120,
+a VSTGUI CBitmap made from the name) and keeps it, later requests, also from later editor opens, get the same object;
+a picture that comes out empty is dropped. The skin's "Bitmaps" list is read by 0x180032ff0 (per entry: get the
+bitmap, set a flag and a rectangle from the XML). The PNG is decoded with GDI+ from a stream (0x180013bb0, once per
+platform bitmap). (3) Drawing: no scaled copies are made at all. The DLL imports no DPI function (no DPI awareness
+declared in code), so on a scaled Windows display the system stretches the finished window; GDI+ drawing is set to
+its low-quality interpolation and no pixel offset (0x1800140a0). The preference DisableD2D (read in 0x180029af0)
+shows VSTGUI draws with Direct2D by default, GDI+ as the fallback. Difference to TI Revive (0.8.46): ours keeps the
+decoded pictures in the editor view (bitmaps_), so every editor open decodes again, and on a scaled display it also
+makes Lanczos-enlarged copies (upscale.h) again, ~50 ms per open at zoom 2 under Xvfb (7 ms at zoom 1, 9-11 ms with
+VTI_NATIVE_NO_HIDPI). Not checked: the macOS build (CoreGraphics, Retina), D2D's interpolation setting, when the
+skin list is first read (instance start or first editor open).
+
+- **Date:** 2026-12-08
+- **Pointer:** native/plugin/source/viruseditor.cpp (VstguiCanvas::image, sharpen, bitmaps_), native/src/editor/upscale.h
+- **Method:** static analysis (REA: imports, xrefs, decompiler) + Xvfb timing of our editor (VTI_NATIVE_DRAWTIME)
+- **Confidence:** HIGH (per-instance manager and name map, no scaled copies) / open (macOS build, first read time)
+- **Hardware:** no
