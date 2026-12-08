@@ -30,7 +30,7 @@ contains no Access material. No kernel code of its own is installed.
 > **Testers wanted.** TI Revive is tested on a TI2 Desktop with Ableton Live, REAPER, GarageBand and Logic Pro. Help us
 > cover more: **Virus TI Snow** (first reports: it works with the plug-in - your test results help us make it
 > official),
-> **Polar and Keyboard** models, other DAWs (Cubase, Bitwig, Studio One; FL Studio has one user report), **Intel Macs**,
+> **Polar and Keyboard** models, other DAWs (Cubase, Studio One; Bitwig and FL Studio have user reports), **Intel Macs**,
 > other **Linux** distributions and **Windows 10**. No coding needed: follow the
 > [testing guide](.claude/skills/tirevive-test/SKILL.md) and post a
 > [test report](https://github.com/derpsn/ti-revive/issues/new?template=test_report.yml) - partial
