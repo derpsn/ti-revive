@@ -552,7 +552,7 @@ static void keyport_out(void *user, const uint8_t *msg, int n)
     __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     vti_keyport_send(msg, n);
 }
-static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before the device thread, then only the reader uses it
+static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before any thread, read-only after
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
@@ -1395,7 +1395,7 @@ static void *client_thread(void *arg)
     int users = 0; // plug-ins and the Control Center: when the last one is gone, unlink like the original (E524)
     for (int i = 0; i < MAX_CLIENTS; i++)
         users += g_clients[i] && !g_clients[i]->observer;
-    const int unlink = !c->observer && g_dev && vti_link_off_now(vti_linked(g_dev), users);
+    const int unlink = !c->observer && g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on);
     if (g_owner == c) { // hand the Virus to the next waiting program's plug-in
         g_owner = NULL;
         audio_stop();

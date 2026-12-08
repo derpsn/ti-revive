@@ -534,7 +534,7 @@ static void keyport_out(void *user, const uint8_t *msg, int n)
     g_port_traffic = 1;
     vti_keyport_send(msg, n);
 }
-static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before the device thread, then only the reader uses it
+static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before any thread, read-only after
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
@@ -978,7 +978,7 @@ static DWORD WINAPI client_thread(LPVOID arg)
     LeaveCriticalSection(&g_cs_clients);
     if (!c->observer) {
         EnterCriticalSection(&g_cs_tx); // a write
-        if (g_dev && vti_link_off_now(vti_linked(g_dev), users))
+        if (g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on))
             vti_link(g_dev, 0);
         LeaveCriticalSection(&g_cs_tx);
     }

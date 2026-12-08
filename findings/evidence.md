@@ -7283,3 +7283,27 @@ the 2.5 min before vs 2 in the 12 min earlier, LOW). Nothing in round-0.8.46 cha
 - **Method:** reporter's plug-in diag.log and broker log
 - **Confidence:** HIGH (what happened) / open (why; hub or not unknown)
 - **Hardware:** yes (reporter's TI Keyboard on Windows 11)
+
+### E642
+
+#70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the maintainer at
+the panel; 2026-12-08 21:33-21:51). With the plug-in open (rc17 broker): Filter 1 Cutoff CC 40, CC 42, CC 43 on channel
+14, Oscillator 3 Semitone CC 43 on 15, Reverb Send CC 16 and FX Upper Select CC 117 on 16 (aseqdump on "TI Revive
+Synth"); through `snd-virmidi` + `aconnect` into Bitwig ("Virtual Raw MIDI/1" added as a generic controller) a
+Polysynth knob mapped by "Map to Controller or Key" followed the Virus' Cutoff. Bitwig on Linux lists only raw MIDI
+devices: the 16 "Virtual Raw MIDI" subdevices, not the sequencer ports "TI Revive MIDI/Synth"; Linux' own "Virus TI"
+ports go away while TI Revive holds the Virus. Then the plug-in removed: the broker stayed (ctrl-cc) but nothing more
+came out of the port. Cause: the broker unlinks the Virus when its last user leaves (`vti: link off (4E 73 52 00)`,
+linkrule.h, E524), and unlinked the Virus sends its panel to DIN, not USB; E634's "no program open" case passed only
+because the broker had just linked the Virus at its open. Fix: with ctrl-cc on the broker keeps the link
+(vti_link_off_now `keep`, POSIX and Windows brokers); no new message, one known one left out. Tested with the fixed
+broker (93fab695 installed in ~/.local/lib/tirevive): plug-in session, plug-in removed at 21:50:32 without a link off,
+"first message handed to the sequencer" at 21:50:35, Cutoff CC 40/ch 14 (56), Reverb Send CC 16/ch 16 (22), FX Upper
+Select CC 117/ch 16 (3), and the mapped Polysynth knob followed. Side effect (E520): linked, a TI with keys keeps Local
+off, so its keys play only through the DAW while the option is on (README).
+
+- **Date:** 2026-12-08
+- **Pointer:** src/broker/linkrule.h, vtibroker_posix.c (client exit), vtibroker.c; native/tests/test_linkrule.cpp; README "The Virus as a MIDI controller"
+- **Method:** hardware listening test (aseqdump, Bitwig), broker journal; unit test link_stays_on_with_the_panel_as_controller
+- **Confidence:** HIGH (Linux, TI2 Desktop) / open: Windows broker (built, not run), macOS, a TI with keys, Multi mode
+- **Hardware:** yes (our TI2 Desktop on Linux)

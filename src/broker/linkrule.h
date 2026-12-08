@@ -16,8 +16,12 @@ static inline void vti_link_msg(uint8_t m[4], int on)
     m[3] = on ? 0x01 : 0x00;
 }
 
-// after a user left: unlink when it was the last one (the original ~0.3 s after the plug-in's close sequence)
-static inline int vti_link_off_now(int linked, int users_left) { return linked && users_left == 0; }
+// after a user left: unlink when it was the last one (the original ~0.3 s after the plug-in's close sequence), except
+// with the panel as a controller (`keep`, option ctrl-cc, #70): unlinked, the Virus sends its panel to DIN only (E642)
+static inline int vti_link_off_now(int linked, int users_left, int keep)
+{
+    return linked && users_left == 0 && !keep;
+}
 
 // before a user's message goes to the Virus: link again when the last user had unlinked it
 static inline int vti_link_on_now(int linked) { return !linked; }

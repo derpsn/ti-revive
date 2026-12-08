@@ -19,9 +19,15 @@ TEST(link_messages_are_the_originals_raw_handshake)
 
 TEST(link_goes_off_when_the_last_user_leaves)
 {
-    CHECK(vti_link_off_now(1, 0));  // linked, nobody left: unlink
-    CHECK(!vti_link_off_now(1, 1)); // another plug-in or the Control Center still works with it
-    CHECK(!vti_link_off_now(0, 0)); // already off: nothing twice
+    CHECK(vti_link_off_now(1, 0, 0));  // linked, nobody left: unlink
+    CHECK(!vti_link_off_now(1, 1, 0)); // another plug-in or the Control Center still works with it
+    CHECK(!vti_link_off_now(0, 0, 0)); // already off: nothing twice
+}
+
+TEST(link_stays_on_with_the_panel_as_controller)
+{
+    // #70: unlinked, the Virus sends its panel to DIN, not USB; with ctrl-cc on the broker keeps it (E642)
+    CHECK(!vti_link_off_now(1, 0, 1));
 }
 
 TEST(link_comes_back_before_a_user_sends)
