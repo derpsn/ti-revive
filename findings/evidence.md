@@ -7039,9 +7039,6 @@ and the sign-in helpers (`tirevive-broker -ports-signin`, `tirevive-midiports.ex
 even with midi-signin off. Assumed, not seen: pages B and C come on cable 2 in the same format as on cable 1 (the
 plug-in's own decoder, remotedevice.cpp RemoteDevice::decode, takes CC, poly pressure and the page SysEx alike).
 
-- **Date:** 2026-12-08
-- **Pointer:** #70 (icaria36 2026-12-07 19:57, 20:16); src/broker/ctrlcc.h, vtibroker_posix.c, vtibroker.c, porthelper_posix.c, src/midiports-win/tirevive-midiports.cpp; native/tests/test_ctrlcc.cpp, scripts/porthelper-test.py
-- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus); hardware listening test
 Hardware test (2026-12-08 07:28-07:32, Linux, our TI2 Desktop, Single mode, the maintainer at the panel, read-only:
 the fc11995c broker started by hand with ctrl-cc on and the installed socket stopped, aseqdump on "TI Revive Synth";
 nothing new sent to the Virus). (1) No TI Revive program open: Filter 1 Cutoff as CC 40 on channel 14 (24 messages),
@@ -7052,6 +7049,9 @@ connected (07:29:52, the plug-in owned the Virus, audio on): Cutoff CC 40/ch 14 
 before. So pages A, B and C come on EP 0x86 cable 2 in the same format in a plug-in session. Not run: the sign-in
 start by the helper with the real broker (only porthelper-test.py), Multi mode, a keyboard model, macOS, Windows.
 
+- **Date:** 2026-12-08
+- **Pointer:** #70 (icaria36 2026-12-07 19:57, 20:16); src/broker/ctrlcc.h, vtibroker_posix.c, vtibroker.c, porthelper_posix.c, src/midiports-win/tirevive-midiports.cpp; native/tests/test_ctrlcc.cpp, scripts/porthelper-test.py
+- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus); hardware listening test
 - **Confidence:** HIGH (cause; both paths translated on the TI2, Single mode)
 - **Hardware:** yes (Linux, TI2 Desktop, 2026-12-08)
 
