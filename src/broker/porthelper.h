@@ -18,7 +18,7 @@ int vti_portlink_send(int fd, int port, const uint8_t *msg, int n);
 
 // --- the helper (`tirevive-broker -ports-signin`) ---
 // `option_on`: midi-signin; off = exit 0 at once (the unit / agent runs at every sign-in)
-int vti_porthelper_main(int option_on);
+int vti_porthelper_main(int option_on, int ctrl_cc);
 // the helper's accept loop: refuse a new connection (1) or let it replace the current one (0). One broker at a time: a
 // connect while a greeted broker is there is a second helper checking whether we run (it only needs the connect); one
 // not greeted yet may be such a check and makes room; another user's connect never counts. `conn` = current or -1

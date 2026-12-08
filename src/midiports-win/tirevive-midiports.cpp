@@ -206,10 +206,10 @@ void start_broker()
     if (!CreateProcessW(path, &cmd[0], nullptr, nullptr, FALSE, flags | CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si,
                         &pi) &&
         !CreateProcessW(path, &cmd[0], nullptr, nullptr, FALSE, flags, nullptr, nullptr, &si, &pi)) {
-        hlog("a program sends, but the broker did not start (%lu)", GetLastError());
+        hlog("the broker did not start (%lu)", GetLastError());
         return;
     }
-    hlog("a program sends and no broker is there: started one");
+    hlog("no broker is there: started one");
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
 }
@@ -448,8 +448,10 @@ int wmain(int argc, wchar_t **argv)
     // "-signin": started at sign-in (Control Center option, #65), not by a broker: the ports without one, and the
     // first program message starts the broker (start_broker)
     const bool signin = argc == 2 && !wcscmp(argv[1], L"-signin");
+    if (signin && option_on("ctrl-cc"))
+        start_broker(); // #70: the panel as a controller needs a broker from sign-in on; it stays while the option is on
     if (signin && !option_on("midi-signin"))
-        return 0; // the MSI runs us at every sign-in (native.wxs); the option is off: nothing to do
+        return 0; // the MSI runs us at every sign-in (native.wxs); the option is off: nothing more to do
     if (argc == 3 && !wcscmp(argv[1], L"-slot") && argv[2][0] && !argv[2][1]) {
         const char s[2] = {(char)argv[2][0], 0};
         const int p = vti_slot_parse(s);

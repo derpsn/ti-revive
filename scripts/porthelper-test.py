@@ -50,6 +50,20 @@ fake = socket.socket(socket.AF_UNIX)
 fake.bind(os.path.join(run, f"vtibroker-{uid}.sock"))
 fake.listen(4)
 fake.settimeout(3)
+settings = os.path.join(home, ".local/share/virus-ti-native/settings")
+# 1b. the panel as a controller (#70, ctrl-cc on, midi-signin off): one broker start request at sign-in, then exit
+with open(settings, "w") as f:
+    f.write("ctrl-cc=on\n")
+p = subprocess.run([BROKER, "-ports-signin"], env=env, capture_output=True, timeout=5)
+try:
+    c, _ = fake.accept()
+    c.close()
+    started = True
+except socket.timeout:
+    started = False
+check(p.returncode == 0 and started and ports_client() is None, "ctrl-cc on: one broker start request, exit 0, no ports")
+with open(settings, "w") as f:
+    f.write("midi-signin=on\n")
 # a broker that made its own ports before the helper ran: a second helper (own HOME and runtime folder) stands in for
 # it, its ALSA client "TI Revive" is all the helper looks at
 home2, run2 = os.path.join(t, "home2"), os.path.join(t, "run2")

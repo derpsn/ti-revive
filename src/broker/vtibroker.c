@@ -1064,8 +1064,10 @@ int main(int argc, char **argv)
         settings[n] = 0;
         vti_ctrlcc_config(&g_ctrlcc, settings);
         if (g_ctrlcc.on)
-            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port",
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port; the "
+                 "broker stays",
                  g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+        g_stay |= g_ctrlcc.on; // #70: a DAW that only listens keeps no broker, so with the option on it never idles out
     }
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1) // as on macOS and Linux: a test switch; Virus 2+: once it is there
         vti_keyport_start();

@@ -7023,3 +7023,24 @@ SSH session started when that session closes, which is also a force-kill of a te
 - **Method:** VM test (helper started by a PowerShell script with redirected standard input/output, WinMM program sends notes)
 - **Confidence:** HIGH for the preview API copy; open for Windows' own copy
 - **Hardware:** no (VM, no Virus)
+
+### E634
+
+#70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): page A
+came on the part's channel (3 in Multi, 1 in Single), pages B and C could not be MIDI-learned = the Virus' raw stream
+(E629). Cause from the code: the translation runs only in the broker (src/broker/ctrlcc.h, called from on_rx), and
+with no TI Revive program open no broker runs, so snd-usb-audio had the Virus and Bitwig was on the kernel's own port
+"Virus TI Synth" (E016). E632's test always had an observer (virusmon) keeping the broker. A second gap from E619:
+with the plug-in linked the panel's moves leave the Virus on EP 0x86 cable 2, which the filter did not read, so the
+option did nothing in a plug-in session either. Change (round-0.8.46, for rc14): the filter also translates EP 0x86
+cable 2, but only mapped panel parameters (the plug-in channel's own traffic, notes, wheels and globals stay off the
+port; cable 1 and cable 2 keep separate SysEx state); with ctrl-cc on the broker never idles out (POSIX and Windows),
+and the sign-in helpers (`tirevive-broker -ports-signin`, `tirevive-midiports.exe -signin`) start a broker at sign-in
+even with midi-signin off. Assumed, not seen: pages B and C come on cable 2 in the same format as on cable 1 (the
+plug-in's own decoder, remotedevice.cpp RemoteDevice::decode, takes CC, poly pressure and the page SysEx alike).
+
+- **Date:** 2026-12-08
+- **Pointer:** #70 (icaria36 2026-12-07 19:57, 20:16); src/broker/ctrlcc.h, vtibroker_posix.c, vtibroker.c, porthelper_posix.c, src/midiports-win/tirevive-midiports.cpp; native/tests/test_ctrlcc.cpp, scripts/porthelper-test.py
+- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus)
+- **Confidence:** HIGH (cause: no broker without a client; EP 0x86 not read) / LOW (pages B/C format on cable 2)
+- **Hardware:** no (not yet run with the Virus: plug-in session translation, sign-in start, stay)

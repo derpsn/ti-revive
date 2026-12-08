@@ -91,7 +91,7 @@ uint32_t vla_rate(void) { return 44100; }
 void vti_keyport_start(void) {}
 void vti_keyport_send(const uint8_t *msg, int n) { (void)msg, (void)n; }
 void vti_dinport_send(const uint8_t *msg, int n) { (void)msg, (void)n; }
-int vti_porthelper_main(int option_on) { return (void)option_on, 0; } // -ports-signin (#65): never run here
+int vti_porthelper_main(int option_on, int ctrl_cc) { return (void)option_on, (void)ctrl_cc, 0; } // -ports-signin (#65): never run here
 void vti_keyport_log_counts(void) {}
 
 // ---- what the tests call ----

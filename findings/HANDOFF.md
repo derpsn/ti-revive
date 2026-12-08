@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-08: rc13 CI green (run 47996653592), pre-release out; waits on the user's bare-metal Windows test. Before: 2026-12-07 (Linux): #70 controller v1 built + TI2 listening test OK (E632; param names OK by the maintainer); B/C off performance CCs (B 101 -> CC 2 exception, selects not sent), PDF chart in the ? menu done; site text at the next rebuild.
+Last update: 2026-12-08: issue check, #70 fix for rc14 (E634); rc13 CI green (run 47996653592), pre-release out; waits on the user's bare-metal Windows test. Before: 2026-12-07 (Linux): #70 controller v1 built + TI2 listening test OK (E632; param names OK by the maintainer); B/C off performance CCs (B 101 -> CC 2 exception, selects not sent), PDF chart in the ? menu done; site text at the next rebuild.
 
 ## Where things stand
 
@@ -94,6 +94,8 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   notes keep the broker, a note starts it, midi-signin from sign-in); asked the user whether they heard them. VM off,
   macOS PASS too, all notes heard on all three (E628; Mac sign-in via kickstart only).
 - **START HERE (2026-12-08):** rc13 tag v0.8.46-rc13 on 84f33216 (MSI no longer kills the MIDI helper, finding 12/E633). CI did not start on 12-07 (startup_failure during GitHub's Actions incident); restarted 2026-12-08 as run 47996653592: ALL 10 jobs green, pre-release 8 assets; then the user tests on Windows BARE METAL: plug-in once (helper runs), rc13 setup.exe over rc12, ports keep working without restart, no 30 s+ hang beyond Restart Manager's try; then Mac build/test (findings 10, 14, 16, 23, INSTALL-COMMAND). #70 + #71 done in rc12 (reply posted 12-07, wait for reporter); details of 12-07 evening in log/2026-12.md. Review: 22/23 done + tested where possible; 4, 5 VM PASS (E633).
+- **#70 rc12 fails for the reporter (E634) -> FIX for rc14 (2026-12-08, user: 'make the fix'):** no broker without a TI Revive program (DAW listens on the kernel's raw 'Virus TI Synth'), and panel moves in a plug-in session come on EP 0x86 cable 2 (E619), not translated. Now: ctrlcc.h reads both paths (cable 2 panel parameters only), ctrl-cc keeps the broker (no idle exit), sign-in helpers start a broker when ctrl-cc is on. Tests: vtitests 1224, porthelper-test.py ALL PASS; NOT run with the Virus, midiports-win not built (MSVC, CI). Reply to #70 waits for rc14 (draft workaround: tirevive-cc watch).
+- **2026-12-08 issue check (with the user):** posted #65 (Pete/Microsoft: the exact 1047 case + MidiSrv force-kill hang, -7507790742), #69 (simple steps: direct USB, power cycle, logs; -7507791113; log work/issue69-1207: Access driver gone, then claim interface 3 LIBUSB_ERROR_OTHER), #37 (rc11 log: Logic gets notices + reads values, never asks for the text; next try: no parameter clumps; -7507791484). To do: #63 relock at session start (Gregor: 48->44.1 while streaming cures), #37 clump build, then reply #63, #70, #72 (Bitwig/openSUSE pass; README line 33 still asks for Bitwig).
 - **#65 outputs DONE on all 3 OS** (E623, E625, E626, E627 bare-metal Live). Open: "TI Revive MIDI" out (DIN device), keyed testers.
 - **#61 (m67bauer-collab, test report):** TI2, Cubase 16 Pro, Win11, RME Fireface 400 (hears the Virus through the RME inputs, buffer 256): 'sync and timing bad' vs the original = the RECORDING lands 1 bar shifted, the Virus' own arp only sometimes in sync (2026-12-05). Too large for latency; guess (untested): song position/count-in, or the original's host table E364 (0x1801c5f20: per DAW/version flags TimeInfo/Event latency compensation; shifts F2/clock by 3072 frames where the DAW does not, Cubase >= 4500 listed) that TI Revive does not copy (transport.h same for every DAW); 3072 frames = ~70 ms, so it could explain the arp, not a whole bar. Next after his answer: REA the Cubase row + the unnamed flag. Asked 2026-12-05 (issuecomment-7435448916): what is recorded, always 1 bar / other tempos / arp+synced FX off, count-in, drift or fixed, logs. Waits: reporter.
 - **#63 (new, sbostock76):** TI2 Desktop, M4 Pro, macOS 15.8.3, Live 12.4.16, rc4: defects on the first plug-in open after Live start, clean after a restart (like #53). work/issue63: plug-in stats identical bad/good (drops 0, filled 0, margin 256); bad.wav has exact-zero holes of 23-66 frames every 485/529/529 frames for 0.71 s, then 512-periodic defects (good.wav none) = the data Core Audio hands our IOProc. Bad session followed a fresh broker start (Control Center Nerd mode opened the device, flash read). Our Mac (macOS 27.2.1, TI2, installed 0.8.46 test 42906e7c, nativehost --notes 20 s via a Terminal .command): fresh broker start and warm broker both clean (no mid-note holes, no 512 rhythm) = NOT reproduced; rc5 + Live 12 (48 kHz, block 128) after a fresh broker start opened by Control Center Nerd mode (broker log 17:20:30, flash read 17:20:57) = the reporter's path: drops 0, filled 0, marker found, user heard no crackle = NOT reproduced. Reply POSTED (-7417414521, rc5 + 4 questions). Waits on sbostock76.
@@ -107,28 +109,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    real DAW, not a foreign pipe owner); ASIO stop-from-callback (D3); macOS broker/keyport (B8). Left:
    directmon.h `which` param (needs plug-in caller), plug-in still waits 3 s on Broker::audio (late replies now dropped),
    store_patch refusing an unsynced RAM bank ("Not saved") is kept, decided by the user 2026-11-26.
-0c. **0.8.44 (2026-11-26): research fix run T1-T23 + clean sync, all tested, MERGED main fd5c1eb, tag v0.8.44.**
-   Details: findings/log/2026-11.md "Round 0.8.44 tests and release". Release CI 45894541189: native-windows unit test
-   failed once (bank file save race, Windows), rerun passed: RELEASED 2026-11-26 21:09 UTC, Latest, 8 assets. Fix c133b9c
-   on round-0.8.45 (not in 0.8.44). Site rebuilt (site.yml 45956400000, live: 0.8.44, 1081 tests). Release installed:
-   Linux (install.sh), win11 VM (setup /quiet exit 0, VST3 28eebf43, VM shut down). Mac asleep: push
-   work/rel-0.8.44/mx/TI-Revive-0.8.44-release to ~/Downloads when awake, user double-clicks the install command. #37 rc9 analysed (E605): kept rest stacks
-   across Plays without a pre-shift; NOT fixed (user 2026-11-27): a start right on the notes is Access' own limit,
-   README + site now advise a pre-roll of a bar or two. Answered 2026-11-27 (issuecomment-7215812242). User: keep #37 OPEN. 2026-11-27 13:22 packman83 agreed
-   (pre-roll) and reported knob automation in Logic coarse + Logic lagging (E607: editor partial repaints 25-35 ms on his
-   Mac, up to 7.3 s per 10 s on the main thread); no reply posted yet. DECIDED (user 2026-11-27): no quick fix;
-   editor render pipeline rework in 0.8.45 (1 profile on the Mac, 2 frame pacing, 3 one redraw path, 4 CI render budget).
-   Mac measured (E608): M3 repaints 0.3-1.6 ms. BUT the user reproduced the coarse lane on our Mac (15:23, screenshot
-   work/ui-perf/mac/shot2.png: [1] Filter1 Cutoff blocky, [3] smooth) with cheap draws -> drawing is NOT the cause there;
-   E609: Logic lag reproduced (AU host 180 % CPU, Apple AU bridge parameter traffic); Logic only: unchanged pitch bend,
-   RPN, pan, volume sent again and again; Live clean as VST3 AND as AU. After a Logic restart NOT reproduced (heavy Latch
-   on 4 parts, the old heavy project): the lockup was likely an after-effect of our `sample` runs. Back to E607 for
-   packman83 (slow repaints on his old Mac): framepace WIRED (viruseditor mark/flush_dirty, 16 ms frame timer), log
-   line + longest repaint + held back; Linux: 4 pages identical partial vs full (nativehost, real TI2). v0.8.45-rc1 PRE-RELEASED
-   (tag on 1362ced, CI 46022038430 all 11 jobs green incl. native-windows = c133b9c's test; 8 assets); #37 reply posted
-   (-7221820890, libusb package). Waits: packman83 (Latch test + log). Installed on Linux 2026-11-27 (install.sh, VST3 eebfee77,
-   broker bf7f7e04 = package); user: looks fine in REAPER. Not installed: win11 VM, Mac (Virus on Linux now). Rule: no `sample` on a playing DAW (E609). framepace.h
-   (pacer + dirty rects, tests) committed, not wired in. Mac: 0.8.44 release installed 2026-11-27, Virus on the Mac.
+0c. 0.8.44 release, #37 pre-roll decision (E605) and the editor render rework (E607/E608): log/2026-11.md and log/2026-12.md.
 1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 2026-11-27, #48 + #53 2026-12-02, #60 2026-12-03 (user decided, 6 d 18 h after our log request; E606 Mac audio fallback by model UID 133E:0815 is in since round-0.8.45). #51 closed 2026-12-03 as fixed (0.8.45). Open: 40 37 32. Idea from #51: first read of the 24 user ROM banks took 3341 s (~2 min 15 s per bank, once; then 3.6 s): check whether it can be faster.
 2. **#37 after A+B (code in since rc8, E589), decided as a known limit (E605):** parked, only if users report it with a pre-roll: a burst without a Play window (setActive alone, Play again
    without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a

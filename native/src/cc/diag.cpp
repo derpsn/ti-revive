@@ -154,8 +154,8 @@ const std::vector<PluginOption> &plugin_options()
         // plug-in; channels from the settings keys ctrl-cc-ch-a/b/c (no page for them yet)
         {"ctrl-cc", "ctrl-cc.on", "The Virus' panel as MIDI CCs on the Synth port, for other synths (#70)", false,
          "Panel as MIDI controller",
-         "Knob moves on the Virus come out of the \"TI Revive Synth\" port as plain CCs for MIDI learn: page A on "
-         "channel 14, B on 15, C on 16."},
+         "Virus knob moves come out of \"TI Revive Synth\" as CCs for MIDI learn: page A on channel 14, B on 15, "
+         "C on 16. TI Revive's service then runs from sign-in on."},
         // off by default (0.8.46, #71): the update check (above) also offers test builds; the Control Center's own job
         {"update-check-rc", "update-check-rc.on", "Update check: include test builds (pre-releases, #71)", false,
          "Include test builds",

@@ -1484,7 +1484,7 @@ int main(int argc, char **argv)
     // the ports and a socket, no USB; a program's first message starts the broker (porthelper.h)
     if (argc == 2 && !strcmp(argv[1], "-ports-signin")) {
         pthread_sigmask(SIG_UNBLOCK, &sigs, NULL);
-        return vti_porthelper_main(vti_setting_on("midi-signin"));
+        return vti_porthelper_main(vti_setting_on("midi-signin"), vti_setting_on("ctrl-cc"));
     }
     const char *tp = getenv("VTI_TRACE");
     if (tp && (g_trace = fopen(tp, "ab"))) {
@@ -1576,8 +1576,10 @@ int main(int argc, char **argv)
         vti_settings_text(settings, sizeof settings);
         vti_ctrlcc_config(&g_ctrlcc, settings);
         if (g_ctrlcc.on)
-            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port",
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port; the "
+                 "broker stays",
                  g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+        g_stay |= g_ctrlcc.on; // #70: a DAW that only listens keeps no broker, so with the option on it never idles out
     }
     // a test switch; the port is read-only and harmless when nothing listens. Virus 2+: once it is there (below)
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1)

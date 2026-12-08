@@ -448,9 +448,10 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 
 **The Virus as a MIDI controller** (since 0.8.46, #70): switch on "Panel as MIDI controller" in the Control Center's
 Options, and the Virus' knobs and buttons come out of the MIDI port "TI Revive Synth" as plain CCs that a DAW can
-MIDI-learn for other synths: page A on channel 14, page B on 15, page C on 16. Notes, wheels, pedals and program
-changes go on as before. TI Revive's service reads the option when it starts. Nothing is sent to the Virus for
-this. Which knob is which CC: [native/docs/controller-cc.md](native/docs/controller-cc.md), also as a PDF in the
+MIDI-learn for other synths: page A on channel 14, page B on 15, page C on 16, with or without the plug-in open.
+Notes, wheels, pedals and program changes go on as before. The option takes effect at the next sign-in; from then on
+TI Revive's service starts at sign-in and keeps running (on Linux the Virus is then not a sound card for other
+programs). Nothing is sent to the Virus for this. Which knob is which CC: [native/docs/controller-cc.md](native/docs/controller-cc.md), also as a PDF in the
 plug-in's ? menu (MIDI Controller Chart). Tested on our TI2 Desktop on Linux (pages A, B and C); not yet on macOS and
 Windows.
 

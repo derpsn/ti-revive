@@ -203,3 +203,65 @@ TEST(ctrlcc_maps_avoid_reserved_numbers_and_never_share_one)
     CHECK_EQ((int)vti_ctrlcc_map_a[7], VTI_CTRLCC_PASS); // volume
     CHECK_EQ((int)vti_ctrlcc_map_a[64], VTI_CTRLCC_PASS); // hold pedal
 }
+
+namespace {
+Msgs run_ep(vti_ctrlcc *c, uint8_t ep, std::vector<uint8_t> packets)
+{
+    Msgs out;
+    vti_ctrlcc_filter(
+        c, ep, packets.data(), (int)packets.size(),
+        [](void *u, const uint8_t *m, int n) { ((Msgs *)u)->push_back(std::vector<uint8_t>(m, m + n)); }, &out);
+    return out;
+}
+
+// the same page SysEx on cable 2 of the plug-in channel
+std::vector<uint8_t> sysex2(uint8_t page, uint8_t part, uint8_t param, uint8_t value)
+{
+    return {0x24, 0xF0, 0x00, 0x20, 0x24, 0x33, 0x01, 0x10, 0x24, page, part, param, 0x26, value, 0xF7, 0x00};
+}
+} // namespace
+
+TEST(ctrlcc_plugin_session_panel_moves_come_on_ep86_cable_2)
+{
+    // with the plug-in linked the panel's moves leave the Virus on EP 0x86 cable 2 (E619); #70: translated as well
+    auto c = on_with_defaults();
+    auto o = run_ep(&c, 0x86, {0x2B, 0xB0, 40, 99});
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBD, 40, 99}));
+    o = run_ep(&c, 0x86, {0x2A, 0xA0, 43, 70});
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBE, 43, 70}));
+    o = run_ep(&c, 0x86, sysex2(0x6E, 0x40, 0x7B, 3));
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBF, vti_ctrlcc_map_c[0x7B], 3}));
+}
+
+TEST(ctrlcc_plugin_channel_passes_nothing_but_panel_parameters)
+{
+    // notes, wheels and pedals reach the port from EP 0x85 cable 1; the plug-in channel's own traffic never does
+    auto c = on_with_defaults();
+    CHECK(run_ep(&c, 0x86, {0x29, 0x90, 60, 100}).empty());      // a note on cable 2
+    CHECK(run_ep(&c, 0x86, {0x2B, 0xB0, 1, 64}).empty());        // mod wheel number: passes on cable 1 only
+    CHECK(run_ep(&c, 0x86, {0x2C, 0xC0, 5, 0}).empty());         // program change
+    CHECK(run_ep(&c, 0x86, {0x3B, 0xB0, 40, 99}).empty());       // cable 3 (dumps, replies)
+    CHECK(run_ep(&c, 0x86, {0x1B, 0xB0, 40, 99}).empty());       // cable 1 on EP 0x86
+    CHECK(run_ep(&c, 0x86, sysex2(0x73, 0x00, 0x54, 1)).empty()); // a global (sync information), no page
+    CHECK(run_ep(&c, 0x86, sysex2(0x71, 0x40, 127, 2)).empty());  // panel navigation
+}
+
+TEST(ctrlcc_off_takes_nothing_from_the_plugin_channel)
+{
+    vti_ctrlcc c;
+    vti_ctrlcc_config(&c, "");
+    CHECK(run_ep(&c, 0x86, {0x2B, 0xB0, 40, 99}).empty());
+    CHECK(run_ep(&c, 0x86, sysex2(0x6E, 0x40, 0x7B, 3)).empty());
+}
+
+TEST(ctrlcc_sysex_on_both_paths_does_not_mix)
+{
+    // a cable-1 SysEx cut between transfers while a cable-2 one passes: each keeps its own pieces
+    auto c = on_with_defaults();
+    auto one = sysex(0x6E, 0x40, 0x02, 77), two = sysex2(0x70, 0x40, 40, 11);
+    CHECK(run_ep(&c, 0x85, std::vector<uint8_t>(one.begin(), one.begin() + 8)).empty());
+    auto o = run_ep(&c, 0x86, two);
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBD, 40, 11}));
+    o = run_ep(&c, 0x85, std::vector<uint8_t>(one.begin() + 8, one.end()));
+    CHECK(o.size() == 1 && o[0] == (std::vector<uint8_t>{0xBF, vti_ctrlcc_map_c[0x02], 77}));
+}

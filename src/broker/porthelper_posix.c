@@ -193,14 +193,14 @@ static void flush_to(void *user, const uint8_t *b, int n) { write_all((int)(intp
 
 // no broker answers: Linux' systemd (tirevive-broker.socket) or the libusb package's launchd socket starts one at a
 // connect; else (macOS' normal package, Linux without systemd) start this program as the plug-in does
-static void start_broker(helper *h)
+static void start_broker(helper *h, const char *why)
 {
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     vti_sock_path(sa.sun_path, sizeof sa.sun_path, h->uid, "", getenv("XDG_RUNTIME_DIR"));
     const int s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (s >= 0 && connect(s, (struct sockaddr *)&sa, sizeof sa) == 0) {
         close(s); // the broker takes it as a client that left at once
-        vti_log("ports-signin: a program sends, the broker's socket was asked to start one\n");
+        vti_log("ports-signin: %s, the broker's socket was asked to start one\n", why);
         return;
     }
     if (s >= 0)
@@ -238,9 +238,10 @@ static void start_broker(helper *h)
     const int e = posix_spawn(&pid, self, &fa, &at, argv, environ);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
-    vti_log(e ? "ports-signin: a program sends, the broker did not start (%s)\n"
-              : "ports-signin: a program sends, started the broker\n",
-            strerror(e));
+    if (e)
+        vti_log("ports-signin: %s, the broker did not start (%s)\n", why, strerror(e));
+    else
+        vti_log("ports-signin: %s, started the broker\n", why);
 }
 
 // a message a program sent to the ports: to the broker, or held until one is there
@@ -254,7 +255,7 @@ static void from_program(void *user, int port, const uint8_t *msg, int n)
     if (h->conn >= 0 && h->greeted)
         write_all(h->conn, f, len);
     else if (vti_portwait_hold(&h->wait, f, len, (uint32_t)(vti_mono_ms() - h->t0)))
-        start_broker(h);
+        start_broker(h, "a program sends");
 }
 
 static void to_programs(void *user, int port, const uint8_t *msg, int n)
@@ -263,15 +264,19 @@ static void to_programs(void *user, int port, const uint8_t *msg, int n)
     vti_ports_out(port, msg, n);
 }
 
-int vti_porthelper_main(int option_on)
+int vti_porthelper_main(int option_on, int ctrl_cc)
 {
-    if (!option_on)
+    if (!option_on && !ctrl_cc)
         return 0;
     signal(SIGCHLD, SIG_IGN); // started brokers are reaped by the system
     signal(SIGPIPE, SIG_IGN);
     static helper h; // the hold buffer is 16 KB
     h.conn = -1;
     h.uid = (unsigned)getuid();
+    if (ctrl_cc) // #70: the panel as a controller needs a broker from sign-in on; it stays while the option is on
+        start_broker(&h, "the panel as MIDI controller is on");
+    if (!option_on)
+        return 0;
     h.t0 = vti_mono_ms();
     vti_portwait_init(&h.wait);
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
