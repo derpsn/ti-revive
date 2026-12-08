@@ -7141,7 +7141,8 @@ over the bitmap limit, #62) belong to the plug-in instance until terminate() (Vi
 Lanczos copies are gone (upscale.h removed, the system scales). Measured (Linux, Xvfb, nativehost, TI2 on USB, EASY
 page, first frame per open, before -> after): zoom 1 20.7/18.3 ms -> 12.7/2.8 ms (first open/reopen); zoom 2
 128.5/110.7 ms -> 19.2/9.5 ms; peak memory at zoom 2 307 MB -> 201 MB (the same as zoom 1). Test gui_editor_reopen
-(no picture decoded twice, none enlarged, the over-limit picture tiled). Not measured: Windows (Direct2D) and macOS.
+(no picture decoded twice, none enlarged, the over-limit picture tiled). Not measured: Windows (Direct2D) and macOS. rc16 on our Mac (Logic 12.4, 2026-12-08, user by eye): the editor
+reopens fast; not timed.
 
 - **Date:** 2026-12-08
 - **Pointer:** native/plugin/source/viruseditor.cpp (SkinPictures, VstguiCanvas::image), native/plugin/source/virusplugin.h (skin_pictures), native/tests/gui_test.sh reopen
