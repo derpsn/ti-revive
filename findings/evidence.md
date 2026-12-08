@@ -7041,9 +7041,19 @@ plug-in's own decoder, remotedevice.cpp RemoteDevice::decode, takes CC, poly pre
 
 - **Date:** 2026-12-08
 - **Pointer:** #70 (icaria36 2026-12-07 19:57, 20:16); src/broker/ctrlcc.h, vtibroker_posix.c, vtibroker.c, porthelper_posix.c, src/midiports-win/tirevive-midiports.cpp; native/tests/test_ctrlcc.cpp, scripts/porthelper-test.py
-- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus)
-- **Confidence:** HIGH (cause: no broker without a client; EP 0x86 not read) / LOW (pages B/C format on cable 2)
-- **Hardware:** no (not yet run with the Virus: plug-in session translation, sign-in start, stay)
+- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus); hardware listening test
+Hardware test (2026-12-08 07:28-07:32, Linux, our TI2 Desktop, Single mode, the maintainer at the panel, read-only:
+the fc11995c broker started by hand with ctrl-cc on and the installed socket stopped, aseqdump on "TI Revive Synth";
+nothing new sent to the Virus). (1) No TI Revive program open: Filter 1 Cutoff as CC 40 on channel 14 (24 messages),
+Oscillator 3 Semitone as CC 43 on channel 15 (13), Reverb Send as CC 16 on channel 16 (12), FX Upper Select CC 117 on
+16 (5); the broker stayed for over 3 minutes without a client ("the broker stays"). (2) REAPER with the plug-in
+connected (07:29:52, the plug-in owned the Virus, audio on): Cutoff CC 40/ch 14 (56), Oscillator 1 Semitone CC 20/ch 14
+(37), Oscillator 3 Semitone CC 43/ch 15 (49), Reverb Send CC 16/ch 16 (37), and the editor followed the knobs as
+before. So pages A, B and C come on EP 0x86 cable 2 in the same format in a plug-in session. Not run: the sign-in
+start by the helper with the real broker (only porthelper-test.py), Multi mode, a keyboard model, macOS, Windows.
+
+- **Confidence:** HIGH (cause; both paths translated on the TI2, Single mode)
+- **Hardware:** yes (Linux, TI2 Desktop, 2026-12-08)
 
 ### E635
 

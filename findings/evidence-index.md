@@ -370,7 +370,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E628](evidence.md#e628) #65 the MIDI ports without the plug-in (round-0.8.46 code, option 3 of 2026-12-07), on our TI2 Desktop with ...
 - [E630](evidence.md#e630) The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream (MED)
 - [E633](evidence.md#e633) Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services ... (open; not on hardware)
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 
 ## SysEx and parameter protocol (153)
 
@@ -526,7 +526,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E630](evidence.md#e630) The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream (MED)
 - [E631](evidence.md#e631) A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not (not on hardware)
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 
 ## Patch banks and start-up sync (184)
 
@@ -1437,7 +1437,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E627](evidence.md#e627) #65 Windows output ports from the rc11 release installer on bare metal (this PC booted into Windows 11 build ...
 - [E628](evidence.md#e628) #65 the MIDI ports without the plug-in (round-0.8.46 code, option 3 of 2026-12-07), on our TI2 Desktop with ...
 - [E633](evidence.md#e633) Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services ... (open; not on hardware)
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 
 ## Windows (206)
 
@@ -1646,7 +1646,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E628](evidence.md#e628) #65 the MIDI ports without the plug-in (round-0.8.46 code, option 3 of 2026-12-07), on our TI2 Desktop with ...
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
 - [E633](evidence.md#e633) Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services ... (open; not on hardware)
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 
 ## macOS and Audio Unit (255)
 
@@ -2165,7 +2165,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E630](evidence.md#e630) The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream (MED)
 - [E631](evidence.md#e631) A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not (not on hardware)
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 
 ## Models: Snow, Polar, Keyboard, TI2 (304)
 
@@ -2747,7 +2747,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E621](evidence.md#e621) #37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter ... (MED; open; not on hardware)
 - [E624](evidence.md#e624) #37 test build 080f6763 (packman83, 2026-12-07; Intel MacBook, macOS 10.15.7, Logic 10.6.3, libusb package): ... (LOW; not on hardware)
 - [E627](evidence.md#e627) #65 Windows output ports from the rc11 release installer on bare metal (this PC booted into Windows 11 build ...
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E636](evidence.md#e636) #37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 ... (open; not on hardware)
 
 ## User reports (GitHub issues, forums) (190)
@@ -2939,7 +2939,7 @@ Entries: 633. Marks after an entry: its lowest confidence level when below HIGH,
 - [E629](evidence.md#e629) #70 (the Virus as a controller): what the TI2's front panel sends over USB without a plug-in, listened to ... (open)
 - [E631](evidence.md#e631) A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not (not on hardware)
 - [E632](evidence.md#e632) #70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, ...
-- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ... (LOW; not on hardware)
+- [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E635](evidence.md#e635) #63, second reporter (GregorBeyerle 2026-12-07: Intel Mac Pro 2019, macOS 15, Studio Pro 8, 0.8.45, Virus TI ... (MED; open; not on hardware)
 - [E636](evidence.md#e636) #37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 ... (open; not on hardware)
 
