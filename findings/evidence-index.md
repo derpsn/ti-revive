@@ -975,7 +975,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E622](evidence.md#e622) Which MIDI messages on the Virus' MIDI interface (MI_03, EP 0x05, cables 0/1) can reach flash or the ... (LOW; not on hardware)
 - [E635](evidence.md#e635) #63, second reporter (GregorBeyerle 2026-12-07: Intel Mac Pro 2019, macOS 15, Studio Pro 8, 0.8.45, Virus TI ... (MED; open; not on hardware)
 
-## Sound problems: crackle, silence, dropouts (208)
+## Sound problems: crackle, silence, dropouts (209)
 
 - [E046](evidence.md#e046) Sound check with the wrapper (M2): notes from the plugin reach the synth (user: synth reacts; capture ...
 - [E054](evidence.md#e054) Plugin audio INPUT source found (MED)
@@ -1185,6 +1185,7 @@ Entries: 636. Marks after an entry: its lowest confidence level when below HIGH,
 - [E615](evidence.md#e615) #64 follow-up to E614 (open)
 - [E623](evidence.md#e623) The #65 output port "TI Revive Synth" on the real Virus (Linux, own TI2 Desktop, dev broker 993c07a7 built ...
 - [E624](evidence.md#e624) #37 test build 080f6763 (packman83, 2026-12-07; Intel MacBook, macOS 10.15.7, Logic 10.6.3, libusb package): ... (LOW; not on hardware)
+- [E639](evidence.md#e639) #37, Logic 10.6.3 header text: how the original Audio Unit tells the host about values, compared with ours, ... (open; not on hardware)
 
 ## Access software (Virus Control, Control Center, installer) (253)
 
