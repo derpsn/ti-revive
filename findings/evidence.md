@@ -7203,8 +7203,10 @@ the original's 51-character Latin-1 limit; our parameter set is fixed, the origi
 rc15 in Logic 12.4 on our Mac (2026-12-08, maintainer at the Mac, screenshots): the automation menu shows "1 TI
 Revive" > "Part 01".."Part 16" submenus with "[1] A-Boost Intens", "[1] AmpEnv Attack", ...; lanes and the "used"
 list show the full names ("1 TI Revive: [2] Filter1 Cutoff"); automation in Latch/Touch plays with the editor closed
-and open, value text in the header ("+7"). The narrow track header shortens "[1] Filter2 Offset FL" to
-"[] Filter2 Off..." (Logic's own abbreviation; the menu names are whole). Odd: our 16 "Aftertouch" and 16
+and open, value text in the header ("+7"). The track header field next to the lane power button shortens "[1] Filter2 Offset FL" to
+"[]Filtr2Of..." (Logic's own abbreviation: spaces, vowels and the 1 dropped; the lane below shows the full name, a
+header without the button "[1] Filter1 Cu..."). Neither the original AU nor ours (nor Steinberg's wrapper) answers
+kAudioUnitProperty_ParameterIDName (34, a short name for a given length), so Logic abbreviates both the same way. Odd: our 16 "Aftertouch" and 16
 "Pitchbend" parameters (one per channel, not in the original) had no clump and stood as 32 bare entries around the
 Part submenus; now each channel's pair is in its part's clump (midi_param_part, auname.h). E636's
 "getParameterName branch" is not the one taken with Virus Control.
