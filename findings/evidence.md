@@ -7018,7 +7018,9 @@ and a second helper (slot 2) made its ports at once, so the MIDI service was fin
 path (setup.exe of a build with the change) is still to be tested. Side note for tests: Windows ends every process an
 SSH session started when that session closes, which is also a force-kill of a test helper.
 
-- **Date:** 2026-12-07
+**Update 2026-12-08 (rc14 MSI, win11 VM; and the maintainer's bare-metal PC):** in the VM (two older 0.8.46 products installed, rc12 and the edited copy) the helper ran from sign-in (option midi-signin, console session, ports in 11 s); `msiexec /i rc14.msi /qn /norestart MSIRESTARTMANAGERCONTROL=DisableShutdown /l*v` ended 0, and rc14's own CA_StopBroker named only the broker. But the major upgrade's RemoveExistingProducts ran the OLD product's sequence, whose CA_StopBroker still force-killed `tirevive-midiports.exe` (log: process ended, PID of the sign-in helper). A new helper started in the console session 1 min later hung after loading the API, no ports in 2.5 min = the same midisrv wedge as (1). So the fix holds only when the installed version already has it (rc13 or later): an update from rc8-rc12 (the RCs with the helper) still kills it and wedges midisrv until a restart; 0.8.45 and older have no helper. On the maintainer's bare-metal PC (rc14 setup.exe over rc13 with the helper running, interactive) Restart Manager's dialog offered to close the TI Revive MIDI helper or restart later (later chosen, setup completed; ports before the restart not checked). MSI log: work/rc14-vm-msi/ (git-ignored).
+
+- **Date:** 2026-12-07, update 2026-12-08
 - **Pointer:** src/midiports-win/tirevive-midiports.cpp (open_port, relay, pipe_security), src/installer/TIRevive.wxs (CA_StopBroker); test scripts in the session scratchpad (not kept)
 - **Method:** VM test (helper started by a PowerShell script with redirected standard input/output, WinMM program sends notes)
 - **Confidence:** HIGH for the preview API copy; open for Windows' own copy
