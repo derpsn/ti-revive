@@ -7206,7 +7206,12 @@ list show the full names ("1 TI Revive: [2] Filter1 Cutoff"); automation in Latc
 and open, value text in the header ("+7"). The track header field next to the lane power button shortens "[1] Filter2 Offset FL" to
 "[]Filtr2Of..." (Logic's own abbreviation: spaces, vowels and the 1 dropped; the lane below shows the full name, a
 header without the button "[1] Filter1 Cu..."). Neither the original AU nor ours (nor Steinberg's wrapper) answers
-kAudioUnitProperty_ParameterIDName (34, a short name for a given length), so Logic abbreviates both the same way. Odd: our 16 "Aftertouch" and 16
+kAudioUnitProperty_ParameterIDName (34, a short name for a given length), so Logic abbreviates both the same way. Related
+(forum.juce.com/t/44477, user link 2026-12-08): Logic 10.6.1 stopped recording automation of DISCRETE parameters
+moved in a plug-in's window (JUCE, iPlug2, Apple's AURogerBeep; Chromaverb, FabFilter, Diva fine); workaround: wait
+>= 40 ms between the begin gesture and the value; Apple confirmed the bug 2021-02-22, fix version not stated. Not our
+#37 symptom (header text during playback), and our parameters are continuous 0..1 like the original's; it only shows
+Logic 10.6 had acknowledged AU automation bugs. Odd: our 16 "Aftertouch" and 16
 "Pitchbend" parameters (one per channel, not in the original) had no clump and stood as 32 bare entries around the
 Part submenus; now each channel's pair is in its part's clump (midi_param_part, auname.h). E636's
 "getParameterName branch" is not the one taken with Virus Control.
