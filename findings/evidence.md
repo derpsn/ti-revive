@@ -7044,3 +7044,42 @@ plug-in's own decoder, remotedevice.cpp RemoteDevice::decode, takes CC, poly pre
 - **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus)
 - **Confidence:** HIGH (cause: no broker without a client; EP 0x86 not read) / LOW (pages B/C format on cable 2)
 - **Hardware:** no (not yet run with the Virus: plug-in session translation, sign-in start, stay)
+
+### E635
+
+#63, second reporter (GregorBeyerle 2026-12-07: Intel Mac Pro 2019, macOS 15, Studio Pro 8, 0.8.45, Virus TI on OS
+5.1.1.0): after opening a song the Virus sounds like a sample-rate mismatch, garbled; a power cycle of the Virus with
+the song open always cures it, and so does switching the "Virus TI" device in Audio MIDI Setup to 48 kHz and back to
+44.1 kHz WHILE the bad audio plays (diag.log then shows the two rate changes as new timelines); the same switch while
+the Virus' audio is idle, before opening the song, does not help. coreaudiod log (reporter): after a power-on the
+device appears at 48 kHz and macOS sets 44.1 kHz about a second later, before any stream; on a bad song open the
+stream starts on the device left at 44.1 kHz and no rate is set. Fits E331 (the Virus' USB chip ignores a request for
+the rate it has stored) and explains why E377's RateMeter does not fire: the amount of audio is right, only its content
+is garbled. Change (round-0.8.46, for rc14): native/src/device/audioin.cpp settle_clock - after each stream start on
+macOS the plug-in sets the other rate and then the wanted one again with its IOProc running (as Audio MIDI Setup does;
+switch_rate, used by E377's relock, stops the IOProc first). sbostock76 (first #63 reporter) reports rc12 at 44.1 kHz
+clean (they had been at 48 kHz).
+
+- **Date:** 2026-12-08
+- **Pointer:** #63 (GregorBeyerle 2026-12-07 20:06, sbostock76 22:34); native/src/device/audioin.cpp (settle_clock, open)
+- **Method:** reporter's tests and coreaudiod log (not attached), code reading
+- **Confidence:** MEDIUM (one reporter, every time; the change is the reporter's manual cure done by the plug-in) / open: whether the cure holds when the plug-in does it at the stream start, the extra start time (two rate changes, up to 1 s each)
+- **Hardware:** no (macOS only: not built locally, CI on the next tag; not run on a Mac)
+
+### E636
+
+#37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 4bdea3b9...,
+the same function 0x6c20 as E621): yes. For a parameter whose name starts with "Part NN" it parses NN as the clump ID
+(and logs "Clump ID not parsed correctly" when that fails), otherwise it takes the group number the wrapped plug-in
+reports, and in both cases sets HasClump (0x00100000) when the ID is above 0; with a name it also sets
+ValuesHaveStrings (0x00200000), HasCFNameString and CFNameRelease, and unit CustomUnit (0x1a) when the parameter has a
+label. So the VST3 SDK wrapper's clumps (one per "Part NN/" unit) are what the original does too: the clump flag is
+not why Logic 10.6.3 refreshes the original's or AUFilter's header text and not TI Revive's (rc11 probe: Logic gets
+our change notice and reads the value but never asks for the text, until the mouse makes it redraw). The test build
+without clumps proposed on 2026-12-08 is dropped; cause still open.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37 (packman83 2026-12-07 19:53, TI-Revive-logs-2026-12-07-2317.txt, rc11 85f24629; not in git); E621; native/au/tirevive_au.mm (GetParameterInfo)
+- **Method:** static analysis (REA, Ghidra 12.1.4) of the user's own Access file
+- **Confidence:** HIGH (the original sets HasClump) / open (why Logic does not ask for our text)
+- **Hardware:** no

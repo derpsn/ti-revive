@@ -161,6 +161,18 @@ static void switch_rate(MacAudio *m, uint32_t want)
     AudioDeviceStart(m->dev, m->proc);
 }
 
+// #63: a Virus that streamed before (song reopened, no power cycle) can start its next stream on a clock that does not
+// match the rate it reports, and the audio is garbled at the right amount (so RateMeter, E377, sees nothing). A switch
+// to the other rate and back WHILE the stream runs cures it (reporter: Audio MIDI Setup 48 -> 44.1 kHz during the bad
+// audio, every time; the same switch before the stream does not), because the Virus' USB chip ignores the rate it has
+// stored (E331). So once per stream start, with our IOProc running (unlike switch_rate), the listener follows both.
+static void settle_clock(MacAudio *m, Float64 want)
+{
+    const Float64 other = want == 48000 ? 44100 : 48000;
+    if (!set_nominal_rate(m, other) || !set_nominal_rate(m, want))
+        fprintf(stderr, "audioin: clock settle: the Virus is at %.0f Hz (wanted %.0f)\n", nominal_rate(m->dev), want);
+}
+
 static std::string cf_string(AudioObjectID id, AudioObjectPropertySelector sel)
 {
     AudioObjectPropertyAddress a{sel, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
@@ -390,6 +402,7 @@ bool AudioIn::open(const char *linux_name, int rate)
         g_macs[m->id] = m.get();
     }
     AudioObjectAddPropertyListener(m->dev, &kRateAddr, rate_listener, (void *)m->id);
+    settle_clock(m.get(), want);
     map_ = m->ring;
     mac_ = m.release(); // close() deletes it
     pos_ = -1;
