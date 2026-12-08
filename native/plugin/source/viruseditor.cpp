@@ -1743,6 +1743,23 @@ public:
             event.consumed = true;
         }
     }
+    // a drag VSTGUI breaks off (the window lost the mouse): no mouse up follows, so the drag's host gesture stayed
+    // open until the next click and Logic kept the parameter as touched (#37: one lane froze in Read). Nothing drops.
+    void onMouseCancelEvent(MouseCancelEvent &event) override
+    {
+        info_grab_ = -1;
+        dnd_ = false;
+        renderer_.highlighted.clear();
+        graph_handle_ = -1;
+        arp_grab_ = {};
+        plugin_->ui_drag_end();
+        drag_ = {};
+        drag_rects_.clear();
+        renderer_.pressed = nullptr;
+        partial_ = false;
+        invalid();
+        event.consumed = true;
+    }
     void onMouseUpEvent(MouseUpEvent &event) override
     {
         info_grab_ = -1;

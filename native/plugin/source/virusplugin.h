@@ -50,6 +50,7 @@
 #include "device/stallwatch.h"
 #include "model/bankdrop.h"
 #include "model/editgestures.h"
+#include "model/gesturelog.h"
 #include "model/hostgestures.h"
 #include "model/patchhistory.h"
 #include "model/syncalert.h"
@@ -491,7 +492,18 @@ public:
     void ui_drag_begin() { edit_gestures_.drag_begin(); }
     void ui_drag_end()
     {
-        edit_gestures_.drag_end([this](uint32_t id) { endEdit(id); });
+        edit_gestures_.drag_end([this](uint32_t id) { gesture_end(id, vti::GestureLog::Editor); });
+    }
+    // beginEdit / endEdit of the plug-in's own gestures, counted for the diag log (gesturelog.h, #37)
+    void gesture_begin(uint32_t id, vti::GestureLog::Source s)
+    {
+        gesture_log_.begin(id, s, now_ms());
+        beginEdit(id);
+    }
+    void gesture_end(uint32_t id, vti::GestureLog::Source s)
+    {
+        gesture_log_.end(id, s);
+        endEdit(id);
     }
     void hover(const std::string &path, int part); // the control under the mouse on the LCD ("" = none, E353)
     std::string patch_name(int part);
@@ -1008,6 +1020,7 @@ private:
 #endif
     std::atomic<bool> gesture_timer_ran_{false};
     vti::TextProbe text_probe_; // host() from process(), the rest on the UI thread
+    vti::GestureLog gesture_log_; // the gestures we open ourselves, one diag line per 10 s (#37)
     std::atomic<int> editors_open_{0};
     // starts write_ram on the background RAM thread (download_thread_); false: refused, a RAM operation runs. `rename`:
     // the new name of a one-slot rename (applied to the patch read from the Virus); `on_fail` when nothing is written

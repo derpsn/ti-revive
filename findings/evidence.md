@@ -7241,3 +7241,27 @@ Part submenus; now each channel's pair is in its part's clump (midi_param_part, 
 - **Method:** static analysis (REA) of the user's own Access file; reading public AU framework sources; Apple release notes
 - **Confidence:** HIGH (original's wrapper behaviour, other layers' code) / open (Virus Control's updateDisplay calls, Logic 10.6.3 cause)
 - **Hardware:** no
+
+### E640
+
+#37, one lane frozen (packman83, Logic 10.6.3, Catalina, rc15/16 by the lane names "1 TI Revive: [1] ..."; screen
+recording 12 s, frames every second, 2026-12-08 13:39 UTC): in Read with cycle, every lane's value box follows its
+line (AmpEnv Attack 56 -> 66 -> 70, Decay 47 -> 92 -> 112, Sustain 43.8 -> 60.9 -> 68.0 %, Slope +20 -> +46, Chorus
+Mix 18 -> 96) except [1] Filter1 Cutoff, which stays 0 while its line ramps 0 -> 127; he says Resonance behaves the same.
+So it is per parameter, not Logic 10.6.3 failing to ask in general (cf. E639), and our own Logic 12.4 test followed a
+Cutoff ramp (E637). Our Mac (Logic 12.4, rc16, the maintainer 2026-12-08): filter-graph drags, an interrupted drag
+(Cmd-Tab while held) and the normal lanes all followed = NOT reproduced; holding the mouse on Logic's own lane while
+playing gives exactly the look of the video (value box stands, line moves): Logic shows a touched parameter's held
+value even in Read. Reading (MED): Cutoff/Resonance are held as touched in his session, by Logic or by a gesture the
+plug-in left open. The two plug-in paths that open gestures on their own: Virus knob reports (hostgestures.h; Cutoff
+and Resonance are the Virus' CC 40/42 knobs, E139) and editor drags (editgestures.h; the filter graph drags exactly
+Cutoff + Resonance), the latter ended only at mouse up or editor close, with VSTGUI's mouse cancel unhandled. Changes
+(rc17): onMouseCancelEvent ends the drag's gestures (viruseditor.cpp); GestureLog (gesturelog.h, test) writes one diag
+line per 10 s with the gestures begun/ended per source and every parameter still held with its age, so his next log
+shows whether the plug-in holds Cutoff. Not run on hardware; the cancel path not triggered on purpose (no repro).
+
+- **Date:** 2026-12-08
+- **Pointer:** #37 issuecomment-7518765370 (video); native/src/model/gesturelog.h, native/tests/test_gesturelog.cpp
+- **Method:** video frames; code reading; Logic 12.4 test on our Mac (maintainer)
+- **Confidence:** HIGH (only Cutoff froze in the video, Logic touch look) / open (who holds it in his session)
+- **Hardware:** no

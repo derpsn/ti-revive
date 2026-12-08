@@ -1697,7 +1697,7 @@ std::vector<std::vector<uint8_t>> VirusPlugin::startup_messages() const
 
 tresult PLUGIN_API VirusPlugin::terminate()
 {
-    gestures_.flush([this](uint32_t id) { endEdit(id); });
+    gestures_.flush([this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
     note_probe_flush();
     shutdown();
     skin_pictures.reset(); // terminate() runs on the UI thread, where the pictures were made (an open editor keeps its own)
@@ -3373,8 +3373,9 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
             idle_edits_.edit(id->second, value, pm->second.standard ? -1 : pm->second.part, now_ms());
         setParamNormalized(id->second, value / 127.0);
         edit_gestures_.edit( // one gesture per drag, else begin + perform + end (editgestures.h)
-            id->second, value / 127.0, [this](uint32_t i) { beginEdit(i); },
-            [this](uint32_t i, double v) { performEdit(i, v); }, [this](uint32_t i) { endEdit(i); });
+            id->second, value / 127.0, [this](uint32_t i) { gesture_begin(i, vti::GestureLog::Editor); },
+            [this](uint32_t i, double v) { performEdit(i, v); },
+            [this](uint32_t i) { gesture_end(i, vti::GestureLog::Editor); });
     } else if (out_) { // not automatable (menus, globals): straight to the Virus
         auto msg = dev_.encode(path, value, part < 0 ? 0 : part);
         if (!msg.empty())
@@ -4871,19 +4872,19 @@ void VirusPlugin::editor_closed()
         // our own gesture timer keeps ticking without an editor: it still hands the last Virus knob move to the host
         // and ends the edit; a flush here dropped that value (Latch ended early, audit #23)
         if (!gesture_timer_running())
-            gestures_.flush([this](uint32_t id) { endEdit(id); });
+            gestures_.flush([this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
     }
 }
 
 void VirusPlugin::tick_gestures()
 {
     gestures_.tick(
-        now_ms(), [this](uint32_t id) { beginEdit(id); },
+        now_ms(), [this](uint32_t id) { gesture_begin(id, vti::GestureLog::Virus); },
         [this](uint32_t id, double v) {
             setParamNormalized(id, v);
             performEdit(id, v);
         },
-        [this](uint32_t id) { endEdit(id); });
+        [this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
 }
 
 bool VirusPlugin::can_undo_drop()
@@ -5325,6 +5326,13 @@ void VirusPlugin::log_text_probe()
 {
     if (const std::string l = text_probe_.line((uint32_t)now_ms()); !l.empty() && out_)
         out_->log("Virus TI native: %s\n", l.c_str());
+    const std::string g = gesture_log_.line(now_ms(), [this](uint32_t id) {
+        auto it = params_.find(id); // fixed after initialize()
+        return it == params_.end() ? "id " + std::to_string(id)
+                                   : "[" + std::to_string(it->second.part + 1) + "] " + it->second.path;
+    });
+    if (!g.empty() && out_)
+        out_->log("Virus TI native: %s\n", g.c_str());
 }
 
 // getParamStringByValue backwards: a value typed into a host's parameter field ("Saw", "+63"), which the SDK's number
