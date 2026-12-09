@@ -72,6 +72,19 @@ TEST(access_encode_decode_all_parameters)
     CHECK_EQ(missing, 0);
 }
 
+// the round trip above goes through the same map both ways, so a controller number read wrong in the file passes
+// it: here the bytes the original sends, from a capture (E024: the plug-in's Cutoff knob = B0 28 vv on part 1)
+TEST(access_cutoff_is_cc_40_like_the_capture)
+{
+    const RemoteDevice &d = dev();
+    CHECK(d.encode("Filter 1/Cutoff", 100, 0) == (Bytes{0xB0, 0x28, 100}));
+    CHECK(d.encode("Filter 1/Cutoff", 100, 2) == (Bytes{0xB2, 0x28, 100})); // the part is the MIDI channel
+    bool found = false;
+    for (auto &c : d.decode(Bytes{0xB0, 0x28, 64}))
+        found |= c.path == "Filter 1/Cutoff" && c.value == 64;
+    CHECK(found);
+}
+
 TEST(access_single_dump_fast_path)
 {
     const RemoteDevice &d = dev();
