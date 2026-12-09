@@ -7378,3 +7378,22 @@ a fix for track header automation display).
 - **Method:** reporter's plug-in diag.log (rc17 gesture and value text probe lines)
 - **Confidence:** HIGH (no held parameter, Logic does not ask) / LOW (Smart Controls guess)
 - **Hardware:** yes (reporter's Virus TI on macOS Catalina, Logic 10.6.3)
+
+### E646
+
+win11 VM, 2026-12-09 20:00-20:11 local, TI Revive 0.8.46-rc19 setup.exe (CI 48374241563, sha256 4d4ffe68...; the
+own-window bundle with Theme rtfLicense 8533f2ff and MSIRESTARTMANAGERCONTROL=Disable). (1) `setup.exe /quiet` over
+rc15: exit 0, two uninstall entries (bundle + MSI), VST3 replaced. (2) `setup.exe /uninstall /quiet`: exit 0, no
+uninstall entry, no VST3, no ASIO key, no Run key; `C:\Program Files\TI Revive` kept only two files the installer never
+installed (our own `.bak-rc10` copies of 2026-12-06), so nothing of the package was left. (3) `/quiet` again: exit 0.
+(4) The Windows broker with ctrl-cc (E642's keep, first run on Windows; our TI2 Desktop passed to the VM): `tirevive-cc
+option ctrl-cc on`, `tirevive-cc info` as the only client (20:09:43-20:09:49, read-only identity requests): the broker
+logged `panel as MIDI controller (ctrl-cc) ... the broker stays`, no `vti: link off` when the client left, and still ran
+40 s later (beyond the 30 s idle exit). ctrl-cc set off again in the VM. Not run: Virus knob moves arriving on "TI
+Revive Synth" on Windows (needs a person at the panel), the setup.exe window by hand (done on bare metal 12-08).
+
+- **Date:** 2026-12-09
+- **Pointer:** src/installer (TIReviveSetup.wxs, TIRevive.wxs), src/broker/vtibroker.c (vti_link_off_now keep); %TEMP%\tirevive-broker.log in the VM
+- **Method:** VM run over SSH (scripts/vm.sh), installer exit codes and registry/file checks, broker log
+- **Confidence:** HIGH (install/uninstall, keep on Windows) / open: panel CCs on Windows
+- **Hardware:** yes (TI2 Desktop in the win11 VM for (4); (1)-(3) without the Virus)
