@@ -31,8 +31,7 @@ static void to_virus(void *user, const uint8_t *packets, int len)
     const int wait = vti_portout_pace(&g_rate[port], len, (int64_t)GetTickCount64());
     if (wait > 0)
         Sleep((DWORD)wait); // the program's MIDI waits here, like on a cable
-    vti_port_write(packets, len);
-    if (InterlockedIncrement(&g_in[port]) == 1)
+    if (vti_port_write(packets, len) == 0 && InterlockedIncrement(&g_in[port]) == 1)
         vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[port]);
 }
 

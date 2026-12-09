@@ -62,9 +62,9 @@ static void to_virus(void *user, const uint8_t *packets, int len)
     const int wait = vti_portout_pace(&g_rate[port], len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
-    vti_port_write(packets, len);
+    const int sent = vti_port_write(packets, len) == 0;
     const int k = vti_keyport_mac_source(port);
-    if (k >= 0 && atomic_fetch_add(&g_in[k], 1) == 0)
+    if (sent && k >= 0 && atomic_fetch_add(&g_in[k], 1) == 0)
         vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[k]);
 }
 

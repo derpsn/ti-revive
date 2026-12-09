@@ -709,9 +709,9 @@ static void tx_lock(const client *c)
 // their reader thread calls this (vtikeyport_win.c). As on Linux (vtibroker_posix.c).
 static const char g_port_writer = 0; // its address is the writer's identity in g_sxhold
 static vti_sxwatch g_port_sx;        // g_cs_tx
-void vti_port_write(const uint8_t *packets, int len)
+int vti_port_write(const uint8_t *packets, int len)
 {
-    static int refused; // g_cs_tx
+    static int refused, failed; // g_cs_tx
     g_port_traffic = 1;
     // a broker the port helper started for a program's first notes (#65) gets them before it has opened the Virus:
     // they wait for it (about 0.1 s), only while the broker is new, so a Virus that is not there costs no wait later
@@ -729,14 +729,19 @@ void vti_port_write(const uint8_t *packets, int len)
         LeaveCriticalSection(&g_cs_tx);
         if (first) // once: a program may repeat it
             blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
-        return;
+        return 1;
     }
     const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
     if (!r)
         vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, tx_ms());
     else
         vti_sx_gone(&g_sxhold, &g_port_writer);
+    // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
+    const int first_fail = r && !failed++, open = g_dev != NULL;
     LeaveCriticalSection(&g_cs_tx);
+    if (first_fail)
+        blog("MIDI port: a message to the Virus was not sent (%s)", open ? "USB write failed" : "no Virus open");
+    return r ? -1 : 0;
 }
 
 // the device state for one client (2 for a waiting plug-in while the Virus is open)

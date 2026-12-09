@@ -93,8 +93,7 @@ static void link_to_virus(void *user, const uint8_t *packets, int len)
     const int wait = vti_portout_pace(&g_lrate[port], len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
-    vti_port_write(packets, len);
-    if (g_lin[port]++ == 0)
+    if (vti_port_write(packets, len) == 0 && g_lin[port]++ == 0)
         vti_log("MIDI port %s: first message from a program to the Virus (through the sign-in helper)\n",
                 port ? "Synth" : "MIDI");
 }
