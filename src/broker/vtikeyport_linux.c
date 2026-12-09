@@ -174,13 +174,20 @@ static int make_ports(int quiet)
 
 // #70 (E643): with ctrl-cc the broker starts at sign-in, a moment before the session's user may open the sequencer,
 // and stays until sign-out; one failed open left it without ports for good. Every 2 s, as the USB device
+static int try_ports(void *ctx, int quiet)
+{
+    (void)ctx;
+    return make_ports(quiet) ? 0 : g_open_err ? g_open_err : -1;
+}
+static void nap_2s(void *ctx)
+{
+    (void)ctx;
+    sleep(2);
+}
 static void *retry_ports(void *arg)
 {
-    (void)arg;
     vti_log("MIDI port: trying the sequencer again every 2 s\n");
-    do
-        sleep(2);
-    while (!make_ports(1) && vti_seq_open_retry(g_open_err));
+    vti_seq_wait(try_ports, nap_2s, NULL, (int)(intptr_t)arg);
     return NULL;
 }
 
@@ -195,7 +202,8 @@ void vti_keyport_start(void)
     if (fd >= 0)
         close(fd);
     pthread_t t;
-    if (!make_ports(0) && vti_seq_open_retry(g_open_err) && pthread_create(&t, NULL, retry_ports, NULL) == 0)
+    const int err = try_ports(NULL, 0);
+    if (err && vti_seq_open_retry(err) && pthread_create(&t, NULL, retry_ports, (void *)(intptr_t)err) == 0)
         pthread_detach(t);
 }
 
@@ -220,14 +228,10 @@ int vti_ports_make(int back_fd)
 {
     g_back_fd = back_fd;
     // the sign-in helper starts with the session too (#70, E643): wait for access like the broker, before its loop
-    int ok = make_ports(0);
-    if (!ok && vti_seq_open_retry(g_open_err))
+    const int err = try_ports(NULL, 0);
+    if (err && vti_seq_open_retry(err))
         vti_log("MIDI port: trying the sequencer again every 2 s\n");
-    while (!ok && vti_seq_open_retry(g_open_err)) {
-        sleep(2);
-        ok = make_ports(1);
-    }
-    return ok;
+    return vti_seq_wait(try_ports, nap_2s, NULL, err);
 }
 
 static void send_to(int port, const uint8_t *msg, int n)

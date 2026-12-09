@@ -114,3 +114,39 @@ TEST(seq_open_retry_only_for_access)
     CHECK(vti_seq_open_retry(EACCES) && vti_seq_open_retry(EPERM) && vti_seq_open_retry(ENOENT));
     CHECK(!vti_seq_open_retry(ENODEV) && !vti_seq_open_retry(EINVAL) && !vti_seq_open_retry(0));
 }
+
+// #70 (E643): the retry loop itself. A fake open that fails `fails` times with `err`, then works; naps counted
+struct seqfake {
+    int fails, err, tries = 0, naps = 0;
+};
+static int seq_try(void *c, int quiet)
+{
+    seqfake *f = (seqfake *)c;
+    (void)quiet;
+    return f->tries++ < f->fails ? f->err : 0;
+}
+static void seq_nap(void *c) { ((seqfake *)c)->naps++; }
+
+TEST(seq_wait_retries_until_access_comes)
+{
+    seqfake f{2, EACCES}; // the session's ACL arrives after two more tries
+    CHECK(vti_seq_wait(seq_try, seq_nap, &f, EACCES) == 1);
+    CHECK(f.tries == 3 && f.naps == 3);
+}
+
+TEST(seq_wait_gives_up_on_an_error_that_will_not_change)
+{
+    seqfake f{0, 0};
+    CHECK(vti_seq_wait(seq_try, seq_nap, &f, ENODEV) == 0); // no sequencer device: no tries, no naps
+    CHECK(f.tries == 0 && f.naps == 0);
+    seqfake g{5, EINVAL}; // access came, then the open fails for another reason: stop there
+    CHECK(vti_seq_wait(seq_try, seq_nap, &g, EACCES) == 0);
+    CHECK(g.tries == 1 && g.naps == 1);
+}
+
+TEST(seq_wait_after_a_first_success_does_nothing)
+{
+    seqfake f{0, 0};
+    CHECK(vti_seq_wait(seq_try, seq_nap, &f, 0) == 1);
+    CHECK(f.tries == 0 && f.naps == 0);
+}
