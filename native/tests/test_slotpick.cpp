@@ -146,3 +146,14 @@ TEST(core_audio_is_virus_by_name_or_usb_ids)
     CHECK(!vti::core_audio_is_virus("Other", "Other:133E:08150")); // only the whole id
     CHECK(!vti::core_audio_is_virus("", ""));
 }
+
+// #69 (E644): Core Audio refusing the Virus' stream with 35 (EAGAIN, seen behind a hub) is shown on the display; other
+// notes are not
+TEST(core_audio_refused_only_for_error_35)
+{
+    CHECK(vti::core_audio_refused("1 Virus audio device, taken for Virus 1; start failed (35)"));
+    CHECK(!vti::core_audio_refused("1 Virus audio device, taken for Virus 1"));
+    CHECK(!vti::core_audio_refused("1 Virus audio device, taken for Virus 1; start failed (1852797029)"));
+    CHECK(!vti::core_audio_refused("1 Virus audio device, taken for Virus 1; start failed (350)"));
+    CHECK(!vti::core_audio_refused(""));
+}

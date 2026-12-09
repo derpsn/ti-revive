@@ -448,6 +448,7 @@ int DeviceOut::start_audio()
     // macOS: which Core Audio device, or why none opened (#50, E562); the retry runs every 500 ms, so once per change
     if (audio_.open_note() != audio_note_) {
         audio_note_ = audio_.open_note();
+        audio_refused_.store(vti::core_audio_refused(audio_note_), std::memory_order_relaxed);
         if (!audio_note_.empty())
             log("Virus TI native: audio input: %s\n", audio_note_.c_str());
     }
@@ -1579,6 +1580,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         send_output_delays();
         report_offline();
         tick_sync_alert();
+        tick_audio_refused();
         diag_report(); // also with the editor closed (host rate and block sizes, E187)
     });
     sync_ = std::make_unique<MemorySync>([this](const std::vector<uint8_t> &m) {
@@ -2729,6 +2731,27 @@ void VirusPlugin::tick_sync_alert()
         sync_log_ms_ = now;
         out_->log("Virus TI native: %d sync reports from the Virus so far (%d since Play)\n", sync_alert_.total(),
                   sync_alert_.since_play());
+    }
+}
+
+static const char *const AUDIO_REFUSED_LCD = "macOS refused the Virus audio";
+
+// worker thread (#69, E644): Core Audio found the Virus but refused to start its stream (35); behind a hub that was
+// the USB bandwidth, so the display names the cure; an audio start takes the message back
+void VirusPlugin::tick_audio_refused()
+{
+    const bool now = out_->audio_refused();
+    if (now == audio_refused_shown_)
+        return;
+    audio_refused_shown_ = now;
+    if (now) {
+        lcd_message(AUDIO_REFUSED_LCD, "connect it directly, no USB hub");
+        return;
+    }
+    std::lock_guard<std::mutex> lk(values_mu_);
+    if (lcd_param_ == AUDIO_REFUSED_LCD) {
+        lcd_param_.clear(), lcd_value_.clear();
+        lcd_dirty_ = true;
     }
 }
 

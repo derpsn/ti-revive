@@ -203,6 +203,7 @@ public:
     FreezeWatch freeze_;            // worker (scan_audio): the stream froze (E493), only a power cycle helped
     int slip_rate_ = 0;             // worker: the rate slip_ was set for
     std::string audio_note_;        // worker: AudioIn::open_note last logged (#50: once per change, not per retry)
+    std::atomic<bool> audio_refused_{false}; // macOS: Core Audio refused the stream with 35 (#69), for the display
     bool connected() const { return broker_.device_present(); }
     void stop_worker(); // the worker and the broker's reader have ended when it returns; the destructor does it too
     void leave_virus(); // what the Virus is left with when the plug-in closes (closeseq.h); blocks 350 ms, up to ~1.5 s
@@ -210,6 +211,7 @@ public:
     AudioIn &audio() { return audio_; }
     AudioGate &audio_gate() { return audio_gate_; }
     bool audio_ready() const { return audio_gate_.is_open(); }
+    bool audio_refused() const { return audio_refused_.load(std::memory_order_relaxed); } // #69
     // R5 sync marker (docs/protocol.md "Sync marker"): after the sync ping the Virus puts one non-zero sample on USB 2
     // where its 14-bit time stamp clock is 0, so a stamp s plays at the ring frame marker + s (mod 16384).
     // process() calls calibrate() with the ring frame of its ping; the worker finds the marker (-1 = searching or
@@ -1069,6 +1071,8 @@ private:
     int64_t sync_tick_ms_ = 0, sync_log_ms_ = 0; // worker
     int sync_logged_ = 0;                        // worker
     void tick_sync_alert();
+    void tick_audio_refused(); // worker: #69, the display says when macOS refuses the Virus' audio
+    bool audio_refused_shown_ = false; // worker
     // host rate != the Virus' rate: its audio through the resampler, read from a steered fractional position. One per
     // Virus rate (index vidx(): 0 = 44.1, 1 = 48 kHz), both built in setupProcessing: a switch outside setActive (an
     // older broker that stays at 44.1, a refusal, another program on macOS) costs process() only the choice
