@@ -6,6 +6,7 @@
 #include <vector>
 extern "C" {
 #include "ctrlguard.h"
+#include "sxhold.h"
 }
 
 static int allowed(uint8_t rt, uint8_t req)
@@ -157,4 +158,65 @@ TEST(ctrlguard_write_must_be_whole_packets)
     CHECK(blocked(w, {0x2F}) == 1);
     CHECK(blocked(w, {}) == 0);
     CHECK(blocked(w, {0x2B, 0xB0, 0x07, 0x64}) == 0);
+}
+
+// T6 (sxhold.h): the 2 s bounds of one client's open SysEx, exactly at the edge (the broker test can only show that
+// a hold lasts and ends, its clock is real time)
+namespace {
+const int A = 1, B = 2; // two clients (only their addresses count)
+vti_sxwatch opened() // client A's view after F0 00 20 33 on cable 3: a SysEx going on
+{
+    vti_sxwatch w{};
+    const uint8_t p[4] = {0x34, 0xF0, 0x00, 0x20};
+    CHECK(!vti_write_blocked(&w, p, 4));
+    return w;
+}
+} // namespace
+
+TEST(sxhold_other_client_waits_until_2_s_after_the_last_byte)
+{
+    vti_sxhold h{};
+    vti_sxwatch w = opened();
+    vti_sx_wrote(&h, &A, &w, 1000);
+    CHECK(!vti_sx_waits(&h, &A, 1001, 1001)); // its own writes go on
+    CHECK(vti_sx_waits(&h, &B, 1001, 1001));
+    CHECK(vti_sx_waits(&h, &B, 2999, 2999)); // 1999 ms after A's last byte: still held
+    CHECK(!vti_sx_waits(&h, &B, 3000, 3000)); // 2000 ms: stale, holds nobody
+}
+
+TEST(sxhold_waiter_goes_after_2_s_even_if_the_holder_keeps_sending)
+{
+    vti_sxhold h{};
+    vti_sxwatch w = opened();
+    vti_sx_wrote(&h, &A, &w, 1000);
+    vti_sx_wrote(&h, &A, &w, 2900); // A still sending inside its dump
+    CHECK(vti_sx_waits(&h, &B, 2999, 1000)); // B waiting since 1000: 1999 ms
+    CHECK(!vti_sx_waits(&h, &B, 3000, 1000)); // 2000 ms: B goes
+}
+
+TEST(sxhold_ends_with_f7_or_when_the_holder_leaves)
+{
+    vti_sxhold h{};
+    vti_sxwatch w = opened();
+    vti_sx_wrote(&h, &A, &w, 1000);
+    const uint8_t end[4] = {0x35, 0xF7, 0x00, 0x00}; // CIN 5: SysEx ends with one byte
+    CHECK(!vti_write_blocked(&w, end, 4));
+    vti_sx_wrote(&h, &A, &w, 1100);
+    CHECK(!vti_sx_waits(&h, &B, 1101, 1101));
+    vti_sxwatch w2 = opened();
+    vti_sx_wrote(&h, &A, &w2, 1200);
+    CHECK(vti_sx_gone(&h, &B) == 0); // another client leaving changes nothing
+    CHECK(vti_sx_waits(&h, &B, 1201, 1201));
+    CHECK(vti_sx_gone(&h, &A) == 1); // A left with its SysEx open: reported once, holds nobody
+    CHECK(!vti_sx_waits(&h, &B, 1202, 1202));
+    CHECK(vti_sx_gone(&h, &A) == 0);
+}
+
+TEST(sxhold_clock_wrap_keeps_the_bound)
+{
+    vti_sxhold h{};
+    vti_sxwatch w = opened();
+    vti_sx_wrote(&h, &A, &w, 0xFFFFFF00u); // the ms clock wraps after 49 days
+    CHECK(vti_sx_waits(&h, &B, 0x00000100u, 0xFFFFFF00u)); // 512 ms later, across the wrap
+    CHECK(!vti_sx_waits(&h, &B, 0xFFFFFF00u + 2000u, 0xFFFFFF00u));
 }
