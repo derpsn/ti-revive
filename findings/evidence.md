@@ -7358,3 +7358,23 @@ burst before the drops). Next: the reporter's test with a USB-B to USB-C cable s
 - **Method:** reporter's plug-in diag.log and broker log
 - **Confidence:** HIGH (what fails: start error 35, the USB drops) / LOW (why: bandwidth behind the hub, inferred)
 - **Hardware:** yes (reporter's TI Desktop on macOS 26.6.2)
+
+### E645
+
+#37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, work/issue37-1209,
+not in git): the rc17 gesture lines (gesturelog.h, E640) show that the plug-in holds Filter 1 Cutoff only while the
+user turns it (`held: [1] Filter 1/Cutoff (editor) 0.6 s` at 05:08:49 UTC, `(Virus) 4.2 s` at 05:09:09, `0.3 s` at
+05:10:10; every begun gesture ended, 10 of 10), so TI Revive does not keep the parameter "touched" while the header
+stays frozen. Logic sets id 153 (Filter 1 Cutoff) all through playback (`value text probe: automation in` 15-297 per
+10 s) and mostly asks no text (`text asked 0`; its 14-28 requests come in single bursts). The frozen header is therefore
+Logic's side, limited to Filter 1 Cutoff and Resonance (Filter 2's two and the envelope follow, reporter 2026-12-08).
+Open guess (LOW, not checked: no Logic 10.6.3 here): Logic's automatic Smart Control mapping takes parameters named
+Cutoff/Resonance first, and 10.6.3's header may show the mapped Smart Control instead of the automation; the
+reporter is asked to look at the Smart Controls mapping, and whether Logic 10.7+ is possible (its release notes name
+a fix for track header automation display).
+
+- **Date:** 2026-12-09
+- **Pointer:** #37 (log attachment 36077507); native/src/model/gesturelog.h (E640), native/au/tirevive_au.mm (probe)
+- **Method:** reporter's plug-in diag.log (rc17 gesture and value text probe lines)
+- **Confidence:** HIGH (no held parameter, Logic does not ask) / LOW (Smart Controls guess)
+- **Hardware:** yes (reporter's Virus TI on macOS Catalina, Logic 10.6.3)
