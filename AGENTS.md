@@ -90,6 +90,8 @@ The findings are free to use elsewhere; the maintainers would be happy about a m
   `cmake -S native -B build-native && cmake --build build-native && ctest --test-dir build-native` (MSVC on Windows,
   Xcode on macOS; see `native/README.md`). Never commit Access files: the plug-in loads them at runtime.
 - CI (`.github/workflows/build.yml`) builds releases only on version tags; build locally for PRs.
+- Writing tests: follow "Writing tests that catch bugs" in `findings/testing.md` (name the bug a test catches, see it
+  fail against broken code, no tautologies, mirrors or weakened checks; coverage is a floor, not a goal).
 - Test rounds: `python3 scripts/risk.py --round X.Y.Z` says which core checklist items the changes need (risk class
   A/B/C per path, `scripts/checklists/risk.json`); `scripts/hil.sh` runs the Linux ones on the real Virus
   (`findings/testing.md`). A new folder needs a rule in `risk.json` (a unit test checks it).

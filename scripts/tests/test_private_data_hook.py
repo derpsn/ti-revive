@@ -27,7 +27,7 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args, check=True):
-        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                    GIT_COMMITTER_EMAIL="t@t")
         return subprocess.run(["git", "-C", self.repo, *args], check=check, env=env, capture_output=True,
                               text=True).stdout.strip()

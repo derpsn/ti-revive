@@ -25,7 +25,8 @@ class GithubIdentityHook(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         t = self.tmp.name
         self.repo = os.path.join(t, "repo")
-        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        subprocess.run(["git", "init", "-q", self.repo], check=True,
+                       env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
         self.name("derpsn")
         bin_ = os.path.join(t, "bin")
         os.mkdir(bin_)

@@ -56,6 +56,8 @@ class ChartPdf(unittest.TestCase):
         pdf = chart_pdf.render(MD)
         xref = int(re.search(rb"startxref\n(\d+)", pdf).group(1))
         entries = re.findall(rb"(\d{10}) 00000 n", pdf[xref:])
+        size = int(re.search(rb"/Size (\d+)", pdf[xref:]).group(1))
+        self.assertEqual(len(entries), size - 1)  # every object listed (an empty table passed the loop before)
         for i, off in enumerate(entries, 1):
             self.assertTrue(pdf[int(off):].startswith(b"%d 0 obj" % i))
 

@@ -17,6 +17,63 @@ as far up as its risk needs:
 | 3. Targeted checklist items | what layer 2 cannot reach: other platforms, DAWs, the editor, a power cycle | the user, by risk class | ~15-20 min per system |
 | 4. Pre-release testers | other models (Snow), DAWs, Intel Macs | users via the "Test report" issue | async |
 
+## Writing tests that catch bugs (maintainer's rules, 2026-12-09)
+
+A test exists to catch a bug and to document intended behaviour, not to turn a check green or raise a number.
+Before writing one, name the bug or regression that would make it fail; if there is none, do not write it.
+
+**What to test.** The behaviour and contract of the code: inputs, outputs, side effects, errors. First what is
+risky: protocol encoding, pacing and timing logic, state machines, decoding, the rule-2 guard, error handling,
+boundaries, and code that broke before (every reported bug gets a test that reproduces it before the fix). Through
+the public interface, not private details. Skip code without logic of its own (getters, pass-through wrappers,
+what the compiler, libusb or the VST3 SDK already do).
+
+**Where bugs live.** For each behaviour: the normal case with realistic data (real Virus messages, real block
+sizes and rates); boundaries (empty, 0, 1, max, off-by-one); invalid input and the expected error; state changes and
+their order; a failing dependency (USB error, timeout, empty reply, missing file); the reported case.
+
+**Never:**
+- tautologies and mirrors: the expected value computed with the implementation's own logic, or the test asserting
+  what it just set up;
+- over-mocking: fakes only at slow, nondeterministic or external boundaries (USB, the clock, the file system, a DAW),
+  never of the code under test;
+- weak checks: only "does not crash", non-empty or `> 0` where a concrete value is known;
+- coupling: checks on call order, private state or the source text, so a refactor that keeps the behaviour breaks
+  the test (reading source text is acceptable only where nothing else can see the rule, e.g. "no file names an old
+  option file"; say so in the test);
+- unrelated things in one test, tests that depend on each other or on their order, shared global state;
+- flaky ingredients in unit tests: real time, sleeps, randomness without a seed, the network, the real HOME or an
+  attached Virus (inject a clock or a nap function as freemidi.h and seqretry.h do);
+- weakening a test to get green: no deleted checks, looser values or skips. When a test fails, decide whether the
+  code or the test is wrong and say which in the commit.
+
+**Readable.** The name says the behaviour (`free_midi_in_and_ctrl_cc_exclude_each_other`, not `diag_3`); arrange,
+act, check; one behaviour per test; concrete expected values; minimal, meaningful data; a failure tells what broke
+without a debugger; a table loop instead of copied near-duplicates.
+
+**Before a test counts (required):**
+1. Red-green: the test fails when the behaviour is broken. For a fix, write it before the fix and see it fail; for
+   new code, break the code once by hand (flip a condition, change a constant, return early), see the test fail,
+   revert. A test that passes against broken code is fixed or deleted. Say in the commit which break you tried.
+2. Refactor: it would survive a refactor that keeps the behaviour; otherwise rewrite it.
+3. Deletion: if removing it would not lower confidence, remove it.
+4. Determinism: run the suite twice; results must be the same (vtitests has no random order).
+
+**Coverage is a floor, not a goal.** `coverage.py --min 95` stays as a floor that catches whole areas without
+tests; it is never a reason to write a test. Use the report to find untested risky behaviour, then decide whether a
+meaningful test is possible. Line coverage with weak checks is false confidence; mutation.py (below) measures the
+checks.
+
+**The right level.** Unit tests (vtitests, scripts/tests) for logic; integration tests where parts meet (broker
+protocol with brokerharness.c, installer flow with stubs, porthelper-test.py with a fake broker); the real Virus only
+through the layers 2-4 above (hil.sh, checklists, testers), never as a hidden dependency of a unit test, and always
+under AGENTS.md rule 2 (no unknown messages, no floods). Hardware runs measure real time on purpose: they repeat and
+compare (x3 in a round) instead of being called flaky.
+
+**Report honestly.** Each commit with tests says: what behaviour they cover and why, what is deliberately not tested
+and why, which red-green breaks were tried and their result, and any existing test that failed or was changed, with
+the reason. If no meaningful test is possible, say so instead of adding a placeholder.
+
 ## Risk classes (`scripts/checklists/risk.json`, `scripts/risk.py`)
 
 Risk = how likely a bug is (code touched, complexity, bug history) x how bad it would be (hardware safety,
