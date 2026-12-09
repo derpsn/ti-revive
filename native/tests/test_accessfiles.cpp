@@ -80,6 +80,28 @@ Bytes fake_dump(uint8_t cmd, size_t size, size_t name_at, const char *name)
     return d;
 }
 
+// a PE32+ image around a raw resource section `rs` (for hand-built, damaged resource trees)
+Bytes pe_around(const Bytes &rs)
+{
+    const uint32_t pe = 0x40, optsz = 240, sec_raw = 0x400, sec_va = 0x1000;
+    auto put16 = [](Bytes &b, size_t o, uint16_t v) { b[o] = v & 0xFF, b[o + 1] = v >> 8; };
+    auto put32 = [](Bytes &b, size_t o, uint32_t v) {
+        for (int i = 0; i < 4; i++)
+            b[o + i] = (v >> (8 * i)) & 0xFF;
+    };
+    Bytes d(sec_raw + rs.size(), 0);
+    d[0] = 'M', d[1] = 'Z';
+    put32(d, 0x3c, pe);
+    memcpy(d.data() + pe, "PE\0\0", 4);
+    put16(d, pe + 4, 0x8664), put16(d, pe + 6, 1), put16(d, pe + 20, optsz), put16(d, pe + 24, 0x20b);
+    put32(d, pe + 24 + 112 + 16, sec_va), put32(d, pe + 24 + 112 + 20, (uint32_t)rs.size());
+    const size_t sh = pe + 24 + optsz;
+    put32(d, sh + 8, (uint32_t)rs.size()), put32(d, sh + 12, sec_va), put32(d, sh + 16, (uint32_t)rs.size());
+    put32(d, sh + 20, sec_raw);
+    memcpy(d.data() + sec_raw, rs.data(), rs.size());
+    return d;
+}
+
 // a minimal PE32+ image (`pe32`: a PE32 one, like the 32-bit Virus Control.dll): one section holding a resource tree
 // type -> name -> language -> data, for the named resources (type "XML" or "PNG"), plus an id-typed resource
 // (skipped like icons)
@@ -366,7 +388,7 @@ TEST(accessfiles_pe_errors)
 // entries were read
 TEST(accessfiles_pe_resource_walk_bounded)
 {
-    const uint32_t pe = 0x40, optsz = 240, sec_raw = 0x400, sec_va = 0x1000, t = 32, n = 0xFFFF * 2;
+    const uint32_t t = 32, n = 0xFFFF * 2;
     Bytes rs(t + 16 + 8 * n, 0);
     auto put16 = [&](Bytes &b, size_t o, uint16_t v) { b[o] = v & 0xFF, b[o + 1] = v >> 8; };
     auto put32 = [&](Bytes &b, size_t o, uint32_t v) {
@@ -379,16 +401,7 @@ TEST(accessfiles_pe_resource_walk_bounded)
     put16(rs, t + 12, 0xFFFF), put16(rs, t + 14, 0xFFFF);
     for (uint32_t i = 0; i < n; i++)
         put32(rs, t + 16 + 8 * i, 0x80000000u | 24), put32(rs, t + 20 + 8 * i, 0x80000000u | t);
-    Bytes d(sec_raw + rs.size(), 0);
-    d[0] = 'M', d[1] = 'Z';
-    put32(d, 0x3c, pe);
-    memcpy(d.data() + pe, "PE\0\0", 4);
-    put16(d, pe + 4, 0x8664), put16(d, pe + 6, 1), put16(d, pe + 20, optsz), put16(d, pe + 24, 0x20b);
-    put32(d, pe + 24 + 112 + 16, sec_va), put32(d, pe + 24 + 112 + 20, (uint32_t)rs.size());
-    const size_t sh = pe + 24 + optsz;
-    put32(d, sh + 8, (uint32_t)rs.size()), put32(d, sh + 12, sec_va), put32(d, sh + 16, (uint32_t)rs.size());
-    put32(d, sh + 20, sec_raw);
-    memcpy(d.data() + sec_raw, rs.data(), rs.size());
+    const Bytes d = pe_around(rs);
     TempDir td("peloop");
     write(td.dir / "loop.dll", d);
     Env env;
@@ -396,14 +409,16 @@ TEST(accessfiles_pe_resource_walk_bounded)
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
     CHECK(!AccessFiles::open((td.dir / "loop.dll").string(), err));
-    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5));
+    // the walk ran to its bound and found nothing (a header rejected early says "not a PE image"/"no resources")
+    CHECK(err.find("does not contain the Virus TI resources") != std::string::npos);
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5)); // generous backstop only
 }
 
 // audit 2026-11-29 #18: the entry budget did not bound the names. 65535 type entries that all point at one name of
 // 65535 characters were 4 billion reads (and a 64 KB string each) before the walk gave up
 TEST(accessfiles_pe_resource_names_bounded)
 {
-    const uint32_t pe = 0x40, optsz = 240, sec_raw = 0x400, sec_va = 0x1000, n = 0xFFFF;
+    const uint32_t n = 0xFFFF;
     const uint32_t name = 16 + 8 * n;
     Bytes rs(name + 2 + 2 * 0xFFFF, 'A');
     auto put16 = [&](Bytes &b, size_t o, uint16_t v) { b[o] = v & 0xFF, b[o + 1] = v >> 8; };
@@ -416,16 +431,7 @@ TEST(accessfiles_pe_resource_names_bounded)
     for (uint32_t i = 0; i < n; i++)
         put32(rs, 16 + 8 * i, 0x80000000u | name), put32(rs, 20 + 8 * i, 0x80000000u);
     put16(rs, name, 0xFFFF);
-    Bytes d(sec_raw + rs.size(), 0);
-    d[0] = 'M', d[1] = 'Z';
-    put32(d, 0x3c, pe);
-    memcpy(d.data() + pe, "PE\0\0", 4);
-    put16(d, pe + 4, 0x8664), put16(d, pe + 6, 1), put16(d, pe + 20, optsz), put16(d, pe + 24, 0x20b);
-    put32(d, pe + 24 + 112 + 16, sec_va), put32(d, pe + 24 + 112 + 20, (uint32_t)rs.size());
-    const size_t sh = pe + 24 + optsz;
-    put32(d, sh + 8, (uint32_t)rs.size()), put32(d, sh + 12, sec_va), put32(d, sh + 16, (uint32_t)rs.size());
-    put32(d, sh + 20, sec_raw);
-    memcpy(d.data() + sec_raw, rs.data(), rs.size());
+    const Bytes d = pe_around(rs);
     TempDir td("penames");
     write(td.dir / "names.dll", d);
     Env env;
@@ -433,7 +439,9 @@ TEST(accessfiles_pe_resource_names_bounded)
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
     CHECK(!AccessFiles::open((td.dir / "names.dll").string(), err));
-    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5));
+    // the walk ran to its bound and found nothing (a header rejected early says "not a PE image"/"no resources")
+    CHECK(err.find("does not contain the Virus TI resources") != std::string::npos);
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5)); // generous backstop only
 }
 
 // audit 2026-11-29 #24: the error named the last place tried (a Wine prefix that does not exist), not the folder the
