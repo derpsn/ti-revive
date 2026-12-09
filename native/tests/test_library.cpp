@@ -325,7 +325,8 @@ TEST(library_counts_skipped_dumps)
 // a library file dropped on the browser (TI Revive's own addition, E357; the original refuses file drops, E355):
 // .mid/.midi copied byte for byte, .syx written as the original's .mid; nothing is overwritten, the same patches
 // already there are only shown, a file without Virus patches is not copied
-TEST(library_import)
+// was library_import (the name in older evidence and logs)
+TEST(library_import_copies_mid_converts_syx_never_overwrites)
 {
     fs::path dir = fs::temp_directory_path() / "vtitests-library-import";
     fs::remove_all(dir);

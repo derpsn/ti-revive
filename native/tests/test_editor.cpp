@@ -502,7 +502,8 @@ TEST(editor_pressed_and_proxy)
     CHECK(g.r->param_active("Osc/Gated", 0));
 }
 
-TEST(editor_dependencies)
+// was editor_dependencies (the name in older evidence and logs)
+TEST(editor_render_records_which_values_it_reads)
 {
     Rig g;
     EditorRenderer::Deps deps;
@@ -848,7 +849,8 @@ TEST(editor_status_text)
     CHECK(c.blits.size() == 1 && c.blits[0].sy == ('?' - 32) * 7);
 }
 
-TEST(editor_conditions)
+// was editor_conditions (the name in older evidence and logs)
+TEST(editor_conditions_follow_values_and_unknown_ones_are_true)
 {
     Rig g;
     auto vals = g.r->values;

@@ -101,7 +101,7 @@ TEST(popup_item_at)
     CHECK(!m.contains(m.x - 1, m.y) && !m.contains(m.x + m.width(), m.y) && m.item_at(m.x - 1, m.y + 20) == -1);
 }
 
-TEST(popup_keys)
+TEST(popup_arrow_keys_move_the_highlight)
 {
     auto items = numbered(60);
     items[1].enabled = false;

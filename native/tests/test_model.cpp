@@ -67,7 +67,7 @@ static RemoteDevice &device()
     return d;
 }
 
-TEST(model_load)
+TEST(model_finds_parameters_and_messages_by_name)
 {
     RemoteDevice &d = device();
     CHECK(d.find("Osc/Shape") && d.find("Global/Panel"));

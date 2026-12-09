@@ -17,7 +17,7 @@ TEST(container_round_trip)
     CHECK(parse_container(d) == recs);
 }
 
-TEST(container_damaged)
+TEST(container_cut_short_loads_only_the_whole_records)
 {
     auto d = build_container({{1, 2, 3}, {4, 5, 6, 7}});
     // R8-5: a declared total longer than the data loads nothing, like the original (0x180060080)
@@ -59,7 +59,8 @@ TEST(editor_record_round_trip)
     CHECK(!parse_editor_record({0xF0, 0x7D, 'V', 'T', 'N', 1, 0, 'A', 'B'}, path, part, value));       // cut off
 }
 
-TEST(meta_mapping)
+// was meta_mapping (the name in older evidence and logs)
+TEST(meta_values_map_both_ways_linear_and_by_table)
 {
     MetaClient lin; // client = 2 * meta + 1
     lin.a = 2, lin.b = 1;

@@ -6,7 +6,7 @@ extern "C" {
 #include "pktstat.h"
 }
 
-TEST(pktstat_buckets)
+TEST(pktstat_counts_each_packet_size_in_its_bucket)
 {
     vti_pktstat s = {};
     const uint32_t sizes[] = {0, 12, 43, 44, 44, 45, 46, 48, 49, 64};
