@@ -7334,3 +7334,27 @@ Control Center, `tirevive-cc option`, install.sh's question).
 - **Method:** reporter's broker journal, our PC's journal + getfacl + aconnect, logind journal; unit tests seq_open_retry_only_for_access, freemidi_exit_code_no_virus_is_fine_only_for_auto, diag_free_midi_in_and_ctrl_cc_exclude_each_other, test_a_missing_rule_is_installed
 - **Confidence:** HIGH (1) and (3) / LOW (2, inferred; reporter asked for the rule listing and the node's ACL)
 - **Hardware:** yes, partly: (1) seen on our PC without the Virus attached; the retry itself waits for our next sign-in; (2) and (3) not reproduced here
+
+### E644
+
+#69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the Mac's
+interface at 48 kHz / 1024-2048; the Virus only through a USB hub / USB-C adapter, "not possible without a hub"; log of
+2026-12-08 19:58 covering several days, work/issue69-1208, not in git). The Access driver is gone (E134 case of 12-07
+solved): the broker opens the Virus, reads the flash info and serves MIDI. Two faults remain, both on the USB path: (1)
+Core Audio finds the Virus' audio device every time but `AudioDeviceStart` fails with 35 (`audio input: 1 Virus audio
+device, taken for Virus 1; start failed (35)`, 10 of 12 starts; once 1852797029 = 'nope' when the Virus was being
+switched off); audio ran in one session only. 35 is EAGAIN on Darwin, which Apple's USB audio driver returns when the
+stream cannot start, typically when the isochronous bandwidth cannot be reserved (inferred, LOW: Apple does not
+document it); the Virus is a full-speed device (E136: the kernel's "reset full-speed USB device"), and a hub puts it behind a
+transaction translator it may share with other full-speed audio devices (the UCA202 is one); the same "audio never
+starts behind a hub" as #9 on Linux (E285, `Not enough bandwidth`). (2) The Virus drops off USB mid-session every 20-60
+min on several days (`read ep 85: 9 errors in a row (last LIBUSB_ERROR_NO_DEVICE), giving up on the device`, often
+after `write ep 06: LIBUSB_ERROR_OTHER`), the broker reopens it 15-20 s later; with the plug-in waiting meanwhile, the
+project load "crawls" (`Virus ready after 26.5 s (no reply to the probe)`). Not caused by TI Revive's messages (no
+burst before the drops). Next: the reporter's test with a USB-B to USB-C cable straight into the Mac (2026-12-10).
+
+- **Date:** 2026-12-09
+- **Pointer:** #69 (log attachment 36061269); native/src/device/audioin.cpp (AudioDeviceStart, open_note_)
+- **Method:** reporter's plug-in diag.log and broker log
+- **Confidence:** HIGH (what fails: start error 35, the USB drops) / LOW (why: bandwidth behind the hub, inferred)
+- **Hardware:** yes (reporter's TI Desktop on macOS 26.6.2)
