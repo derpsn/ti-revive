@@ -7307,3 +7307,30 @@ off, so its keys play only through the DAW while the option is on (README).
 - **Method:** hardware listening test (aseqdump, Bitwig), broker journal; unit test link_stays_on_with_the_panel_as_controller
 - **Confidence:** HIGH (Linux, TI2 Desktop) / open: Windows broker (built, not run), macOS, a TI with keys, Multi mode
 - **Hardware:** yes (our TI2 Desktop on Linux)
+
+### E643
+
+#70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 22:43-23:11
+local) and our PC (Ubuntu, GDM Wayland, ctrl-cc on, 2026-12-09). Three separate faults. (1) With ctrl-cc the sign-in
+helper starts the broker right at sign-in, and it opens /dev/snd/seq once: `MIDI port: no ALSA sequencer
+(/dev/snd/seq: Permission denied)` in the reporter's log after the reboot and on our PC (logind: session 2 new at
+18:32:17.090, broker open 18:32:17.460; minutes later the device ACL held a user entry `rw-` for us, yet `aconnect -l` listed
+no "TI Revive" client): the session's ACL arrives just after the broker's open, and the broker, which stays until
+sign-out, never tried again. Fix: the broker retries every 2 s on EACCES/EPERM/ENOENT (seqretry.h, a thread in
+vtikeyport_linux.c), the sign-in helper waits the same way before its loop. (2) After the reporter's reboot the Virus
+appeared at 23:08:37 with the user signed in (Control Center at 23:09) and every libusb_open failed
+(`vti: open Virus 1 (USB 001-004): LIBUSB_ERROR_ACCESS`, 848 lines, to 23:11:47): the device node never got the user's
+access. Inferred cause (LOW until the reporter's `ls /etc/udev/rules.d`): uninstall.sh removes
+70-tirevive-virus-ti.rules but the ACL already on the plugged-in Virus stays, so the reinstall's `virus_accessible`
+check skipped the rule and every later boot had none (the reporter: "I can only uninstall and install again"; a replug
+at 23:00 that still opened does not fit). Fix: install.sh installs a missing rule always. (3) `tirevive-broker
+-free-midi-in-auto` from install.sh with a ctrl-cc broker running: `free MIDI In (4E 73 52 00): LIBUSB_ERROR_BUSY`,
+unit failed. Fix: the auto start does nothing while ctrl-cc is on and treats BUSY (a broker holds the Virus and unlinks
+at its own end) as nothing to do; switching ctrl-cc or free-midi-in on switches the other off (set_plugin_option, the
+Control Center, `tirevive-cc option`, install.sh's question).
+
+- **Date:** 2026-12-09
+- **Pointer:** #70 (log issue attachment 36066557, work/issue70-1208, not in git), #64 (install transcript 2026-12-08 21:52 UTC); src/broker/seqretry.h, vtikeyport_linux.c, freemidi.h, vtibroker_posix.c; native/src/cc/diag.cpp option_excludes; src/installer-linux/install.sh
+- **Method:** reporter's broker journal, our PC's journal + getfacl + aconnect, logind journal; unit tests seq_open_retry_only_for_access, freemidi_exit_code_no_virus_is_fine_only_for_auto, diag_free_midi_in_and_ctrl_cc_exclude_each_other, test_a_missing_rule_is_installed
+- **Confidence:** HIGH (1) and (3) / LOW (2, inferred; reporter asked for the rule listing and the node's ACL)
+- **Hardware:** yes, partly: (1) seen on our PC without the Virus attached; the retry itself waits for our next sign-in; (2) and (3) not reproduced here

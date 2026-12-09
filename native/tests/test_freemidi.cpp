@@ -4,7 +4,9 @@
 #include "check.h"
 extern "C" {
 #include "freemidi.h"
+#include "seqretry.h"
 }
+#include <cerrno>
 #include <string>
 
 struct rec {
@@ -99,5 +101,16 @@ TEST(freemidi_exit_code_no_virus_is_fine_only_for_auto)
     CHECK(vti_free_midi_in_exit(VTI_FREEMIDI_NO_VIRUS, 1) == 0);
     CHECK(vti_free_midi_in_exit(VTI_FREEMIDI_NO_VIRUS, 0) == 1); // the manual command says it did nothing
     CHECK(vti_free_midi_in_exit(0, 0) == 0 && vti_free_midi_in_exit(0, 1) == 0);
-    CHECK(vti_free_midi_in_exit(-6, 1) == 1 && vti_free_midi_in_exit(-1, 0) == 1); // libusb errors stay failures
+    CHECK(vti_free_midi_in_exit(-1, 1) == 1 && vti_free_midi_in_exit(-1, 0) == 1); // libusb errors stay failures
+    // #64 (E643): BUSY = a running broker holds the Virus (a session, or ctrl-cc keeps it): nothing to do for the
+    // auto start; the manual command still says it did nothing
+    CHECK(vti_free_midi_in_exit(-6, 1) == 0 && vti_free_midi_in_exit(-6, 0) == 1);
+}
+
+// #70 (E643): the broker opens /dev/snd/seq at sign-in a moment before logind gives the user access; those errors are
+// worth another try, anything else is not
+TEST(seq_open_retry_only_for_access)
+{
+    CHECK(vti_seq_open_retry(EACCES) && vti_seq_open_retry(EPERM) && vti_seq_open_retry(ENOENT));
+    CHECK(!vti_seq_open_retry(ENODEV) && !vti_seq_open_retry(EINVAL) && !vti_seq_open_retry(0));
 }

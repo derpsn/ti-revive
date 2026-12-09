@@ -167,6 +167,12 @@ const std::vector<PluginOption> &plugin_options()
 
 bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow" || name == "free-midi-in"; }
 
+// free-midi-in unlinks the Virus, ctrl-cc keeps it linked from sign-in on: both on made them take turns (#70, E643)
+const char *option_excludes(const std::string &name)
+{
+    return name == "free-midi-in" ? "ctrl-cc" : name == "ctrl-cc" ? "free-midi-in" : nullptr;
+}
+
 static const PluginOption *find_option(const std::string &name)
 {
     for (auto &o : plugin_options())
@@ -194,6 +200,9 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
         return false;
     }
     // the default is not written, so a later release can change a default the user never touched
+    const char *other = on ? option_excludes(name) : nullptr;
+    if (other) // both are off by default: "" is off
+        return set_settings({{name, on == o->default_on ? "" : "on"}, {other, ""}}, error);
     return set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error);
 }
 

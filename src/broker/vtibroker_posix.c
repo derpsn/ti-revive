@@ -1470,7 +1470,10 @@ int main(int argc, char **argv)
     // user switched the option on; quiet and 0 otherwise
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "-free-midi-in-auto"))
-            return vti_setting_on("free-midi-in") ? vti_free_midi_in_exit(vti_free_midi_in_usb(1), 1) : 0;
+            // ctrl-cc keeps the Virus linked; settings from older builds may still have both on (#70, E643)
+            return vti_setting_on("free-midi-in") && !vti_setting_on("ctrl-cc")
+                       ? vti_free_midi_in_exit(vti_free_midi_in_usb(1), 1)
+                       : 0;
 #endif
 #ifdef __APPLE__
     // the MIDI port helper of the libusb package's root service (keyporthelper.h, #37): only the ports, no USB, no

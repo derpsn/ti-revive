@@ -12,6 +12,7 @@
 #include "midifeed.h"
 #include "vticore.h"
 #include "devslot.h"
+#include "seqretry.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -116,15 +117,21 @@ static void *reader(void *arg)
     return NULL;
 }
 
-// Quick (no server to wait for, unlike CoreMIDI): runs on the broker's start-up path
-static int make_ports(void)
+static int g_open_err; // errno of make_ports' last failed open of /dev/snd/seq, 0 after any other outcome
+
+// Quick (no server to wait for, unlike CoreMIDI): runs on the broker's start-up path. `quiet`: a retry, the first
+// failure was logged already
+static int make_ports(int quiet)
 {
+    g_open_err = 0;
     vti_slot_port_name(g_name[0], sizeof g_name[0], "MIDI", vti_slot);
     vti_slot_port_name(g_name[1], sizeof g_name[1], "Synth", vti_slot);
     // non-blocking: the USB reader thread writes, and a full sequencer pool must cost a message, never a stall
     const int fd = open("/dev/snd/seq", O_RDWR | O_NONBLOCK | O_CLOEXEC); // the reader thread polls it
     if (fd < 0) {
-        vti_log("MIDI port: no ALSA sequencer (/dev/snd/seq: %s)\n", strerror(errno));
+        g_open_err = errno;
+        if (!quiet)
+            vti_log("MIDI port: no ALSA sequencer (/dev/snd/seq: %s)\n", strerror(g_open_err));
         return 0;
     }
     int client = -1;
@@ -166,6 +173,18 @@ static int make_ports(void)
     return 1;
 }
 
+// #70 (E643): with ctrl-cc the broker starts at sign-in, a moment before the session's user may open the sequencer,
+// and stays until sign-out; one failed open left it without ports for good. Every 2 s, as the USB device
+static void *retry_ports(void *arg)
+{
+    (void)arg;
+    vti_log("MIDI port: trying the sequencer again every 2 s\n");
+    do
+        sleep(2);
+    while (!make_ports(1) && vti_seq_open_retry(g_open_err));
+    return NULL;
+}
+
 void vti_keyport_start(void)
 {
     // #65: the sign-in helper's ports (option midi-signin) when it runs, else our own as before. Virus 1 only
@@ -176,7 +195,9 @@ void vti_keyport_start(void)
     }
     if (fd >= 0)
         close(fd);
-    make_ports();
+    pthread_t t;
+    if (!make_ports(0) && vti_seq_open_retry(g_open_err) && pthread_create(&t, NULL, retry_ports, NULL) == 0)
+        pthread_detach(t);
 }
 
 int vti_ports_exist(void)
@@ -199,7 +220,15 @@ int vti_ports_exist(void)
 int vti_ports_make(int back_fd)
 {
     g_back_fd = back_fd;
-    return make_ports();
+    // the sign-in helper starts with the session too (#70, E643): wait for access like the broker, before its loop
+    int ok = make_ports(0);
+    if (!ok && vti_seq_open_retry(g_open_err))
+        vti_log("MIDI port: trying the sequencer again every 2 s\n");
+    while (!ok && vti_seq_open_retry(g_open_err)) {
+        sleep(2);
+        ok = make_ports(1);
+    }
+    return ok;
 }
 
 static void send_to(int port, const uint8_t *msg, int n)

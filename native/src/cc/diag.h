@@ -44,6 +44,8 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error); //
 // true for an option TI Revive's service reads by itself (snow-idle-slow every 2 s, free-midi-in when a session
 // ends), so a change applies without restarting the plug-in
 bool option_applies_at_once(const std::string &name);
+// the option switched off when `name` is switched on (free-midi-in vs ctrl-cc, #70/#64), else nullptr
+const char *option_excludes(const std::string &name);
 
 // macOS libusb audio (E511, #37): the plug-in reads the Virus' audio from TI Revive's root service instead of Core
 // Audio. No Options page switch: only the separate libusb package writes mac-usb-audio.on (with its service), so the

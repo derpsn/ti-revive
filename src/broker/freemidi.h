@@ -42,10 +42,11 @@ static inline int vti_free_midi_in(const vti_freemidi_ops *ops, void *ctx)
 #define VTI_FREEMIDI_NO_VIRUS 1
 
 // the exit code of `tirevive-broker -free-midi-in[-auto]`: for the auto start (login, plug-in, install.sh) no Virus means
-// nothing to unlink, not a failed unit; the udev rule starts it again when the Virus is plugged in (#64)
+// nothing to unlink, not a failed unit; the udev rule starts it again when the Virus is plugged in (#64). Nor does a
+// refused claim (LIBUSB_ERROR_BUSY, -6): a running broker holds the Virus, and it unlinks at its own end (E643)
 static inline int vti_free_midi_in_exit(int r, int automatic)
 {
-    return r == 0 || (automatic && r == VTI_FREEMIDI_NO_VIRUS) ? 0 : 1;
+    return r == 0 || (automatic && (r == VTI_FREEMIDI_NO_VIRUS || r == -6)) ? 0 : 1;
 }
 
 // the plug-in/start trigger (tirevive-free-midi-in.service, #64): snd-usb-audio may still be loading or probing when

@@ -73,17 +73,11 @@ access_src() { # $1 = unpacked .msi -> its .../Access Music/Virus TI folder, emp
 
 # --- 1. USB access (udev) ------------------------------------------------------------------------------------------
 RULE=${TIREVIVE_UDEV_RULE:-/etc/udev/rules.d/70-tirevive-virus-ti.rules} # the variable: tests only
-virus_accessible() { # a plugged-in Virus whose device node we may already open (rule present or other setup)
-    for d in /sys/bus/usb/devices/*; do
-        [ "$(cat "$d/idVendor" 2>/dev/null)" = 133e ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = 0815 ] || continue
-        node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat "$d/busnum")" "$(cat "$d/devnum")")
-        [ -r "$node" ] && [ -w "$node" ] && return 0
-    done
-    return 1
-}
-# an installed rule that differs is always replaced (an older one may lack what this version needs); without one,
-# a Virus we may already open (another setup) needs none
-if ! cmp -s "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE" 2>/dev/null && { [ -e "$RULE" ] || ! virus_accessible; }; then
+# an installed rule that differs is always replaced (an older one may lack what this version needs), a missing one is
+# always installed: a Virus we may open now proves nothing, since uninstall.sh's removal leaves the access already
+# granted on the plugged-in Virus until a replug or restart, so a reinstall skipped the rule and every restart after
+# it refused the Virus (#70, E643)
+if ! cmp -s "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE" 2>/dev/null; then
     say "USB access for the Virus TI (udev rule, needs sudo)"
     sudo install -m 0644 "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE"
     sudo udevadm control --reload

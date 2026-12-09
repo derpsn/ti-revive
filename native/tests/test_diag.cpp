@@ -191,6 +191,20 @@ TEST(diag_plugin_options)
     CHECK(!plugin_option("no-such-option"));
 }
 
+// #70/#64 (E643): free-midi-in unlinks the Virus, ctrl-cc needs it linked the whole time; switching one on switches
+// the other off, in the same settings write
+TEST(diag_free_midi_in_and_ctrl_cc_exclude_each_other)
+{
+    Home h("vtester");
+    std::string err;
+    CHECK(set_plugin_option("free-midi-in", true, err) && plugin_option("free-midi-in"));
+    CHECK(set_plugin_option("ctrl-cc", true, err) && plugin_option("ctrl-cc") && !plugin_option("free-midi-in"));
+    CHECK(set_plugin_option("free-midi-in", true, err) && plugin_option("free-midi-in") && !plugin_option("ctrl-cc"));
+    CHECK(set_plugin_option("free-midi-in", false, err) && !plugin_option("free-midi-in") && !plugin_option("ctrl-cc"));
+    CHECK(std::string(option_excludes("ctrl-cc")) == "free-midi-in" && std::string(option_excludes("free-midi-in")) == "ctrl-cc");
+    CHECK(option_excludes("live-notes") == nullptr);
+}
+
 TEST(diag_tail_file)
 {
     Home h("vtester");

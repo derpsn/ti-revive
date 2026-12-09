@@ -98,6 +98,14 @@ class InstallFlow(unittest.TestCase):
         self.sh("install.sh", "Virus TI Software Suite 5.1.7.00 64-bit.msi")
         self.assertIn(f"sudo install -m 0644 {self.pkg}/udev/70-tirevive-virus-ti.rules {self.rule}", self.calls())
 
+    # #70 (E643): a missing rule is installed even when the Virus can be opened now (access left from before an
+    # uninstall in the same session; the old skip left no rule, and every restart after it refused the Virus)
+    def test_a_missing_rule_is_installed(self):
+        self.sh("install.sh", "Virus TI Software Suite 5.1.7.00 64-bit.msi")
+        self.assertIn(f"sudo install -m 0644 {self.pkg}/udev/70-tirevive-virus-ti.rules {self.rule}", self.calls())
+        with open(os.path.join(self.pkg, "install.sh")) as f:
+            self.assertNotIn("virus_accessible", f.read())
+
     def test_the_same_rule_is_left_alone(self):
         shutil.copy(os.path.join(SRC, "70-tirevive-virus-ti.rules"), self.rule)
         self.sh("install.sh", "Virus TI Software Suite 5.1.7.00 64-bit.msi")
