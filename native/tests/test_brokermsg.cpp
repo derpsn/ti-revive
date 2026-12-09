@@ -53,6 +53,37 @@ bool until(const std::function<bool()> &f, int ms = 2000)
     return f();
 }
 
+// the reply to one control request (seq), -2 when none comes within `ms`
+int control_reply(int fd, uint32_t seq, int ms)
+{
+    for (;;) {
+        pollfd p{fd, POLLIN, 0};
+        vtimsg h;
+        uint8_t b[VTIMSG_MAX];
+        if (poll(&p, 1, ms) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
+            return -2;
+        for (size_t got = 0; got < h.len;) {
+            const ssize_t r = ::read(fd, b + got, h.len - got);
+            if (r <= 0)
+                return -2;
+            got += (size_t)r;
+        }
+        uint32_t s;
+        memcpy(&s, b, 4);
+        if (h.type == VTIMSG_CONTROL_REPLY && h.len >= 8 && s == seq)
+            return 0;
+    }
+}
+
+// true once the broker has handled everything this client sent so far: one client's messages are handled in order on
+// its reader thread, so the reply to a control request (a standard GET_DESCRIPTOR read) comes after all of them.
+// Replaces "sleep, then check that nothing happened": a slow broker can no longer pass by handling a message late.
+bool handled(int fd, uint32_t seq)
+{
+    msg(fd, VTIMSG_CONTROL, {(uint8_t)seq, (uint8_t)(seq >> 8), 0, 0, 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00});
+    return control_reply(fd, seq, 2000) == 0;
+}
+
 void hello(int fd, const std::string &name)
 {
     std::vector<uint8_t> p = {VTI_PROTO_VERSION, 0, 0, 0};
@@ -96,7 +127,8 @@ TEST(broker_second_observe_keeps_one_observer)
     msg(fd, VTIMSG_OBSERVE, {0});
     msg(fd, VTIMSG_OBSERVE, {0});
     CHECK(until([] { return bh_observers() >= 1; }));
-    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the second one is handled (no reply to wait for)
+    // an observer gets no reply to anything (read-only), so no handled() barrier here: a short wait instead
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK_EQ(bh_observers(), 1);
     close(fd);
     CHECK(until([] { return bh_clients() == 0; }));
@@ -183,7 +215,7 @@ TEST(broker_second_hello_changes_nothing)
     hello(cc, "tirevive-cc");
     CHECK_EQ(next_state(cc), 1);
     hello(cc, VTI_PLUGIN_NAME);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // handled (no reply to wait for)
+    CHECK(handled(cc, 100)); // the second HELLO is handled
     hello(p, VTI_PLUGIN_NAME);
     CHECK_EQ(next_state(p), 1); // the owner, not waiting
     close(cc);
@@ -192,29 +224,6 @@ TEST(broker_second_hello_changes_nothing)
     bh_device(0);
 }
 
-namespace {
-// the reply to one control request (seq), -2 when none comes within `ms`
-int control_reply(int fd, uint32_t seq, int ms)
-{
-    for (;;) {
-        pollfd p{fd, POLLIN, 0};
-        vtimsg h;
-        uint8_t b[VTIMSG_MAX];
-        if (poll(&p, 1, ms) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
-            return -2;
-        for (size_t got = 0; got < h.len;) {
-            const ssize_t r = ::read(fd, b + got, h.len - got);
-            if (r <= 0)
-                return -2;
-            got += (size_t)r;
-        }
-        uint32_t s;
-        memcpy(&s, b, 4);
-        if (h.type == VTIMSG_CONTROL_REPLY && h.len >= 8 && s == seq)
-            return 0;
-    }
-}
-} // namespace
 
 TEST(broker_busy_write_does_not_hold_control_requests)
 {
@@ -296,8 +305,7 @@ TEST(broker_write_to_another_endpoint_never_reaches_the_virus)
     msg(fd, VTIMSG_WRITE, {0x86, 0x29, 0x90, 0x3C, 0x64}); // an IN endpoint
     msg(fd, VTIMSG_WRITE, {0x02, 0x00, 0x00, 0x00, 0x00}); // the audio OUT endpoint
     msg(fd, VTIMSG_WRITE, {0x06, 0x29, 0x80, 0x3C, 0x00}); // the plug-in channel: the only one that passes
-    CHECK(until([] { return writes() >= 1; }));
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(handled(fd, 100)); // all four writes are handled
     uint8_t last[VTIMSG_MAX];
     int n = 0;
     CHECK_EQ(bh_writes(last, &n), 1);
