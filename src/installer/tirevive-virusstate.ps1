@@ -61,3 +61,16 @@ public static extern bool WTSSendMessage(IntPtr server, uint session, string tit
     [TIRevive.Wts]::WTSSendMessage([IntPtr]::Zero, $session, $Title, [uint32]($Title.Length * 2), $Text,
         [uint32]($Text.Length * 2), 0x00050040, [uint32]$TimeoutSeconds, [ref]$r, $false)
 }
+
+# The Access driver packages in `pnputil /enum-drivers` output (one block per package), by published name (oemNN.inf).
+# The name is taken before the Access pattern is matched: a later -match replaces $Matches, and the Access pattern
+# has no group, so $Matches[1] was empty and pnputil ran without a package: the Access driver stayed (issue #31, fix
+# by vmunoz82). A block without a published name gives nothing, never an empty name.
+function Get-AccessDriverPackages([string]$enumText) {
+    foreach ($b in ($enumText -split "(\r?\n){2,}")) {
+        if ($b -match '(oem\d+\.inf)') {
+            $pkg = $Matches[1]
+            if ($b -match '(?i)virususb\.inf|vtimidi\.inf|vtiaudio\.inf') { $pkg }
+        }
+    }
+}

@@ -198,6 +198,7 @@ class Folder(unittest.TestCase):
                                  "%s: %s %d s" % (runner, name, item["seconds"]))
 
     def test_runners_without_python_say_not_graded(self):  # audit 2026-11-28 #3: never "nothing failed" ungraded
+        # a text check on purpose: the runners play their items on the real Virus, so a unit test cannot run them
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
         for runner, branch in (("hil-win.ps1", r"\} else \{\s*\n(.*\n){0,3}?.*NOT GRADED.*\n(.*\n){0,3}?\s*exit 2"),
                                ("hil-mac.command", r"\nelse\s*\n(.*\n){0,3}?.*NOT GRADED.*\n(.*\n){0,3}?\s*finish 2")):

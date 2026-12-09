@@ -73,17 +73,9 @@ if ($Action -eq 'install') {
         else { "WARNING: the Virus is still connected on the Access driver; removing the Access packages anyway" }
     }
     # Access driver packages would be preferred for the device and are blocked by Code Integrity on Win11.
-    $blocks = (pnputil /enum-drivers | Out-String) -split "(\r?\n){2,}"
-    foreach ($b in $blocks) {
-        # the package name first: a later -match replaces $Matches, and the Access pattern has no group, so $Matches[1]
-        # was empty and pnputil ran without a package: the Access driver stayed (issue #31, fix by vmunoz82)
-        if ($b -match '(oem\d+\.inf)') {
-            $pkg = $Matches[1]
-            if ($b -match '(?i)virususb\.inf|vtimidi\.inf|vtiaudio\.inf') {
-                "removing Access driver package $pkg"
-                pnputil /delete-driver $pkg /uninstall /force | Out-String
-            }
-        }
+    foreach ($pkg in @(Get-AccessDriverPackages (pnputil /enum-drivers | Out-String))) { # issue #31: tirevive-virusstate.ps1
+        "removing Access driver package $pkg"
+        pnputil /delete-driver $pkg /uninstall /force | Out-String
     }
     $earlier = Get-ItemProperty $reg -ErrorAction SilentlyContinue # read before the new values overwrite it
     $stage = Join-Path $env:TEMP ('tirevive-' + [guid]::NewGuid())
