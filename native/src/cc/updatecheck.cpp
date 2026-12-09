@@ -539,14 +539,19 @@ bool store_update_result(const UpdateState &answer)
     return write_update_state(s);
 }
 
-void start_update_check_if_due(bool now)
+namespace {
+std::atomic<bool> g_check_running{false}; // one check at a time
+}
+
+bool update_check_running() { return g_check_running; }
+
+bool start_update_check_if_due(bool now)
 {
     // one check at a time: switching the option on during the start's check does not start a second one
-    static std::atomic<bool> running{false};
     if (!plugin_option("update-check") || (!now && !check_due((long long)time(nullptr), read_update_state())))
-        return;
-    if (running.exchange(true))
-        return;
+        return false;
+    if (g_check_running.exchange(true))
+        return false;
     try {
         std::thread([] {
             UpdateState s;
@@ -554,10 +559,12 @@ void start_update_check_if_due(bool now)
             if (run_update_check(s, err))
                 store_update_result(s);
             // no answer (offline, no curl): nothing written, so the next start of the Control Center tries again
-            running = false;
+            g_check_running = false;
         }).detach();
+        return true;
     } catch (const std::system_error &) { // no thread: no check this time
-        running = false;
+        g_check_running = false;
+        return false;
     }
 }
 

@@ -623,20 +623,17 @@ TEST(updatecheck_start_writes_the_answer_only_when_switched_on)
     Home h("vtester");
     FakeTools t(h.dir);
     t.tool("curl", kRelease);
-    start_update_check_if_due(true); // option off (the default): no check
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    CHECK(!start_update_check_if_due(true)); // option off (the default): no thread started at all
+    CHECK(!update_check_running());
     CHECK(read_update_state().latest.empty());
     std::string err;
     CHECK(set_plugin_option("update-check", true, err));
-    start_update_check_if_due(true);
-    bool got = false;
-    for (int i = 0; i < 250 && !got; i++) { // the check runs on its own thread
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        got = read_update_state().latest == "0.8.99";
-    }
-    CHECK(got);
-    for (int i = 0; i < 50; i++) // let the thread end before HOME and PATH go back
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    CHECK(start_update_check_if_due(true));
+    // the check runs on its own thread: wait until it has ended (not a fixed time), before HOME and PATH go back
+    for (int i = 0; i < 5000 && update_check_running(); i++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK(!update_check_running());
+    CHECK(read_update_state().latest == "0.8.99");
 }
 
 TEST(updatecheck_os_family_names_this_system)

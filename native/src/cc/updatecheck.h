@@ -62,6 +62,9 @@ bool run_update_check(UpdateState &s, std::string &error);
 
 // The Control Center's call: at its start (when "update-check" is on and a day has passed) and, with `now`, when the
 // option is switched on (then at once). Runs the check on a thread of its own and writes update.txt; returns at once.
-void start_update_check_if_due(bool now = false);
+// true = a check was started on its own thread (false: option off, not due, one running, or no thread)
+bool start_update_check_if_due(bool now = false);
+// true while that thread runs (tests wait for it instead of a fixed time)
+bool update_check_running();
 
 } // namespace vti::cc
