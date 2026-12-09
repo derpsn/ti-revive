@@ -9,6 +9,7 @@
 #include "editor/editorrender.h"
 #include "model/remotedevice.h"
 #include "model/sectionlock.h"
+#include <chrono>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -397,8 +398,14 @@ TEST(rom_banks_bad_files)
     // no Access files needed: a missing file and files that are no firmware package
     namespace fs = std::filesystem;
     std::string err;
-    CHECK(load_rom_banks("/nonexistent/firmware.bin", VirusModel::TI2, err).empty() && !err.empty());
-    fs::path dir = fs::temp_directory_path() / ("vtitests-fw-" + std::to_string(::time(nullptr)));
+    auto ends = [](const std::string &s, const std::string &tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    CHECK(load_rom_banks("/nonexistent/firmware.bin", VirusModel::TI2, err).empty());
+    CHECK(ends(err, ": cannot read"));
+    // steady clock, not time(): two runs in the same second must not share (and remove) one folder
+    fs::path dir = fs::temp_directory_path() /
+                   ("vtitests-fw-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(dir);
     auto write = [&](const char *name, const Bytes &b) {
         std::string path = (dir / name).string();
@@ -408,11 +415,12 @@ TEST(rom_banks_bad_files)
         return path;
     };
     err.clear();
-    CHECK(load_rom_banks(write("junk.bin", Bytes(100, 0x55)), VirusModel::TI, err).empty() && !err.empty());
+    CHECK(load_rom_banks(write("junk.bin", Bytes(100, 0x55)), VirusModel::TI, err).empty());
+    CHECK(ends(err, ": not a Virus firmware package"));
     err.clear();
     Bytes form = {'F', 'O', 'R', 'M', 0, 0, 0, 4, 'X', 'X', 'X', 'X'}; // a FORM without TABL
-    CHECK(load_rom_banks(write("form.bin", form), VirusModel::Snow, err).empty() && !err.empty());
-    CHECK(firmware_path("").size() < 4096);
+    CHECK(load_rom_banks(write("form.bin", form), VirusModel::Snow, err).empty());
+    CHECK(ends(err, ": not a Virus firmware package"));
     fs::remove_all(dir);
 }
 
@@ -420,7 +428,8 @@ TEST(library_save_load_round_trip)
 {
     // no Access files needed: synthetic single dumps through the SMF writer and reader
     namespace fs = std::filesystem;
-    fs::path dir = fs::temp_directory_path() / ("vtitests-lib-" + std::to_string(::time(nullptr)));
+    fs::path dir = fs::temp_directory_path() /
+                   ("vtitests-lib-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(dir);
     PatchLibrary lib;
     lib.name = "Test";

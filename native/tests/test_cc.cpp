@@ -35,11 +35,23 @@ TEST(cc_anonymize_home_and_user)
 {
 #ifdef _WIN32
     const std::string home = env("USERPROFILE"), user = env("USERNAME");
-#else
-    const std::string home = env("HOME"), user = env("USER");
-#endif
     if (home.size() < 2 || user.size() < 3)
         SKIP("no home folder / user name in the environment");
+#else
+    // fixed values: the test must not depend on who runs it (root and CI users have short names)
+    const std::string old_home = env("HOME"), old_user = env("USER");
+    const std::string home = "/srv/vtitests-home", user = "vtitests-user";
+    setenv("HOME", home.c_str(), 1);
+    setenv("USER", user.c_str(), 1);
+    struct Restore {
+        std::string h, u;
+        ~Restore()
+        {
+            setenv("HOME", h.c_str(), 1);
+            setenv("USER", u.c_str(), 1);
+        }
+    } restore{old_home, old_user};
+#endif
     std::string other = home; // the same path with the other kind of slashes (Wine, logs from both worlds)
     for (auto &c : other)
         c = c == '\\' ? '/' : c == '/' ? '\\' : c;
