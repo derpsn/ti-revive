@@ -1938,7 +1938,7 @@ Entries: 645. Marks after an entry: its lowest confidence level when below HIGH,
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
-- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open; not on hardware)
+- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
 
 ## Linux (262)
 
@@ -2804,7 +2804,7 @@ Entries: 645. Marks after an entry: its lowest confidence level when below HIGH,
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
-- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open; not on hardware)
+- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
 
 ## User reports (GitHub issues, forums) (201)
 
@@ -3008,7 +3008,7 @@ Entries: 645. Marks after an entry: its lowest confidence level when below HIGH,
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
-- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open; not on hardware)
+- [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
 
 ## Safety (rule 2): sends that can hurt the Virus (74)
 
