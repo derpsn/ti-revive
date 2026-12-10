@@ -19,9 +19,16 @@ if [ ! -x "$BROKER" ]; then
     echo "TI Revive is not installed ($BROKER missing)."
     exit 1
 fi
-if pgrep -x tirevive-broker >/dev/null; then # the normal service exits 30 s after its last client; this test needs it gone
+# the broker's PIDs, not the sign-in port helper (tirevive-broker -ports-signin, #65): nothing starts that one again
+broker_pids() {
+    local p
+    for p in $(pgrep -x tirevive-broker); do
+        case " $(ps -o args= -p "$p" 2>/dev/null) " in *" -ports-signin "*) ;; *) echo "$p" ;; esac
+    done
+}
+if [ -n "$(broker_pids)" ]; then # the normal service exits 30 s after its last client; this test needs it gone
     echo "Stopping the running TI Revive service (quit your DAW first if it is open)..."
-    pkill -x tirevive-broker
+    kill $(broker_pids) 2>/dev/null
     sleep 1
 fi
 mkdir -p "$OPT" && touch "$OPT/mac-usb-audio.on"

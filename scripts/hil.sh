@@ -53,9 +53,16 @@ fails=0
 say() { echo "$*" | tee -a "$summary"; }
 
 # the broker exits 30 s after its last client (IDLE_EXIT_S); the next connect starts it fresh via systemd
+# the broker's PIDs, not the sign-in port helper (tirevive-broker -ports-signin, #65): nothing starts that one again
+broker_pids() {
+    local p
+    for p in $(pgrep -x tirevive-broker); do
+        case " $(ps -o args= -p "$p" 2>/dev/null) " in *" -ports-signin "*) ;; *) echo "$p" ;; esac
+    done
+}
 broker_gone() {
     local t=0
-    while pgrep -x tirevive-broker >/dev/null; do
+    while [ -n "$(broker_pids)" ]; do
         [ $t -ge 120 ] && { say "  broker still running after 120 s"; return 1; }
         sleep 2; t=$((t + 2))
     done
@@ -119,7 +126,7 @@ fi
 # connect): the plug-in reconnects, sets up the Virus again and plays on (review 2026-10-19 H3)
 say "H6 broker killed at 20 s while playing, playback to 60 s"
 run H6 60 & pid=$!
-sleep 20; pkill -TERM -x tirevive-broker
+sleep 20; kill -TERM $(broker_pids) 2>/dev/null
 # judged from 34 s on: reconnect, flash read (~3 s), state and probe (~4 s), marker
 if wait $pid; then check H6 --seconds 60 --from 34; else fail H6; fi
 
