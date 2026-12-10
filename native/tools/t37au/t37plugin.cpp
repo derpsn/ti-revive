@@ -7,6 +7,7 @@
 //   reverse    register part 16 first, part 1 last
 //   only3      per part only Filter 1 Cutoff, Filter 1 Resonance, Filter 2 Cutoff
 //   parts=K    only parts 1..K
+//   pad=N      N filler parameters (ids 0..N-1) before all others
 //   keep=A-B   per part only the entries at offset A..B-1 from the part's first id, plus Filter 1 Cutoff
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
@@ -82,6 +83,12 @@ public:
         if (has("reverse"))
             std::stable_sort(autom.begin(), autom.end(),
                              [](const vti::AutomationEntry &a, const vti::AutomationEntry &b) { return a.part > b.part; });
+        // pad=N: N plain automatable fillers with ids 0..N-1, which the AU list (sorted by id) puts first
+        for (int i = 0; i < num("pad=", 0) && i < 128; i++) {
+            char name[32];
+            snprintf(name, sizeof name, "Pad %d", i);
+            parameters.addParameter(UString128(name), nullptr, 0, 0.0, ParameterInfo::kCanAutomate, i);
+        }
         for (auto &e : autom) {
             char title[128], units[16];
             snprintf(title, sizeof title, "[%d] %s", e.part, vti::automation_title(dev, e).c_str());
