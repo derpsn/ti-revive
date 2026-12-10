@@ -50,12 +50,36 @@ TEST(portwait_full_drops_new_frames_whole)
     static vti_portwait w;
     vti_portwait_init(&w);
     const uint8_t f[] = {1, 0xF8};
-    for (int i = 0; i < (int)sizeof w.buf / 2; i++)
+    const int room = (int)sizeof w.buf - VTI_PORTWAIT_VOID_LEN; // the end is kept for the two F4 frames
+    for (int i = 0; i < room / 2; i++)
         vti_portwait_hold(&w, f, 2, 5);
-    CHECK(w.len == (int)sizeof w.buf && w.dropped == 0);
+    CHECK(w.len == room && w.dropped == 0);
     const uint8_t on[] = {1, 0x90, 60, 100};
     CHECK(vti_portwait_hold(&w, on, 4, 6) == 0 && w.dropped == 1); // whole frames only: no half note in the pipe
     CHECK(flush(&w, 7)[0].size() == sizeof w.buf);
+}
+
+TEST(portwait_after_a_dropped_frame_drops_every_later_one)
+{
+    // Bug (review 2026-12-10 #1): each frame was dropped alone, so a short SysEx tail (.. F7) after a dropped frame
+    // still fit and portout.h spliced the start of one SysEx to the end of another. Once full, nothing more is held
+    // until the flush, and two F4 frames (both ports) void a SysEx left open in the held bytes.
+    static vti_portwait w;
+    vti_portwait_init(&w);
+    const uint8_t clock[] = {0xA0, 1, 0xF8};
+    const int room = (int)sizeof w.buf - VTI_PORTWAIT_VOID_LEN;
+    while (w.len < room - 4)
+        vti_portwait_hold(&w, clock, 3, 5);
+    const int held = w.len;
+    CHECK(held == room - 4); // room for one more 4-byte frame, not for 5 bytes
+    const uint8_t five[] = {0xA1, 3, 0x10, 0x20, 0x30}, tail[] = {0xA1, 2, 0x30, 0xF7};
+    CHECK(vti_portwait_hold(&w, five, 5, 6) == 0 && w.dropped == 1);
+    CHECK(vti_portwait_hold(&w, tail, 4, 7) == 0 && w.dropped == 2); // would fit, must not
+    const bytes want_void = {0xA0, 1, 0xF4, 0xA1, 1, 0xF4};
+    const auto out = flush(&w, 8);
+    CHECK(out.size() == 1 && (int)out[0].size() == held + 6);
+    CHECK(bytes(out[0].end() - 6, out[0].end()) == want_void);
+    CHECK(vti_portwait_hold(&w, tail, 4, 9) == 1 && w.len == 4); // after the flush frames are held again
 }
 
 TEST(portwait_flush_drops_frames_older_than_10_s)

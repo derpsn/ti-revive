@@ -57,6 +57,14 @@ TEST(portout_drops_the_virus_private_status_bytes)
     CHECK(o.size() == 1 && o[0] == (bytes{0x19, 0x90, 60, 100}));
 }
 
+TEST(portout_lone_f4_voids_an_open_sysex_and_its_tail)
+{
+    // portwait.h ends a held stream it had to cut with a lone F4: the SysEx open before it and the live data bytes
+    // and F7 after it must all go nowhere, the next status plays (review 2026-12-10 #1)
+    auto o = run(1, {{0xF0, 0x00, 0x20, 0x33}, {0xF4}, {0x10, 0x20, 0x30, 0xF7, 0x90, 60, 1}});
+    CHECK(o.size() == 1 && o[0] == (bytes{0x19, 0x90, 60, 1}));
+}
+
 TEST(portout_drops_stray_data_and_a_sysex_cut_short)
 {
     // data without a status; a SysEx ended by a new status (MIDI: the SysEx is void) is not sent
