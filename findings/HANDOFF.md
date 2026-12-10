@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-10 ~15:00: #67 reopened (Polar keys) + reply posted; round moved back into the main folder, skin-modern in ~/virus-ti-re-skin. Before: #37 SOLVED in rc21 (E648: Logic 10.x freezes the header of AU list positions 25-27; hidden read-only fillers in Logic), rc21 released, #37 reply posted, Catalina VM deleted. Details: log/2026-12.md (2026-12-10 entries).
+Last update: 2026-12-10 evening: review 2026-12-10 findings fixed on round-0.8.46 (item 0a, not pushed). Before: #67 reopened (Polar keys) + reply posted; #37 SOLVED in rc21 (E648), rc21 released. Details: log/2026-12.md.
 
 ## Where things stand
 
@@ -117,12 +117,11 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
   (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
   mac-usb-audio.on etc. stay files; Linux ctest green. Merging skin-modern: read setting("skin-modern").
-0b. **Code review fixes (2026-11-25) done:** 69 review items, 62 fixed, 7 skipped with reason (work/review-todo-
-   2026-11-25.md); commits f609a75, beb1df0 (E593), 92af40a, debc889, 0654c5e; vtitests 963 + brokertests 4 + vlatests 3
-   pass on Linux. Windows pipe B4-B6/D17 RUN 2026-12-02 in the win11 VM with nativehost normal + elevated (E611; not with a
-   real DAW, not a foreign pipe owner); ASIO stop-from-callback (D3); macOS broker/keyport (B8). Left:
-   directmon.h `which` param (needs plug-in caller), plug-in still waits 3 s on Broker::audio (late replies now dropped),
-   store_patch refusing an unsynced RAM bank ("Not saved") is kept, decided by the user 2026-11-26.
+0a. **Review 2026-12-10 fixes (round-0.8.46, 93b81610..2271a0a0; log/2026-12.md):** #1 portwait full rule, #3 port lock,
+   #4 Mac per-reader state, #5 textprobe, #6 broker_pids, #7/#8 update check, #9 helper queue, #10-#12, #14; #13 not
+   merged (reason in the log). Not compiled: vtikeyport_mac.c, Mac porthelper, midiports-win; nothing run on the Virus.
+0b. **Code review fixes (2026-11-25):** 62 of 69 fixed (work/review-todo-2026-11-25.md). Left: directmon.h `which`,
+   plug-in 3 s wait on Broker::audio, store_patch "Not saved" on an unsynced bank kept (user 2026-11-26).
 1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 2026-11-27, #48 + #53 2026-12-02, #60 2026-12-03 (user decided, 6 d 18 h after our log request; E606 Mac audio fallback by model UID 133E:0815 is in since round-0.8.45). #51 closed 2026-12-03 as fixed (0.8.45). Open (2026-12-10): 69 68 65 63 61 40 37 32. Idea from #51: first read of the 24 user ROM banks took 3341 s (~2 min 15 s per bank, once; then 3.6 s): check whether it can be faster.
 2. **#37 after A+B (code in since rc8, E589), decided as a known limit (E605):** parked, only if users report it with a pre-roll: a burst without a Play window (setActive alone, Play again
    without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a
