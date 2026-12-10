@@ -135,8 +135,9 @@ else
 fi
 
 # --- 2b. optional (#64): the Virus plays its own MIDI In while TI Revive is closed ------------------------------------
-# Asked once; a rule already in place means it was chosen, so an update keeps it without asking. Without a terminal
-# (a piped or silent install) nothing is asked and nothing changes; TIREVIVE_FREE_MIDI_IN=yes|no answers for scripts.
+# Asked on every interactive run until it is set up (a "no" is not remembered); a rule already in place means it was
+# chosen, so an update keeps it without asking. Without a terminal (a piped or silent install) nothing is asked and
+# nothing changes; TIREVIVE_FREE_MIDI_IN=yes|no answers for scripts.
 FREE_RULE=${TIREVIVE_FREE_MIDI_RULE:-/etc/udev/rules.d/71-tirevive-free-midi-in.rules} # the variable: tests only
 FREE=${TIREVIVE_FREE_MIDI_IN:-}
 KEPT=""
