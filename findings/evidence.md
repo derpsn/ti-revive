@@ -7421,4 +7421,4 @@ parameters of channel 1 or the wrapper's MIDI learn path; not checked).
 - **Pointer:** #37; native/au/tirevive_au.mm (probe, ParameterStringFromValue), native/plugin/source/virusplugin.cpp:1488-1496 (registration)
 - **Method:** Logic 10.7.4 test project (multi-timbral, 16 parts) on the MacBook, screenshots over SSH during playback, plug-in diag.log probe lines
 - **Confidence:** HIGH (reproduction, part 2 follows, no Virus needed) / open (cause)
-- **Hardware:** yes - a Virus TI on USB (which unit was not noted) on macOS 11.7.10 Intel, rc19 libusb package (runs 1-4); run 5 with the Virus switched off
+- **Hardware:** yes - our TI2 Desktop on macOS 11.7.10 Intel, rc19 libusb package (runs 1-4); run 5 with the Virus switched off
