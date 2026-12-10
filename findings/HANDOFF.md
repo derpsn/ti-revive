@@ -32,7 +32,7 @@ Last update: 2026-12-10 ~14:00: #37 SOLVED in rc21 (E648: Logic 10.x freezes the
 - Private-data check (user 2026-11-15): `.claude/hooks/private-data.py` runs as git pre-commit/commit-msg/pre-push
   hook (installed here with `--install`, worktrees share it) and as Claude PreToolUse hook for `gh` posts; personal
   words in the git-ignored work/private-patterns.txt. A block means: move it to work/HANDOFF-private.md. 33 unit tests (93633f8: heredocs count only for gh stdin bodies).
-- Worktrees: ../virus-ti-re-round = round-0.8.46 (SDK as a hard-link copy, nested .git files removed); old branch notes in log/2026-12.md.
+- Folders (user 2026-12-10): rounds ALWAYS in the main folder ~/virus-ti-re (now round-0.8.46); skin-modern in its own worktree ~/virus-ti-re-skin (SDK as a hard-link copy, nested .git files removed); libusb-catalina in ~/virus-ti-re-catalina.
 - **Windows bare metal (2026-12-06):** bootstrap from the zip DONE (round-0.8.46, derpsn, work/, settings.local.json, memory, git hooks; Python 3.13 on the user PATH + python3.exe hard link; the Linux checkout has none of the Windows-side commits until it pulls). rc10 installed, Live 12, Microsoft's preview MIDI Tools, option midi-preview ON; the ports helper keeps the ports until sign-out. #65 here: hang fix holds, ports pass test messages (scripts/tirevive-portfeed.ps1, only with no broker running), knobs never reach the ports in a plug-in session (E619). NEXT: wait for keyed-Virus testers on #65; small leftover: src/broker/vticore.h VTI_EP_MI03_IN comment still says 'hardware CCs' (true only outside a session, fix with the next broker change).
 
 ## Open issues (checked with the user 2026-12-05; check GitHub only together with the user)
