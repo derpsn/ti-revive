@@ -1748,6 +1748,11 @@ public:
     void onMouseCancelEvent(MouseCancelEvent &event) override
     {
         info_grab_ = -1;
+        if (dnd_ && drag_.element) // the copy hand of a drop that never comes goes back, as at mouse up
+            if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
+                f->setCursor(kCursorDefault);
+        if (drag_.element && drag_.element->type == "PatchBrowser" && dnd_prog_ >= 0) // no click: selection kept
+            browser_sel_.at(dnd_pane_, dnd_bank_).release(dnd_prog_, true);
         dnd_ = false;
         renderer_.highlighted.clear();
         graph_handle_ = -1;
