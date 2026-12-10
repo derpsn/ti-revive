@@ -546,19 +546,28 @@ static volatile int g_rate_lever; // a recovery switch ran (E331): log the Virus
 // a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
 static int g_port_traffic; // __atomic
 
+// the port senders keep single-thread state (a frame's tail, the Mac helper's restart), but two USB reader threads
+// call them: EP 0x85 (keys, DIN In) and, with ctrl-cc on, EP 0x86 (panel)
+static pthread_mutex_t g_cs_ports = PTHREAD_MUTEX_INITIALIZER;
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
     __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
+    pthread_mutex_lock(&g_cs_ports);
     vti_keyport_send(msg, n);
+    pthread_mutex_unlock(&g_cs_ports);
 }
-static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before any thread, read-only after
+// option ctrl-cc (#70): set in main before any thread; then each path[] only by its endpoint's reader thread
+static vti_ctrlcc g_ctrlcc;
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
     __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     (void)user;
+    pthread_mutex_lock(&g_cs_ports);
     vti_dinport_send(msg, n);
+    pthread_mutex_unlock(&g_cs_ports);
 }
 
 static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)

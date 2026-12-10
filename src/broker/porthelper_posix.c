@@ -151,7 +151,7 @@ static int write_nb(void *user, const uint8_t *b, int n)
 
 int vti_portlink_send(int fd, int port, const uint8_t *msg, int n)
 {
-    static vti_midifeed_out o; // only the USB reader thread sends
+    static vti_midifeed_out o; // the broker serializes its USB reader threads here (g_cs_ports)
     int ok = 1;
     for (int at = 0; at < n; at += 3) {
         uint8_t f[5];

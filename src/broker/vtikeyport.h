@@ -10,7 +10,8 @@
 // the broker: one whole message (4-byte USB-MIDI packets, cable 0 or 1) from an output port to the Virus, EP 0x05
 int vti_port_write(const uint8_t *packets, int len); // 0 = sent; else refused (rule 2) or not sent (logged once)
 void vti_keyport_start(void);                     // in the background; a failure is only logged
-void vti_keyport_send(const uint8_t *msg, int n); // one complete channel message, from the USB reader thread
+// one complete channel message, from a USB reader thread, one call at a time (the broker's port lock)
+void vti_keyport_send(const uint8_t *msg, int n);
 void vti_dinport_send(const uint8_t *msg, int n); // the bytes of one cable-0 packet (a SysEx piece too), same thread
 void vti_keyport_log_counts(void);                // what went to macOS, for the log when the broker exits
 #ifdef __APPLE__

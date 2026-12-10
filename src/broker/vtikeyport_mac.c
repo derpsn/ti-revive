@@ -223,7 +223,7 @@ static int g_link_fd = -1;          // #65: the sign-in helper's ports (porthelp
 static int g_via_helper;            // set once in vti_keyport_start, before the USB reader runs
 static unsigned g_owner;            // the user the helper runs for
 static char g_self[PATH_MAX];       // this program, the helper's binary
-static int g_helper_fd = -1;        // the helper's standard input; only the USB reader thread writes and restarts
+static int g_helper_fd = -1;        // the helper's standard input; written and restarted under the broker's port lock
 static pid_t g_helper_pid = -1;
 static int64_t g_helper_started = -1; // ms, CLOCK_MONOTONIC
 

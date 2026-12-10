@@ -147,7 +147,7 @@ static int pipe_write(void *user, const uint8_t *b, int n)
     return WriteFile(g_pipe, b, (DWORD)n, &w, NULL) ? (int)w : -1;
 }
 
-static vti_midifeed_out g_out; // a frame's tail the pipe did not take yet (USB reader thread only)
+static vti_midifeed_out g_out; // a frame's tail the pipe did not take yet (USB readers serialized by the broker)
 
 static void send_to(int port, const uint8_t *msg, int n)
 {

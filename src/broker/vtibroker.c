@@ -528,19 +528,28 @@ static volatile LONG g_rate_lever; // a recovery switch ran (E331): log the Viru
 static volatile LONG g_port_traffic;
 static DWORD g_started; // GetTickCount at the start
 
+// the port senders keep single-thread state (a frame's tail in the pipe), but two USB reader threads call them:
+// EP 0x85 (keys, DIN In) and, with ctrl-cc on, EP 0x86 (panel)
+static CRITICAL_SECTION g_cs_ports;
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
     g_port_traffic = 1;
+    EnterCriticalSection(&g_cs_ports);
     vti_keyport_send(msg, n);
+    LeaveCriticalSection(&g_cs_ports);
 }
-static vti_ctrlcc g_ctrlcc; // option ctrl-cc (#70): set in main before any thread, read-only after
+// option ctrl-cc (#70): set in main before any thread; then each path[] only by its endpoint's reader thread
+static vti_ctrlcc g_ctrlcc;
 static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
     g_port_traffic = 1;
     (void)user;
+    EnterCriticalSection(&g_cs_ports);
     vti_dinport_send(msg, n);
+    LeaveCriticalSection(&g_cs_ports);
 }
 
 static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
@@ -1019,6 +1028,7 @@ int main(int argc, char **argv)
     InitializeCriticalSection(&g_cs_dev);
     InitializeCriticalSection(&g_cs_tx);
     InitializeCriticalSection(&g_cs_pre);
+    InitializeCriticalSection(&g_cs_ports);
     vti_set_tap(obs_traffic); // everything to the Virus, the broker's own writes and control requests included
     InitializeCriticalSection(&g_cs_clients);
     InitializeCriticalSection(&g_cs_audio);
