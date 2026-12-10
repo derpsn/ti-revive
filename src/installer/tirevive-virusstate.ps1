@@ -67,7 +67,8 @@ public static extern bool WTSSendMessage(IntPtr server, uint session, string tit
 # has no group, so $Matches[1] was empty and pnputil ran without a package: the Access driver stayed (issue #31, fix
 # by vmunoz82). A block without a published name gives nothing, never an empty name.
 function Get-AccessDriverPackages([string]$enumText) {
-    foreach ($b in ($enumText -split "(\r?\n){2,}")) {
+    # carriage returns out first: pnputil gives CRLF, a CRLF-checked-out here-string even CR CR LF (rc20 CI)
+    foreach ($b in (($enumText -replace "\r", "") -split "\n{2,}")) {
         if ($b -match '(oem\d+\.inf)') {
             $pkg = $Matches[1]
             if ($b -match '(?i)virususb\.inf|vtimidi\.inf|vtiaudio\.inf') { $pkg }
