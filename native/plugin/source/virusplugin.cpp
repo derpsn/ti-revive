@@ -1488,6 +1488,8 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     for (auto &e : autom) {
         char title[128], units[16];
         snprintf(title, sizeof title, "[%d] %s", e.part, automation_title(dev_, e).c_str());
+        if (e.part == 1 && e.path == "Filter 1/Cutoff") // TEST #37: is it the name? (branch test-37-name only)
+            snprintf(title, sizeof title, "[1] Filter1 Cut");
         snprintf(units, sizeof units, "Part %02d/", e.part);
         parameters.addParameter(UString128(title), UString128(units), 0, 0.0, ParameterInfo::kCanAutomate, e.id);
         params_[(ParamID)e.id] = {e.path, e.part - 1};
