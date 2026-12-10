@@ -6,6 +6,8 @@
 //   nomidimap  IMidiMapping answers no controller
 //   reverse    register part 16 first, part 1 last
 //   only3      per part only Filter 1 Cutoff, Filter 1 Resonance, Filter 2 Cutoff
+//   parts=K    only parts 1..K
+//   keep=A-B   per part only the entries at offset A..B-1 from the part's first id, plus Filter 1 Cutoff
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 using namespace Steinberg;
@@ -62,6 +65,20 @@ public:
             autom.erase(std::remove_if(autom.begin(), autom.end(), [](const vti::AutomationEntry &e) {
                             return e.path != "Filter 1/Cutoff" && e.path != "Filter 1/Resonance" && e.path != "Filter 2/Cutoff";
                         }), autom.end());
+        // parts=K: only parts 1..K; keep=A-B: per part only the entries at offset A..B-1 (id - 128 - 640 * (part - 1)),
+        // plus Filter 1 Cutoff, so the test lane is always there
+        auto num = [&](const char *key, int def) {
+            const size_t p = mode.find(key);
+            return p == std::string::npos ? def : atoi(mode.c_str() + p + strlen(key));
+        };
+        const int parts = num("parts=", 16), ka = num("keep=", 0);
+        const size_t kp = mode.find("keep=");
+        const size_t dash = kp == std::string::npos ? kp : mode.find('-', kp);
+        const int kb = dash == std::string::npos ? 1 << 30 : atoi(mode.c_str() + dash + 1);
+        autom.erase(std::remove_if(autom.begin(), autom.end(), [&](const vti::AutomationEntry &e) {
+                        const int off = e.id - 128 - 640 * (e.part - 1);
+                        return e.part > parts || (e.path != "Filter 1/Cutoff" && (off < ka || off >= kb));
+                    }), autom.end());
         if (has("reverse"))
             std::stable_sort(autom.begin(), autom.end(),
                              [](const vti::AutomationEntry &a, const vti::AutomationEntry &b) { return a.part > b.part; });
@@ -87,6 +104,11 @@ public:
                 }
         }
         fprintf(stderr, "t37: mode \"%s\", %zu part parameters\n", mode.c_str(), autom.size());
+        if (const char *home = getenv("HOME")) /* what was registered, for the test notes */
+            if (FILE *f = fopen((std::string(home) + "/Library/Application Support/t37-au/last").c_str(), "w")) {
+                fprintf(f, "mode \"%s\": %zu part parameters\n", mode.c_str(), autom.size());
+                fclose(f);
+            }
         return kResultOk;
     }
 
