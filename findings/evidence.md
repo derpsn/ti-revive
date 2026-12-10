@@ -7397,3 +7397,28 @@ Revive Synth" on Windows (needs a person at the panel), the setup.exe window by 
 - **Method:** VM run over SSH (scripts/vm.sh), installer exit codes and registry/file checks, broker log
 - **Confidence:** HIGH (install/uninstall, keep on Windows) / open: panel CCs on Windows
 - **Hardware:** yes (TI2 Desktop in the win11 VM for (4); (1)-(3) without the Virus)
+
+### E647
+
+#37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X 10.7.4,
+TI Revive 0.8.46-rc19 libusb package (the reporter's package type), the AU as a 16-part multi-timbral instrument. Part 1's
+track header with "[1] Filter1 Cutoff" stays at one value (61, later 7, later 93) while its automation ramp plays (three
+screenshots 1.2 s apart per run, several runs, cycle on). In the same header slot "[2] Filter1 Cutoff" with the same kind
+of ramp follows (106, 25, 60), and so does a "[2] Filter1 Cutoff" sub-lane (6, 39, 71). Removing the second track (which
+had its own flat [1] lane at 61) changes nothing, and with the Virus switched off the header still freezes (93), so
+neither a second track nor values coming back from the Virus cause it. The plug-in's probe (rc19 diag.log) shows Logic
+setting id 153 ([1] Filter1 Cutoff) all through playback (`automation in` 258-371 per second, values rising with the
+ramp), never reading a value (`value reads 0`), and our AU sending no notices (`notices sent 0`); text requests for 153
+came with the ramp's values in a run with two tracks (`text asked` 70-139 per second) and not at all in the run without
+the Virus (`text asked 0`). The parameters are registered in one loop with the same flags for every part
+(virusplugin.cpp addParameter, kCanAutomate; only id and "Part NN" clump differ), so the difference is not in the
+registration. This narrows E645: Logic 10.7 does not fix it (its release-note fix was the open hope), and the reporter
+found no Smart Control mapped to Filter 1 (2026-12-10), so that guess is out. Cause: open (only part 1, only in the
+track header; candidates: something in the AU's run-time answers for part 1's ids, e.g. the hidden MIDI-mapping
+parameters of channel 1 or the wrapper's MIDI learn path; not checked).
+
+- **Date:** 2026-12-10
+- **Pointer:** #37; native/au/tirevive_au.mm (probe, ParameterStringFromValue), native/plugin/source/virusplugin.cpp:1488-1496 (registration)
+- **Method:** Logic 10.7.4 test project (multi-timbral, 16 parts) on the MacBook, screenshots over SSH during playback, plug-in diag.log probe lines
+- **Confidence:** HIGH (reproduction, part 2 follows, no Virus needed) / open (cause)
+- **Hardware:** yes - a Virus TI on USB (which unit was not noted) on macOS 11.7.10 Intel, rc19 libusb package (runs 1-4); run 5 with the Virus switched off
