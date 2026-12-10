@@ -133,7 +133,13 @@ if(APPLE AND VTI_NATIVE_AU)
             BUNDLE TRUE BUNDLE_EXTENSION component OUTPUT_NAME "${name}"
             MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/${target}-Info.plist
             LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/AU)
-        add_dependencies(${target} VirusTINative)
+        if(ARGC GREATER 6) # TEST #37: another VST3 target to wrap
+            set(vst ${ARGV6})
+        else()
+            set(vst VirusTINative)
+        endif()
+        get_target_property(VTI_VST3_PACKAGE ${vst} SMTG_PLUGIN_PACKAGE_PATH)
+        add_dependencies(${target} ${vst})
         # the component carries the VST3 plug-in it wraps (a copy, not a link: the bundle is installed on its own)
         set(res "$<TARGET_BUNDLE_DIR:${target}>/Contents/Resources")
         add_custom_command(TARGET ${target} POST_BUILD
@@ -151,6 +157,7 @@ if(APPLE AND VTI_NATIVE_AU)
                TIReviveVirusControlAUCocoaView OFF)
     vti_add_au(VirusTINative_AU_Snow "TI Revive (Snow)" VTIs io.github.derpsn.tirevive.virus-control-snow.au
                TIReviveVirusControlSnowAUCocoaView ON)
+    vti_add_au(T37Test_AU "T37 Test" T37t io.github.derpsn.tirevive.t37test.au T37TestAUCocoaView OFF T37Test)
 endif()
 
 # Windows: the Virus as an ASIO sound card (asio/asiodriver.cpp), register with regsvr32

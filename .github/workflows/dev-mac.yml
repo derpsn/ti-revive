@@ -16,7 +16,7 @@ jobs:
       - name: Build (universal)
         run: |
           cmake -S native -B build-native -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build build-native --config Release --target VirusTINative VirusTINative_AU VirusTINative_AU_Snow -- -quiet
+          cmake --build build-native --config Release --target VirusTINative VirusTINative_AU VirusTINative_AU_Snow T37Test_AU -- -quiet
       - name: Check the Audio Unit
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
@@ -40,10 +40,10 @@ jobs:
       - name: Collect
         run: |
           mkdir dev && cp -R "build-native/AU/Release/TI Revive.component" \
-              "build-native/AU/Release/TI Revive (Snow).component" dev/
+              "build-native/AU/Release/TI Revive (Snow).component" "build-native/AU/Release/T37 Test.component" dev/
           cp -R "build-native/VST3/Release/TI Revive.vst3" dev/
           codesign --force --deep --sign - "dev/TI Revive.component" \
-              "dev/TI Revive (Snow).component" "dev/TI Revive.vst3"
+              "dev/TI Revive (Snow).component" "dev/TI Revive.vst3" "dev/T37 Test.component"
           cp out/TI-Revive-*-mac.zip dev/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

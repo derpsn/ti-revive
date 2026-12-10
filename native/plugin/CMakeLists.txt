@@ -67,3 +67,7 @@ if(MSVC) # crash analysis: debug info + a linker map (function RVAs) next to the
     target_compile_options(VirusTINative PRIVATE /Zi)
     target_link_options(VirusTINative PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP:$<TARGET_FILE_DIR:VirusTINative>/VirusTINative.map)
 endif()
+# TEST #37 (branch test-37-name only): our parameter list without the plug-in, see tools/t37au/t37plugin.cpp
+smtg_add_vst3plugin(T37Test PACKAGE_NAME "T37 Test" SOURCES_LIST ../tools/t37au/t37plugin.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstsinglecomponenteffect.cpp)
+target_link_libraries(T37Test PRIVATE sdk vticore)
