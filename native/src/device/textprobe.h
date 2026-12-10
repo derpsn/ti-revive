@@ -46,7 +46,11 @@ public:
         int n = std::snprintf(b, sizeof b, "value text probe: automation in %u (last id %u = %.3f)", hosts,
                               (unsigned)host_id_.load(std::memory_order_relaxed),
                               host_v_.load(std::memory_order_relaxed));
-        n += std::snprintf(b + n, sizeof b - n, ", text asked %u", texts);
+        if (n < 0 || n >= (int)sizeof b) // full (a value like 1e300 prints 300 digits): b + n would be past b
+            return b;
+        const int m = std::snprintf(b + n, sizeof b - n, ", text asked %u", texts);
+        if (m < 0 || (n += m) >= (int)sizeof b)
+            return b;
         if (texts)
             std::snprintf(b + n, sizeof b - n, " (last id %u = %.3f)", (unsigned)text_id_.load(std::memory_order_relaxed),
                           text_v_.load(std::memory_order_relaxed));

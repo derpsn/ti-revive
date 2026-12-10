@@ -44,3 +44,16 @@ TEST(textprobe_reports_automation_without_any_text_request)
     p.host(7, 1.0);
     CHECK(p.line(1000) == std::string("value text probe: automation in 1 (last id 7 = 1.000), text asked 0"));
 }
+
+TEST(textprobe_huge_value_stays_in_the_line_buffer)
+{
+    // Bug (review 2026-12-10 #5): a host value like 1e300 prints 300 digits with %.3f, past the 200-byte line; the
+    // next snprintf then wrote at b + n with a negative room (stack overrun). The line ends where it is full.
+    TextProbe p;
+    p.line(0);
+    p.host(7, 1e300);
+    p.text(7, 1e300);
+    const std::string l = p.line(1000);
+    CHECK(l.size() == 199);
+    CHECK(l.compare(0, 48, "value text probe: automation in 1 (last id 7 = 1") == 0);
+}
