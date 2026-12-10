@@ -8,6 +8,7 @@
 //   only3      per part only Filter 1 Cutoff, Filter 1 Resonance, Filter 2 Cutoff
 //   parts=K    only parts 1..K
 //   pad=N      N filler parameters (ids 0..N-1) before all others
+//   rofill=N   N read-only fillers (ids 100..) before the part parameters
 //   keep=A-B   per part only the entries at offset A..B-1 from the part's first id, plus Filter 1 Cutoff
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
@@ -88,6 +89,12 @@ public:
             char name[32];
             snprintf(name, sizeof name, "Pad %d", i);
             parameters.addParameter(UString128(name), nullptr, 0, 0.0, ParameterInfo::kCanAutomate, i);
+        }
+        // rofill=N: N read-only fillers (ids 100..100+N-1): does Logic count them for the list position?
+        for (int i = 0; i < num("rofill=", 0) && i < 28; i++) {
+            char name[32];
+            snprintf(name, sizeof name, "Reserved %d", i);
+            parameters.addParameter(UString128(name), nullptr, 0, 0.0, ParameterInfo::kIsReadOnly, 100 + i);
         }
         for (auto &e : autom) {
             char title[128], units[16];
