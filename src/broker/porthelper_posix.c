@@ -167,28 +167,31 @@ typedef struct {
     int conn;    // the broker, or -1
     int greeted; // conn sent its greeting (vti_portlink_open): a broker, not a second helper's check
     vti_portwait wait;
+    vti_portwait out; // to the broker, as its socket takes it: it reads at cable speed, the loop must not wait (#9)
     int64_t t0;
     unsigned uid;
 } helper;
 
-static void write_all(int fd, const uint8_t *b, int n)
+// what was held for the broker: into the empty queue (both buffers are the same size)
+static void flush_to(void *user, const uint8_t *b, int n)
 {
-    while (n > 0) {
-#ifdef MSG_NOSIGNAL
-        const ssize_t w = send(fd, b, (size_t)n, MSG_NOSIGNAL);
-#else
-        const ssize_t w = send(fd, b, (size_t)n, 0);
-#endif
-        if (w < 0 && errno == EINTR)
-            continue;
-        if (w <= 0)
-            return; // the broker is gone: poll sees it next
-        b += w;
-        n -= (int)w;
-    }
+    vti_portwait *o = (vti_portwait *)user;
+    if (n > 0 && n <= (int)sizeof o->buf - o->len)
+        memcpy(o->buf + o->len, b, (size_t)n), o->len += n;
 }
 
-static void flush_to(void *user, const uint8_t *b, int n) { write_all((int)(intptr_t)user, b, n); }
+// as much of the queue as the socket takes now; an error: poll sees the broker gone next
+static void send_queued(helper *h)
+{
+    vti_portwait_took(&h->out, write_nb((void *)(intptr_t)h->conn, h->out.buf, h->out.len));
+}
+
+static void drop_conn(helper *h)
+{
+    close(h->conn);
+    h->conn = -1;
+    vti_portwait_init(&h->out);
+}
 
 // no broker answers: Linux' systemd (tirevive-broker.socket) or the libusb package's launchd socket starts one at a
 // connect; else (macOS' normal package, Linux without systemd) start this program as the plug-in does
@@ -252,7 +255,7 @@ static void from_program(void *user, int port, const uint8_t *msg, int n)
     if (len <= 0)
         return;
     if (h->conn >= 0 && h->greeted)
-        write_all(h->conn, f, len);
+        vti_portwait_add(&h->out, f, len); // full: dropped whole, never spliced (portwait.h)
     else if (vti_portwait_hold(&h->wait, f, len, (uint32_t)(vti_mono_ms() - h->t0)))
         start_broker(h, "a program sends");
 }
@@ -278,6 +281,7 @@ int vti_porthelper_main(int option_on, int ctrl_cc)
         return 0;
     h.t0 = vti_mono_ms();
     vti_portwait_init(&h.wait);
+    vti_portwait_init(&h.out);
     struct sockaddr_un sa = {.sun_family = AF_UNIX};
     ports_path(sa.sun_path, sizeof sa.sun_path, h.uid);
     int s = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -317,7 +321,11 @@ int vti_porthelper_main(int option_on, int ctrl_cc)
     vti_midifeed_init(&from_broker);
     uint8_t buf[4096];
     for (;;) {
-        struct pollfd pf[3] = {{s, POLLIN, 0}, {p[0], POLLIN, 0}, {h.conn, POLLIN, 0}};
+        const short want = (short)(POLLIN | (h.out.len ? POLLOUT : 0));
+        // no room in the queue for one read's frames (+ a frame begun in the last read): a program's MIDI waits in
+        // the pipe, as when this loop wrote blocking (a bank dump loses nothing), and the Virus' MIDI still goes out
+        const int room = (int)sizeof h.out.buf - h.out.len >= (int)sizeof buf + 8 + VTI_PORTWAIT_VOID_LEN;
+        struct pollfd pf[3] = {{s, POLLIN, 0}, {room ? p[0] : -1, POLLIN, 0}, {h.conn, want, 0}};
         if (poll(pf, 3, -1) < 0) {
             if (errno == EINTR)
                 continue;
@@ -330,8 +338,7 @@ int vti_porthelper_main(int option_on, int ctrl_cc)
                     h.greeted = 1;
                     const int held = h.wait.len;
                     const unsigned dropped = h.wait.dropped;
-                    vti_portwait_flush(&h.wait, flush_to, (void *)(intptr_t)h.conn,
-                                       (uint32_t)(vti_mono_ms() - h.t0));
+                    vti_portwait_flush(&h.wait, flush_to, &h.out, (uint32_t)(vti_mono_ms() - h.t0));
                     if (!held)
                         vti_log("ports-signin: a broker is there\n");
                     else
@@ -342,19 +349,20 @@ int vti_porthelper_main(int option_on, int ctrl_cc)
                 }
                 vti_midifeed_read(&from_broker, buf, (int)n, to_programs, NULL);
             } else if (n == 0 || errno != EINTR) {
-                close(h.conn);
-                h.conn = -1;
+                drop_conn(&h);
                 if (h.greeted)
                     vti_log("ports-signin: the broker left; the ports stay\n");
             }
         }
+        if (h.conn >= 0 && (pf[2].revents & POLLOUT))
+            send_queued(&h);
         if (pf[0].revents & POLLIN) {
             const int c = accept(s, NULL, NULL);
             if (c >= 0 && vti_porthelper_refuse(h.conn, h.greeted, peer_is(c, h.uid))) {
                 close(c);
             } else if (c >= 0) {
                 if (h.conn >= 0)
-                    close(h.conn);
+                    drop_conn(&h);
                 h.conn = c;
                 h.greeted = 0;
                 fcntl(c, F_SETFD, FD_CLOEXEC);

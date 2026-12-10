@@ -103,3 +103,24 @@ TEST(portwait_flush_within_10_s_hands_on)
     const auto out = flush(&w, 5000);
     CHECK(out.size() == 1 && out[0] == bytes(on, on + 4) && w.dropped == 0);
 }
+
+TEST(portwait_queue_sends_in_order_and_takes_frames_again_once_empty)
+{
+    // the POSIX sign-in helper's queue to a broker that reads slowly (review 2026-12-10 #9): what the socket took
+    // leaves the front; while frames were dropped for room nothing new is queued until the void frames went out
+    static vti_portwait w;
+    vti_portwait_init(&w);
+    const uint8_t clock[] = {0xA0, 1, 0xF8}, on[] = {0xA1, 3, 0x90, 60, 100};
+    const int room = (int)sizeof w.buf - VTI_PORTWAIT_VOID_LEN;
+    while (w.len < room - 4)
+        CHECK(vti_portwait_add(&w, clock, 3) == 1);
+    CHECK(vti_portwait_add(&w, on, 5) == 0); // full: dropped, the F4 frames follow the last clock
+    vti_portwait_took(&w, 3000);
+    CHECK(w.len == room - 4 + 6 - 3000 && w.buf[0] == 0xA0 && w.buf[2] == 0xF8);
+    CHECK(vti_portwait_add(&w, on, 5) == 0 && w.dropped == 2); // room again, but the F4 frames are still queued
+    vti_portwait_took(&w, w.len);
+    CHECK(w.len == 0);
+    CHECK(vti_portwait_add(&w, on, 5) == 1 && w.len == 5 && w.buf[2] == 0x90);
+    vti_portwait_took(&w, 2); // a partial send: the frame's rest stays first
+    CHECK(w.len == 3 && w.buf[0] == 0x90 && w.buf[2] == 100);
+}

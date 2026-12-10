@@ -1,7 +1,8 @@
-// portwait.h - the Windows port helper while no broker is there (#65): what programs send to the ports is held, the
-// first frame asks for one broker start, and the held frames go to that broker in order when it is there. No broker
-// after 10 s: the held frames are dropped (notes that late would be wrong) and the next frame asks again. Whole
-// midifeed.h frames only; a frame that does not fit is dropped, never cut, and so is every frame after it. No Windows calls: unit-tested.
+// portwait.h - the port helpers while no broker is there (#65; Windows, and the POSIX sign-in helper): what programs
+// send to the ports is held, the first frame asks for one broker start, and the held frames go to that broker in order
+// when it is there. No broker after 10 s: the held frames are dropped (notes that late would be wrong) and the next
+// frame asks again. Whole midifeed.h frames only; a frame that does not fit is dropped, never cut, and so is every frame
+// after it. The POSIX helper also queues what goes to a slow broker in one (add/took, #9). No OS calls: unit-tested.
 #ifndef VTI_PORTWAIT_H
 #define VTI_PORTWAIT_H
 #include <stdint.h>
@@ -14,7 +15,7 @@
 typedef struct {
     uint8_t buf[16384]; // a few seconds of notes at MIDI cable speed (3125 B/s), a bank dump does not fit
     int len, frames;
-    int full;       // a frame was dropped for room: every later one is too, until the flush
+    int full;       // a frame was dropped for room: every later one is too, until the buffer is emptied
     int starting;   // a broker start was asked for at `since`
     uint32_t since; // ms, GetTickCount (wraps: unsigned difference)
     unsigned dropped;
@@ -23,6 +24,37 @@ typedef struct {
 static inline void vti_portwait_init(vti_portwait *w)
 {
     memset(w, 0, sizeof *w);
+}
+
+// one frame at the end of the buffer; 0 = dropped. Once one did not fit, every later one is dropped until the buffer
+// is emptied: a later short frame (a SysEx tail) would fit and portout.h would splice two SysEx. A lone F4 per port
+// voids a SysEx left open and skips its live data bytes after the flush (portout.h, E622).
+static inline int vti_portwait_add(vti_portwait *w, const uint8_t *f, int n)
+{
+    if (!w->full && n > 0 && w->len + n > (int)sizeof w->buf - VTI_PORTWAIT_VOID_LEN) {
+        static const uint8_t v[VTI_PORTWAIT_VOID_LEN] = {VTI_MIDIFEED_MARK, 1, 0xF4, VTI_MIDIFEED_MARK | 1, 1, 0xF4};
+        memcpy(w->buf + w->len, v, sizeof v), w->len += (int)sizeof v;
+        w->full = 1;
+    }
+    if (n <= 0 || w->full) {
+        w->dropped++;
+        return 0;
+    }
+    memcpy(w->buf + w->len, f, (size_t)n), w->len += n, w->frames++;
+    return 1;
+}
+
+// the first `n` bytes went out (a non-blocking socket took them, #9): the rest moves up; empty, frames are taken again
+static inline void vti_portwait_took(vti_portwait *w, int n)
+{
+    if (n <= 0)
+        return;
+    if (n > w->len)
+        n = w->len;
+    memmove(w->buf, w->buf + n, (size_t)(w->len - n));
+    w->len -= n;
+    if (!w->len)
+        w->frames = w->full = 0;
 }
 
 // holds one frame; 1 = start a broker now
@@ -36,17 +68,7 @@ static inline int vti_portwait_hold(vti_portwait *w, const uint8_t *f, int n, ui
         w->since = now_ms;
         start = 1;
     }
-    if (!w->full && n > 0 && w->len + n > (int)sizeof w->buf - VTI_PORTWAIT_VOID_LEN) {
-        // full: a later short frame (a SysEx tail) must not fit either, portout.h would splice two SysEx. A lone F4
-        // per port voids a SysEx left open and skips its live data bytes after the flush (portout.h, E622).
-        static const uint8_t v[VTI_PORTWAIT_VOID_LEN] = {VTI_MIDIFEED_MARK, 1, 0xF4, VTI_MIDIFEED_MARK | 1, 1, 0xF4};
-        memcpy(w->buf + w->len, v, sizeof v), w->len += (int)sizeof v;
-        w->full = 1;
-    }
-    if (n <= 0 || w->full)
-        w->dropped++;
-    else
-        memcpy(w->buf + w->len, f, (size_t)n), w->len += n, w->frames++;
+    vti_portwait_add(w, f, n);
     return start;
 }
 
