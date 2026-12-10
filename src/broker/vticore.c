@@ -205,48 +205,52 @@ static uint64_t mono_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
-// an on/off option in the user's settings file; off when there is none
-static int settings_flag_on(const char *path, const char *key)
+// a settings file's start into buf ("" when there is none)
+static void read_settings(const char *path, char *buf, size_t size)
 {
-    // shortcut: only the first 8 KB are read; the writer sorts the keys and free-midi-in and snow-idle-slow come
-    // before the long tips-seen list, so they fit unless the file is edited by hand
-    char text[8192];
     FILE *f = fopen(path, "rb");
-    size_t n;
-    if (!f)
-        return 0;
-    n = fread(text, 1, sizeof text - 1, f);
-    fclose(f);
-    text[n] = 0;
-    return vti_settings_flag_on(text, key);
-}
-
-void vti_settings_text(char *buf, size_t size)
-{
-    char path[1024];
-    FILE *f;
-#ifdef __APPLE__
-    const int mac = 1;
-#else
-    const int mac = 0;
-#endif
     size_t n = 0;
-    if (!vti_pace_option_path(path, sizeof path, getenv("HOME"), mac) && (f = fopen(path, "rb"))) {
+    if (f) {
         n = fread(buf, 1, size - 1, f);
         fclose(f);
     }
     buf[n] = 0;
 }
 
-int vti_setting_on(const char *key)
+// an on/off option in the user's settings file; off when there is none
+static int settings_flag_on(const char *path, const char *key)
 {
-    char path[1024];
+    // shortcut: only the first 8 KB are read; the writer sorts the keys and free-midi-in and snow-idle-slow come
+    // before the long tips-seen list, so they fit unless the file is edited by hand
+    char text[8192];
+    read_settings(path, text, sizeof text);
+    return vti_settings_flag_on(text, key);
+}
+
+// the plug-in's settings file (native/src/cc/settings.h) of this user; 0 = no HOME
+static int own_settings_path(char *path, size_t size)
+{
 #ifdef __APPLE__
     const int mac = 1;
 #else
     const int mac = 0;
 #endif
-    return !vti_pace_option_path(path, sizeof path, getenv("HOME"), mac) && settings_flag_on(path, key);
+    return !vti_pace_option_path(path, size, getenv("HOME"), mac);
+}
+
+void vti_settings_text(char *buf, size_t size)
+{
+    char path[1024];
+    if (own_settings_path(path, sizeof path))
+        read_settings(path, buf, size);
+    else
+        buf[0] = 0;
+}
+
+int vti_setting_on(const char *key)
+{
+    char path[1024];
+    return own_settings_path(path, sizeof path) && settings_flag_on(path, key);
 }
 
 // under e->mu: a rested transfer of the Snow's EP 0x85 goes out again, one per millisecond (idlepace.h)
