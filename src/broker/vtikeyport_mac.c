@@ -52,55 +52,70 @@ static void names_init(void)
 static _Atomic(MIDIEndpointRef) g_dest[2]; // same order as g_source
 static atomic_int g_back_fd = -1;          // the read proc writes frames here: our pipe, or (helper) standard output
 static atomic_uint g_in[2];                // messages from programs handed on to the Virus (broker side)
-static vti_portout g_pout[2];              // port k (= cable k) of the feed; only the reader thread touches them
-static vti_rate g_rate[2];
 
-// one whole message from a program, at MIDI cable speed (portout.h), to the Virus; `user` = the feed port (cable)
+// one reader's ports: each reader has its own, a new helper's reader must not reset what an old one still paces (#4)
+typedef struct {
+    vti_portout out; // port = cable out.cable of the feed
+    vti_rate rate;
+} back_port;
+
+typedef struct {
+    int fd;
+    back_port p[2];
+} back_state;
+
+// one whole message from a program, at MIDI cable speed (portout.h), to the Virus; `user` = its back_port
 static void to_virus(void *user, const uint8_t *packets, int len)
 {
-    const int port = (int)(intptr_t)user;
-    const int wait = vti_portout_pace(&g_rate[port], len, vti_mono_ms());
+    back_port *bp = (back_port *)user;
+    const int wait = vti_portout_pace(&bp->rate, len, vti_mono_ms());
     if (wait > 0)
         usleep((useconds_t)wait * 1000); // the program's MIDI waits here, like on a cable
     const int sent = vti_port_write(packets, len) == 0;
-    const int k = vti_keyport_mac_source(port);
+    const int k = vti_keyport_mac_source(bp->out.cable);
     if (sent && k >= 0 && atomic_fetch_add(&g_in[k], 1) == 0)
         vti_log("MIDI port \"%s\": first message from a program to the Virus\n", g_name[k]);
 }
 
 static void back_frame(void *user, int port, const uint8_t *msg, int n)
 {
-    (void)user;
-    vti_portout_feed(&g_pout[port], msg, n, to_virus, (void *)(intptr_t)port);
+    back_state *st = (back_state *)user;
+    vti_portout_feed(&st->p[port].out, msg, n, to_virus, &st->p[port]);
 }
 
 // the broker's reader: frames from the pipe until its writer (our read proc, or the helper) is gone
 static void *back_reader(void *arg)
 {
-    const int fd = (int)(intptr_t)arg;
-    for (int k = 0; k < 2; k++) {
-        vti_portout_init(&g_pout[k], (uint8_t)k); // a new helper: no message left half
-        vti_portout_rate_init(&g_rate[k]);
-    }
+    back_state *st = (back_state *)arg;
     vti_midifeed_reader r;
     vti_midifeed_init(&r);
     uint8_t buf[4096];
     for (;;) {
-        const ssize_t n = read(fd, buf, sizeof buf);
+        const ssize_t n = read(st->fd, buf, sizeof buf);
         if (n > 0)
-            vti_midifeed_read(&r, buf, (int)n, back_frame, NULL);
+            vti_midifeed_read(&r, buf, (int)n, back_frame, st);
         else if (n == 0 || errno != EINTR)
             break;
     }
-    close(fd);
+    close(st->fd);
+    free(st);
     return NULL;
 }
 
 static int start_back_reader(int fd)
 {
+    back_state *st = (back_state *)malloc(sizeof *st); // big (two SysEx buffers): not on a stack
     pthread_t t;
-    if (pthread_create(&t, NULL, back_reader, (void *)(intptr_t)fd) != 0) {
+    if (st) {
+        st->fd = fd;
+        for (int k = 0; k < 2; k++) {
+            vti_portout_init(&st->p[k].out, (uint8_t)k); // a new helper: no message left half
+            vti_portout_rate_init(&st->p[k].rate);
+        }
+    }
+    if (!st || pthread_create(&t, NULL, back_reader, st) != 0) {
         vti_log("MIDI port: no reader thread, the ports only send to the DAW\n");
+        free(st);
         close(fd);
         return 0;
     }
