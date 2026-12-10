@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-10 ~14:00: #37 SOLVED in rc21 (E648: Logic 10.x freezes the header of AU list positions 25-27; hidden read-only fillers in Logic), rc21 released, #37 reply posted, Catalina VM deleted. Details: log/2026-12.md (2026-12-10 entries).
+Last update: 2026-12-10 ~15:00: #67 reopened (Polar keys) + reply posted; round moved back into the main folder, skin-modern in ~/virus-ti-re-skin. Before: #37 SOLVED in rc21 (E648: Logic 10.x freezes the header of AU list positions 25-27; hidden read-only fillers in Logic), rc21 released, #37 reply posted, Catalina VM deleted. Details: log/2026-12.md (2026-12-10 entries).
 
 ## Where things stand
 
