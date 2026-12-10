@@ -7439,7 +7439,12 @@ the count (336 parameters frozen, 352 followed), not a single neighbour; [1] Fil
 Silicon) does not have it: the full list followed. Fix: 28 read-only, hidden fillers with ids 100..127 when the host
 is Logic (bundle id com.apple.logic10): Logic counts them (rofill=28: [1] Filter1 Cutoff followed on 10.7.4 and 12.4)
 and leaves them out of its automation menu (screenshots of both menus: only "Part 01".."Part 16"). Existing projects
-keep their automation (Logic stores it by id; the ids do not change). Why Logic treats 25..27 that way: open.
+keep their automation (Logic stores it by id; the ids do not change). Why Logic treats 25..27 that way: open. Related, not
+proof (web search 2026-12-10, no exact match found): Logic 10.4.1 showed only the first 28 AU parameters in its
+automation menu for plug-ins with 29-46 parameters, position-dependent, reproduced by Apple (JUCE forum threads 27383
+and 29113, 2018), the same boundary as our 25..27 + 28 fillers; Logic stores automation as Fader events numbered by
+list position (Sound On Sound, Logic Pro GEM); Logic 10.7.4's notes: "Automation and Smart Controls are now available
+for all Audio Units Instrument parameters". No release note up to 12.x names a fix for the frozen header value.
 
 - **Date:** 2026-12-10
 - **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/tests/test_logicfill.cpp; branch test-37-name (t37plugin.cpp, dev-mac runs 48520950334, 48525137633, 48531337395, 48534871637)
