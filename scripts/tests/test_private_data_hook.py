@@ -119,6 +119,14 @@ class Rules(Base):
                      "/home/\u00e9lodie/x", "C:\\Users\\\u00d6mer\\x", "/Users/\u00c9lodie/x"):
             self.assertEqual(self.staged(line + "\n").returncode, 1, line)
 
+    def test_compiler_option_after_quote_or_equals_blocks(self):  # review 2026-12-10 #12: only "\s-I" counted
+        for line in ('CFLAGS="-I/home/alice/inc"', "CFLAGS=-I/home/alice", "LDFLAGS='-L/home/alice/lib'"):
+            self.assertEqual(self.staged(line + "\n").returncode, 1, line)
+
+    def test_hyphen_letter_inside_a_url_or_name_passes(self):  # the wider option rule must not reach into words
+        for line in ("https://my-x/home/guide", "see docs-a/home.html"):
+            self.assertEqual(self.staged(line + "\n").returncode, 0, line)
+
     def test_shapes_next_to_them_still_pass(self):
         for line in ("ver. 10.0.0.5 and ver 10.0.0.6", "https://x.org:8080/home/guide", "see https://docs.example.com/home/intro.",
                      "a-b/home.html", "git@github.com:derpsn/ti-revive.git"):

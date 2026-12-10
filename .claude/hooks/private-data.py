@@ -44,8 +44,9 @@ ALLOWED_EMAIL = re.compile(r"^(?:callmederpsn@proton\.me|[\w.+-]+@users\.noreply
 # whole words: "ser-ver" and "dri-ver" are no version prefix (audit 2026-11-29 #7)
 VERSION_BEFORE = re.compile(r"(?:macos|os x|version|\bver\.?|build|firmware|\bv)\s*$", re.I)
 # where a home folder path may start: not inside a word, a file name or a URL (after "//"), but after a ":" (PATH
-# lists, host:/path) and right after a compiler option like -I
-PATH_START = r"(?:(?<![\w./])|(?<=\s-[A-Za-z]))"
+# lists, host:/path) and right after a compiler option like -I, also after a quote or "=" (CFLAGS="-I/..."); not
+# after any "-x", that would reach into host names and words (https://my-x/home/...)
+PATH_START = r"(?:(?<![\w./])|(?<=[\s=\"']-[A-Za-z]))"
 
 GENERIC = [
     # also under a prefix (/var/home, /mnt/c/Users in WSL, /System/Volumes/Data/Users), not inside a URL
