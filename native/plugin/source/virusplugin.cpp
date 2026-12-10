@@ -16,6 +16,10 @@
 #include "device/closeseq.h"
 #include "device/usbmidi.h"
 #include "device/slotpick.h"
+#include "device/logicfill.h"
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 extern "C" {
 #include "devslot.h"
 }
@@ -40,6 +44,20 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace vti {
+
+// the host's bundle id on macOS ("com.apple.logic10" for Logic Pro), empty elsewhere
+static std::string host_bundle_id()
+{
+#ifdef __APPLE__
+    char id[256] = {};
+    if (CFBundleRef b = CFBundleGetMainBundle())
+        if (CFStringRef s = CFBundleGetIdentifier(b))
+            CFStringGetCString(s, id, sizeof id, kCFStringEncodingUTF8);
+    return id;
+#else
+    return {};
+#endif
+}
 
 // The plug-in takes over the class id of the TI Revive plug-in it replaces (0.8.0), so projects saved with
 // "Virus TI (TI Revive)" open with it: Windows/Linux the wrapper's id (the original's with byte 15 ^ 0x5A, vtiwrap.c),
@@ -1485,6 +1503,11 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     }
     // the part dumps in the current format (E174: the Virus would convert old ones and reset the newer fields)
     upgrade_state_dumps(default_);
+    // Logic froze the header value of whatever sits at positions 25..27 of its id-sorted list (#37, E648)
+    if (logic_needs_fillers(host_bundle_id()))
+        for (int i = 0; i < LOGIC_FILL_COUNT; i++)
+            parameters.addParameter(STR16("Reserved"), nullptr, 0, 0.0, ParameterInfo::kIsReadOnly | ParameterInfo::kIsHidden,
+                                    LOGIC_FILL_FIRST + i);
     for (auto &e : autom) {
         char title[128], units[16];
         snprintf(title, sizeof title, "[%d] %s", e.part, automation_title(dev_, e).c_str());

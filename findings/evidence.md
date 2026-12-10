@@ -7422,3 +7422,27 @@ parameters of channel 1 or the wrapper's MIDI learn path; not checked).
 - **Method:** Logic 10.7.4 test project (multi-timbral, 16 parts) on the MacBook, screenshots over SSH during playback, plug-in diag.log probe lines
 - **Confidence:** HIGH (reproduction, part 2 follows, no Virus needed) / open (cause)
 - **Hardware:** yes - our TI2 Desktop on macOS 11.7.10 Intel, rc19 libusb package (runs 1-4); run 5 with the Virus switched off
+
+### E648
+
+#37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 of the
+AU parameter list, whatever parameter sits there; the audio side is not affected (the plug-in gets every automation
+value, E647). The AU SDK keeps the list sorted by parameter id (our registration order does not matter: a reversed
+registration froze the same way), so with TI Revive's ids (part 1 starts at 128) those positions are part 1's Filter1
+Cutoff (153), EnvAmt (154) and Reso (155): exactly packman83's report (Filter1 Cutoff and Reso frozen, Filter2 follows).
+Found with a stripped test AU (branch test-37-name, native/tools/t37au: our parameter list from the Access files in
+our AU wrapper, no sound, no Virus, no editor), which reproduced it (full list: [1] Filter1 Cutoff frozen, part 2
+follows) and was cut down by switches: not the name ("Filter1 Cut", "F1 Freq" in the real plug-in, both frozen), not
+the count (336 parameters frozen, 352 followed), not a single neighbour; [1] Filter1 Cutoff froze at position 25
+(keep=0-26) and followed at 24 (keep=1-26, keep=0-21 twice); with N fillers of ids 0..N-1 in front (pad=N, only3)
+[1] Filter2 Cutoff froze at 25, [1] Filter1 Cutoff at 26 and 27, and followed at 28. Logic 12.4 (macOS 27.2.1, Apple
+Silicon) does not have it: the full list followed. Fix: 28 read-only, hidden fillers with ids 100..127 when the host
+is Logic (bundle id com.apple.logic10): Logic counts them (rofill=28: [1] Filter1 Cutoff followed on 10.7.4 and 12.4)
+and leaves them out of its automation menu (screenshots of both menus: only "Part 01".."Part 16"). Existing projects
+keep their automation (Logic stores it by id; the ids do not change). Why Logic treats 25..27 that way: open.
+
+- **Date:** 2026-12-10
+- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/tests/test_logicfill.cpp; branch test-37-name (t37plugin.cpp, dev-mac runs 48520950334, 48525137633, 48531337395, 48534871637)
+- **Method:** test AU in Logic 10.7.4 (Big Sur Intel MacBook) and 12.4, multi-timbral 16 parts, ramp on the header lane, 2 screenshots per run over SSH, the AU's note of the registered variant
+- **Confidence:** HIGH (positions 25-27, fix in the test AU on 10.7.4 and 12.4) / open (Logic's reason, versions between 10.7.4 and 12.4, positions 1-3, 5-20, 22-23 not tested one by one) / not yet run: the fix in the real plug-in
+- **Hardware:** no (test AU without the Virus; the bug itself does not need the Virus, E647)
