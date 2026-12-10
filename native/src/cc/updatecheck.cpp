@@ -488,9 +488,13 @@ bool run_capture(const std::vector<std::string> &args, std::string &out, size_t 
 
 bool run_update_check(UpdateState &s, std::string &error)
 {
+    return run_update_check(s, error, plugin_option("update-check-rc"));
+}
+
+bool run_update_check(UpdateState &s, std::string &error, bool test_builds)
+{
     std::string json;
     const size_t cap = 1024 * 1024; // one release is a few KB, the list of 10 some 100 KB; never more into memory
-    const bool test_builds = plugin_option("update-check-rc");
     const char *url = test_builds ? kApiListUrl : kApiUrl;
     bool ok = false;
 #ifdef _WIN32
@@ -539,6 +543,16 @@ bool store_update_result(const UpdateState &answer)
     return write_update_state(s);
 }
 
+bool clear_test_build_offer()
+{
+    UpdateState s = read_update_state();
+    long n[3], rc = 0;
+    if (!parse_version(s.latest, n, rc) || rc == 0)
+        return true; // a final release (or none) stays offered
+    s.latest.clear(), s.newin.clear();
+    return write_update_state(s);
+}
+
 namespace {
 std::atomic<bool> g_check_running{false}; // one check at a time
 }
@@ -554,10 +568,19 @@ bool start_update_check_if_due(bool now)
         return false;
     try {
         std::thread([] {
-            UpdateState s;
-            std::string err;
-            if (run_update_check(s, err))
-                store_update_result(s);
+            // "Include test builds" switched during the check: a second start is refused while this one runs, so this
+            // thread asks again with the option as it is now (once: a second switch has its own start then)
+            for (int run = 0; run < 2; run++) {
+                const bool rc = plugin_option("update-check-rc");
+                UpdateState s;
+                std::string err;
+                if (run_update_check(s, err, rc))
+                    store_update_result(s);
+                if (plugin_option("update-check-rc") == rc)
+                    break;
+            }
+            if (!plugin_option("update-check-rc")) // switched off during the check: its test build is not offered
+                clear_test_build_offer();
             // no answer (offline, no curl): nothing written, so the next start of the Control Center tries again
             g_check_running = false;
         }).detach();

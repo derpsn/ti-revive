@@ -636,6 +636,54 @@ TEST(updatecheck_start_writes_the_answer_only_when_switched_on)
     CHECK(read_update_state().latest == "0.8.99");
 }
 
+// review 2026-12-10 #7: "Include test builds" switched while a check runs was lost until the next day (a second
+// start is refused while one runs). The check thread asks again with the option as it is after its check.
+TEST(updatecheck_option_switched_during_the_check_is_checked_again)
+{
+    Home h("vtester");
+    FakeTools t(h.dir);
+    std::string err;
+    CHECK(set_plugin_option("update-check", true, err));
+    std::string rc_off; // the settings file with "update-check-rc" off
+    {
+        std::ifstream f(plugin_file("settings"));
+        rc_off.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+    CHECK(!rc_off.empty() && rc_off.find('\'') == std::string::npos);
+    CHECK(set_plugin_option("update-check-rc", true, err));
+    // the user switches test builds off while GitHub's list is on its way
+    t.tool("curl", "case \"$*\" in\n*per_page=10*) printf '%s' '" + rc_off + "' > '" + plugin_file("settings") +
+                       "'; printf '%s' '[{\"tag_name\":\"v0.8.99-rc2\",\"prerelease\":true,\"draft\":false}]' ;;\n"
+                       "*releases/latest*) printf '%s' '{\"tag_name\":\"v0.8.98\",\"prerelease\":false}' ;;\nesac");
+    CHECK(start_update_check_if_due(true));
+    for (int i = 0; i < 5000 && update_check_running(); i++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK(!update_check_running());
+    CHECK(!plugin_option("update-check-rc"));
+    CHECK(read_update_state().latest == "0.8.98");
+}
+
+// review 2026-12-10 #8: switching "Include test builds" off left a stored test build offered for ever (with the
+// check off nothing replaces it). Off clears it; a final release and what the plug-in wrote stay.
+TEST(updatecheck_test_builds_off_clears_a_stored_test_build)
+{
+    Home h("vtester");
+    std::string err;
+    CHECK(set_plugin_option("update-check-rc", true, err));
+    UpdateState rc;
+    rc.checked = 1794700000, rc.latest = "0.8.47-rc1", rc.newin = "New in 0.8.47: news.", rc.seen = "0.8.46";
+    CHECK(write_update_state(rc));
+    CHECK(set_plugin_option("update-check-rc", false, err));
+    const UpdateState now = read_update_state();
+    CHECK(now.latest.empty() && now.newin.empty());
+    CHECK(now.checked == 1794700000 && now.seen == "0.8.46");
+    UpdateState fin = rc;
+    fin.latest = "0.8.47";
+    CHECK(write_update_state(fin));
+    CHECK(set_plugin_option("update-check-rc", true, err) && set_plugin_option("update-check-rc", false, err));
+    CHECK(read_update_state().latest == "0.8.47" && read_update_state().newin == "New in 0.8.47: news.");
+}
+
 TEST(updatecheck_os_family_names_this_system)
 {
 #ifdef __APPLE__

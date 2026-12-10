@@ -2,6 +2,7 @@
 #include "diag.h"
 #include "controlcenter.h"
 #include "settings.h"
+#include "updatecheck.h"
 #include "model/utf8.h"
 #include <cstdio>
 #include <cstdlib>
@@ -203,7 +204,11 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
     const char *other = on ? option_excludes(name) : nullptr;
     if (other) // both are off by default: "" is off
         return set_settings({{name, on == o->default_on ? "" : "on"}, {other, ""}}, error);
-    return set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error);
+    if (!set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error))
+        return false;
+    if (name == "update-check-rc" && !on) // #71: off, a stored test build would stay offered with the check off
+        clear_test_build_offer();
+    return true;
 }
 
 std::string mac_broker_log(bool usb_audio)

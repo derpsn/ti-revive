@@ -59,6 +59,10 @@ bool store_update_result(const UpdateState &answer);
 // The check itself (Control Center only; blocks up to ~20 s, so not on a UI thread). True when GitHub answered with a
 // release; `s` gets the time and the version. `error` says why not (no curl, no network, an odd answer).
 bool run_update_check(UpdateState &s, std::string &error);
+bool run_update_check(UpdateState &s, std::string &error, bool test_builds); // the option as the caller read it
+// "Include test builds" switched off: a stored test build is no longer offered (latest and newin cleared in
+// update.txt; a final release stays). set_plugin_option calls it, so every page and tirevive-cc do.
+bool clear_test_build_offer();
 
 // The Control Center's call: at its start (when "update-check" is on and a day has passed) and, with `now`, when the
 // option is switched on (then at once). Runs the check on a thread of its own and writes update.txt; returns at once.
