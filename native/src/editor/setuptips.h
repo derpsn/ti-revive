@@ -46,7 +46,7 @@ struct TipsFacts {
     double virus_rate = 44100;
     int largest_block = 256; // what the host announced; in an Audio Unit MaximumFramesPerSlice, not the I/O buffer (E401)
     double delay_ms = 0;     // the plug-in latency it reports now
-    bool mac = false;        // the MIDI input "TI Revive Synth" exists only there
+    bool mac = false;        // an Audio Unit host; Windows = neither mac nor on_linux (its MIDI ports need the preview)
     bool on_linux = false;   // REAPER's buffer may be PipeWire's there (E427)
 };
 
@@ -95,7 +95,7 @@ inline TipsPage setup_tips(const TipsFacts &f)
         snprintf(b, sizeof b, "The project runs at %.0f Hz. The Virus runs at 44.1 or 48 kHz, so TI Revive converts, which adds a little delay. A project at 44.1 or 48 kHz avoids that.", f.host_rate);
         add("rate", b, true);
     }
-    add("delay", "Delay now: " + delay + ". TI Revive reports it, so playback stays in time. Keys you play live are heard that late too; a faster path for playing is being worked on.");
+    add("delay", "Delay now: " + delay + ". TI Revive reports it, so playback stays in time. Notes you play live skip most of it while the option Live notes is on (Control Center > Options, on by default).");
     switch (f.host) {
     case TipsHost::Logic:
         add("logic-range", "Settings > Audio > Devices: Process Buffer Range Small. TI Revive's delay follows the largest block Logic may ask for.");
@@ -112,8 +112,9 @@ inline TipsPage setup_tips(const TipsFacts &f)
     case TipsHost::Live:
         add("compensation", "Keep Live's Delay Compensation on (it is on by default), or the Virus sounds " + delay + " late against other tracks.");
         add("live-parts", "Several parts: one instance plays them all. Point other MIDI tracks at its track with MIDI To, one channel each, and arm them to play.");
-        if (f.mac)
-            add("live-keys", "A Virus with keys: choose the MIDI input TI Revive Synth under MIDI From on an armed track.");
+        // #65: the input exists on all three systems; on Windows only with Microsoft's preview for now
+        add("live-keys", std::string("A Virus with keys: choose the MIDI input TI Revive Synth under MIDI From on an armed track.") +
+                             (f.mac || f.on_linux ? "" : " On Windows it needs the option Windows MIDI ports (preview) in the Control Center."));
         break;
     case TipsHost::Reaper:
         add("compensation", "Keep plug-in delay compensation on, or the Virus sounds " + delay + " late against other tracks.");
