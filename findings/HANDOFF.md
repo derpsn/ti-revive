@@ -135,7 +135,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
    0.8.46 released (see top). Open: Mac install (folder pushed by a waiting job, user runs the command). Site rebuilt 2026-12-11
    (site.yml 48808932723; live: 0.8.46, 'Ways to use the Virus', 1247 tests).
-   56b96976: 'Problems in the original' -> original.html, NOT live: user to decide main merge (no tag) or 0.8.47.
+   'Problems in the original' -> original.html (menu 'Access bugs', README section at the end), live on main.
    Mac install gaps (Open Anyway pkg + .command, restart after parking drivers). Wish #39: drag-resize, later round.
 6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
    mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
