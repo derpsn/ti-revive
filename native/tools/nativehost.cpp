@@ -537,6 +537,10 @@ int main(int argc, char **argv)
             fprintf(stderr, "nativehost: no display or no editor\n");
             return false;
         }
+        // #73: a Wayland host (Bitwig 6.2) asks for Wayland first; our VSTGUI has none, so the editor must say no
+        printf("editor platform types: X11 %d Wayland %d\n",
+               view->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue,
+               view->isPlatformTypeSupported(kPlatformTypeWaylandSurfaceID) == kResultTrue);
         ViewRect r{};
         view->getSize(&r);
         win = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy), 0, 0, r.getWidth(), r.getHeight(), 0, 0, 0);

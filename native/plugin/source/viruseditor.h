@@ -6,6 +6,7 @@
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "public.sdk/source/vst/vstguieditor.h"
 #include "vstgui/lib/cview.h"
+#include <cstring>
 #include <map>
 #include <memory>
 
@@ -27,6 +28,16 @@ public:
     Steinberg::tresult PLUGIN_API setContentScaleFactor(ScaleFactor factor) override;
     // only our own size steps (the menu), no free resizing by dragging
     Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultFalse; }
+    // #73: the SDK says yes to Wayland on Linux, but our VSTGUI is built without it and opens no window there; with a
+    // no, a Wayland host (Bitwig 6.2) embeds the editor through X11 (XWayland), as it does for JUCE plug-ins
+    Steinberg::tresult PLUGIN_API isPlatformTypeSupported(Steinberg::FIDString type) override
+    {
+#if SMTG_OS_LINUX
+        if (std::strcmp(type, Steinberg::kPlatformTypeWaylandSurfaceID) == 0)
+            return Steinberg::kInvalidArgument;
+#endif
+        return VSTGUIEditor::isPlatformTypeSupported(type);
+    }
     Steinberg::tresult PLUGIN_API onSize(Steinberg::ViewRect *newSize) override;
     bool beforeSizeChange(const VSTGUI::CRect &newSize, const VSTGUI::CRect &oldSize) override;
 

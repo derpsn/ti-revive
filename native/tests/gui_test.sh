@@ -55,6 +55,8 @@ reopen)
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the editor was not reopened"
+    # #73: Bitwig 6.2 with Wayland took our yes to Wayland (the SDK's default) and got no window: X11 only
+    grep -q "editor platform types: X11 1 Wayland 0" "$out" || fail "the editor must take X11 and refuse Wayland (#73)"
     first=$(awk '/editor opened/ { n++ } n == 1' "$out")
     again=$(awk '/editor opened/ { n++ } n >= 2' "$out")
     echo "$first" | grep -q "editor: decoded" || fail "no picture decoded at the first open"
