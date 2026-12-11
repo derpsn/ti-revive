@@ -21,6 +21,8 @@ Install
 4. Rescan plug-ins and use "TI Revive" (vendor "TI Revive"): VST3 in Ableton, Cubase, Bitwig, REAPER,
    ...; the Audio Unit in Logic Pro and GarageBand. It works like the original Virus Control and runs
    natively. Projects saved with "Virus TI (TI Revive)" of earlier versions (VST3 and Audio Unit) open with it.
+   Logic Pro 13 asks once whether to lower its security settings for TI Revive: choose "Lower security
+   settings", otherwise the plug-in does not load (Logic 13 runs in a sandbox).
 
 How it works
 "TI Revive" reads the skin, the parameter descriptions and the ROM banks from the files set up in step
