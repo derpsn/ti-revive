@@ -7579,10 +7579,12 @@ Wayland branch only with VSTGUI_ENABLE_WAYLAND_SUPPORT) and nothing is drawn. In
 takes the yes; OsTirus (JUCE, X11 only) says no and gets an X11 (XWayland) embed. Change: VirusEditor answers no to
 Wayland on Linux (viruseditor.h), X11 unchanged. Test: nativehost prints the editor's answers, gui_editor_reopen
 requires "X11 1 Wayland 0" (red before: "X11 1 Wayland 1"); ctest 12/12 on Linux. Not run in Bitwig 6.2 with Wayland
-(none here): that Bitwig falls back to X11 after a no is inferred from OsTirus.
+(none here): that Bitwig falls back to X11 after a no is inferred from OsTirus. Reporter's test of rc25
+(2026-12-11 12:26 UTC, issue comment, closed #73 as completed): the editor opens in both Wayland options Bitwig 6.2
+offers and in X11.
 
 - **Date:** 2026-12-11
 - **Pointer:** #73; native/plugin/source/viruseditor.h, native/tools/nativehost.cpp, native/tests/gui_test.sh
 - **Method:** code reading of the VST3 SDK and VSTGUI in our submodule; GUI test in Xvfb
-- **Confidence:** HIGH (our yes to Wayland and VSTGUI's missing Wayland frame, from the code) / MED (that this is the whole cause and the X11 fallback works in Bitwig 6.2: reporter's test)
-- **Hardware:** no
+- **Confidence:** HIGH (cause from the code; the fix confirmed by the reporter in Bitwig 6.2 beta 1, both Wayland modes and X11)
+- **Hardware:** yes (reporter: TI Desktop, Ubuntu 26.10, rc25)

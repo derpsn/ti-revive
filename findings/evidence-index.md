@@ -2215,7 +2215,7 @@ Entries: 649. Marks after an entry: its lowest confidence level when below HIGH,
 - [E643](evidence.md#e643) #70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 ... (LOW)
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
-- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ... (MED; not on hardware)
+- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ...
 
 ## Models: Snow, Polar, Keyboard, TI2 (314)
 
@@ -2822,7 +2822,7 @@ Entries: 649. Marks after an entry: its lowest confidence level when below HIGH,
 - [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
 - [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
-- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ... (MED; not on hardware)
+- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ...
 
 ## User reports (GitHub issues, forums) (205)
 
@@ -3030,7 +3030,7 @@ Entries: 649. Marks after an entry: its lowest confidence level when below HIGH,
 - [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
-- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ... (MED; not on hardware)
+- [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ...
 
 ## Safety (rule 2): sends that can hurt the Virus (74)
 
