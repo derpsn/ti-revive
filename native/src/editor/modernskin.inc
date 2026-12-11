@@ -14,6 +14,7 @@ constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 2
 const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SUB = hex(0x25292f), EDGE = hex(0x2b3037),
           INSET = hex(0x14161a),
           LINE = hex(0x252930), TEXT = hex(0xeceef1), DIM = hex(0xa3a9b3), FAINT = hex(0x6c737e), TRACK = hex(0x30353c),
+          LABEL = hex(0xc3c8cf), // the controls' names: lighter than DIM, small text on dark grey was hard to read (user)
           FACE = hex(0x2c3036), RIM = hex(0x3a3f47), ACCENT = hex(0xff5a36), WHITE = hex(0xffffff);
 const char *SANS = "Sans", *MONO = "DejaVu Sans Mono";
 
@@ -105,7 +106,7 @@ void field_text(cairo_t *cr, const std::string &s, double w, double h, const std
     double size = std::clamp(h - 0.5, 10.0, 12.0);
     const double tw = text_width(cr, s, size);
     if (tw > w + FIELD_OVERHANG)
-        size = std::max(8.0, size * (w + FIELD_OVERHANG) / tw);
+        size = std::max(9.0, size * (w + FIELD_OVERHANG) / tw);
     const bool left = align.find("Left") != std::string::npos, right = align.find("Right") != std::string::npos;
     const double y = align.find("Top") != std::string::npos      ? size * 0.8
                      : align.find("Bottom") != std::string::npos ? h - size * 0.2
@@ -126,6 +127,9 @@ struct Drawing {
     std::function<void(cairo_t *, const std::string &, double, double, const std::string &)> text;
 };
 std::function<void(Drawing)> g_drawing_sink; // receives every drawing Skin::write_all makes
+// receives every control label a background draws: page, parameter, text, false = no free place for it (vtirender's
+// check)
+std::function<void(const std::string &, const std::string &, const std::string &, bool)> g_label_sink;
 
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
 {
@@ -398,6 +402,131 @@ std::string short_label(const std::string &param)
         {"FM Mode WaveTable", ""} /* the classic menu's "FM mode" label serves both */};
     auto it = names.find(n);
     return it != names.end() ? it->second : n;
+}
+
+// the original's own words for a control, as its background pictures print them (user 2026-12-11: upper case and
+// the same texts as the original; read off the pictures by eye, so the words only). "page|parameter" where one
+// parameter is named differently on different pages; "" = the original leaves the control unnamed (the big rings).
+// nullptr: not in the original's pictures (the Snow's pages, TI Revive's settings)
+const std::string *original_label(const std::string &holder, const std::string &param)
+{
+    static const std::map<std::string, std::string> m = {
+        {"BG_Page_Easy.png|Amp Envelope/Attack", "ATTACK"}, {"BG_Page_Filter.png|Amp Envelope/Attack", "A"},
+        {"BG_Page_Easy.png|Amp Envelope/Decay", "DECAY"}, {"BG_Page_Filter.png|Amp Envelope/Decay", "D"},
+        {"Amp Envelope/Release", "R"}, {"Amp Envelope/Sustain", "S"}, {"Amp Envelope/Sustain Time", "SLOPE"},
+        {"Analog Boost/Intensity", ""}, {"Analog Boost/Tune", "TUNE"}, {"Analog Boost/Type", "TYPE"},
+        {"Arpeggiator/Clock", "RESOLUTION"}, {"Arpeggiator/Mode", "MODE"}, {"Arpeggiator/NoteLength", "NOTE LENGTH"},
+        {"Arpeggiator/OctaveRange", "OCT RANGE"}, {"Arpeggiator/Pattern", "PATTERN"}, {"Arpeggiator/Swing", "SWING"},
+        {"Categories/Category 1", "CATEGORY 1"}, {"Categories/Category 2", "CATEGORY 2"},
+        {"Chorus/Amount", "AMOUNT"}, {"Chorus/Delay", "DELAY"}, {"Chorus/Distance", "DISTANCE"},
+        {"Chorus/Feedback", "FB"}, {"Chorus/LFO Depth", "DEPTH"}, {"Chorus/LFO Rate", "RATE"},
+        {"Chorus/LowHigh Bal", "LOW/HIGH"}, {"Chorus/Mic Angle", "ANGLE"},
+        {"BG_Page_Easy.png|Chorus/Mix", "CHORUS MIX"}, {"BG_Page_Easy.png|Chorus/Mix2", "CHORUS MIX"}, {"BG_Page_FX_Chorus_Classic.png|Chorus/Mix", ""},
+        {"Chorus/Mix2", ""}, {"Chorus/Type", "TYPE"}, {"Chorus/X Over", "X-OVER"}, {"Delay/Clock", "CLOCK"},
+        {"Delay/Color", "COLOR"}, {"Delay/Feedback", "FEEDBACK"}, {"Delay/LFO Depth", "DEPTH"},
+        {"Delay/LFO Rate", "RATE"}, {"Delay/Mode", "MODE"}, {"BG_Page_Easy.png|Delay/Send", "DELAY SEND"},
+        {"BG_Page_FX_2.png|Delay/Send", ""}, {"BG_Page_Filter.png|Delay/Send", "DELAY"},
+        {"Delay/Tape Delay Bandwidth", "BANDWIDTH"}, {"Delay/Tape Delay Center Frequency", "CENTER FREQ"},
+        {"Delay/Tape Delay Feedback", "FEEDBACK"}, {"Delay/Tape Delay Left Clock", "CLOCK LEFT"},
+        {"Delay/Tape Delay Modulation", "MODULATION"}, {"Delay/Tape Delay Ratio", "RATIO"},
+        {"Delay/Tape Delay Right Clock", "CLOCK RIGHT"}, {"Delay/Tape Delay Time", "TIME"}, {"Delay/Time", "TIME"},
+        {"EQ/High Frequency", "FREQ"}, {"EQ/High Gain", "GAIN"}, {"EQ/Low Frequency", "FREQ"},
+        {"EQ/Low Gain", "GAIN"}, {"EQ/Mid Frequency", "FREQ"}, {"EQ/Mid Gain", "GAIN"}, {"EQ/Mid Q", "Q"},
+        {"Filter 1/Envelope Amount", "ENV AMT"}, {"Filter 1/Keyfollow", "KEY FLW"}, {"Filter 1/Mode", "ANALOG MODE"},
+        {"Filter 1/Resonance", "RESO"}, {"Filter 2/Envelope Amount", "ENV AMT"}, {"Filter 2/Keyfollow", "KEY FLW"},
+        {"Filter 2/Resonance", "RESO"}, {"Filter Bank/Comb Frequency", "FREQ"},
+        {"Filter Bank/Filter Frequency", "FREQ"}, {"Filter Bank/Filter Type", "FILTER TYPE"},
+        {"Filter Bank/Frequency", "FREQ"}, {"Filter Bank/Mix", ""}, {"Filter Bank/Poles", "POLES"},
+        {"Filter Bank/Resonance", "RESONANCE"}, {"Filter Bank/Shape L", "L"}, {"Filter Bank/Shape R", "R"},
+        {"Filter Bank/Slope", "SLOPE"}, {"Filter Bank/Stereo Phase", "STEREO PHASE"}, {"Filter Bank/Type", "TYPE"},
+        {"Filter Bank/Vowel Frequency", "VOWEL"}, {"Filter Envelope/Attack", "A"}, {"Filter Envelope/Decay", "D"},
+        {"Filter Envelope/Release", "R"}, {"Filter Envelope/Sustain", "S"},
+        {"Filter Envelope/Sustain Time", "SLOPE"}, {"Filters/Balance", "FILTER BALANCE"},
+        {"Input Follower/Attack", "ATTACK"}, {"Input Follower/Level", "LEVEL"},
+        {"Input Follower/Release", "RELEASE"}, {"Input Follower/Select", "INPUT"}, {"Input/Atomizer", "ATOMIZER"},
+        {"Input/Mode", "MODE"}, {"Input/Select", "INPUT"}, {"LFO 1/Contour", "CONTOUR"},
+        {"LFO 1/Dest Assign Amount", ""}, {"LFO 1/Dest Assign Target", "ASSIGN"},
+        {"LFO 1/Dest Filtergain", "FILTER GAIN"}, {"LFO 1/Dest Osc1", "OSC 1"}, {"LFO 1/Dest Osc2", "OSC 2"},
+        {"LFO 1/Dest Pulsewidth", "PW 1+2"}, {"LFO 1/Dest Reso1+2", "RESO 1+2"}, {"LFO 1/Envelope Mode", "ENV MODE"},
+        {"LFO 1/Keyfollow", "KEY FLW"}, {"LFO 1/Poly Mode", "MONO"}, {"LFO 1/Trigger Phase", "TRG PHASE"},
+        {"LFO 2/Contour", "CONTOUR"}, {"LFO 2/Dest Assign Amount", ""}, {"LFO 2/Dest Assign Target", "ASSIGN"},
+        {"LFO 2/Dest Cutoff1", "FILTER 1"}, {"LFO 2/Dest Cutoff2", "FILTER 2"}, {"LFO 2/Dest FM Amount", "FM-AMT"},
+        {"LFO 2/Dest Panorama", "PAN"}, {"LFO 2/Dest Shape1+2", "SHAPE 1+2"}, {"LFO 2/Envelope Mode", "ENV MODE"},
+        {"LFO 2/Keyfollow", "KEY FLW"}, {"LFO 2/Poly Mode", "MONO"}, {"LFO 2/Trigger Phase", "TRG PHASE"},
+        {"LFO 3/Dest Assign Amount", ""}, {"LFO 3/Dest Assign Target", "ASSIGN"}, {"LFO 3/Fade In", "FADE IN"},
+        {"LFO 3/Keyfollow", "KEY FLW"}, {"LFO 3/Poly Mode", "MONO"}, {"Multi Part Parameter/Detune", "PART DETUNE"},
+        {"Multi Part Parameter/Output Select Control2", "MAIN OUT"}, {"Noise Oscillator/Color", "COLOR"},
+        {"Noise Oscillator/Volume", "NOISE"}, {"Oscillator 1 Wavetable/WaveTableSelect", "WAVE TABLE"},
+        {"Oscillator 1/Balance", "OSC1/2 BALANCE"}, {"Oscillator 1/Keyfollow", "KEY FLW"},
+        {"Oscillator 1/Semitone", "SEMI TONE"}, {"Oscillator 1/Sync", "SYNC 1▸2"},
+        {"BG_Osc_HSaw_Sync.png|Oscillator 2 HyperSaw/CrossOscillatorSyncFrequency", "SYNC AMT"},
+        {"Oscillator 2 HyperSaw/FilterEnv > SyncFrequency", "ENV▸SYNC"},
+        {"DSP_BG_Mode_Par_HSaw.png|Oscillator 2 HyperSaw/CrossOscillatorSyncFrequency", "SYNC"},
+        {"Oscillator 2 HyperSaw/DetuneSpread", "DETUNE"}, {"Oscillator 2 Wavetable/FM Amount", "FM AMT"},
+        {"Oscillator 2 Wavetable/FilterEnv > FM", "ENV▸FM"},
+        {"BG_Osc_Complex.png|Oscillator 2 Wavetable/FormantShift", "F-SHIFT"},
+        {"BG_Osc_Simple.png|Oscillator 2 Wavetable/FormantShift", "FORMANT-SHIFT"},
+        {"Oscillator 2 Wavetable/Internal Detune", "DETUNE"},
+        {"BG_Osc_Complex.png|Oscillator 2 Wavetable/Interpolation", "INTERPOL"},
+        {"BG_Osc_Simple.png|Oscillator 2 Wavetable/Interpolation", "INTERPOLATION"},
+        {"BG_Osc_Wave_PWM.png|Oscillator 2 Wavetable/Interpolation", "INTERPOL"},
+        {"BG_Osc_Wavetable.png|Oscillator 2 Wavetable/Interpolation", "INTERPOLATION"},
+        {"Oscillator 2 Wavetable/Sync", "F-SPREAD"}, {"Oscillator 2/Detune", "DETUNE"},
+        {"Oscillator 2/FilterEnv > Pitch", "ENV▸OSC 2"}, {"Oscillator 2/Keyfollow", "KEY FLW"},
+        {"BG_Osc_Wave_PWM.png|Oscillator 2/Pulsewidth", "PWM"},
+        {"DSP_BG_Mode_Par_PW.png|Oscillator 2/Pulsewidth", "PULSE WIDTH"}, {"Oscillator 2/Semitone", "SEMI TONE"},
+        {"Oscillator 3/Detune", "DETUNE"}, {"Oscillator 3/Mode", "OSC MODE"}, {"Oscillator 3/Semitone", "SEMITONE"},
+        {"Oscillator 3/Volume", "OSC 3"}, {"Oscillators/KeyMode", "KEY MODE"},
+        {"Oscillators/Phase Init", "PHASE INIT"}, {"BG_Page_Easy.png|Oscillators/Volume+Saturation", "OSCILLATOR"},
+        {"BG_Page_Filter.png|Oscillators/Volume+Saturation", "OSC VOL"},
+        {"BG_Page_Osc.png|Oscillators/Volume+Saturation", "OSC VOL"}, {"Patch Common/Bender Down", "BENDER DOWN"},
+        {"Patch Common/Bender Scale", "BENDER SCALE"}, {"Patch Common/Bender Up", "BENDER UP"},
+        {"Patch Common/Panorama", "PAN"}, {"Patch Common/Portamento", "PORTA"},
+        {"Patch Common/Punch Intensity", "INTENSITY"}, {"Patch Common/Smooth Mode", "SMOOTH MODE"},
+        {"Patch Common/Transpose", "TRANSPOSE"}, {"Patch Common/Volume", "VOLUME"},
+        {"Patch Distortion/High Cut", "HI CUT"},
+        {"BG_Page_FX_DistortionCutoff.png|Patch Distortion/Intensity", "CUTOFF"},
+        {"BG_Page_FX_DistortionDrive.png|Patch Distortion/Intensity", "DRIVE"},
+        {"BG_Page_FX_DistortionIntensity.png|Patch Distortion/Intensity", "INTENSITY"}, {"Patch Distortion/Mix", ""},
+        {"Patch Distortion/Quality", "QUALITY"}, {"Patch Distortion/Tone127", "TONE"},
+        {"Patch Distortion/Treble Booster", "TREBLE BOOST"}, {"Patch Distortion/Type", ""},
+        {"Phaser/Depth", "DEPTH"}, {"Phaser/Feedback", "FB"}, {"Phaser/Frequency", "FREQ"}, {"Phaser/Mix", ""},
+        {"Phaser/Rate", "RATE"}, {"Phaser/Spread", "SPREAD"}, {"Reverb/Clock", "CLOCK"}, {"Reverb/Color", "COLOR"},
+        {"Reverb/Damping", "DAMPING"}, {"Reverb/Feedback", "FB"}, {"Reverb/Mode", "TYPE"},
+        {"Reverb/Predelay", "TIME"}, {"BG_Page_Easy.png|Reverb/Send", "REVERB SEND"},
+        {"BG_Page_FX_2.png|Reverb/Send", ""}, {"BG_Page_Filter.png|Reverb/Send", "REVERB"}, {"Reverb/Time", "DECAY"},
+        {"Reverb/Type", "MODE"}, {"BG_Page_Easy.png|Ring Modulator/Volume", "RING MOD"},
+        {"BG_Page_Osc.png|Ring Modulator/Volume", "RING MODULATOR"}, {"Soft Knobs/Destination 1", "DESTINATION 1"},
+        {"Soft Knobs/Destination 2", "DESTINATION 2"}, {"Soft Knobs/Destination 3", "DESTINATION 3"},
+        {"Soft Knobs/Name 1", "NAME 1"}, {"Soft Knobs/Name 2", "NAME 2"}, {"Soft Knobs/Name 3", "NAME 3"},
+        {"Softknobs/Softknob 1", "SOFT KNOB 1"}, {"Softknobs/Softknob 2", "SOFT KNOB 2"},
+        {"Softknobs/Softknob 3", "SOFT KNOB 3"}, {"Suboscillator/Volume", "SUB OSC"},
+        {"Surround/Balance", "SURROUND BALANCE"}, {"Unison/Detune", "DETUNE"}, {"Unison/LFO Phase", "LFO PHS"},
+        {"Unison/Mode", "UNISONO MODE"}, {"Unison/Pan Spread", "PAN SPRD"},
+        {"BG_Osc_FM.png|Velocity Response/FM Amount", "VEL▸FM"},
+        {"BG_Osc_HSaw_Sync.png|Velocity Response/FM Amount", "VEL▸SYNC"},
+        {"Velocity Response/Filter 1 Envelope Amount", "VEL"}, {"Velocity Response/Filter 1 Resonance", "VEL"},
+        {"Velocity Response/Filter 2 Envelope Amount", "VEL"}, {"Velocity Response/Filter 2 Resonance", "VEL"},
+        {"Velocity Response/Osc1 Shape", "VEL▸OSC1"}, {"Velocity Response/Osc2 Shape", "VEL▸OSC 2"},
+        {"Velocity Response/Panorama", "VEL"}, {"Velocity Response/Pulse Width", "VEL▸PW"},
+        {"Velocity Response/Volume", "VEL"}, {"Vocoder/Attack", "A/R"}, {"Vocoder/Balance", "SOURCE BALANCE"},
+        {"Vocoder/Bands", "BANDS"}, {"Vocoder/Carrier Center Frequency", "CENTER"},
+        {"Vocoder/Carrier Frequency Spread", "SPREAD"}, {"Vocoder/Carrier Q Factor", "Q"}, {"Vocoder/Mode", "MODE"},
+        {"Vocoder/Modulator Frequency Offset", "OFFSET"}, {"Vocoder/Modulator Frequency Spread", "SPREAD"},
+        {"Vocoder/Modulator Q Factor", "Q"}, {"Vocoder/Release", ""},
+        {"Vocoder/Spectral Balance", "SPECTRAL BALANCE"}, {"Voice Saturation/Type", "SATURATION"}};
+    auto find = [&](const std::string &p) {
+        auto it = m.find(holder + "|" + p);
+        return it != m.end() ? &it->second : m.count(p) ? &m.at(p) : nullptr;
+    };
+    if (const std::string *w = find(param))
+        return w;
+    // oscillator 1's controls in the pictures it shares with oscillator 2 carry the same words
+    if (param.rfind("Oscillator 1", 0) != 0)
+        return nullptr;
+    std::string twin = param;
+    twin[11] = '2';
+    return find(twin);
 }
 
 double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
@@ -920,8 +1049,8 @@ private:
             if (name.find("Waves") != std::string::npos &&
                 wave_glyph(cr, s, u.w * 0.15, u.h * 0.2, u.w * 0.7, u.h * 0.6, ACCENT))
                 return;
-            double size = std::min(10.0, u.h - 2.0);
-            while (size > 6 && text_width(cr, s, size) > u.w - 6)
+            double size = std::min(11.0, u.h - 2.0);
+            while (size > 7.5 && text_width(cr, s, size) > u.w - 6)
                 size -= 0.5;
             text(cr, s, u.w / 2.0, u.h / 2.0 + size * 0.36, size, TEXT);
         }, alpha);
@@ -1185,11 +1314,11 @@ private:
         const bool speed = name == "BTN_FX_Chorus_Rotary_Speed.png"; // the rotary speaker: Slow (resting) / Fast
         const bool speaker = name.rfind("BTN_PR_Channel_On", 0) == 0; // the Snow's part on / off: a speaker
         const std::string label =
-            indicator || led || shift || search || clock || chain || speed || speaker ? "" : button_label(name, u, w);
+            indicator || led || shift || search || clock || chain || speed || speaker ? "" : upper(button_label(name, u, w));
         strip(path(name), w, h, 2, [=](cairo_t *cr, int f) {
             const bool on = pressed || f == 1 || ok;
-            double size = std::min(tab ? 11.0 : 9.5, h - 3.0);
-            while (size > 6.5 && !label.empty() && text_width(cr, label, size, on) > w - 3)
+            double size = std::min(tab ? 11.0 : 10.5, h - 2.0);
+            while (size > 7.5 && !label.empty() && text_width(cr, label, size, on) > w - 3)
                 size -= 0.5;
             if (indicator) { // section locks (E378): nothing while unlocked
                 if (!on)
@@ -1380,7 +1509,7 @@ private:
                                  name.rfind("BTN_PR_", 0) == 0; // the Snow's: full-size keys in every part
                 const bool save = u.param.find("Save") != std::string::npos;
                 fill_rrect(cr, 0.5, 0, u.w - 1, u.h, 2.5, sel ? RIM : FACE);
-                text(cr, save ? "Save" : "Load", u.w / 2.0,
+                text(cr, save ? "SAVE" : "LOAD", u.w / 2.0,
                      u.h / 2.0 + std::min(7.5, u.h - 2.0) * 0.36, std::min(8.5, u.h - 2.0), sel ? TEXT : DIM);
             });
         auto t = layout_.tiles.find(name); // a tiled menu: the chevron goes into the fixed right border
@@ -1512,7 +1641,7 @@ private:
                 if (pc != page_cards().end()) {
                     for (auto &c : pc->second) {
                         if (c.w == 0) { // a caption inside a card
-                            text(cr, c.title, c.x, c.y + 9, 9.5, DIM, -1, true);
+                            text(cr, upper(c.title), c.x, c.y + 9, 9.5, DIM, -1, true);
                             continue;
                         }
                         if (std::string(c.title) == "#") { // a field strip (texts the renderer draws)
@@ -1524,12 +1653,12 @@ private:
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 7, SUB);
                             if (re) { // upper case at the panel's left, like the card titles and the mode panels
                                 const std::string t = upper(c.title);
-                                spaced(cr, t, c.x + 9 + spaced_width(cr, t, 8.5, 0.8) / 2, c.y + 12, 8.5, DIM, 0.8);
+                                spaced(cr, t, c.x + 9 + spaced_width(cr, t, 9.5, 0.8) / 2, c.y + 12, 9.5, DIM, 0.8);
                             }
                             else
-                                text(cr, c.title, c.x + 8, c.y + 11, 9.5, DIM, -1, true);
+                                text(cr, upper(c.title), c.x + 8, c.y + 11, 9.5, DIM, -1, true);
                             if (*c.title) // control labels keep off it
-                                titles_.push_back({c.x + 6.0, c.y + 2.0, text_width(cr, c.title, 9.5, true) + 4, 12});
+                                titles_.push_back({c.x + 6.0, c.y + 2.0, text_width(cr, upper(c.title), 9.5, true) + 4, 12});
                             continue;
                         }
                         // a soft light from above: lighter at the top, a fine highlight on the upper edge
@@ -1553,10 +1682,10 @@ private:
                             const int in = c.w < 80 ? 7 : 12; // a narrow card (Noise, Punch): less inset
                             fill_rrect(cr, c.x + in, c.y + 10 + c.ty, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
-                            spaced(cr, t, c.x + in + 9 + spaced_width(cr, t, 9, 1.4) / 2, c.y + 18.5 + c.ty, 9, DIM,
+                            spaced(cr, t, c.x + in + 9 + spaced_width(cr, t, 10, 1.4) / 2, c.y + 18.5 + c.ty, 10, DIM,
                                    1.4);
                         } else if (!re)
-                            text(cr, c.title, c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
+                            text(cr, upper(c.title), c.x + 11, c.y + 14, 11.5, TEXT, -1, true);
                     }
                 } else
                     fill_rrect(cr, u.x + 8 + (u.x == 192 ? 4 : 0), u.y + 3, u.w - 16 - (u.x == 192 ? 4 : 0), u.h - 6,
@@ -1624,7 +1753,7 @@ private:
                     const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);
                     fill_rrect(cr, u.x + 20 + i * bw + 1, u.y + u.h - 30 - bh, bw - 3, bh, 2, SUB);
                 }
-                text(cr, "Set Pattern to User to edit your own arpeggiator pattern", u.x + u.w / 2.0,
+                text(cr, "TO CREATE YOUR OWN ARPEGGIATOR PATTERN SWITCH \"PATTERN MODE\" TO \"USER\" FIRST", u.x + u.w / 2.0,
                      u.y + u.h / 2.0 + 3.6, 10, DIM, 0, false);
             } else if (name.compare(0, 4, "TXT_") == 0) {
                 // the original's welcome and change texts: TI Revive has its own (no text here)
@@ -1764,25 +1893,27 @@ private:
     {
         if (u.param == "Remote Templates/Selected Knob")
             return ""; // the panel drawing names its knobs
+        if (const std::string *o = original_label(u.holder, u.param); o && (led(u) || labelled(u)))
+            return *o;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
-            return "Analog";
+            return "ANALOG MODE";
         // on the FX 2 page the big rings are the sends of the delay and reverb their cards are named after
         if (u.holder == "BG_Page_FX_2.png" && (u.param == "Delay/Send" || u.param == "Reverb/Send"))
-            return "Send";
+            return "SEND";
         // the distortion's first parameter is one knob whose meaning follows the type: its container names it
         if (u.holder == "BG_Page_FX_DistortionDrive.png")
-            return "Drive";
+            return "DRIVE";
         if (u.holder == "BG_Page_FX_DistortionCutoff.png")
-            return "Cutoff";
+            return "CUTOFF";
         if (u.holder == "BG_Page_FX_FreqShifters_XFade.png" && u.param == "Filter Bank/Filter Type")
-            return "LP - BP - HP"; // a crossfade through the three, as the original marks around the knob
+            return "FILTER TYPE"; // a crossfade through the three, as the original marks around the knob
         if (u.holder == "BG_Osc_HSaw_Sync.png") { // the same knobs modulate the sync instead of FM there
             if (u.param == "Velocity Response/FM Amount")
-                return "Vel > Sync";
+                return "VEL▸SYNC";
             if (u.param.find("CrossOscillatorSyncFrequency") != std::string::npos)
-                return "Sync amt";
+                return "SYNC AMT";
         }
-        return led(u) || labelled(u) ? short_label(u.param) : "";
+        return led(u) || labelled(u) ? upper(short_label(u.param)) : "";
     }
 
     // knobs, sliders, menus and value fields (a text with up/down buttons) get a label
@@ -1821,19 +1952,23 @@ private:
         const double cx = u.x + u.w / 2.0;
         const Rect self{(double)u.x, (double)u.y, (double)u.w, (double)u.h};
         const auto hr = holder_rect_.count(u.holder) ? holder_rect_[u.holder] : std::array<double, 4>{0, 0, 9999, 9999};
-        // below, a size smaller below, above, left: labels stay on one side where they can; the Easy page's few
-        // large controls get larger labels
-        const double b = u.holder == "BG_Page_Easy.png" ? 11 : 9.5, sizes[] = {b, b - 1, b, b - 1, b};
+        // below, up to two sizes smaller below, the same above, then left: labels stay on one side where they
+        // can (the original's upper-case words are wide); the Easy page's few large controls get larger labels
+        const double b = u.holder == "BG_Page_Easy.png" ? 12 : 10.5,
+                     sizes[] = {b, b - 1, b - 2, b, b - 1, b - 2, b - 1};
         const bool side = u.x < 192 && u.type == "HorizontalSlider"; // the Snow's part sliders: named at their left
-        for (int i = side ? 4 : 0; i < 5; i++) {
+        for (int i = side ? 6 : 0; i < 7; i++) {
             const double size = sizes[i], tw = text_width(cr, s, size), th = size + 1.5;
             // the delay's display box names its menus above them, like a header (the original's place for them)
             // (and the vocoder's mode menu: user review)
             // and the Common page's controls, each under its name
             const bool head = u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param == "Vocoder/Mode" ||
                               u.holder == "BG_Page_Common.png" || u.holder == "BG_Page_Preferences.png";
-            const Rect below{cx - tw / 2, u.y + u.h + 1.0, tw, th}, above{cx - tw / 2, u.y - th - 1.0, tw, th};
-            const Rect r = i < 2 ? (head ? above : below) : i < 4 ? (head ? below : above)
+            // centred on the control, slid sideways to stay inside its background (a wide name under the last knob)
+            const double lo = hr[0] + (hr[0] == 192 ? 14 : 0), hi = hr[0] + hr[2] - 4 - tw;
+            const double lx = lo <= hi ? std::clamp(cx - tw / 2, lo, hi) : cx - tw / 2;
+            const Rect below{lx, u.y + u.h + 1.0, tw, th}, above{lx, u.y - th - 1.0, tw, th};
+            const Rect r = i < 3 ? (head ? above : below) : i < 6 ? (head ? below : above)
                                                                   : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
             // inside the background it is drawn into, clear of the page's left edge
             bool free =
@@ -1846,14 +1981,18 @@ private:
                         fprintf(stderr, "%s: blocked by %.0f,%.0f %.0fx%.0f [%s]\n", s.c_str(), c.r.x, c.r.y, c.r.w,
                                 c.r.h, c.chain.c_str());
                 }
-            for (const Rect &p : placed)
-                free = free && !r.hits(p);
+            for (const Rect &p : placed) // a gap between two names, or they read as one word
+                free = free && !r.hits(Rect{p.x - 3, p.y, p.w + 6, p.h});
             if (!free)
                 continue;
-            text(cr, s, r.x, r.y + size - 1, size, DIM, -1);
+            text(cr, s, r.x, r.y + size - 1, size, LABEL, -1);
+            if (g_label_sink)
+                g_label_sink(u.holder, u.param, s, true);
             placed.push_back(r);
             return;
         }
+        if (g_label_sink)
+            g_label_sink(u.holder, u.param, s, false);
     }
 };
 

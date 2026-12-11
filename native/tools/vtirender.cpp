@@ -394,7 +394,54 @@ int main(int argc, char **argv)
             if (!canvas.image(n) && where.count(n))
                 fprintf(stderr, "vtirender:   %s is the %s\n", n.c_str(), where[n].c_str());
         printf("%zu pictures, %zu without a live drawing\n", names.size(), canvas.missing.size());
-        return canvas.missing.empty() ? 0 : 1;
+        // the controls' names as the original prints them: upper case, its words (user 2026-12-11). Every
+        // background drawn once collects them; a few samples guard the per-page words.
+        std::map<std::string, std::string> labels; // "page|parameter" -> text
+        std::set<std::string> shown;                // "page|text" of the labels drawn
+        std::map<std::string, std::string> dropped; // labels without a free place, not drawn: "page|parameter" -> text
+        g_label_sink = [&](const std::string &page, const std::string &param, const std::string &text, bool placed) {
+            labels[page + "|" + param] = text;
+            if (placed)
+                shown.insert(page + "|" + text);
+            else
+                dropped[page + "|" + param] = page + "|" + text;
+        };
+        for (auto &kv : canvas.live->drawings)
+            if (kv.second.frames == 1 && kv.second.draw && kv.second.w > 0 && kv.second.h > 0) {
+                cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, kv.second.w, kv.second.h);
+                cairo_t *c = cairo_create(sf);
+                kv.second.draw(c, 0);
+                cairo_destroy(c);
+                cairo_surface_destroy(sf);
+            }
+        g_label_sink = nullptr;
+        int bad = 0;
+        for (auto &[k, t] : labels)
+            if (std::any_of(t.begin(), t.end(), [](char ch) { return ch >= 'a' && ch <= 'z'; }))
+                bad++, fprintf(stderr, "vtirender: label not in upper case: %s = %s\n", k.c_str(), t.c_str());
+        if (!getenv("VTIRENDER_SNOW"))
+            for (auto [k, t] : std::map<std::string, std::string>{{"BG_Page_LFO.png|LFO 1/Keyfollow", "KEY FLW"},
+                                                                  {"BG_Page_Filter.png|Amp Envelope/Attack", "A"},
+                                                                  {"BG_Page_Easy.png|Amp Envelope/Attack", "ATTACK"},
+                                                                  {"BG_Page_LFO.png|LFO 1/Dest Assign Target", "ASSIGN"}})
+                if (labels[k] != t)
+                    bad++, fprintf(stderr, "vtirender: label %s = \"%s\", the original's is \"%s\"\n", k.c_str(),
+                                   labels[k].c_str(), t.c_str());
+        // named by their cards instead: the FX 2 sends and switches (title line), the arp's length row (its key)
+        static const std::set<std::string> by_card = {
+            "BG_Page_FX_2.png|Delay/Send", "BG_Page_FX_2.png|Reverb/Send", "BG_Page_FX_2.png|FX/Delay Switch",
+            "BG_Page_FX_2.png|FX/Reverb Switch", "BG_Arp_User_Pattern.png|Arpeggiator/UserPatternLength"};
+        if (!getenv("VTIRENDER_SNOW")) // drawn, not only named: a label two controls share at one place (chorus
+            // Mix / Mix2 by type) shows only when both have the same words; oscillator 1's own entries
+            for (const char *pt : {"BG_Page_Easy.png|CHORUS MIX", "BG_Page_Osc.png|SYNC 1▸2"})
+                if (!shown.count(pt))
+                    bad++, fprintf(stderr, "vtirender: label not drawn: %s\n", pt);
+        for (auto &[k, pt] : dropped) // fine: a twin (oscillator 1 and 2 share a picture) already says it there
+            if (!shown.count(pt) && !by_card.count(k))
+                bad++, fprintf(stderr, "vtirender: label without a place: %s = %s\n", k.c_str(),
+                               pt.substr(pt.find('|') + 1).c_str());
+        printf("%zu labels, %d wrong\n", labels.size(), bad);
+        return canvas.missing.empty() && !bad ? 0 : 1;
     }
     if (getenv("VTIRENDER_LAYERS")) { // static layer, then the controls on top (checks the editor's cache order)
         r.layer = 1;

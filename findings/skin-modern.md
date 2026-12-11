@@ -11,6 +11,16 @@ feedback-skin-review-rounds; the comparison page claude.ai/artifact/EN2wNusUBESw
 collection `notes`, keys `<model>__<page>`; read it with the Artifact tool before republishing, its local files
 are gone).
 
+- **TEXT ROUND 2 (2026-12-11, merged into round-0.8.47, user side by side with the original):** small texts one
+  step larger (labels 10.5 px, Easy 12, lighter LABEL colour; buttons, displays, fields shrink less), then on the
+  user's word "all CAPS look and texts 1:1 like the original": every control label in the original's words and
+  upper case (original_label() in modernskin.inc: 212 words read off the original's pictures by eye, per page where
+  they differ, e.g. envelope A D S SLOPE R on the Filter page; the big rings stay unnamed like the original's),
+  buttons and captions upper case, card titles the original's section names (Osc 1/2 keep "OSC 1/2": the full
+  name does not fit beside the model menu), the arp note in the original's sentence. Labels keep a 3 px gap, may
+  shrink 2 px and slide inside their panel. Check: skin_live_complete (no lower case, samples, no label lost
+  except twins and card-named ones). NOT seen yet by the user after the CAPS change; Snow pages and other window
+  sizes not looked at.
 - **STATE 2026-12-01 (read this first):** the branch is pushed (d83b8393 + this note), tree clean, nothing in work.
   Today: (1) the part list accordion and the symbol-key rows were REMOVED, the TI's part list is the original's 16
   rows again with the real font (user in REAPER: "feels good for now as it is"); (2) a ring knob's white dot can be
