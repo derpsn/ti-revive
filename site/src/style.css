@@ -153,6 +153,8 @@ h2 { font-size: clamp(1.5rem, 2.8vw, 1.75rem); line-height: 1.2; margin: 0 0 0.7
 .steps h3 { margin: 0 0 0.5rem; font-size: 1rem; }
 .steps p { margin: 0; color: var(--body); font-size: var(--prose); }
 .steps strong { color: var(--text); }
+.ways { grid-template-columns: repeat(2, 1fr); }
+.ways div::before { content: none; }
 
 /* status */
 .matrix { width: 100%; border-collapse: collapse; font-size: var(--sm); }

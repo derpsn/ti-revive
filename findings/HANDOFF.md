@@ -127,12 +127,11 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 2. **#37 after A+B (code in since rc8, E589), decided as a known limit (E605):** parked, only if users report it with a pre-roll: a burst without a Play window (setActive alone, Play again
    without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a
    per-block trace first); our own 6 ms process() stall at block 64 during the bank sync. Not heard in Logic yet.
-3. Release text (build.yml + infopage.h): written for marker, pre-shift, first Play, #51, library saves, xrun crossfade,
-   Logic nudge, E581, keep-rest, #51 handover, E591/E592 (rc9); add anything later before the final tag. 0.8.46 RCs still
-   carry the 0.8.45 text: the 0.8.46 text must name #64 free-midi-in (+ auto exit 0; on macOS/Windows for ports-only use, E650), #65 preview ports kept until
-   sign-out, #66 CC HiDPI, besides the earlier 0.8.46 items in log/2026-12.md. Local build shows a stale hash in its version line
-   (cmake configure-time; cosmetic).
-4. Website: rebuild (FAQ 'Every note sounds twice' is in build.py + README since 694a51e) after tirevive-site-check;
+3. Release text DONE 2026-12-11 (build.yml "New in 0.8.46" + #73/Logic 13/free-midi-in all OS; infopage.h What's New
+   0.8.45 + 0.8.46 entries, were missing). Local build shows a stale hash in its version line (cosmetic).
+4. Website: site check DONE 2026-12-11 (4 agents, ~60 findings fixed; new section 'Ways to use the Virus' + 'MIDI and
+   keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
+   (code), help-menu screenshot alt text, CPU 'Now' numbers are 0.8.0 measurements. Rebuild only when the user says;
    fix the Mac install gaps (Open Anyway for pkg AND .command, restart after parking drivers, Access .pkg); check on
    our Mac with a Safari download first.
    Wish (#39, timemachine70 2026-11-20, answered issuecomment-7039532288): resize the plug-in window by dragging

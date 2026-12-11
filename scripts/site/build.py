@@ -29,7 +29,7 @@ CHANGELOG_EXTRA = {
               "the macOS package holds only the plug-in (VST3 + AU) and the USB service, the Access `.pkg` is only "
               "unpacked.",
     "v0.8.0": "**TI Revive Virus Control**: a plug-in written from scratch that looks and works like the original "
-              "Virus Control and runs natively on Windows, macOS (Apple Silicon and Intel) and Linux, without Rosetta, "
+              "Virus Control and runs natively on Windows, macOS (Apple Silicon; Intel since 0.8.39) and Linux, without Rosetta, "
               "Wine or yabridge. Projects of the classic plug-in open with it.",
     "v0.2.0": "First public release: Windows 10/11 x64 installer for the original Access plug-in without the old "
               "kernel driver.",
@@ -176,6 +176,9 @@ def downloads_line(releases):
 # what a preview (pre-release) brings, by the version it leads to, written by hand: the "New:" sentence of the
 # preview box. The README's "Preview" block at the top says the same (unit test); remove it there at the final release.
 PREVIEW_NEW = {
+    "0.8.46": "the MIDI ports work in both directions and without the plug-in on all three systems, the Virus as a "
+              "MIDI controller for other synths, its own keys and MIDI In play it while no plug-in uses it, Logic and "
+              "GarageBand keep automation like with the original Audio Unit, and the plug-in window reopens much faster.",
     "0.8.41": "lower latency as an experimental option, an Options page in the Control Center, the plug-in restarts "
               "scrambled Virus audio by itself, the Virus display shows the bank sync like with the original, "
               "the arpeggiator follows a count-in like with the original, the TI Snow's level meters work, on a Mac notes you play keep their rhythm, and the plug-in log is on by default, so a bug report already has what we need.",
@@ -261,7 +264,7 @@ def page_landing(latest, releases, sums):
                          "Connect the Virus, rescan plug-ins in your DAW and load <strong>TI Revive</strong>. "
                          "The ASIO device <strong>TI Revive Audio</strong> makes the Virus a "
                          "sound card."])
-    mac = os_card("macOS", "macOS 14.4 or newer, Apple Silicon and Intel (Intel since 0.8.39, not tested on an Intel Mac yet). For Intel Macs on macOS 13 Ventura there is a test package (<code>TI-Revive-&lt;version&gt;-mac-ventura.zip</code>) and for macOS 10.15 Catalina one with its own USB audio service (<code>-mac-libusb.zip</code>); neither is tested by us, the Ventura package works for a user (Intel iMac, macOS 13.7.8, #52).", asset(latest, "-mac.zip"), None, sums,
+    mac = os_card("macOS", "macOS 14.4 or newer, Apple Silicon and Intel (Intel since 0.8.39: works for users, not tested by us with a Virus). For Intel Macs on macOS 13 Ventura there is a test package (<code>TI-Revive-&lt;version&gt;-mac-ventura.zip</code>) and for macOS 10.15 Catalina one with its own USB audio service (<code>-mac-libusb.zip</code>), which ran on our Intel MacBook (macOS 11, Logic 10.7.4, no Virus attached) and works for a user on Catalina (#37); the Ventura package works for a user (Intel iMac, macOS 13.7.8, #52).", asset(latest, "-mac.zip"), None, sums,
                   ["Unpack the zip and open <code>TI Revive &lt;version&gt;.pkg</code> (not signed: right-click <span class='sep'>&rsaquo;</span> "
                    "<em>Open</em>).",
                    "Put your Access <code>.pkg</code> next to <code>Set up Access Virus TI files.command</code> and "
@@ -334,7 +337,7 @@ def page_landing(latest, releases, sums):
           plug-in on a track fed by a send (REAPER) puts every note on the grid.</li>
           <li>Access' software stopped working on new macOS from Sierra on
           (<a href="https://www.synthtopia.com/content/2016/09/13/access-virus-ti-owners-may-want-to-wait-to-update-their-mac-os/">Synthtopia</a>),
-          and Windows 11 blocks its old USB driver. TI Revive runs natively on Windows 11, macOS (Apple Silicon and Intel; Intel since 0.8.39, not tested on an Intel Mac yet) and Linux.</li>
+          and Windows 11 blocks its old USB driver. TI Revive runs natively on Windows 11, macOS (Apple Silicon and Intel; Intel since 0.8.39) and Linux.</li>
           <li>Sleep: on the Mac, sleep cut the original's connection until Access fixed it in 2008
           (<a href="https://www.kvraudio.com/news-print.php?id=10515">KVR</a>). Since 0.8.24 the plug-in sets the
           Virus up again after the computer wakes, also after a short USB drop at wake (tested with a drop of under a
@@ -402,6 +405,49 @@ def page_landing(latest, releases, sums):
   </div>
 </section>
 
+<section class="block" id="use">
+  <div class="wrap">
+    <h2>Ways to use the Virus</h2>
+    <p class="intro">TI Revive gives the Virus the two MIDI ports the Access driver had: &ldquo;TI Revive Synth&rdquo;
+    is the Virus itself (its keys, wheels, pedals and knobs, and what it should play), &ldquo;TI Revive MIDI&rdquo; its
+    MIDI In and MIDI Out sockets. The options named here are in the Control Center&rsquo;s Options.</p>
+    <div class="steps ways">
+      <div><h3>In your DAW, with the plug-in</h3><p>Load <strong>TI Revive</strong> on a MIDI track: the DAW plays
+      the Virus through the plug-in and its audio comes back over USB. As with the original, the Virus then sends its
+      own keys and its MIDI In to the computer instead of playing them itself (Local off). To play it from its keys,
+      choose &ldquo;TI Revive Synth&rdquo; as the track&rsquo;s MIDI input and arm the track; for a keyboard on its
+      MIDI In socket choose &ldquo;TI Revive MIDI&rdquo;. Both record like any MIDI input. Works for users with a TI1
+      Keyboard and a TI2 Polar on macOS, and with a TI Keyboard and a keyboard on its MIDI In on Windows (#65); our
+      own TI2 Desktop has no keys.</p></div>
+      <div><h3>From other programs, without the plug-in</h3><p>Since 0.8.46 both ports are also outputs
+      (<a href="{GH}/issues/65">#65</a>): what a program sends to &ldquo;TI Revive Synth&rdquo; plays the Virus, what
+      it sends to &ldquo;TI Revive MIDI&rdquo; goes out of the Virus&rsquo; MIDI Out socket. With <em>MIDI ports from
+      sign-in</em> the ports are there after every start, and a program&rsquo;s first note starts TI Revive&rsquo;s
+      service. Tested on our TI2 on all three systems; a user plays the Virus from Ableton Live this way, program
+      changes in time. Not tested yet: the MIDI Out socket.</p></div>
+      <div><h3>The Virus on its own, next to the computer</h3><p>When the last plug-in closes, TI Revive lets the
+      Virus go, as the Access driver did, and its keys and MIDI In play it again. With <em>Keys and MIDI In play the
+      Virus</em> (since 0.8.46, <a href="{GH}/issues/64">#64</a>) that also holds while programs use only the MIDI
+      ports, and on Linux also while TI Revive is closed (Linux links the Virus whenever it sees it; with the option
+      on, the Virus is then no Linux sound card for other programs). On Linux tested on our TI2 and confirmed by a user
+      on a TI1 Desktop (MIDI In); on macOS and Windows not yet tried on a Virus with keys.</p></div>
+      <div><h3>A controller for other synths</h3><p>With <em>Panel as MIDI controller</em> (since 0.8.46,
+      <a href="{GH}/issues/70">#70</a>) the Virus&rsquo; knobs and buttons come out of &ldquo;TI Revive Synth&rdquo; as
+      CCs your DAW can MIDI-learn: page A on channel 14, B on 15, C on 16, with or without the plug-in. Which knob
+      sends which CC: the MIDI Controller Chart in the plug-in&rsquo;s ? menu. TI Revive&rsquo;s service then runs from
+      sign-in and keeps the Virus linked, so a TI with keys plays them only through the DAW, and this option and
+      <em>Keys and MIDI In play the Virus</em> exclude each other. Tested on our TI2 and by the reporter in Bitwig on
+      Linux; not yet on macOS and Windows.</p></div>
+      <div><h3>On Windows</h3><p>The ports need Windows MIDI Services, which Windows 11 does not ship yet (December
+      2026). Until it does: Windows 11 25H2, the Tools from Microsoft&rsquo;s
+      <a href="https://github.com/microsoft/MIDI/releases">preview</a> and the option <em>Windows MIDI ports
+      (preview)</em>. The ports then stay until you sign out (closing them can hang Windows&rsquo; MIDI service).
+      Without them the keys of a Keyboard or Polar stay silent in a plug-in session
+      (<a href="{GH}/issues/67">#67</a>). Windows 10 has no ports.</p></div>
+    </div>
+  </div>
+</section>
+
 {features_section()}
 
 <section class="block" id="status">
@@ -415,18 +461,18 @@ def page_landing(latest, releases, sums):
         <tr><th>TI2 Desktop</th><td class="st ok">tested</td><td class="st ok">tested</td><td class="st ok">tested</td></tr>
         <tr><th>TI Snow</th><td class="st no">no report yet</td><td class="st rep">works for users</td>
           <td class="st rep">one report, with problems</td></tr>
-        <tr><th>Polar</th><td class="st no">no report yet</td><td class="st rep">works for users (e.g. Logic Pro 13, macOS 26.4.1; FL Studio 26.1.7, macOS 15)</td>
+        <tr><th>Polar</th><td class="st rep">one report: knobs work, the keys need the MIDI ports (#67)</td><td class="st rep">works for users (e.g. Logic Pro 13, macOS 26.4.1; FL Studio 26.1.7, macOS 15)</td>
           <td class="st no">no report yet</td></tr>
-        <tr><th>Desktop (TI1), Keyboard</th><td class="st no">no report yet</td><td class="st rep">works for users</td>
-          <td class="st no">no report yet</td></tr>
+        <tr><th>Desktop (TI1), Keyboard</th><td class="st rep">works for a user with a Keyboard (#65)</td><td class="st rep">works for users</td>
+          <td class="st rep">works for users (TI1 Desktop)</td></tr>
       </tbody>
     </table>
     <ul class="limits">
       <li>The installers are not signed, so Windows and macOS ask once before they run them.</li>
-      <li>On Windows 10 and Windows 11 before 25H2 the keys of a Keyboard or Polar cannot be recorded in a DAW. On macOS (since 0.8.38), Linux and Windows 11 25H2 or later (since 0.8.42) they can, through the MIDI input &ldquo;TI Revive Synth&rdquo; (on macOS by user reports; on Linux and Windows not yet tested with keys, our Desktop has none). The plug-in switches Local off, as the
+      <li>The keys of a Keyboard or Polar reach a DAW through the MIDI input &ldquo;TI Revive Synth&rdquo;: on macOS (since 0.8.38, by user reports) and Linux (since 0.8.42), and on Windows only with Microsoft&rsquo;s preview of Windows MIDI Services (Windows 11 25H2, option &ldquo;Windows MIDI ports (preview)&rdquo;, works for a user with a TI Keyboard) until Windows ships it; not on Windows 10. The plug-in switches Local off, as the
       original does; without that input the keys and wheels are silent until you set Local to On in CONFIG on the Virus.</li>
       <li>On macOS the Virus' audio can have dropouts after the Mac wakes from sleep: macOS's USB audio can leave it with gaps until the Virus is plugged in again. Since 0.8.39 the plug-in then reconnects the Virus by itself, at most once a minute. If dropouts remain after waking, unplug and replug the Virus.</li>
-      <li>On Linux a Keyboard or Polar can stay silent on its own keys after the DAW closes: the Linux kernel's USB audio driver links the Virus to the computer each time it takes the device (when it is plugged in, after a reset, and when TI Revive gives it back), so the keys keep going to USB. TI Revive unlinks it at the close like the original driver; the kernel links it again. Unplugging the USB cable brings the keys back. Seen with a simulated Virus through the real Linux kernel (E527); not checked on a real Keyboard.</li>
+      <li>On Linux a Keyboard or Polar stays silent on its own keys after the DAW closes unless the option &ldquo;Keys and MIDI In play the Virus&rdquo; is on (since 0.8.46, #64): the Linux kernel&rsquo;s USB audio driver links the Virus to the computer each time it takes the device (when it is plugged in, after a reset, and when TI Revive gives it back), so the keys keep going to USB; the option unlinks it again. Tested on our TI2; that its MIDI In plays again was confirmed by a user on a TI1 Desktop. Without the option, unplugging the USB cable brings the keys back.</li>
       <li>Dense projects: with three heavy patches (Main LD, Hrd LD 1, Super Saw) on three channels some notes are lost; any two of them play cleanly. The original Virus Control loses the same notes on the same Virus, so this is the Virus' own limit, not TI Revive's.</li>
     </ul>
     <div class="testing">
@@ -436,7 +482,7 @@ def page_landing(latest, releases, sums):
       <div><h3>On the synth</h3><p>Changes that touch the Virus are tried on our TI2 Desktop before a release; the
       release notes say on which systems and in which DAWs.</p></div>
       <div><h3>Your reports</h3><p>The soft knobs (0.8.7, 0.8.8), the third USB output (0.8.9), knobs on the Virus in
-      Ableton's Configure mode (0.8.29) the missing mod matrix destinations (0.8.30), and the Snow on Linux, the MIDI input on macOS and the driver removal (0.8.38) came from users' reports. <a href="#support">Bug reports</a> and <a href="{GH}/issues/new?template=test_report.yml">test
+      Ableton's Configure mode (0.8.29) the missing mod matrix destinations (0.8.30), and the Snow on Linux, the MIDI input on macOS and the driver removal (0.8.38), the MIDI ports without the plug-in, the Virus as a MIDI controller and MIDI In on Linux while TI Revive is closed (0.8.46) came from users' reports. <a href="#support">Bug reports</a> and <a href="{GH}/issues/new?template=test_report.yml">test
       reports</a> from other setups show us what to fix next.</p></div>
     </div>
   </div>
@@ -590,7 +636,7 @@ def features_section():
       <ul>
         <li>All 16 parts, every parameter, the preset browser, RAM and ROM banks, patch libraries.</li>
         <li>Several Viruses at once (since 0.8.42, <a href="{GH}/issues/45">issue #45</a>: each Virus gets its own TI Revive service, numbered by the USB port it is plugged into (Virus 1, Virus 2, ...), and each plug-in instance takes a free Virus: the one its project was saved with when that one is free, as the original did. Their MIDI inputs carry the number (&quot;TI Revive 2 Synth&quot;). On Windows the ASIO driver plays Virus 1 only. With one Virus nothing changes: a second instance waits as before. Tested on Linux with our TI2 and a simulated TI2 as the second. On macOS a user plays two TI2s in Logic (issue #50): behind one USB hub the second stayed silent, in the Mac's own ports both play. Since 0.8.43 the browser and the menus show which Virus an instance plays (&quot;- Virus 2&quot;). Not yet tested with two Viruses on Windows.).</li>
-        <li>VST3 on Windows, macOS and Linux; Audio Unit for Logic and GarageBand. Native on Apple Silicon and Intel Macs (Intel since 0.8.39, not tested on an Intel Mac yet).</li>
+        <li>VST3 on Windows, macOS and Linux; Audio Unit for Logic and GarageBand. Native on Apple Silicon and Intel Macs (Intel since 0.8.39: works for users, not tested by us with a Virus).</li>
       </ul>
       <h4>Projects and export</h4>
       <ul>
@@ -639,7 +685,7 @@ def features_section():
       <h4>On the Virus and in the DAW</h4>
       <ul>
         <li>Presets, soft knobs and the part selected on the Virus itself are followed, as in the original (the part since 0.8.33).</li>
-        <li>Knobs you turn on the Virus reach your DAW like the plug-in's own knobs while the plug-in window is open (since 0.8.29, <a href="{GH}/issues/10">issue #10</a>): Ableton Live's Configure mode adds them and automation records them. Tested in Ableton Live 11 (Windows 11, VM), Ableton Live 12 (macOS) and REAPER (Linux).</li>
+        <li>Knobs you turn on the Virus reach your DAW like the plug-in's own knobs (since 0.8.29, <a href="{GH}/issues/10">issue #10</a>; also with the plug-in window closed since 0.8.42, #30): Ableton Live's Configure mode adds them and automation records them. Tested in Ableton Live 11 (Windows 11, VM), Ableton Live 12 (macOS) and REAPER (Linux).</li>
         <li>Three stereo outputs over USB, plus the analog outputs of the Virus. Parts on the analog outputs stay in time with the USB parts: like the original, the Virus holds them back by the USB latency (since 0.8.33).</li>
         <li>Audio from your DAW through the filters and effects of the Virus (sidechain input), as in the original.</li>
         <li>The REMOTE page (since 0.8.22): the Virus' remote templates with their names, knob names and MIDI strings, the original's knob template list, template files to load and save, sent to the Virus like the original.</li>
@@ -647,11 +693,6 @@ def features_section():
         <li>Scrambled audio restarts by itself (since 0.8.41): in about one start in 250 the Virus sends its audio scrambled for a whole session (crackle, notes off time); the plug-in notices it and restarts the Virus' audio once, on Linux, Windows and macOS. A switch on the Control Center's Options page. Since 0.8.43 it also catches it in silence, within a few seconds after the start, before your first note (checked on recordings of real scrambled streams, not yet on the Virus).</li>
         <li>When the Virus stops sending audio (since 0.8.41): the plug-in tells you to switch the Virus off and on; in our tests only that helped.</li>
         <li>The arpeggiator follows a count-in (since 0.8.41, issue #30): like with the original, the Virus' arpeggiator and clock-synced LFOs run in time with the bar when your DAW counts in before recording.</li>
-        <li>A Keyboard or Polar plays its own keys again after the DAW closes (since 0.8.41): TI Revive lets the Virus go when the last plug-in or the Control Center closes, as the original's driver does, and links it again for the next one. Checked on a simulated Keyboard. On Linux the kernel's USB audio driver can link it again (see the limits).</li>
-        <li>The keys of a Keyboard or Polar on macOS (since 0.8.38): TI Revive offers a MIDI input &ldquo;TI Revive Synth&rdquo; while the plug-in or the Control Center is open. Choose it as the MIDI input of the track and arm it. Not tested by us: our TI2 Desktop has no keys. By user reports: notes, pitch bend and mod wheel recorded on a TI1 Keyboard (Ableton Live 12.3.7) and a TI2 Polar.</li>
-        <li>The Virus&rsquo; MIDI In on macOS (since 0.8.41): a second MIDI input &ldquo;TI Revive MIDI&rdquo;, as the Access driver had. While the Virus works with a plug-in it sends what arrives at its MIDI In socket only to the computer, so a keyboard plugged in there reaches the DAW only through this input: choose it as the MIDI input of the track with the plug-in and arm it. It shows up on our Mac (0.8.41 test round); we had no keyboard at the Virus' MIDI In to play through it.</li>
-        <li>Windows MIDI ports (since 0.8.42): on Windows 11 25H2 or later, once Windows has the Windows MIDI Services API built in, TI Revive offers the MIDI inputs &ldquo;TI Revive Synth&rdquo; (the keys, wheels and pedals of a Keyboard or Polar) and &ldquo;TI Revive MIDI&rdquo; (what arrives at the Virus&rsquo; MIDI In), as the Access driver did. Virus to DAW only. As of December 2026 Windows does not have the API yet (Microsoft has not said when it comes). Until then you can try Microsoft&rsquo;s preview: install the Tools from <a href="https://github.com/microsoft/MIDI/releases">Windows MIDI Services</a> and switch on &ldquo;Windows MIDI ports (preview)&rdquo; in the Control Center&rsquo;s Options (#65). Preview software: on a Windows without Microsoft&rsquo;s fix from November 2026, closing the ports can hang Windows&rsquo; MIDI service, and with it every program that lists MIDI devices (a DAW then hangs at its start; ending MidiSrv.exe in the Task Manager or restarting Windows clears it). So TI Revive keeps the ports until you sign out of Windows. On Windows 10 and older Windows 11 there are none, as before. Tested in a Windows 11 VM with Microsoft&rsquo;s preview package and messages fed in by hand; not yet with Windows&rsquo; own copy or with a Virus that has keys.</li>
-        <li>The keys of a Keyboard or Polar and the Virus&rsquo; MIDI In on Linux (since 0.8.42): the MIDI inputs &ldquo;TI Revive Synth&rdquo; and &ldquo;TI Revive MIDI&rdquo; in the ALSA sequencer, numbered as the Linux kernel&rsquo;s own driver had them. Choose them as the MIDI input of the track with the plug-in and arm it, as on macOS. They exist while the plug-in or the Control Center is open. Virus to DAW only. They show up on our TI2 Desktop; no note has been played through them yet (it has no keys).</li>
         <li>Setup Tips for Your DAW in the ? menu (since 0.8.38): opens by itself the first time for a DAW and for a point not read before. Seen on Linux (REAPER), macOS (Ableton Live, Logic) and Windows 11 (Ableton Live).</li>
         <li>In Logic, Plug-in Latency Compensation must be on. With it off, TI Revive and a Logic instrument played about 100 ms apart; with it on they were in sync by ear, and an export measured at most 0.42 ms apart. Logic warns when you turn it off.</li>
         <li>Logic Pro 13 asks once whether to lower its security settings for TI Revive: choose &ldquo;Lower security settings&rdquo;. With Cancel, or without an answer, the plug-in does not load. Logic 13 runs in a sandbox, and TI Revive needs its service and the Access files outside of it. Seen with Logic 13.0.1 on macOS 27.2.1 (since 0.8.46).</li>
@@ -673,8 +714,58 @@ def features_section():
         <li>A help mode: the ? menu's Explain the Controls explains every control, and why a greyed-out one is inactive.</li>
         <li><strong>The ? menu.</strong> Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.</li>
         <li>The original's start-up page, &ldquo;Starting up&rdquo; with its filling ring, while a project opens; &ldquo;Syncing memory with Virus&rdquo; only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 &ldquo;Starting up&rdquo; goes straight to &ldquo;Syncing memory with Virus&rdquo; when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).</li>
-        <li>Editor sizes from 100 to 200 %. On larger sizes and Retina screens each image is enlarged once with a
-        sharp filter, in memory only.</li>
+        <li>Editor sizes from 100 to 200 %. On larger sizes and Retina screens the system scales the original images (since
+        0.8.46), and each plug-in keeps its decoded images while it is loaded, so its window reopens fast.</li>
+      </ul>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="stick"><h3>MIDI and keys</h3>
+      <p>The Virus&rsquo; MIDI ports on all three systems, as the Access driver had them, and since 0.8.46 also for
+      programs without the plug-in. How to use them: <a href="#use">Ways to use the Virus</a>.</p></div>
+      <div>
+      <ul>
+        <li>Two MIDI ports: &ldquo;TI Revive Synth&rdquo; (the keys, wheels and pedals of a Keyboard or Polar, and the
+        knobs) and &ldquo;TI Revive MIDI&rdquo; (the Virus&rsquo; MIDI In and MIDI Out sockets). macOS since 0.8.38 and
+        0.8.41, Linux since 0.8.42 (in the ALSA sequencer, numbered as the Linux kernel&rsquo;s own driver had them),
+        Windows since 0.8.42 with Windows MIDI Services (see below). In a plug-in session choose them as the MIDI
+        input of the track and arm it. By user reports: notes, pitch bend and mod wheel recorded on a TI1 Keyboard
+        (Ableton Live 12.3.7) and a TI2 Polar on macOS; a TI Keyboard&rsquo;s keys, a keyboard on its MIDI In and
+        program changes on Windows (#65). Our TI2 Desktop has no keys.</li>
+        <li>Both ports in both directions (since 0.8.46, <a href="{GH}/issues/65">#65</a>): notes a program sends to
+        &ldquo;TI Revive Synth&rdquo; play the Virus while no plug-in uses it, and what it sends to &ldquo;TI Revive
+        MIDI&rdquo; leaves the Virus&rsquo; MIDI Out at the speed of a MIDI cable. While a plug-in is connected the Virus
+        plays what the plug-in sends, not notes from the ports. Tested on our TI2 on Linux, macOS and Windows (VM and a
+        PC with Ableton Live 12). Not yet tested: the MIDI Out socket, SysEx through the ports.</li>
+        <li>MIDI ports without the plug-in (since 0.8.46, #65): every port message keeps TI Revive&rsquo;s service
+        running, and it lets the Virus go 30 seconds after the last one. With the option <em>MIDI ports from
+        sign-in</em> the ports are there from sign-in and a program&rsquo;s first note starts the service. Tested on our
+        TI2 on all three systems (on macOS with a simulated sign-in). With several Viruses only Virus 1.</li>
+        <li>Keys and MIDI In play the Virus (since 0.8.46, <a href="{GH}/issues/64">#64</a>): an option that leaves the
+        Virus unlinked while no plug-in uses it, so its own keys and its MIDI In play it, also while programs use only
+        the MIDI ports. On Linux it also covers the time TI Revive is closed, because the Linux kernel links the Virus
+        each time it takes the device (E527); the Virus is then no Linux sound card for other programs. Tested on
+        Linux on our TI2, confirmed by the reporter on a TI1 Desktop; on macOS and Windows built and unit-tested, not
+        yet tried on a Virus with keys.</li>
+        <li>The Virus as a MIDI controller (since 0.8.46, <a href="{GH}/issues/70">#70</a>): with the option <em>Panel
+        as MIDI controller</em> the knobs and buttons come out of &ldquo;TI Revive Synth&rdquo; as CCs for MIDI learn:
+        page A on channel 14, page B on 15, page C on 16, with or without the plug-in. The option takes effect at the next
+        sign-in. Notes, wheels, pedals and program changes go on as before; nothing extra is sent to the Virus. The chart of the CCs is in the plug-in&rsquo;s ?
+        menu (MIDI Controller Chart). Bitwig on Linux lists only raw MIDI devices: pass the port on with snd-virmidi
+        (see the README). Tested on our TI2 Desktop on Linux and by the reporter in Bitwig; not yet on macOS and
+        Windows.</li>
+        <li>A Keyboard or Polar plays its own keys again after the DAW closes (since 0.8.41): TI Revive lets the Virus
+        go when the last plug-in or the Control Center closes, as the original&rsquo;s driver does, and links it again
+        for the next one. Checked on a simulated Keyboard. On Linux only with <em>Keys and MIDI In play the Virus</em>
+        (the kernel links it again otherwise).</li>
+        <li>Windows MIDI ports (since 0.8.42): they use Windows MIDI Services. As of December 2026 Windows does not ship
+        its programming interface yet (Microsoft has not said when). Until then, on Windows 11 25H2: install the Tools
+        from Microsoft&rsquo;s <a href="https://github.com/microsoft/MIDI/releases">Windows MIDI Services</a> preview
+        and switch on &ldquo;Windows MIDI ports (preview)&rdquo; in the Control Center&rsquo;s Options. On a Windows
+        without Microsoft&rsquo;s fix from November 2026, closing the ports can hang Windows&rsquo; MIDI service, and
+        with it every program that lists MIDI devices (ending MidiSrv.exe in the Task Manager or restarting Windows
+        clears it), so TI Revive keeps the ports until you sign out. Windows 10 and older Windows 11 have none.</li>
       </ul>
       </div>
     </div>
@@ -766,7 +857,7 @@ def features_section():
       <p>The audio thread never allocates memory or waits for a lock; note-offs always get a slot, so no note
       hangs.</p></div>
       <div><table class="data">
-        <thead><tr><th></th><th>Before (0.7.x)</th><th>Now</th></tr></thead>
+        <thead><tr><th></th><th>Before</th><th>Now</th></tr></thead>
         <tbody>
           <tr><th>Idle, Virus connected</th><td>5 %</td><td>1.4 %</td></tr>
           <tr><th>Stress test: 16 channels of notes + 32 automated parameters</th><td>19 %</td><td>2.9 %</td></tr>
@@ -849,7 +940,8 @@ def features_section():
         <li>No firmware or OS updates for the Virus, no &ldquo;Burn To Flash&rdquo;, no factory reset. Anything that writes to the flash memory of the Virus can brick it.</li>
         <li>No Access files in TI Revive: the skin, the parameter descriptions and the ROM banks come from the installer
         you own.</li>
-        <li>No telemetry: TI Revive never connects to the internet. Its parts talk to each other on your computer only,
+        <li>No telemetry: TI Revive connects to the internet only for the update check, if you switch it on (it asks GitHub
+        for the newest release, with nothing about you). Its parts talk to each other on your computer only,
         and the logs stay there.</li>
       </ul>
     </div>
@@ -888,7 +980,7 @@ def page_changelog_landing(releases):
 SHARED_IMAGES = ["control-center.png", "control-center-nerd-mode.png", "plugin-help-mode.png", "plugin-help-inactive.png",
                  "plugin-menus.png", "plugin-library-drop.png",
                  "plugin-section-lock.png", "plugin-edit-menu.png", "plugin-help-menu.png"]
-TESTS = 1127 # unit tests in native/tests (vtitests), as of 2026-11-28 (0.8.45)
+TESTS = 1247 # unit tests in native/tests (vtitests), as of 2026-12-11 (0.8.46)
 
 # The "Thank you" list, in the Contributing block; the README's "Thank you" section is the same list (unit test).
 # (GitHub name, what they did); "#N" becomes a link to issue/PR N. Code and findings first, then testing and reports.
