@@ -1459,7 +1459,7 @@ Entries: 646. Marks after an entry: its lowest confidence level when below HIGH,
 - [E639](evidence.md#e639) #37, Logic 10.6.3 header text: how the original Audio Unit tells the host about values, compared with ours, ... (open; not on hardware)
 - [E643](evidence.md#e643) #70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 ... (LOW)
 - [E646](evidence.md#e646) win11 VM, 2026-12-09 20:00-20:11 local, TI Revive 0.8.46-rc19 setup.exe (CI 48374241563, sha256 4d4ffe68...; ... (open)
-- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (MED; open; not on hardware)
+- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 
 ## Windows (210)
 
@@ -1940,7 +1940,7 @@ Entries: 646. Marks after an entry: its lowest confidence level when below HIGH,
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
 - [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
-- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (MED; open; not on hardware)
+- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 
 ## Linux (262)
 
@@ -2520,7 +2520,7 @@ Entries: 646. Marks after an entry: its lowest confidence level when below HIGH,
 - [E641](evidence.md#e641) #68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 ... (open)
 - [E642](evidence.md#e642) #70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the ... (open)
 - [E646](evidence.md#e646) win11 VM, 2026-12-09 20:00-20:11 local, TI Revive 0.8.46-rc19 setup.exe (CI 48374241563, sha256 4d4ffe68...; ... (open)
-- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (MED; open; not on hardware)
+- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 
 ## DAWs (285)
 
@@ -2808,7 +2808,7 @@ Entries: 646. Marks after an entry: its lowest confidence level when below HIGH,
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
 - [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
-- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (MED; open; not on hardware)
+- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 
 ## User reports (GitHub issues, forums) (202)
 
@@ -3013,7 +3013,7 @@ Entries: 646. Marks after an entry: its lowest confidence level when below HIGH,
 - [E645](evidence.md#e645) #37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, ... (LOW)
 - [E647](evidence.md#e647) #37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X ... (open)
 - [E648](evidence.md#e648) #37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 ... (open)
-- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (MED; open; not on hardware)
+- [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 
 ## Safety (rule 2): sends that can hurt the Virus (74)
 
