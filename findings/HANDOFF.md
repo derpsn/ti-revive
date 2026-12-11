@@ -135,8 +135,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    RELEASE 0.8.46 (user 2026-12-11 'ship a new version'): merge 3581ddb4 + tag v0.8.46: CI 48800692639 FAILED on
    Windows (new setuptips test read a destroyed temporary; nothing published) -> test fixed, merge again, re-tag;
    then: release + assets, install Linux + win11 + Mac command; site rebuild when the user says.
-   fix the Mac install gaps (Open Anyway for pkg AND .command, restart after parking drivers, Access .pkg); check on
-   our Mac with a Safari download first.
+   Mac install gaps (Open Anyway for pkg + .command, restart after parking drivers): check with a Safari download.
    Wish #39 (2026-11-20): resize the plug-in window by dragging (viruseditor.h canResize false); a later round.
 6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
    mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
