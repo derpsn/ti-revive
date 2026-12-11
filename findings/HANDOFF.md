@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11: #37 follow-up E649 (Logic binds lanes by position; original list 0..10371 with "(free)" built for Logic/GarageBand, not pushed, not run in Logic). Before: review 2026-12-10 fixes (item 0a). Details: log/2026-12.md.
+Last update: 2026-12-11: #37 follow-up E649 (original list 0..10371 + "(free)" for Logic/GarageBand, 8bbc0d3a PUSHED with the review fixes; dev-mac 48737893065 started; Big Sur MacBook asleep, user wakes it). Details: log/2026-12.md.
 
 ## Where things stand
 
