@@ -5,13 +5,14 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 12:50: v0.8.46-rc25 released (rc24 free-midi-in all OS E650 + #73 Wayland fix E652), CI green; #73 fixed + closed by the reporter; AU checks E651 pass; waiting on packman83. START HERE below. Details: log/2026-12.md.
+Last update: 2026-12-11 16:15: **0.8.46 RELEASED** (tag on merge 6f234876, run 48803595011 green after a mac rerun, Latest, 8 assets); installed Linux + win11; Mac folder pushed when awake; site rebuilt (site.yml 48808932723, live shows 0.8.46).
 
 ## Where things stand
 
-- **0.8.45** tagged 2026-11-28 on the merge 871438d9 (release CI 46140888754 all green, Latest,
-  8 assets; site rebuilt by hand, site.yml 46141515479, live page shows 0.8.45). rc3 (f63a7dd8) was tested: Linux hil.sh x3 + L1-L3 LC4, win11 hil-win + W1 W2 WC4,
-  Mac hil-mac + M1 M2 MC4, all pass (MC5 sleep dropped by the user). Round 0.8.46 on branch round-0.8.46 (from main, VERSION 0.8.46).
+- **0.8.46** released 2026-12-11 on the merge 6f234876 (first tag on 3581ddb4 failed in native-windows on a test bug,
+  nothing published, tag moved; run 48803595011 green after `rerun --failed` of a stuck mac job). Tested on rc25: hil.sh,
+  hil-mac all pass, hil-win drift only (VM), checklist 8/8. Installed: Linux (install.sh), win11 (rc25 uninstalled, setup
+  /quiet exit 0, VST3 has 6f234876). Next round 0.8.47: new branch from main, bump VERSION first.
 - Open from 0.8.45: (1) win11 VM hil-win H1 once with the first 3 notes nearly silent after the cold start right after
   the VM boot (sent on time; not on Linux/Mac, not repeated): rerun hil-win after a fresh VM boot. (2) ASIO buffer
   cannot be set in Ableton Live (Live uses the driver panel; ours is text only): a buffer choice in controlPanel.
@@ -132,11 +133,10 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 4. Website: site check DONE 2026-12-11 (4 agents, ~60 findings fixed; new section 'Ways to use the Virus' + 'MIDI and
    keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
    (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
-   RELEASE 0.8.46 (user 2026-12-11 'ship a new version'): merge 3581ddb4 + tag v0.8.46: CI 48800692639 FAILED on
-   Windows (new setuptips test read a destroyed temporary; nothing published) -> test fixed, merge again, re-tag;
-   then: release + assets, install Linux + win11 + Mac command; site rebuild when the user says.
-   Mac install gaps (Open Anyway for pkg + .command, restart after parking drivers): check with a Safari download.
-   Wish #39 (2026-11-20): resize the plug-in window by dragging (viruseditor.h canResize false); a later round.
+   0.8.46 released (see top). Open: Mac install (folder pushed by a waiting job, user runs the command). Site rebuilt 2026-12-11
+   (site.yml 48808932723; live: 0.8.46, 'Ways to use the Virus', 1247 tests).
+   56b96976: 'Problems in the original' -> original.html, NOT live: user to decide main merge (no tag) or 0.8.47.
+   Mac install gaps (Open Anyway pkg + .command, restart after parking drivers). Wish #39: drag-resize, later round.
 6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
    mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
    Silicon, as the mac job's universal build already does; Intel images are being retired), test with one
