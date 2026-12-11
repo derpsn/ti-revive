@@ -73,6 +73,7 @@ using namespace Steinberg::Vst;
 // --wayland-host: the host offers IWaylandHost like a native Wayland DAW (Bitwig 6.2), only so the editor's answer
 // to Wayland can be tested; it has no compositor (no connection, the editor is still opened through X11)
 static bool g_wayland_host = false;
+static int g_pos_x = 0, g_pos_y = 0; // --pos X Y: the editor window's place on the screen (side-by-side looks)
 DEF_CLASS_IID(IWaylandHost) // the SDK defines it only in VSTGUI's vst3editor.cpp, which a host does not link
 struct NoWaylandHost : IWaylandHost {
     tresult PLUGIN_API queryInterface(const TUID, void **obj) override { return *obj = nullptr, kNoInterface; }
@@ -362,6 +363,8 @@ int main(int argc, char **argv)
 #ifdef __linux__
         else if (!strcmp(argv[i], "--wayland-host"))
             g_wayland_host = true;
+        else if (!strcmp(argv[i], "--pos") && i + 2 < argc)
+            g_pos_x = atoi(argv[i + 1]), g_pos_y = atoi(argv[i + 2]), i += 2;
 #endif
         else if (!strcmp(argv[i], "--tips")) // the setup page may open by itself, as in a DAW; else it never does here
             unsetenv("VTI_NO_SETUP_TIPS");
@@ -575,7 +578,13 @@ int main(int argc, char **argv)
                view->isPlatformTypeSupported(kPlatformTypeWaylandSurfaceID) == kResultTrue);
         ViewRect r{};
         view->getSize(&r);
-        win = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy), 0, 0, r.getWidth(), r.getHeight(), 0, 0, 0);
+        win = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy), g_pos_x, g_pos_y, r.getWidth(), r.getHeight(), 0, 0, 0);
+        if (g_pos_x || g_pos_y) { // --pos: as asked by the user, so the window manager keeps it there
+            XSizeHints hints{};
+            hints.flags = USPosition;
+            hints.x = g_pos_x, hints.y = g_pos_y;
+            XSetWMNormalHints(dpy, win, &hints);
+        }
         XMapWindow(dpy, win);
         XFlush(dpy);
         runloop.dpy = dpy;

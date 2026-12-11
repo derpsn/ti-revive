@@ -1633,6 +1633,8 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         static const bool fake = getenv("VTI_NATIVE_FAKE_PRESENT") != nullptr;
         if (fake)
             st = device_status(true, false);
+        if (fake && elsewhere) // a waiting instance never reads the banks: not its "syncing" page either (side-by-side looks)
+            set_start_pages(127, 127);
         bool changed = false;
         for (const char *p : {"SystemStatus/Error", "Internal System Info/USB Communication",
                               "Internal System Info/MIDI Communication", "Internal System Info/Audio Communication"})
