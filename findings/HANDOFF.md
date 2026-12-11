@@ -133,10 +133,10 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
    (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
    RELEASE 0.8.46 (user 2026-12-11 'ship a new version'): merge 3581ddb4 + tag v0.8.46: CI 48800692639 FAILED on
-   Windows (new setuptips test read a destroyed temporary; nothing published) -> test fixed, merge again, re-tag;
+   Windows (test bug, nothing published) -> fixed, merge 6f234876, tag moved; run 48803595011: mac job cancelled at
+   15 min (stuck runner, no log) -> `gh run rerun --failed` running;
    then: release + assets, install Linux + win11 + Mac command; site rebuild when the user says.
-   Mac install gaps (Open Anyway for pkg + .command, restart after parking drivers): check with a Safari download.
-   Wish #39 (2026-11-20): resize the plug-in window by dragging (viruseditor.h canResize false); a later round.
+   Mac install gaps (Open Anyway pkg + .command, restart after parking drivers). Wish #39: drag-resize, later round.
 6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
    mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
    Silicon, as the mac job's universal build already does; Intel images are being retired), test with one
