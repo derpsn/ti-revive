@@ -12,14 +12,14 @@
 
 using namespace vti;
 
-TEST(logicfill_only_for_logic_and_garageband)
+TEST(logicfill_only_in_the_audio_unit)
 {
-    // the original switches to its full list when the host's name starts with "Logic" or "Garage" (E649)
-    CHECK(logic_needs_fillers("com.apple.logic10"));
-    CHECK(logic_needs_fillers("com.apple.garageband10"));
-    CHECK(!logic_needs_fillers("com.apple.mainstage3")); // the original's 125-slot mode there, not copied
-    CHECK(!logic_needs_fillers("com.ableton.live"));
-    CHECK(!logic_needs_fillers(""));
+    // every AU: Logic 12.4 runs it in AUHostingService, where the host's bundle id is not Logic's (E649); our AU
+    // wrapper names itself to the plug-in, a VST3 host gives its own name
+    CHECK(au_needs_fillers("VST3-AU Wrapper"));
+    CHECK(!au_needs_fillers("Cubase VST3 Host Application"));
+    CHECK(!au_needs_fillers("Live"));
+    CHECK(!au_needs_fillers(""));
 }
 
 // our part parameters as automation.xml gives them: 128.., with the hole at 1574 the original leaves unmapped

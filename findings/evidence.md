@@ -7494,8 +7494,21 @@ Test-full, closed, reopened: the lane is still [1] Filter1 Cutoff, 78 at 3.2 (st
 loaded about 290-300 MB (no earlier reading to compare). "[1] Chorus Mix" is listed twice in Part 01 (two
 parameters with one short name, not from this change; not checked).
 
+Logic 12.4 (macOS 27.2.1, Apple Silicon, 2026-12-11, AU 8e0c6be5 = dev-mac 48737893065, maintainer at the GUI,
+screenshots over SSH): Logic runs the AU out of process in AUHostingServiceXPC_arrow (lsof: only that process holds
+TI Revive.component; Logic Pro Creator Studio itself not), so the bundle-id check saw no Logic and added NO fillers
+there (rc21's 28 included: the E648 12.4 runs most likely had none either). automation.logicx (2026-12-04, no
+fillers) kept its [1] Filter1 Cutoff lanes (same list). Test-full (saved on 10.7.4 with the full list, its [1] Filter1
+Cutoff lane at position 153) opened in 12.4 without fillers: track 1's lane showed "[1] Env3 Attack" = position 153 of
+the list without fillers (automation.xml: id 281, Envelope 3/Attack part 1), the "(free)" lanes of tracks 2/3 showed
+"[1] Filter1 Cutoff" (position 25) = Logic 12.4 binds by position too. Changed (maintainer: "why cant we just enable
+it for AU plugin?"): the fillers go into every AU instance, recognised by our AU wrapper's host name "VST3-AU Wrapper"
+(auwrapper.mm getName), so the list no longer depends on the process Logic uses; VST3 hosts unchanged. Other AU hosts
+(Live/REAPER as AU, MainStage) get the list too: by id there per JUCE staff (not tested); the original used its
+125-slot mode in non-Logic hosts.
+
 - **Date:** 2026-12-11
 - **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
 - **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
-- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (Logic 12.4, a project made with the original Access AU, GarageBand, load time)
+- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (the AU-wide build in Logic 12.4 and 10.7.4, a project made with the original Access AU, GarageBand, other AU hosts, load time)
 - **Hardware:** yes - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached

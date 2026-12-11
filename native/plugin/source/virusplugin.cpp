@@ -45,20 +45,6 @@ using namespace Steinberg::Vst;
 
 namespace vti {
 
-// the host's bundle id on macOS ("com.apple.logic10" for Logic Pro), empty elsewhere
-static std::string host_bundle_id()
-{
-#ifdef __APPLE__
-    char id[256] = {};
-    if (CFBundleRef b = CFBundleGetMainBundle())
-        if (CFStringRef s = CFBundleGetIdentifier(b))
-            CFStringGetCString(s, id, sizeof id, kCFStringEncodingUTF8);
-    return id;
-#else
-    return {};
-#endif
-}
-
 // The plug-in takes over the class id of the TI Revive plug-in it replaces (0.8.0), so projects saved with
 // "Virus TI (TI Revive)" open with it: Windows/Linux the wrapper's id (the original's with byte 15 ^ 0x5A, vtiwrap.c),
 // macOS the bridge's id (tirbridge_vst3.cpp). The other ids are declared compatible in moduleinfo.json
@@ -1503,8 +1489,8 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     }
     // the part dumps in the current format (E174: the Virus would convert old ones and reset the newer fields)
     upgrade_state_dumps(default_);
-    // Logic/GarageBand bind lanes to the list position: the original's full list, position == id (#37, E648, E649)
-    if (logic_needs_fillers(host_bundle_id())) {
+    // Logic binds lanes to the list position: in the AU the original's full list, position == id (#37, E648, E649)
+    if (au_needs_fillers(host_name_)) {
         std::vector<int> real;
         for (auto &e : autom)
             real.push_back(e.id);
