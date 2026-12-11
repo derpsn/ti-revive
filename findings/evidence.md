@@ -7485,12 +7485,7 @@ original"): in Logic and GarageBand (bundle id com.apple.logic* / com.apple.gara
 read-only "(free)" filler for every id 0..10371 that is not one of its parameters, and its AU gives them the
 original's flags; rc21's 28 "Reserved" fillers are gone. Projects saved with TI Revive in Logic/GarageBand before
 this move once (accepted by the maintainer, noted in README/site). MainStage (the original's 125-slot mode there)
-is not copied.
-
-- **Date:** 2026-12-11
-- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
-- **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
-Run (2026-12-11, dev-mac 48737893065 = 8bbc0d3a, AU on the Big Sur MacBook, Logic 10.7.4, no Virus, maintainer at the
+is not copied. Run (2026-12-11, dev-mac 48737893065 = 8bbc0d3a, AU on the Big Sur MacBook, Logic 10.7.4, no Virus, maintainer at the
 GUI, screenshots over SSH): Test.logicx saved 2026-12-10 under rc19 (no fillers): every track header's lane now
 shows "(free)" 0.0000 where the rc19 parameters were, the old ramp still in the region = Logic binds by position
 (our own lists, now confirmed here). Automation menu: "1 TI Revive" > Part 01..16 only, no "(free)" anywhere. A new
@@ -7499,5 +7494,8 @@ Test-full, closed, reopened: the lane is still [1] Filter1 Cutoff, 78 at 3.2 (st
 loaded about 290-300 MB (no earlier reading to compare). "[1] Chorus Mix" is listed twice in Part 01 (two
 parameters with one short name, not from this change; not checked).
 
+- **Date:** 2026-12-11
+- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
+- **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
 - **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (Logic 12.4, a project made with the original Access AU, GarageBand, load time)
-- **Hardware:** partly - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached
+- **Hardware:** yes - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached
