@@ -25,7 +25,7 @@ TEST(settingspage_has_every_option_once)
         else
             CHECK(keys.count(o.name) == 1);
     }
-    CHECK(service == 5 && rows == (int)cc::plugin_options().size() - service + 1 && (int)keys.size() == rows);
+    CHECK(service == 6 && rows == (int)cc::plugin_options().size() - service + 1 && (int)keys.size() == rows);
     CHECK(p.cards[0].rows[0].key == "skin" && p.cards[0].rows[0].value == 1); // Modern
     for (const auto &c : p.cards)
         for (const auto &r : c.rows)

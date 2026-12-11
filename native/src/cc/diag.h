@@ -57,6 +57,8 @@ bool mac_usb_audio();
 // $VTI_SKIN_MODERN ("0" = off). It has no files: every picture is drawn live (src/editor/modernskin.inc).
 bool skin_modern();
 bool set_skin_modern(bool on, std::string &error);
+// Linux: the editor offers Wayland to the host: the option "wayland" or $VTI_NATIVE_WAYLAND ("0" = off)
+bool wayland_editor();
 
 // Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.

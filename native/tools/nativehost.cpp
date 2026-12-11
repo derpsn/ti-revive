@@ -44,6 +44,7 @@
 #include <unistd.h>
 #endif
 #ifdef __linux__
+#include "pluginterfaces/gui/iwaylandframe.h"
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
@@ -69,6 +70,18 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 #ifdef __linux__
+// --wayland-host: the host offers IWaylandHost like a native Wayland DAW (Bitwig 6.2), only so the editor's answer
+// to Wayland can be tested; it has no compositor (no connection, the editor is still opened through X11)
+static bool g_wayland_host = false;
+DEF_CLASS_IID(IWaylandHost) // the SDK defines it only in VSTGUI's vst3editor.cpp, which a host does not link
+struct NoWaylandHost : IWaylandHost {
+    tresult PLUGIN_API queryInterface(const TUID, void **obj) override { return *obj = nullptr, kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; }
+    uint32 PLUGIN_API release() override { return 1; }
+    wl_display *PLUGIN_API openWaylandConnection() override { return nullptr; }
+    tresult PLUGIN_API closeWaylandConnection(wl_display *) override { return kResultFalse; }
+} g_no_wayland_host;
+
 // Minimal Linux host side of the VST3 editor: IPlugFrame + IRunLoop (fd handlers, timers), pumped from main().
 struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
     struct Fd {
@@ -199,6 +212,16 @@ struct LinuxHost : HostApplication {
             return kResultOk;
         }
         return HostApplication::queryInterface(iid, obj);
+    }
+    // --wayland-host: IWaylandHost the way the SDK documents it for hosts (IHostApplication::createInstance)
+    tresult PLUGIN_API createInstance(TUID cid, TUID iid, void **obj) override
+    {
+        if (g_wayland_host && FUnknownPrivate::iidEqual(cid, IWaylandHost::iid) &&
+            FUnknownPrivate::iidEqual(iid, IWaylandHost::iid)) {
+            *obj = &g_no_wayland_host;
+            return kResultOk;
+        }
+        return HostApplication::createInstance(cid, iid, obj);
     }
 };
 #endif
@@ -336,6 +359,10 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--parts") && i + 1 < argc)
             parts = std::max(1, std::min(16, atoi(argv[++i])));
 #ifndef _WIN32
+#ifdef __linux__
+        else if (!strcmp(argv[i], "--wayland-host"))
+            g_wayland_host = true;
+#endif
         else if (!strcmp(argv[i], "--tips")) // the setup page may open by itself, as in a DAW; else it never does here
             unsetenv("VTI_NO_SETUP_TIPS");
 #endif
@@ -542,7 +569,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "nativehost: no display or no editor\n");
             return false;
         }
-        // #73: a Wayland host (Bitwig 6.2) asks for Wayland first; our VSTGUI has none, so the editor must say no
+        // #73: a Wayland host (Bitwig 6.2) asks for Wayland first: yes only with the option and a host that offers it
         printf("editor platform types: X11 %d Wayland %d\n",
                view->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue,
                view->isPlatformTypeSupported(kPlatformTypeWaylandSurfaceID) == kResultTrue);

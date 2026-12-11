@@ -184,10 +184,10 @@ bool popup_screen(CFrame *editor, CPoint at, double content_scale, PopupScreen &
     return true;
 }
 
-bool popup_pointer(CFrame *, int &x, int &y, bool &down)
+bool popup_pointer(CFrame *editor, int &x, int &y, bool &down)
 {
     auto *c = conn();
-    if (!c)
+    if (!c || !window_of(editor)) // a Wayland frame: no X pointer to ask (the menus are drawn inside the editor)
         return false;
     auto *p = xcb_query_pointer_reply(c, xcb_query_pointer(c, screen_of(c)->root), nullptr);
     if (!p)

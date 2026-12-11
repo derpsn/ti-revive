@@ -67,12 +67,12 @@ inline const std::vector<SetRect> &config_taken(bool modern)
 inline constexpr SetRect kSettingsArea{204, 48, 685, 419}; // the page area
 inline constexpr int kSettingsTitle = 18, kSettingsPad = 8;
 
-// the service's and the Control Center's own options (MIDI ports without the plug-in, test-build updates): they stay on
-// the Control Center's Options page, the CONFIG page has room for the plug-in's
+// the service's and the Control Center's own options (MIDI ports without the plug-in, test-build updates, the Wayland
+// experiment): they stay on the Control Center's Options page, the CONFIG page has room for the plug-in's
 inline bool service_option(const std::string &name)
 {
     return name == "midi-preview" || name == "free-midi-in" || name == "midi-signin" || name == "ctrl-cc" ||
-           name == "update-check-rc";
+           name == "update-check-rc" || name == "wayland";
 }
 
 // `on(name)`: an option's current value; `modern`: the skin now shown (its free space differs)

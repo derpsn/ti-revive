@@ -7,7 +7,6 @@
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "public.sdk/source/vst/vstguieditor.h"
 #include "vstgui/lib/cview.h"
-#include <cstring>
 #include <chrono>
 #include <map>
 #include <memory>
@@ -32,16 +31,10 @@ public:
     // free resizing by the host window's handle, with the layout's proportions
     Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultTrue; }
     Steinberg::tresult PLUGIN_API checkSizeConstraint(Steinberg::ViewRect *rect) override;
-    // #73: the SDK says yes to Wayland on Linux, but our VSTGUI is built without it and opens no window there; with a
-    // no, a Wayland host (Bitwig 6.2) embeds the editor through X11 (XWayland), as it does for JUCE plug-ins
-    Steinberg::tresult PLUGIN_API isPlatformTypeSupported(Steinberg::FIDString type) override
-    {
-#if SMTG_OS_LINUX
-        if (std::strcmp(type, Steinberg::kPlatformTypeWaylandSurfaceID) == 0)
-            return Steinberg::kInvalidArgument;
-#endif
-        return VSTGUIEditor::isPlatformTypeSupported(type);
-    }
+    // Wayland (Linux) only with the option "wayland" and a host that offers IWaylandHost; otherwise no, and a Wayland
+    // host (Bitwig 6.2) embeds the editor through X11 (XWayland) as before (#73: the SDK's unconditional yes left
+    // Bitwig without a window, E652)
+    Steinberg::tresult PLUGIN_API isPlatformTypeSupported(Steinberg::FIDString type) override;
     Steinberg::tresult PLUGIN_API onSize(Steinberg::ViewRect *newSize) override;
     bool beforeSizeChange(const VSTGUI::CRect &newSize, const VSTGUI::CRect &oldSize) override;
 

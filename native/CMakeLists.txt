@@ -15,22 +15,30 @@ set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
 set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
 set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
+# Linux: VSTGUI's Wayland frame for hosts that embed plug-ins natively on Wayland (Bitwig 6.2); used only with the
+# option "wayland" (viruseditor.h), X11/XWayland stays the default (#73, E652)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(SMTG_ENABLE_WAYLAND_SUPPORT ON CACHE BOOL "" FORCE)
+endif()
 set(vst3sdk_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/vst3sdk)
 # Linux: VSTGUI's drop code ignores REAPER's forwarded drags and keeps the position the drag came in at (E358);
-# patched at configure time, once (an applied patch reverses cleanly). Linux code only, so applied only there.
+# its Wayland frame does not compile without upstream's later header fix (vstgui-wayland-build.patch). Patched at
+# configure time, once each (an applied patch reverses cleanly). Linux code only, so applied only there.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
     find_package(Git REQUIRED)
-    execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
-                    WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
-    if(NOT vti_patched EQUAL 0)
-        execute_process(COMMAND ${GIT_EXECUTABLE} apply ${VTI_VSTGUI_PATCH}
-                        WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patch_failed)
-        if(NOT vti_patch_failed EQUAL 0)
-            message(FATAL_ERROR "VSTGUI patch ${VTI_VSTGUI_PATCH} does not apply (submodule changed?)")
+    foreach(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-wayland-build.patch)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
+        execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
+                        WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
+        if(NOT vti_patched EQUAL 0)
+            execute_process(COMMAND ${GIT_EXECUTABLE} apply ${VTI_VSTGUI_PATCH}
+                            WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patch_failed)
+            if(NOT vti_patch_failed EQUAL 0)
+                message(FATAL_ERROR "VSTGUI patch ${VTI_VSTGUI_PATCH} does not apply (submodule changed?)")
+            endif()
         endif()
-    endif()
+    endforeach()
 endif()
 add_subdirectory(external/vst3sdk ${CMAKE_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
@@ -292,10 +300,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
                      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/no_access_home -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_access_files.cmake)
     set_tests_properties(no_access_files PROPERTIES TIMEOUT 60)
+    add_test(NAME gui_wayland_answer
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh wayland $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../..)
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_wayland_answer PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 

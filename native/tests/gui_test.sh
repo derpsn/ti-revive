@@ -5,6 +5,7 @@
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
 #   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
 #   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
+#   gui_test.sh wayland NATIVEHOST PLUGIN.vst3     the editor offers Wayland only with the option and a Wayland host
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -39,6 +40,25 @@ duplicate)
     # the editor's open and close are in the log (E287: REAPER crashes only with the editor open)
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the two editors' opening is not logged"
     grep -q "editor closed" "$out" || fail "the first editor's close is not logged"
+    ;;
+wayland)
+    # #73 (E652): Bitwig 6.2 took a yes to Wayland and got no window. The editor may say yes only when the option is
+    # on AND the host offers IWaylandHost (nativehost --wayland-host, through IHostApplication::createInstance)
+    plugin=$(cd "$2" && pwd)
+    answer() { # $1 = VTI_NATIVE_WAYLAND, $2 = extra nativehost flag
+        VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
+            $2 >"$out" 2>&1
+        if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+            cat "$out"
+            echo "no Access files (the editor needs them, e.g. CI): skipped"
+            exit 77
+        fi
+        sed -n 's/^editor platform types: X11 1 Wayland \([01]\)$/\1/p' "$out"
+    }
+    nativehost=$1
+    [ "$(answer 0 --wayland-host)" = 0 ] || fail "option off: the editor must refuse Wayland even when the host offers it"
+    [ "$(answer 1 "")" = 0 ] || fail "option on but no IWaylandHost: the editor must refuse Wayland (#73)"
+    [ "$(answer 1 --wayland-host)" = 1 ] || fail "option on and a Wayland host: the editor must offer Wayland"
     ;;
 reopen)
     # #37: every editor open decoded all pictures again and enlarged them for the display (~50 ms per open at 200 %);

@@ -38,10 +38,16 @@ extern char **environ;
 #include "editor/popupmenu.h"
 #include "popupwindow.h"
 #include "modernvector.h"
+#if SMTG_OS_LINUX && VTI_WAYLAND
+#include "pluginterfaces/gui/iwaylandframe.h"
+#include "pluginterfaces/vst/ivsthostapplication.h"
+#include "vstgui/lib/platform/platform_wayland.h"
+#endif
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <list>
@@ -184,7 +190,7 @@ static void x11_last_frame_closing()
 // an X pixmap copy of `bmp` for drawing into the frame's window (server-side composite, GPU with glamor)
 static SharedPointer<CBitmap> server_bitmap(CFrame *frame, CBitmap *bmp)
 {
-    if (!frame || !bmp || getenv("VTI_NATIVE_NO_PIXMAPS"))
+    if (!frame || !bmp || getenv("VTI_NATIVE_NO_PIXMAPS") || !dynamic_cast<X11::IX11Frame *>(frame->getPlatformFrame()))
         return nullptr;
     auto *cb = dynamic_cast<Cairo::Bitmap *>(bmp->getPlatformBitmap().get());
     if (!cb || !cb->getSurface() || cairo_surface_get_type(cb->getSurface()) != CAIRO_SURFACE_TYPE_IMAGE)
@@ -3688,6 +3694,74 @@ Steinberg::tresult PLUGIN_API VirusEditor::onSize(Steinberg::ViewRect *newSize)
     return r;
 }
 
+#if SMTG_OS_LINUX && VTI_WAYLAND
+namespace {
+// the host's Wayland interfaces in VSTGUI's form, for its Wayland frame (as the SDK's VST3Editor does)
+class WaylandHostLink : public Wayland::IWaylandHost, public AtomicReferenceCounted {
+public:
+    explicit WaylandHostLink(Steinberg::IPtr<Steinberg::IWaylandHost> h) : host_(std::move(h)) {}
+    wl_display *openWaylandConnection() override { return host_->openWaylandConnection(); }
+    bool closeWaylandConnection(wl_display *d) override
+    {
+        return host_->closeWaylandConnection(d) == Steinberg::kResultOk;
+    }
+
+private:
+    Steinberg::IPtr<Steinberg::IWaylandHost> host_;
+};
+
+class WaylandFrameLink : public Wayland::IWaylandFrame, public AtomicReferenceCounted {
+public:
+    explicit WaylandFrameLink(Steinberg::IPtr<Steinberg::IWaylandFrame> f) : frame_(std::move(f)) {}
+    wl_surface *getWaylandSurface(wl_display *d) override { return frame_->getWaylandSurface(d); }
+    xdg_surface *getParentSurface(CRect &parent, wl_display *d) override
+    {
+        Steinberg::ViewRect r;
+        xdg_surface *s = frame_->getParentSurface(r, d);
+        parent = CRect(r.left, r.top, r.right, r.bottom);
+        return s;
+    }
+    xdg_toplevel *getParentToplevel(wl_display *d) override { return frame_->getParentToplevel(d); }
+
+private:
+    Steinberg::IPtr<Steinberg::IWaylandFrame> frame_;
+};
+} // namespace
+
+// the host's IWaylandHost: the SDK documents IHostApplication::createInstance, its own VST3Editor asks the plug frame;
+// both are tried, and the host context directly
+static Steinberg::IPtr<Steinberg::IWaylandHost> wayland_host(Steinberg::IPlugFrame *plug_frame,
+                                                             Steinberg::FUnknown *context)
+{
+    if (Steinberg::FUnknownPtr<Steinberg::IWaylandHost> h{plug_frame})
+        return Steinberg::IPtr<Steinberg::IWaylandHost>(h.getInterface());
+    if (Steinberg::FUnknownPtr<Steinberg::IWaylandHost> h{context})
+        return Steinberg::IPtr<Steinberg::IWaylandHost>(h.getInterface());
+    if (Steinberg::FUnknownPtr<Steinberg::Vst::IHostApplication> app{context}) {
+        Steinberg::TUID iid;
+        Steinberg::IWaylandHost::iid.toTUID(iid);
+        void *obj = nullptr;
+        if (app->createInstance(iid, iid, &obj) == Steinberg::kResultOk && obj)
+            return Steinberg::owned(static_cast<Steinberg::IWaylandHost *>(obj));
+    }
+    return nullptr;
+}
+#endif
+
+Steinberg::tresult PLUGIN_API VirusEditor::isPlatformTypeSupported(Steinberg::FIDString type)
+{
+#if SMTG_OS_LINUX
+    if (std::strcmp(type, Steinberg::kPlatformTypeWaylandSurfaceID) == 0) {
+#if VTI_WAYLAND
+        if (vti::cc::wayland_editor() && wayland_host(plugFrame, getController() ? getController()->getHostContext() : nullptr))
+            return Steinberg::kResultTrue;
+#endif
+        return Steinberg::kInvalidArgument;
+    }
+#endif
+    return VSTGUIEditor::isPlatformTypeSupported(type);
+}
+
 bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType)
 {
     if (frame)
@@ -3706,10 +3780,29 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
             pinned_runloop = lf->getRunLoop();
     }
     keep_runloop();
-    X11::FrameConfig cfg;
+    X11::FrameConfig x11;
+    IPlatformFrameConfig *cfg = &x11;
     if (auto lf = getPlatformFactory().asLinuxFactory())
-        cfg.runLoop = lf->getRunLoop();
-    if (!cfg.runLoop || !frame->open(parent, platformType, &cfg)) { // no run loop or no window: no editor
+        x11.runLoop = lf->getRunLoop();
+#if VTI_WAYLAND
+    Wayland::FrameConfig wl;
+    if (platformType == PlatformType::kWaylandSurfaceID) {
+        // VSTGUI's Wayland frame makes its own subsurface from IWaylandFrame and ignores `parent` (the host's surface)
+        auto host = wayland_host(plugFrame, getController() ? getController()->getHostContext() : nullptr);
+        Steinberg::FUnknownPtr<Steinberg::IWaylandFrame> wf{plugFrame};
+        if (!host || !wf) {
+            plugin_->editor_event("no Wayland host interfaces");
+            frame->forget();
+            frame = nullptr;
+            return false;
+        }
+        wl.runLoop = x11.runLoop;
+        wl.waylandHost = makeOwned<WaylandHostLink>(host);
+        wl.waylandFrame = makeOwned<WaylandFrameLink>(Steinberg::IPtr<Steinberg::IWaylandFrame>(wf.getInterface()));
+        cfg = &wl;
+    }
+#endif
+    if (!x11.runLoop || !frame->open(parent, platformType, cfg)) { // no run loop or no window: no editor
         frame->forget();                                              // (server_bitmap needs the platform frame)
         frame = nullptr;
         return false;

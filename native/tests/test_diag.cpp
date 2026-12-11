@@ -109,7 +109,24 @@ TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 15);
+    CHECK(opts.size() == 16);
+    // wayland (0.8.47): the editor offers Wayland to a Wayland host (Bitwig 6.2), OFF by default (X11/XWayland, #73
+    // E652); read when an editor opens, so not at once; $VTI_NATIVE_WAYLAND overrides it either way
+    CHECK(std::string(opts[15].name) == "wayland" && !opts[15].default_on && !plugin_option("wayland"));
+    CHECK(!option_applies_at_once("wayland"));
+    {
+        const char *old = getenv("VTI_NATIVE_WAYLAND");
+        const std::string keep = old ? old : "";
+        unsetenv("VTI_NATIVE_WAYLAND");
+        std::string err;
+        CHECK(!wayland_editor() && set_plugin_option("wayland", true, err) && wayland_editor());
+        setenv("VTI_NATIVE_WAYLAND", "0", 1);
+        CHECK(!wayland_editor());
+        CHECK(set_plugin_option("wayland", false, err));
+        setenv("VTI_NATIVE_WAYLAND", "1", 1);
+        CHECK(wayland_editor());
+        old ? setenv("VTI_NATIVE_WAYLAND", keep.c_str(), 1) : unsetenv("VTI_NATIVE_WAYLAND");
+    }
     // update-check-rc (0.8.46, #71): the update check also offers test builds (pre-releases), OFF by default; the
     // Control Center's own job like update-check, and the hint says it needs the update check
     CHECK(std::string(opts[14].name) == "update-check-rc" && !opts[14].default_on && !plugin_option("update-check-rc"));

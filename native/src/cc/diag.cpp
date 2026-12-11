@@ -164,6 +164,11 @@ const std::vector<PluginOption> &plugin_options()
          "Include test builds",
          "Only with \"Check for updates\" on: test builds (release candidates) count too. What's New in the plug-in's "
          "? menu then names the newest release first."},
+        // off by default (0.8.47): Linux, read when an editor opens (viruseditor.h); X11/XWayland without it (E652)
+        {"wayland", "wayland.on", "Linux: the editor as a native Wayland window where the DAW offers it (experimental)",
+         false, "Native Wayland editor (Linux)",
+         "Linux DAWs that embed plug-ins natively on Wayland (Bitwig 6.2) get the editor without XWayland. Off: the "
+         "editor opens through X11 (XWayland) as before. Applies when the editor opens next."},
     };
     return opts;
 }
@@ -189,6 +194,12 @@ bool skin_modern()
 {
     const char *e = getenv("VTI_SKIN_MODERN"); // "0": off even when chosen (renders of the original look)
     return e ? strcmp(e, "0") != 0 : setting("skin-modern") == "on";
+}
+
+bool wayland_editor()
+{
+    const char *e = getenv("VTI_NATIVE_WAYLAND"); // "1" on, "0" off, whatever the option says (tests, a quick try)
+    return e ? strcmp(e, "0") != 0 : plugin_option("wayland");
 }
 
 bool set_skin_modern(bool on, std::string &error) { return set_settings({{"skin-modern", on ? "on" : ""}}, error); }

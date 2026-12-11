@@ -17,6 +17,9 @@ libcairo2-dev
 libgtkmm-3.0-dev
 libsqlite3-dev
 libpango1.0-dev
+# VSTGUI's Wayland frame (option "wayland")
+libwayland-dev
+wayland-protocols
 # gui_test.sh: editors and the Control Center in a virtual display
 xvfb
 xauth
