@@ -5,14 +5,14 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 17:30: **0.8.46 RELEASED + site live** (main 25f99565). Installed Linux + win11. ONLY OPEN: Mac install (Mac asleep, see NEXT). Round 0.8.47 not started.
+Last update: 2026-12-11 17:30: **0.8.46 RELEASED + site live** (main 25f99565). Installed Linux + win11. ONLY OPEN: Mac install (Mac asleep, see NEXT). Round 0.8.47 STARTED on branch round-0.8.47 (from main + HANDOFF commits, VERSION 0.8.47).
 
 ## Where things stand
 
 - **0.8.46** released 2026-12-11 on the merge 6f234876 (first tag on 3581ddb4 failed in native-windows on a test bug,
   nothing published, tag moved; run 48803595011 green after `rerun --failed` of a stuck mac job). Tested on rc25: hil.sh,
   hil-mac all pass, hil-win drift only (VM), checklist 8/8. Installed: Linux (install.sh), win11 (rc25 uninstalled, setup
-  /quiet exit 0, VST3 has 6f234876). Next round 0.8.47: new branch from main, bump VERSION first.
+  /quiet exit 0, VST3 has 6f234876). Round 0.8.47 on branch round-0.8.47, VERSION 0.8.47 bumped.
 - Open from 0.8.45: (1) win11 VM hil-win H1 once with the first 3 notes nearly silent after the cold start right after
   the VM boot (sent on time; not on Linux/Mac, not repeated): rerun hil-win after a fresh VM boot. (2) ASIO buffer
   cannot be set in Ableton Live (Live uses the driver panel; ours is text only): a buffer choice in controlPanel.
