@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 16:15: **0.8.46 RELEASED** (tag on merge 6f234876, run 48803595011 green after a mac rerun, Latest, 8 assets); installed Linux + win11; Mac folder pushed when awake; site rebuilt (site.yml 48808932723, live shows 0.8.46).
+Last update: 2026-12-11 17:30: **0.8.46 RELEASED + site live** (main 25f99565). Installed Linux + win11. ONLY OPEN: Mac install (Mac asleep, see NEXT). Round 0.8.47 not started.
 
 ## Where things stand
 
@@ -133,7 +133,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 4. Website: site check DONE 2026-12-11 (4 agents, ~60 findings fixed; new section 'Ways to use the Virus' + 'MIDI and
    keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
    (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
-   0.8.46 released (see top). Open: Mac install (folder pushed by a waiting job, user runs the command). Site rebuilt 2026-12-11
+   0.8.46 released (see top). Open: Mac install: if ~/Downloads/TI-Revive-0.8.46-mac is missing there, `gh release download v0.8.46 -p '*-mac.zip'`, mac.sh push + unzip, add INSTALL-COMMAND.txt + .command; user runs it. Site rebuilt 2026-12-11
    (site.yml 48808932723; live: 0.8.46, 'Ways to use the Virus', 1247 tests).
    'Problems in the original' REMOVED (user: no value): main 25f99565, site.yml 48811249194 live; template stays.
    Mac install gaps (Open Anyway pkg + .command, restart after parking drivers). Wish #39: drag-resize, later round.
