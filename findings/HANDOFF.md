@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 09:10: #37 full list (8bbc0d3a) RUN on Logic 10.7.4 (Big Sur MacBook, no Virus): old rc19 lanes -> "(free)" (by position confirmed), menu clean, new [1] Filter1 Cutoff header follows, survives save/reopen (E649). Details: log/2026-12.md.
+Last update: 2026-12-11 09:15 (pushed up to 9f59e457): #37 full list (8bbc0d3a) RUN on Logic 10.7.4 (Big Sur MacBook, no Virus): old rc19 lanes -> "(free)" (by position confirmed), menu clean, new [1] Filter1 Cutoff header follows, survives save/reopen (E649). Details: log/2026-12.md.
 
 ## Where things stand
 
