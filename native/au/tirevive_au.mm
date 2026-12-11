@@ -9,6 +9,7 @@
 // plug-in reads unchanged.
 #include "public.sdk/source/vst/auwrapper/auwrapper.mm"
 #include "device/auname.h"
+#include "device/logicfill.h"
 #include "device/auprobe.h"
 #include <chrono>
 #include <cstdio>
@@ -51,9 +52,13 @@ public:
 			char title[256];
 			int part = 0;
 			std::string rest;
-			if (outParameterInfo.cfNameString &&
-			    CFStringGetCString (outParameterInfo.cfNameString, title, sizeof title, kCFStringEncodingUTF8) &&
-			    vti::split_part_title (title, part, rest))
+			const bool named = outParameterInfo.cfNameString &&
+			    CFStringGetCString (outParameterInfo.cfNameString, title, sizeof title, kCFStringEncodingUTF8);
+			if (named && vti::is_logic_filler (title, inParameterID))
+				// the original's "(free)" entry (E649): a name and value strings, neither readable nor writable
+				outParameterInfo.flags = kAudioUnitParameterFlag_HasCFNameString |
+				                         kAudioUnitParameterFlag_ValuesHaveStrings;
+			else if (named && vti::split_part_title (title, part, rest))
 				AUBase::HasClump (outParameterInfo, part);
 			else if (int p = vti::midi_param_part (inParameterID))
 				AUBase::HasClump (outParameterInfo, p); // a channel's Aftertouch/Pitchbend with its part

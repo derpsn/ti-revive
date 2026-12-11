@@ -1503,11 +1503,15 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     }
     // the part dumps in the current format (E174: the Virus would convert old ones and reset the newer fields)
     upgrade_state_dumps(default_);
-    // Logic froze the header value of whatever sits at positions 25..27 of its id-sorted list (#37, E648)
-    if (logic_needs_fillers(host_bundle_id()))
-        for (int i = 0; i < LOGIC_FILL_COUNT; i++)
-            parameters.addParameter(STR16("Reserved"), nullptr, 0, 0.0, ParameterInfo::kIsReadOnly | ParameterInfo::kIsHidden,
-                                    LOGIC_FILL_FIRST + i);
+    // Logic/GarageBand bind lanes to the list position: the original's full list, position == id (#37, E648, E649)
+    if (logic_needs_fillers(host_bundle_id())) {
+        std::vector<int> real;
+        for (auto &e : autom)
+            real.push_back(e.id);
+        for (int id : logic_fillers(real, ORIGINAL_LOGIC_PARAMS))
+            parameters.addParameter(UString128(LOGIC_FILL_NAME), nullptr, 0, 0.0,
+                                    ParameterInfo::kIsReadOnly | ParameterInfo::kIsHidden, id);
+    }
     for (auto &e : autom) {
         char title[128], units[16];
         snprintf(title, sizeof title, "[%d] %s", e.part, automation_title(dev_, e).c_str());

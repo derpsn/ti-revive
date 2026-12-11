@@ -7439,7 +7439,8 @@ the count (336 parameters frozen, 352 followed), not a single neighbour; [1] Fil
 Silicon) does not have it: the full list followed. Fix: 28 read-only, hidden fillers with ids 100..127 when the host
 is Logic (bundle id com.apple.logic10): Logic counts them (rofill=28: [1] Filter1 Cutoff followed on 10.7.4 and 12.4)
 and leaves them out of its automation menu (screenshots of both menus: only "Part 01".."Part 16"). Existing projects
-keep their automation (Logic stores it by id; the ids do not change). Why Logic treats 25..27 that way: open. Related, not
+keep their automation: WRONG, corrected in E649 (Logic binds lanes to the list position, a 10.6.3 lane became
+"Reserved"; rc21's 28 fillers are replaced by the original's full list). Why Logic treats 25..27 that way: open. Related, not
 proof (web search 2026-12-10, no exact match found): Logic 10.4.1 showed only the first 28 AU parameters in its
 automation menu for plug-ins with 29-46 parameters, position-dependent, reproduced by Apple (JUCE forum threads 27383
 and 29113, 2018), the same boundary as our 25..27 + 28 fillers; Logic stores automation as Fader events numbered by
@@ -7451,3 +7452,43 @@ for all Audio Units Instrument parameters". No release note up to 12.x names a f
 - **Method:** test AU in Logic 10.7.4 (Big Sur Intel MacBook) and 12.4, multi-timbral 16 parts, ramp on the header lane, 2 screenshots per run over SSH, the AU's note of the registered variant
 - **Confidence:** HIGH (positions 25-27, fix in the test AU on 10.7.4 and 12.4, fix in the real plug-in on 10.7.4: the [1] Filter1 Cutoff header followed the ramp, 8 then 52, Logic still setting id 153) / open (Logic's reason, versions between 10.7.4 and 12.4, positions 1-3, 5-20, 22-23 not tested one by one; rc21 (the fix as released) on Logic 12.4: works (maintainer, 2026-12-10 14:00: existing project with TI Revive automation opened and played, [1] Filter1 Cutoff header showing the ramp, audio on the meters)
 - **Hardware:** yes - our TI2 Desktop on macOS 11.7.10 Intel, Logic 10.7.4, round-0.8.46 dev-mac build 48540851279 (AU only, rc19 libusb package otherwise); the test AU runs without the Virus
+
+### E649
+
+#37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access AU
+lists every id 0..10371 in Logic and GarageBand, so position == id there. (1) Reporter (packman83, #37 2026-12-11,
+Logic 10.6.3, rc21): Filter1/Res1/FilterEnv1 of part 1 now follow, but his old [1] Filter1 automation became
+"Reserved" (the name of rc21's fillers, E648) and left the automation list; a new lane works. Our AU passes VST3 ids
+unchanged (VST3 SDK auwrapper), so the lane moved with its position, not its id. (2) Web (read-only agent,
+2026-12-11): Apple on coreaudio-api 2008 (search snippets only, pages gave 502): "Logic relies on the order that you
+export the parameters via kAudioUnitProperty_ParameterList"; JUCE staff 2024 (forum thread 61031): Logic restores
+automation "using parameter indices instead of parameter identifiers", other AU hosts use the id; Apple via JUCE 2023:
+"a known limitation of Logic, but not one that is likely to be fixed"; feedback FB21201142 (2025-11) still open. No
+note of a change in Logic 11/12 found (12.x likely by position too; E648's 12.4 "existing project" check did not
+look at which lane plays what). (3) Original AU (REA: Hopper + Ghidra on VirusTI_au_x64, sha256 4bdea3b9..., static):
+GetParameterList 0x7806 (vtable slot +0xd8 at 0x4b688; Ghidra missed the function, Hopper shows it) answers the
+global scope with ids 0..AEffect.numParams-1, nothing filtered; GetParameterInfo 0x6c20 uses the id as the VST index;
+a parameter the VST says it cannot automate is named "(free)" with flags 0x08200010 (HasCFNameString,
+ValuesHaveStrings, CFNameRelease; not readable, not writable), unit Generic, 0..1; Get/SetParameter 0x7964/0x78b8,
+StringFromValue and the automate/gesture events also pass the VST index as id. The VST product string it gives the
+plug-in is the host's CFBundleName (0x6b30); vendor-specific calls are not answered. State is Virus Control's own
+data (ClassInfo "data"), no per-id AU values. (4) Virus Control 5.1.7 (REA/Ghidra on VirusControl_x64, sha256
+52bd4a7d..., static): its "Parameter Mapping" (setting UseParameterMapping, default on) gives numParams 125
+(user-assigned slots, "Add to Automation"); it is forced off, numParams 10372 (0x2884, the size of its parameter
+table), when the host product name starts with "Logic" or "Garage", is "32-Bit Audio Unit Bridge", answers 'accs'/
+'VST3', is Ableton Live > 8000 or the FXPansion RTAS wrapper (setup 0x54a1a). With it off, canParameterBeAutomated
+(0x5272a) is true only for table slots filled from automation.xml (readAutomationXML 0xb4856, slot = Index; 128..9894
+for the TI, automationPR.xml for the Snow), getParameterName (0x5278e) says "(unmapped)" for empty slots (0..127, the
+gaps, 9895..10371), "Part %02d/<name>" or "Global/<name>" otherwise. Same count for TI, TI2 and Snow. So in Logic and
+GarageBand the original AU lists 10372 entries, the unused ones "(free)". Change (2026-12-11, maintainer: "like the
+original"): in Logic and GarageBand (bundle id com.apple.logic* / com.apple.garageband*) TI Revive registers a hidden
+read-only "(free)" filler for every id 0..10371 that is not one of its parameters, and its AU gives them the
+original's flags; rc21's 28 "Reserved" fillers are gone. Projects saved with TI Revive in Logic/GarageBand before
+this move once (accepted by the maintainer, noted in README/site). MainStage (the original's 125-slot mode there)
+is not copied.
+
+- **Date:** 2026-12-11
+- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
+- **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
+- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static) / MED (Logic binds by position: reporter's lane + developer statements, no Apple documentation) / open (not run: the new build in Logic 10.7.4 or 12.4, a project made with the original Access AU, GarageBand, load time and memory with ~10k parameters)
+- **Hardware:** no - static analysis and a user report; the new build has not run in Logic yet
