@@ -136,8 +136,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    then: check release + assets, install on Linux + win11 + Mac command, site rebuild when the user says;
    fix the Mac install gaps (Open Anyway for pkg AND .command, restart after parking drivers, Access .pkg); check on
    our Mac with a Safari download first.
-   Wish (#39, timemachine70 2026-11-20, answered issuecomment-7039532288): resize the plug-in window by dragging
-   (today only right-click > Size 100-200 %, viruseditor.h canResize false); a later round.
+   Wish #39 (2026-11-20): resize the plug-in window by dragging (viruseditor.h canResize false); a later round.
 6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
    mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
    Silicon, as the mac job's universal build already does; Intel images are being retired), test with one
