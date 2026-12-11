@@ -7551,10 +7551,18 @@ like "[1] Filter1 Cutoff" and no "(free)" entry. (3) Memory of the AU host proce
 with the full list costs about 11 MB (the estimate was ~10 MB), and an instance keeps about 35 MB more once its editor
 was opened (its own skin pictures for its lifetime, E638; inferred from the difference, not measured per editor).
 (4) Live 12 AU with the TI attached: editor showed the Virus, knobs moved, Configure list: names fit ("[1] ..."), no
-"(free)" anywhere. MainStage and REAPER as AU hosts are not tested (not installed on the Mac, user decision).
+"(free)" anywhere. MainStage and REAPER as AU hosts are not tested (not installed on the Mac, user decision). (5) Logic Pro Creator
+Studio updated to 13.0.1 the same day: Logic 13 is sandboxed (entitlement com.apple.security.app-sandbox) and our AU
+says `sandboxSafe = false` (it needs the broker socket and the Access files), so at the first load Logic asks to
+lower its security settings ("Fuer die gewuenschte(n) Audiounit(s) muessen die Sicherheitseinstellungen fuer Logic Pro
+gesenkt werden"). Left unanswered, the AU host logged an XPC timeout 10 s later and Logic reported "Audio Unit TI
+Revive konnte nicht geladen werden"; our diag.log shows no load in that time (inferred: the timeout came from the open
+question). After "Niedrige Sicherheitseinstellungen" and a reopen, Test-full.logicx loaded: the editor shows the
+Virus, track 1's lane "[1] Filter1 Cutoff" follows the ramp (45, knob 44), tracks 2/3 "(free)" as in E649. Logic
+12.4 never asked this (E649 runs). Every Logic 13 user will see the question once.
 
 - **Date:** 2026-12-11
 - **Pointer:** E649, E638; native/src/device/logicfill.h; Mac crash reports GarageBand-2026-12-11-1221*.ips (not kept)
 - **Method:** hardware test by the maintainer, footprint over SSH
-- **Confidence:** HIGH (2), (4) / MED (3) the editor share (one run, from differences)
+- **Confidence:** HIGH (2), (4), (5) the dialog and the load after it / MED (3) the editor share (one run, from differences), (5) why the unanswered dialog ended in the load error
 - **Hardware:** yes (TI2 Desktop on the Mac, macOS 27.2.1)
