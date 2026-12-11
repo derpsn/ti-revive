@@ -1073,8 +1073,6 @@ public:
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
             if (retire(t, retired_tick_))
                 return;
-            if (editor_->wayland_repaints > 0 && editor_->wayland_repaints-- % 4 == 0) // ticks 20, 16, .., 4 of 50 ms
-                invalid();
             if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the static layers at the new scale
                 rescale_pending_ = false;
                 invalid();
@@ -3826,7 +3824,6 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
         return false;
     }
     open_frames++;
-    wayland_repaints = platformType == PlatformType::kWaylandSurfaceID ? 20 : 0;
 #else
     if (!frame->open(parent, platformType)) {
         frame->forget();
