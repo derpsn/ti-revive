@@ -443,10 +443,10 @@ static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &upd
                  gutter = d ? back : CColor(240, 240, 240, 255), line = d ? CColor(44, 48, 54, 255) : CColor(215, 215, 215, 255),
                  light = d ? back : CColor(255, 255, 255, 255), hot = d ? CColor(255, 90, 54, 255) : CColor(145, 201, 247, 255),
                  checkbox = d ? CColor(255, 90, 54, 255) : CColor(144, 200, 246, 255),
-                 text = d ? CColor(236, 238, 241, 255) : CColor(0, 0, 0, 255),
-                 grey = d ? CColor(108, 115, 126, 255) : CColor(109, 109, 109, 255),
+                 text = d ? CColor(242, 244, 246, 255) : CColor(0, 0, 0, 255),
+                 grey = d ? CColor(125, 132, 143, 255) : CColor(109, 109, 109, 255),
                  mark = d ? CColor(255, 255, 255, 255) : CColor(51, 51, 51, 255),
-                 chevron = d ? CColor(163, 169, 179, 255) : CColor(62, 62, 62, 255);
+                 chevron = d ? CColor(180, 186, 195, 255) : CColor(62, 62, 62, 255);
     if (!CRect(x0, y0, x0 + menu.width(), y0 + menu.height()).rectOverlap(update))
         return;
     ctx->setDrawMode(kAliasing);
@@ -1122,10 +1122,10 @@ public:
                                 mark(CRect(rc[0] - 2, rc[1] - 2, rc[0] + rc[2] + 2, rc[1] + rc[3] + 2));
                     }
                     if (plugin_->lcd_changed())
-                        mark(CRect(200, 470, 560, 512));
+                        mark(lcd_rect());
                 }
             } else if (plugin_->lcd_changed() && !partial_)
-                mark(CRect(200, 470, 560, 512)); // the LCD only
+                mark(lcd_rect()); // the LCD only
             else if (!plugin_->meters_pending())
                 preload_step();
             // the MIDI activity meters every tick, also while automation changes values each tick (they were the
@@ -1786,7 +1786,7 @@ public:
             for (auto &other : plugin_->take_changed()) // the knobs of these parameters move along
                 for (auto &rc : shown_rects(other))
                     mark(CRect(rc[0] - 2, rc[1] - 2, rc[0] + rc[2] + 2, rc[1] + rc[3] + 2));
-            mark(CRect(200, 470, 560, 512));
+            mark(lcd_rect());
             partial_ = true;
             event.consumed = true;
             return;
@@ -1854,7 +1854,7 @@ public:
             if (other != param)
                 for (auto &rc : shown_rects(other))
                     mark(CRect(rc[0] - 2, rc[1] - 2, rc[0] + rc[2] + 2, rc[1] + rc[3] + 2));
-        mark(CRect(200, 470, 560, 512));
+        mark(lcd_rect());
         partial_ = true;
         event.consumed = true;
     }
@@ -1893,14 +1893,15 @@ public:
     {
         info_grab_ = -1;
         const bool dragged = dnd_;
-        if (dnd_ && drag_.element) { // dropped: onto a part strip (the part panel, x < 192) or a browser slot?
+        if (dnd_ && drag_.element) { // dropped: onto a part strip (the part panel, its width) or a browser slot?
             // the cursor goes back after this event: X11 VSTGUI still holds the pointer grab here and releases it
             // after the mouse-up, a cursor set inside the grab stayed on screen (the copy hand, user 2026-10-21)
             if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
                 f->setCursor(kCursorDefault);
             const int x = (int)event.mousePosition.x, y = (int)event.mousePosition.y;
             Hit t = renderer_.hit_test(x, y);
-            bool strip = t.element && event.mousePosition.x < 192 && t.part >= 0 && t.part < 16;
+            bool strip = t.element && event.mousePosition.x < (canvas_.modern ? vti::PARTS_W : 192) && t.part >= 0 &&
+                         t.part < 16;
             if (strip && drag_.element->type == "NameEdit")
                 plugin_->copy_part(drag_.part, t.part);
             else if (strip && dnd_prog_ >= 0)
@@ -2221,17 +2222,19 @@ private:
                 ctx->setLineWidth(1);
                 ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
             }
-            // the skin's card title (AUDIO, INFO): an accent mark, then spaced capitals in the dim text colour
+            // the skin's card title (AUDIO, INFO) as modernskin.inc draws its own: an accent mark, then spaced
+            // capitals (SIZE_TEXT bold, TITLE_TRACK, the title colour)
             ctx->setFillColor(CColor(0xff, 0x5a, 0x36, 255));
-            ctx->drawRect(CRect(box.left + 12, box.top + 9, box.left + 14, box.top + 19), kDrawFilled);
-            f->setSize(9);
+            ctx->drawRect(CRect(box.left + 12, box.top + 10, box.left + 15, box.top + 20), kDrawFilled);
+            f->setSize(11);
+            f->setStyle(kBoldFace);
             ctx->setFont(f);
-            ctx->setFontColor(CColor(0xa3, 0xa9, 0xb3, 255));
+            ctx->setFontColor(CColor(0xf5, 0xf6, 0xf8, 255));
             double x = box.left + 21;
             for (char ch : title) {
                 const char c[2] = {(char)toupper((unsigned char)ch), 0};
-                ctx->drawString(c, CPoint(x, box.top + 17.5));
-                x += ctx->getStringWidth(c) + 2.2;
+                ctx->drawString(c, CPoint(x, box.top + 19));
+                x += ctx->getStringWidth(c) + 1.0;
             }
             return;
         }
@@ -2262,8 +2265,8 @@ private:
         font->setSize(11);
         bold->setSize(11);
         bold->setStyle(kBoldFace);
-        const CColor ink = m ? CColor(0xec, 0xee, 0xf1, 255) : CColor(28, 32, 40, 255);
-        const CColor dim = m ? CColor(0xa3, 0xa9, 0xb3, 255) : CColor(70, 74, 82, 255);
+        const CColor ink = m ? CColor(0xf2, 0xf4, 0xf6, 255) : CColor(28, 32, 40, 255);
+        const CColor dim = m ? CColor(0xb4, 0xba, 0xc3, 255) : CColor(70, 74, 82, 255);
         for (size_t c = 0; c < settings_page_.cards.size(); c++) {
             const vti::SettingCard &card = settings_page_.cards[c];
             settings_card(ctx, card.r, card.title, m);
@@ -2271,7 +2274,7 @@ private:
                 const vti::SettingRow &r = card.rows[i];
                 const CRect row(r.row.x, r.row.y, r.row.x + r.row.w, r.row.y + r.row.h);
                 if (settings_hover_.card == (int)c && settings_hover_.row == (int)i) {
-                    ctx->setFillColor(m ? CColor(0x25, 0x29, 0x2f, 255) : CColor(210, 220, 238, 255));
+                    ctx->setFillColor(m ? CColor(0x2b, 0x30, 0x36, 255) : CColor(210, 220, 238, 255));
                     ctx->drawRect(row, kDrawFilled);
                 }
                 ctx->setFont(font);
@@ -2472,7 +2475,7 @@ private:
         double y = a.y;
         ctx->setFont(title);
         const bool m = canvas_.modern; // the Modern skin: light text on its dark page
-        ctx->setFontColor(m ? CColor(236, 238, 241, 255) : CColor(20, 20, 20, 255));
+        ctx->setFontColor(m ? CColor(242, 244, 246, 255) : CColor(20, 20, 20, 255));
         ctx->drawString(page.title.c_str(), CRect(a.x, y, a.x + a.w, y + 22), kLeftText);
         y += 22 + gap * 2;
         const double top = y, bottom = vti::kInfoOk.y - 8; // the text's room under the title, above the buttons
@@ -2503,13 +2506,13 @@ private:
             info_scroll_.thumb(ty, th);
             ctx->setFillColor(m ? CColor(48, 53, 60, 255) : CColor(140, 142, 146, 255));
             ctx->drawRect(CRect(t.x, t.y, t.x + t.w, t.y + t.h), kDrawFilled);
-            ctx->setFillColor(m ? CColor(108, 115, 126, 255) : CColor(70, 72, 76, 255));
+            ctx->setFillColor(m ? CColor(125, 132, 143, 255) : CColor(70, 72, 76, 255));
             ctx->drawRect(CRect(t.x + 1, t.y + ty, t.x + t.w - 1, t.y + ty + th), kDrawFilled);
         }
         SharedPointer<CFontDesc> foot = makeOwned<CFontDesc>(*kNormalFont); // its own size on every page
         foot->setSize(11);
         ctx->setFont(foot);
-        ctx->setFontColor(m ? CColor(163, 169, 179, 255) : CColor(60, 60, 60, 255));
+        ctx->setFontColor(m ? CColor(180, 186, 195, 255) : CColor(60, 60, 60, 255));
         const vti::InfoRect &f = vti::kInfoFooter;
         ctx->drawString(vti::kInfoNotice, CRect(f.x, f.y, f.x + f.w, f.y + f.h), kLeftText);
         if (void *ok = canvas_.image("BTN_Ok_Red.png"))
@@ -2592,7 +2595,7 @@ private:
     {
         if (canvas_.modern)
             return {CColor(255, 90, 54, 110), CColor(255, 90, 54, 255), CColor(28, 31, 36, 245),
-                    CColor(58, 63, 71, 255),  CColor(236, 238, 241, 255), CColor(255, 255, 255, 255),
+                    CColor(58, 63, 71, 255),  CColor(242, 244, 246, 255), CColor(255, 255, 255, 255),
                     CColor(200, 205, 212, 255), 3};
         return {CColor(120, 190, 255, 150), CColor(120, 190, 255, 255), CColor(24, 26, 32, 240),
                 CColor(20, 22, 28, 230),    CColor(220, 230, 240, 255), CColor(255, 255, 255, 255),
@@ -3550,6 +3553,13 @@ private:
     {
         return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count();
+    }
+    // the bottom display's place, repainted when its text changes: the original's, or the Modern skin's box right
+    // of Live (modernlayout place_parts: 60 px inside the bar's card, the alert's box 332 px wide; the original's
+    // rectangle ended before the part number at the box's right end there)
+    CRect lcd_rect() const
+    {
+        return canvas_.modern ? CRect(vti::PAGE_X0, 470, vti::PAGE_X0 + 60 + 332 + 4, 512) : CRect(200, 470, 560, 512);
     }
     // a partial repaint: collected and drawn with the next frame the pacer allows (#37 E607: a repaint per mouse move
     // kept a slow Mac's main thread busy and Logic got fewer values); the values themselves went out already

@@ -60,17 +60,23 @@ def lit_tab(zoom):
     y = int(24 * zoom)
     xs = [x for x in range(int(200 * zoom), min(im.width, int(900 * zoom)))
           if im.getpixel((x, y))[0] > 200 and im.getpixel((x, y))[2] < 120]
+    # a fill, not the coloured edge of a letter (subpixel smoothing gives light text single reddish pixels)
+    xs = [x for x in xs if {x + 1, x + 2, x + 3} <= set(xs) or {x - 1, x - 2, x - 3} <= set(xs)]
     return (xs[0] + xs[-1]) / 2 / zoom if xs else None
 
 
 zoom = float(sys.argv[1])
-tabs = [370, 432, 495, 558, 620, 245, 370, 432]  # Osc, Filter, LFO, Matrix, Arp, Easy, Osc, Filter
+tabs = [376, 438, 500, 562, 624, 252, 376, 438]  # Osc, Filter, LFO, Matrix, Arp, Easy, Osc, Filter (62 px apart)
+# ... and a tab answers in its whole column of the tab bar, not only on its face (user 2026-12-11 round 4: a click
+# between the bar's edge and the lit face did nothing): the bar is y 10..40, the faces y 14..35, Easy's from x 221
+# (346.5: beside the divider between Browser and Osc, which takes no click itself)
+edge = [(500, 11.5, 500), (562, 38, 562), (218, 24, 252), (438, 38, 438), (346.5, 24, 376)]  # x, y, the lit tab
 bad = []
-for i, t in enumerate(tabs):
-    click(int(t * zoom), int(24 * zoom))
+for i, (x, y, t) in enumerate([(t, 24, t) for t in tabs] + edge):
+    click(int(x * zoom), int(y * zoom))
     time.sleep(0.7)
     got = lit_tab(zoom)
-    print("click", i + 1, "tab at", t, "-> lit tab at", got)
+    print("click", i + 1, "at", (x, y), "tab at", t, "-> lit tab at", got)
     if got is None or abs(got - t) > 8:
         bad.append(i + 1)
 if bad:

@@ -11,6 +11,36 @@ feedback-skin-review-rounds; the comparison page claude.ai/artifact/EN2wNusUBESw
 collection `notes`, keys `<model>__<page>`; read it with the Artifact tool before republishing, its local files
 are gone).
 
+- **CANVAS REVIEW (2026-12-11 night, round-0.8.47, user: "good first version"; continue next session):**
+  - How we work: design canvas claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p (Design type). Boards: Main (inventory of
+    controls, b5d94dc1 state), Practices (research), After / After2 (2x shots of every page from the real plug-in,
+    with what changed per round), Tabs (tab bar ideas; user picked A3). The user writes notes into the orange sticky
+    notes beside each page (canvas.json `notes`, read with read_file; they overwrite old notes), then says so in the
+    chat. Each round: one Fable agent implements the notes (TDD, no install/commit), then we rebuild, run ctest, install
+    with cp -a, reopen both skins side by side (nativehost --pos 60 150 / 1000 150, FAKE_PRESENT, --seconds 7200), and
+    swap the shots on the boards. Comments on the canvas do not wake a local session.
+  - Research (4 agents): labels 11 px (never < 10), 3 sizes + 2 weights, no shrink-to-fit, caps get +0.7 px
+    tracking, APCA Lc 75 for small labels; IBM Plex Sans recommended for bundling (equal-width digits by default,
+    I/l/1 distinct, VSTGUI loads Resources/Fonts on all OS, OFL) - NOT done yet.
+  - Built (modernskin.inc, modernlayout.cpp/.h, viruseditor.cpp, settingspage.h, vtirender.cpp): sizes 11 / 13
+    (values, Easy) / 16 (ring values), 10 only as listed last resort, 9 for browser numbers, 10 for LOAD/SAVE; colour
+    roles title #f5f6f8, value #f2f4f6, label #d0d4da, secondary #b4bac3, disabled #7d848f, accent text #ff8a66
+    (#ff5a36 fills only), sub panel #2b3036; labels 4 px from their control, 6 px from card edges, one baseline per
+    row, names centred on menu+keys; one right edge for tab bar, cards and bottom bar; part list full height (logo
+    gone), LIVE left of the display; 20 px step keys and menus; tab bar A3 (thin dividers, words centred, whole
+    column clickable); HyperSaw scale; LFO display box; ENV MODE above its key.
+  - Checks: vtirender VTIRENDER_LIVE_CHECK (ctest skin_live_complete_TI/Snow) fails on off-scale sizes, removed
+    colours, dropped labels, label gaps, titles wider than cards, stacked names, names off centre, text out of its
+    box, tab words off centre, short menus; test_modernlayout.cpp checks the shared columns; gui_pages.py clicks tab
+    edges. ctest 15/15 (-E gui_duplicate_editors) on Linux after round 4. Not seen: Snow in a shot, Windows/macOS,
+    a DAW, hardware.
+  - NEXT (open, user to decide or review): 12 names too far below their control (Arp MODE/PATTERN/OCT RANGE/
+    RESOLUTION, FX1 TYPE/INPUT/chorus TYPE, FX2 CLOCK, LFO CONTOUR, Osc SYNC 1>2) and 11 names off centre in
+    unreviewed modes (tape delay, wavetable rows, filter bank) - listed as known in vtirender; SATURATION shown twice
+    on Filter; Osc 3 / Unison menus sit on the knob row (exact centring conflicts with the baseline rule: user to
+    confirm); Matrix / Arp / Common / Utility / Browser pages had few notes yet; bundle IBM Plex; tab face 1 px off
+    centre (bar 30 / face 21 px); "Virus unavailable" line spacing; status display shows a box glyph after
+    "by another plug-in"; help overlay texts and README/site not updated for the new look.
 - **TEXT ROUND 2 (2026-12-11, merged into round-0.8.47, user side by side with the original):** small texts one
   step larger (labels 10.5 px, Easy 12, lighter LABEL colour; buttons, displays, fields shrink less), then on the
   user's word "all CAPS look and texts 1:1 like the original": every control label in the original's words and

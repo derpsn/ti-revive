@@ -2,6 +2,7 @@
 // description (no Access files needed): only the named control on the named page moves, the rest stays.
 #include "check.h"
 #include "editor/modernlayout.h"
+#include <algorithm>
 #include <string>
 
 using namespace vti;
@@ -105,11 +106,13 @@ TEST(modernlayout_joins_a_menu_and_its_keys)
         return;
     CHECK(join_menu_keys(l) == 1);
     const auto &c = l.elements[0].children;
-    CHECK(c[0].x == 28 && c[0].w == 110 && c[0].get("NormalBack") == "DSP_Menu_Keys_23.png");
+    // the keys 20 px wide (user 2026-12-11: 12 and 17 px were too narrow to hit); the menu gives up the difference,
+    // so the pair ends where it did (138 + 17)
+    CHECK(c[0].x == 28 && c[0].w == 107 && c[0].get("NormalBack") == "DSP_Menu_Keys_23.png");
     CHECK(l.tiles.count("DSP_Menu_Keys_23.png") == 1 && l.tiles["DSP_Menu_Keys_23.png"].right == 20);
-    CHECK(c[1].x == 138 && c[1].y == 287 && c[1].w == 17 && c[1].h == 12 && c[1].get("NormalBack") == "DSP_Key_Up_12.png");
-    CHECK(c[2].x == 138 && c[2].y == 299 && c[2].h == 11 && c[2].get("NormalBack") == "DSP_Key_Down_11.png");
-    CHECK(c[2].w == c[1].w); // both keys as wide as the upper one
+    CHECK(c[1].x == 135 && c[1].y == 287 && c[1].w == 20 && c[1].h == 12 && c[1].get("NormalBack") == "DSP_Key_Up_12.png");
+    CHECK(c[2].x == 135 && c[2].y == 299 && c[2].h == 11 && c[2].get("NormalBack") == "DSP_Key_Down_11.png");
+    CHECK(c[2].w == 20); // both keys one width (the Snow's layout has a down key 6 px wider than its up key)
     CHECK(c[3].get("NormalBack") == "DSP_Menu.png");            // no keys: as it was
     CHECK(c[4].x == 300 && c[4].get("NormalBack") == "Inc.png"); // a key without its menu: as it was
 }
@@ -188,7 +191,8 @@ TEST(modernlayout_stepper_keys_follow_a_moved_menu)
         return;
     CHECK(join_menu_keys(l) == 1);
     const auto &c = l.elements[0].children;
-    CHECK(c[1].x == 318 && c[1].y == 51 && c[1].h == 10 && c[2].x == 318 && c[2].y == 61 && c[2].h == 10);
+    CHECK(c[0].w == 110 && c[1].w == 20 && c[2].w == 20); // (12 px keys: the menu 8 px narrower)
+    CHECK(c[1].x == 310 && c[1].y == 51 && c[1].h == 10 && c[2].x == 310 && c[2].y == 61 && c[2].h == 10);
     CHECK(c[4].x == 443 && c[4].get("NormalBack") == "BTN_Next.png"); // keys of their own, 8 px away: as they were
     CHECK(c[5].x == 413 && c[3].get("NormalBack") == "DSP_Menu.png");
 }
@@ -230,4 +234,65 @@ TEST(modernlayout_a_renamed_bitmap_keeps_its_tiling)
     CHECK(apply_patches(l, {{"BG_Page_A.png", "Menu", "X/Mode", 30, 55, 240, 20, "DSP_Menu_Tall.png"}}) == 1);
     CHECK(l.tiles.count("DSP_Menu_Tall.png") == 1 && l.tiles["DSP_Menu_Tall.png"].right == 16);
     CHECK(l.tiles.count("DSP_Menu_3.png") == 1); // the other menus still use it
+}
+
+// the frame's columns (user 2026-12-11, round 3): the page cards ended at 889, the tab bar at 893 and the bottom bar
+// at 901, and the part panel stood 12 px left of the pages. Every page's cards span PAGE_X0..PAGE_X1.
+TEST(modernlayout_every_page_spans_the_frame_columns)
+{
+    for (const auto &[page, cards] : page_cards()) {
+        int x0 = 9999, x1 = 0;
+        for (const Card &c : cards)
+            if (c.w > 0 && !c.sub && std::string(c.title) != "#")
+                x0 = std::min(x0, c.x), x1 = std::max(x1, c.x + c.w);
+        if (x0 != PAGE_X0 || x1 != PAGE_X1)
+            std::fprintf(stderr, "  %s: cards from %d to %d\n", page.c_str(), x0, x1);
+        CHECK(x0 == PAGE_X0 && x1 == PAGE_X1);
+    }
+}
+
+// ... and the frame's parts follow: the part panel PARTS_W wide, the pages' contents PAGE_DX further right, the
+// bottom bar beginning where the part panel ends, every page tab and the Utility key inside PAGE_X0..PAGE_X1
+TEST(modernlayout_frame_parts_share_the_columns)
+{
+    std::string xml = R"(<Editor><Frame width="907" height="513">
+        <Container NormalBack="BG_Header.png"><Size left="0" top="0" width="907" height="45"/>
+            <Container><Size left="212" top="14" width="630" height="23"/>
+                <RadioButton NormalBack="BTN_Page_Easy.png" Parameter="VirusControl/SelectedPage"><Size left="1" top="0" width="62" height="21"/></RadioButton>
+                <RadioButton NormalBack="BTN_Page_Common.png" Parameter="VirusControl/SelectedPage"><Size left="568" top="0" width="62" height="21"/></RadioButton>
+            </Container>
+            <RadioButton NormalBack="BTN_Utility.png" Parameter="VirusControl/Selected Section"><Size left="850" top="14" width="37" height="21"/></RadioButton>
+        </Container>
+        <Container NormalBack="BG_Channels.png"><Size left="0" top="45" width="192" height="468"/></Container>
+        <Container NormalBack="BG_Bottom.png"><Size left="0" top="471" width="907" height="41"/></Container>
+        <Container NormalBack="BG_Page_Osc.png"><Size left="192" top="45" width="705" height="426"/>
+            <Knob NormalBack="KNB.png" Parameter="X/Knob"><Size left="10" top="20" width="43" height="43"/></Knob>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 4)
+        return;
+    apply_modern(l);
+    const Element &head = l.elements[0], &parts = l.elements[1], &bottom = l.elements[2], &page = l.elements[3];
+    CHECK(parts.x == 0 && parts.w == PARTS_W);
+    CHECK(bottom.x == PARTS_W && bottom.x + bottom.w == 907);
+    CHECK(page.x + page.children.at(0).x == 192 + 10 + PAGE_DX); // the page's contents moved as one
+    CHECK(page.x == PARTS_W && page.x + page.w == 907);          // (its ground: from the part panel to the frame's end)
+    const Element &tabs = head.children.at(0), &utility = head.children.at(1);
+    const Element &easy = tabs.children.at(0), &common = tabs.children.at(1);
+    // A header key answers in its whole column of the tab bar's card (user 2026-12-11 round 4: a click in the
+    // thin space between the card's edge and the lit face did nothing): the bar's height, from the card's left
+    // end to its right end without a gap; the face it draws keeps its place and size ("Face": x, y, w, h inside)
+    CHECK(tabs.x + easy.x == PAGE_X0);
+    CHECK(tabs.x + common.x + common.w == utility.x);
+    CHECK(utility.x + utility.w == PAGE_X1);
+    for (const Element *k : {&easy, &common})
+        CHECK(tabs.y + k->y == 10 && k->h == 30);
+    CHECK(utility.y == 10 && utility.h == 30);
+    CHECK(easy.get("Face") == "5,4,62,21");   // the first tab's face 5 px inside the bar
+    CHECK(easy.w == 5 + 62 + 1); // ... and the column of the divider to its right neighbour (round 4, idea A3)
+    CHECK(common.get("Face") == "0,4,62,21");
+    CHECK(utility.get("Face") == "3,4,51,21"); // ends 6 px before the tab bar's end
 }

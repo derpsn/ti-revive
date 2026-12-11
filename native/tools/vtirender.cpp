@@ -396,51 +396,235 @@ int main(int argc, char **argv)
         printf("%zu pictures, %zu without a live drawing\n", names.size(), canvas.missing.size());
         // the controls' names as the original prints them: upper case, its words (user 2026-12-11). Every
         // background drawn once collects them; a few samples guard the per-page words.
-        std::map<std::string, std::string> labels; // "page|parameter" -> text
-        std::set<std::string> shown;                // "page|text" of the labels drawn
-        std::map<std::string, std::string> dropped; // labels without a free place, not drawn: "page|parameter" -> text
-        g_label_sink = [&](const std::string &page, const std::string &param, const std::string &text, bool placed) {
-            labels[page + "|" + param] = text;
-            if (placed)
-                shown.insert(page + "|" + text);
-            else
-                dropped[page + "|" + param] = page + "|" + text;
-        };
-        for (auto &kv : canvas.live->drawings)
-            if (kv.second.frames == 1 && kv.second.draw && kv.second.w > 0 && kv.second.h > 0) {
-                cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, kv.second.w, kv.second.h);
-                cairo_t *c = cairo_create(sf);
-                kv.second.draw(c, 0);
-                cairo_destroy(c);
-                cairo_surface_destroy(sf);
-            }
-        g_label_sink = nullptr;
+        // Once per typeface a system may give the plug-in for "Sans" (its toolkit picked an Arial-like one on our
+        // Linux where this tool gets Noto Sans): a name has to find its place with each. A name not installed
+        // falls back to the default, which only repeats the first run.
         int bad = 0;
-        for (auto &[k, t] : labels)
-            if (std::any_of(t.begin(), t.end(), [](char ch) { return ch >= 'a' && ch <= 'z'; }))
-                bad++, fprintf(stderr, "vtirender: label not in upper case: %s = %s\n", k.c_str(), t.c_str());
-        if (!getenv("VTIRENDER_SNOW"))
-            for (auto [k, t] : std::map<std::string, std::string>{{"BG_Page_LFO.png|LFO 1/Keyfollow", "KEY FLW"},
-                                                                  {"BG_Page_Filter.png|Amp Envelope/Attack", "A"},
-                                                                  {"BG_Page_Easy.png|Amp Envelope/Attack", "ATTACK"},
-                                                                  {"BG_Page_LFO.png|LFO 1/Dest Assign Target", "ASSIGN"}})
-                if (labels[k] != t)
-                    bad++, fprintf(stderr, "vtirender: label %s = \"%s\", the original's is \"%s\"\n", k.c_str(),
-                                   labels[k].c_str(), t.c_str());
-        // named by their cards instead: the FX 2 sends and switches (title line), the arp's length row (its key)
-        static const std::set<std::string> by_card = {
-            "BG_Page_FX_2.png|Delay/Send", "BG_Page_FX_2.png|Reverb/Send", "BG_Page_FX_2.png|FX/Delay Switch",
-            "BG_Page_FX_2.png|FX/Reverb Switch", "BG_Arp_User_Pattern.png|Arpeggiator/UserPatternLength"};
-        if (!getenv("VTIRENDER_SNOW")) // drawn, not only named: a label two controls share at one place (chorus
-            // Mix / Mix2 by type) shows only when both have the same words; oscillator 1's own entries
-            for (const char *pt : {"BG_Page_Easy.png|CHORUS MIX", "BG_Page_Osc.png|SYNC 1▸2"})
-                if (!shown.count(pt))
-                    bad++, fprintf(stderr, "vtirender: label not drawn: %s\n", pt);
-        for (auto &[k, pt] : dropped) // fine: a twin (oscillator 1 and 2 share a picture) already says it there
-            if (!shown.count(pt) && !by_card.count(k))
-                bad++, fprintf(stderr, "vtirender: label without a place: %s = %s\n", k.c_str(),
-                               pt.substr(pt.find('|') + 1).c_str());
-        printf("%zu labels, %d wrong\n", labels.size(), bad);
+        size_t count = 0;
+        // Every field's text in its box (user 2026-12-11: a part's name sat low in its field, a 13 px menu's
+        // descenders hung out of it): drawn once per text element as the renderer does, inside the picture's
+        // tile insets; the line from the capitals' top to the descenders' end has to stay in the element's box,
+        // and a middle-aligned one has its capitals within 1 px of the box's middle.
+        {
+            std::set<std::string> said;
+            cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 8, 8);
+            cairo_t *c = cairo_create(sf);
+            std::function<void(const Element &, const std::string &)> fields = [&](const Element &e,
+                                                                                  const std::string &page) {
+                static const std::set<std::string> types = {"StaticText", "NameEdit",   "TextSlider", "Menu",
+                                                            "HierarchicMenu", "SearchEdit", "URLButton"};
+                const std::string &bg = e.get("NormalBack");
+                const Drawing *d = canvas.live->find(e.get("ControlFont"));
+                const std::string &align = e.get("Align");
+                int tl = 0, tr = 0, tt = 0, tb = 0;
+                if (auto t = layout.tiles.find(bg); t != layout.tiles.end())
+                    tl = t->second.left, tr = t->second.right, tt = t->second.top, tb = t->second.bottom;
+                const int fw = e.w - tl - tr, fh = e.h - tt - tb;
+                if (types.count(e.type) && d && d->text && align != "No Label" && fw > 0 && fh > 0) {
+                    double size = 0;
+                    g_text_sink = [&](const std::string &, double s, Col, bool) { size = s; };
+                    cairo_save(c);
+                    cairo_translate(c, tl, tt);
+                    d->text(c, "Ag", fw, fh, align);
+                    double bx = 0, base = 0; // the pen after the string: its baseline
+                    cairo_get_current_point(c, &bx, &base);
+                    cairo_restore(c);
+                    g_text_sink = nullptr;
+                    base += tt;
+                    // (an 18 px field is a ring's value: figures, nothing below the baseline; a line of up to
+                    // 10 px without a face of its own may reach 2 px lower, the canvases let that through)
+                    const double top = base - 0.72 * size, bottom = base + (fh == 18 ? 0 : 0.24 * size),
+                                 room = e.h + (bg.empty() && fh <= 10 ? 2 : 0);
+                    char where[200];
+                    snprintf(where, sizeof where, "%s %s (%dx%d) on %s", e.type.c_str(), e.get("Parameter").c_str(),
+                             e.w, e.h, page.c_str());
+                    char f[400] = "";
+                    if (top < -0.5 || bottom > room + 0.5)
+                        snprintf(f, sizeof f, "the %g px text of %s reaches out of its box: %.1f to %.1f", size, where,
+                                 top, bottom);
+                    else if (align.find("Top") == std::string::npos && align.find("Bottom") == std::string::npos &&
+                             std::abs(base - 0.36 * size - e.h / 2.0) > 1)
+                        snprintf(f, sizeof f, "the %g px text of %s is not vertically centred: capitals %.1f to %.1f",
+                                 size, where, top, base);
+                    if (*f && said.insert(f).second)
+                        bad++, fprintf(stderr, "vtirender: layout: %s\n", f);
+                }
+                for (auto &ch : e.children)
+                    fields(ch, bg.rfind("BG_", 0) == 0 ? bg : page);
+            };
+            for (auto &e : layout.elements)
+                fields(e, "");
+            cairo_destroy(c);
+            cairo_surface_destroy(sf);
+        }
+        // A container's box is drawn once, at the size of the first container naming it: a smaller one shows
+        // only its top left part (user 2026-12-11 round 3: the LFO display had one round corner, the others cut
+        // off, its box was drawn for an oscillator's 226 x 40 one). Each size needs a name of its own.
+        {
+            std::set<std::string> said;
+            std::function<void(const Element &)> boxes = [&](const Element &e) {
+                const std::string &bg = e.get("NormalBack");
+                const Drawing *d = e.type.find("Container") != std::string::npos ? canvas.live->find(bg) : nullptr;
+                // (the Snow's part headers are fields of a fixed size at fixed places, not a box)
+                if (d && !d->sized && !layout.tiles.count(bg) && e.w > 0 && e.h > 0 && (e.w != d->w || e.h != d->h) &&
+                    bg.rfind("DSP_Channel_PR_BG", 0) != 0 &&
+                    said.insert(bg + std::to_string(e.w) + "x" + std::to_string(e.h)).second)
+                    bad++, fprintf(stderr, "vtirender: layout: %s is drawn %dx%d, a container with it is %dx%d\n",
+                                   bg.c_str(), d->w, d->h, e.w, e.h);
+                for (auto &ch : e.children)
+                    boxes(ch);
+            };
+            for (auto &e : layout.elements)
+                boxes(e);
+        }
+        // A menu with up / down keys is at least 20 px high (user 2026-12-11 round 4: the saturation type's was
+        // 13, its keys 7 and 6). And what an oscillator's display holds keeps LABEL_GAP below the title's
+        // baseline (round 4: the HyperSaw's bars reached up to the word HYPERSAW).
+        {
+            std::function<void(const Element &)> sizes = [&](const Element &e) {
+                const std::string &bg = e.get("NormalBack");
+                if (bg.rfind("DSP_Menu_Keys_", 0) == 0 && e.h < 20)
+                    bad++, fprintf(stderr, "vtirender: layout: the menu %s with its keys is %d px high, under 20\n",
+                                   e.get("Parameter").c_str(), e.h);
+                for (auto &ch : e.children) {
+                    if (bg.rfind("DSP_BG_Osc_View", 0) == 0 && ch.y < OSC_VIEW_TITLE + LABEL_GAP)
+                        bad++, fprintf(stderr, "vtirender: layout: %s: the %s begins %d px under the title's baseline\n",
+                                       bg.c_str(), ch.type.c_str(), ch.y - OSC_VIEW_TITLE);
+                    sizes(ch);
+                }
+            };
+            for (auto &e : layout.elements)
+                sizes(e);
+        }
+        for (const char *face : {"Sans", "Liberation Sans", "DejaVu Sans"}) {
+            SANS = face;
+            std::map<std::string, std::string> labels; // "page|parameter" -> text
+            std::set<std::string> shown;                // "page|text" of the labels drawn
+            std::map<std::string, std::string> dropped; // without a free place, not drawn: "page|parameter" -> text
+            std::set<std::string> small;                // words drawn at the last-resort size
+            g_label_sink = [&](const std::string &page, const std::string &param, const std::string &text, int lines,
+                               double size) {
+                labels[page + "|" + param] = text;
+                if (lines)
+                    shown.insert(page + "|" + text);
+                else
+                    dropped[page + "|" + param] = text;
+                if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "Sans") &&
+                    (lines > 1 || size == SIZE_LAST) && text.find('\n') == std::string::npos)
+                    printf("label %s|%s: %d lines, %g px\n", page.c_str(), param.c_str(), lines, size);
+            };
+            // The type scale (user 2026-12-11): every text is 11, 13 or 16 px (the logo larger) in a colour of the
+            // roles. Smaller only where listed here, each a case the user knows: 10 px as the last resort, the
+            // browser's program numbers (SIZE_NUMBER), and three pictures whose print has no room for more yet.
+            // The words at the last-resort size (SIZE_LAST), each for want of room at SIZE_TEXT: the names of the
+            // Osc page's small cards and of FX 2's delay and reverb (a card's names share a size), the wavetable
+            // oscillators' knob row, and keys narrower than their word. A new one fails here: find it room first.
+            static const std::set<std::string> ten = {
+                "LENGTH", "STEP", "VEL", // keys: the arpeggiator's randomize keys
+                "LOAD", "SAVE", // the part rows' 32 x 13 keys (user 2026-12-11 round 4)
+                "DETUNE", "F-SHIFT", "F-SPREAD", "FORMANT-SHIFT", "INTERPOL", "INTERPOLATION", // wavetable boxes
+                // with the wider typefaces only (Liberation Sans, DejaVu Sans)
+                "LINK", "PAR4", "SER4", "SER6", "SPLIT"};
+            static const std::map<std::string, double> pictures = {
+                {"2 POLE", 8}, {"4 POLE", 8}, {"SAT", 8}, {"OSC 1 + SUB", 8}, {"OSC 2 + NSE", 8}, // routing diagram
+                {"OSC 1 + 2", 8}, {"NOISE", 8}, {"SUB", 8}, {"OSC", 8}};
+            auto is = [](Col c, uint32_t v) { return c.r == hex(v).r && c.g == hex(v).g && c.b == hex(v).b; };
+            // Names the centre check (round 3) found 6 to 16 px beside their controls, in modes the user has not
+            // reviewed yet: the original's knob places there are closer than the names are wide at the type scale
+            // (the filter bank's types, the tape delay, two wavetable rows). Each needs its knobs re-spaced like
+            // the Osc page's common row; a new one fails here.
+            static const std::set<std::string> off_centre = {
+                "BG_Delay_Tape.png: CENTER FREQ", "BG_Delay_Tape.png: MODULATION",
+                "DSP_BG_Delay_Tape_Clocked.png: CLOCK RIGHT", "BG_Osc_Simple.png: INTERPOLATION",
+                "BG_Osc_Wave_PWM.png: INTERPOL", "BG_Page_FX_FreqShifters_Comb.png: RESONANCE",
+                "BG_Page_FX_FreqShifters_Varislope.png: RESONANCE", "BG_Page_FX_FreqShifters_Vowel.png: RESONANCE",
+                "BG_Page_FX_FreqShifters_XFade.png: RESONANCE", "BG_Page_FX_FreqShifters_FreqShifter.png: STEREO PHASE",
+                "BG_Page_FX_FreqShifters_Ringmod.png: STEREO PHASE"};
+            // Names further than LABEL_GAP below their controls (round 4: found with LFO 3's MONO and the Osc
+            // page's two menus, which are put right): a menu, key or slider lower than its row's knobs, on pages
+            // whose rows the user has not asked to change. Each needs its control at the row's lower end; a new
+            // one fails here.
+            static const std::set<std::string> far_below = {
+                "BG_Page_Arp.png: MODE", "BG_Page_Arp.png: PATTERN", "BG_Page_Arp.png: OCT RANGE",
+                "BG_Page_Arp.png: RESOLUTION", "BG_Page_FX_2.png: CLOCK", "BG_Page_FX_Chorus_Air.png: TYPE",
+                "BG_Page_FX_Chorus_Classic.png: TYPE", "BG_Page_FX_Chorus_Hyper.png: TYPE",
+                "BG_Page_FX_Chorus_Rotary.png: TYPE", "BG_Page_FX_Chorus_Vibrato.png: TYPE",
+                "BG_Page_FX_Chorus_Vintage.png: TYPE", "BG_Page_FX.png: INPUT", "BG_Page_FX.png: TYPE",
+                "BG_Page_LFO.png: CONTOUR", "BG_Page_Osc.png: SYNC 1▸2"};
+            g_layout_sink = [&](const std::string &fault) { // once per fault: the faces repeat most of them
+                static std::set<std::string> said;
+                if (const size_t at = fault.find(" is "); fault.find("px below its control") != std::string::npos &&
+                                                          far_below.count(fault.substr(0, at)))
+                    return;
+                if (const size_t at = fault.find(" is "); fault.find("off its control's centre") != std::string::npos &&
+                                                          off_centre.count(fault.substr(0, at)))
+                    return;
+                if (said.insert(fault).second)
+                    bad++, fprintf(stderr, "vtirender: layout (%s): %s\n", face, fault.c_str());
+            };
+            g_text_sink = [&](const std::string &t, double size, Col c, bool bold) {
+                const bool scale = size == SIZE_TEXT || size == SIZE_VALUE || size >= SIZE_RING;
+                const auto pic = pictures.find(t);
+                const bool octave = size == 6 && t.size() <= 3 && t[0] >= 'A' && t[0] <= 'G'; // key base marks
+                const bool number = size == SIZE_NUMBER && !t.empty() && // the browser's program numbers, 18 px wide
+                                    std::all_of(t.begin(), t.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
+                if (size == SIZE_LAST)
+                    small.insert(t);
+                if (!scale && !number && !(size == SIZE_LAST && ten.count(t)) &&
+                    !(pic != pictures.end() && pic->second == size) && !octave)
+                    bad++, fprintf(stderr, "vtirender: text off the type scale: \"%s\" at %g px\n", t.c_str(), size);
+                // the colours the roles replaced; secondary only bold or large; the accent only as large type
+                if (is(c, 0xeceef1) || is(c, 0xa3a9b3) || is(c, 0x6c737e) || is(c, 0xc3c8cf) ||
+                    (is(c, 0xb4bac3) && size < 12 && !bold) || (is(c, 0xff5a36) && size < SIZE_RING))
+                    bad++, fprintf(stderr, "vtirender: text colour outside the roles: \"%s\" at %g px\n", t.c_str(),
+                                   size);
+            };
+            for (auto &kv : canvas.live->drawings) // every frame: keys and displays have their words in them
+                if (kv.second.draw && kv.second.w > 0 && kv.second.h > 0) {
+                    cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, kv.second.w, kv.second.h);
+                    cairo_t *c = cairo_create(sf);
+                    for (int f = 0; f < kv.second.frames; f++)
+                        kv.second.draw(c, f);
+                    cairo_destroy(c);
+                    cairo_surface_destroy(sf);
+                }
+            g_text_sink = nullptr;
+            g_layout_sink = nullptr;
+            if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "Sans"))
+                for (auto &t : small)
+                    printf("10 px: \"%s\"\n", t.c_str());
+            g_label_sink = nullptr;
+            count = labels.size();
+            for (auto &[k, t] : labels)
+                if (std::any_of(t.begin(), t.end(), [](char ch) { return ch >= 'a' && ch <= 'z'; }))
+                    bad++, fprintf(stderr, "vtirender: label not in upper case: %s = %s\n", k.c_str(), t.c_str());
+            if (!getenv("VTIRENDER_SNOW"))
+                for (auto [k, t] :
+                     std::map<std::string, std::string>{{"BG_Page_LFO.png|LFO 1/Keyfollow", "KEY FLW"},
+                                                        {"BG_Page_Filter.png|Amp Envelope/Attack", "A"},
+                                                        {"BG_Page_Easy.png|Amp Envelope/Attack", "ATTACK"},
+                                                        {"BG_Page_LFO.png|LFO 1/Dest Assign Target", "ASSIGN"}})
+                    if (labels[k] != t)
+                        bad++, fprintf(stderr, "vtirender: label %s = \"%s\", the original's is \"%s\"\n", k.c_str(),
+                                       labels[k].c_str(), t.c_str());
+            // named by their cards instead: the FX 2 switches (title line), the arp's length row (its key)
+            static const std::set<std::string> by_card = {"BG_Page_FX_2.png|FX/Delay Switch",
+                                                          "BG_Page_FX_2.png|FX/Reverb Switch",
+                                                          "BG_Arp_User_Pattern.png|Arpeggiator/UserPatternLength"};
+            if (!getenv("VTIRENDER_SNOW")) // drawn, not only named: a label two controls share at one place (chorus
+                // Mix / Mix2 by type) shows only when both have the same words; oscillator 1's own entries
+                for (const char *pt : {"BG_Page_Easy.png|CHORUS MIX", "BG_Page_Osc.png|SYNC 1▸2"})
+                    if (!shown.count(pt))
+                        bad++, fprintf(stderr, "vtirender: label not drawn: %s\n", pt);
+            // every name needs its own place: the same word elsewhere on the page is no excuse (the LFO page lost
+            // KEY FLW of LFO 1 and 2 behind LFO 3's)
+            for (auto &[k, t] : dropped)
+                if (!by_card.count(k))
+                    bad++, fprintf(stderr, "vtirender: label without a place (%s): %s = %s\n", face, k.c_str(),
+                                   t.c_str());
+        }
+        SANS = "Sans";
+        printf("%zu labels, %d wrong\n", count, bad);
         return canvas.missing.empty() && !bad ? 0 : 1;
     }
     if (getenv("VTIRENDER_LAYERS")) { // static layer, then the controls on top (checks the editor's cache order)

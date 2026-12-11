@@ -61,10 +61,10 @@ struct SettingsPage {
 inline const std::vector<SetRect> &config_taken(bool modern)
 {
     static const std::vector<SetRect> orig = {{211, 48, 332, 84}, {211, 369, 671, 97}};
-    static const std::vector<SetRect> mod = {{204, 48, 685, 204}};
+    static const std::vector<SetRect> mod = {{216, 48, 685, 204}};
     return modern ? mod : orig;
 }
-inline constexpr SetRect kSettingsArea{204, 48, 685, 419}; // the page area
+inline constexpr SetRect kSettingsArea{204, 48, 697, 419}; // the page area (the Modern skin's pages stand 12 px further right)
 inline constexpr int kSettingsTitle = 18, kSettingsPad = 8;
 
 // the service's and the Control Center's own options (MIDI ports without the plug-in, test-build updates, the Wayland
@@ -94,9 +94,9 @@ inline SettingsPage settings_page(bool modern, const std::function<bool(const st
     const int row = modern ? 20 : 24, pad = modern ? 6 : kSettingsPad;
     auto height = [&](const SettingCard &c) { return kSettingsTitle + 2 * pad + (int)c.rows.size() * row; };
     if (modern) { // below Audio and Info: Plug-in with the note under it, Timing beside them
-        look.r = {204, 260, 338, height(look)};
-        p.note = {204, look.r.y + look.r.h + 8, 338, 467 - (look.r.y + look.r.h + 8)};
-        timing.r = {550, 260, 339, height(timing)};
+        look.r = {216, 260, 338, height(look)};
+        p.note = {216, look.r.y + look.r.h + 8, 338, 467 - (look.r.y + look.r.h + 8)};
+        timing.r = {562, 260, 339, height(timing)};
     } else { // the note right of I/O configuration; Plug-in and Timing between it and INFO, as wide as INFO
         p.note = {550, 48, 332, 84};
         look.r = {211, 139, 331, std::max(height(look), height(timing))};

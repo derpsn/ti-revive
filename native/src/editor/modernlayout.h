@@ -31,9 +31,16 @@ const std::vector<LayoutPatch> &modern_patches();
 // flush with the menu and together as high as it; menu and keys get bitmap names of their own
 // (DSP_Menu_Keys_<h>.png with the menu's tiling, DSP_Key_Up_<h>.png, DSP_Key_Down_<h>.png). Returns the number joined.
 int join_menu_keys(EditorLayout &layout);
+// the width of a joined menu's keys, right of the menu's own element (the skin names the pair, not the menu alone)
+constexpr int MENU_KEYS_W = 20;
 
 // all of the Modern skin's layout changes, in their order: the patches, then the joined menus
 void apply_modern(EditorLayout &layout);
+
+// The frame's columns (user 2026-12-11, round 3: tab bar, cards and bottom bar had three right edges, and the part
+// panel stood 12 px from the pages): the part panel's card ends at PARTS_W; the tab bar, every page's cards and the
+// bottom bar span PAGE_X0..PAGE_X1, one card gap right of it. The pages stand PAGE_DX right of the original's.
+constexpr int PARTS_W = 208, CARD_GAP = 8, PAGE_X0 = PARTS_W + CARD_GAP, PAGE_X1 = 901, PAGE_DX = PAGE_X0 - 204;
 
 // a card with its title, or (w == 0) a caption alone
 struct Card {
