@@ -7505,10 +7505,12 @@ the list without fillers (automation.xml: id 281, Envelope 3/Attack part 1), the
 it for AU plugin?"): the fillers go into every AU instance, recognised by our AU wrapper's host name "VST3-AU Wrapper"
 (auwrapper.mm getName), so the list no longer depends on the process Logic uses; VST3 hosts unchanged. Other AU hosts
 (Live/REAPER as AU, MainStage) get the list too: by id there per JUCE staff (not tested); the original used its
-125-slot mode in non-Logic hosts.
+125-slot mode in non-Logic hosts. AU-wide build (4b315d32, dev-mac 48749551129, AU f1f1366b) in Logic 12.4: Test-full
+looks as on 10.7.4: track 1's lane [1] Filter1 Cutoff, 109 at 4.2 during playback; tracks 2/3 "(free)" = the same list
+in both Logic versions.
 
 - **Date:** 2026-12-11
 - **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
 - **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
-- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (the AU-wide build in Logic 12.4 and 10.7.4, a project made with the original Access AU, GarageBand, other AU hosts, load time)
+- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (the AU-wide build in Logic 10.7.4 (in-process path unchanged), a project made with the original Access AU, GarageBand, other AU hosts, load time)
 - **Hardware:** yes - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached
