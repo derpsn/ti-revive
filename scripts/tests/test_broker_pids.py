@@ -4,6 +4,7 @@ one again. The function is cut out of each script and run in bash with stand-in 
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -31,6 +32,7 @@ def broker_pids(script):
     return out.stdout.split()
 
 
+@unittest.skipIf(sys.platform == "win32", "Linux/Mac hardware scripts; the stand-in ps/pgrep do not run under Windows bash (rc22 CI)")
 class BrokerPids(unittest.TestCase):
     def test_the_sign_in_helper_is_left_out(self):
         for s in SCRIPTS:

@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 11:00: TAGGED v0.8.46-rc22 on cfb36f0b (AU-wide #37 list, review fixes), release CI 48758948000 running; NEXT: check assets, post the #37 reply (drafted, user OK) with the rc22 link. E649. Details: log/2026-12.md.
+Last update: 2026-12-11 11:15: rc22 tag (cfb36f0b) has NO release: Windows CI failed in test_broker_pids.py (stand-in ps/pgrep under Windows bash) -> skipped on Windows, TAGGED v0.8.46-rc23; NEXT: check assets, post the #37 reply (drafted, user OK) with the rc23 link. E649. Details: log/2026-12.md.
 
 ## Where things stand
 
