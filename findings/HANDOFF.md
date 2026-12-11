@@ -131,7 +131,9 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    0.8.45 + 0.8.46 entries, were missing). Local build shows a stale hash in its version line (cosmetic).
 4. Website: site check DONE 2026-12-11 (4 agents, ~60 findings fixed; new section 'Ways to use the Virus' + 'MIDI and
    keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
-   (code), help-menu screenshot alt text, CPU 'Now' numbers are 0.8.0 measurements. Rebuild only when the user says;
+   (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
+   RELEASE 0.8.46 (user 2026-12-11 'ship a new version'): merge 3581ddb4 on main, tag v0.8.46, CI 48800692639 running;
+   then: check release + assets, install on Linux + win11 + Mac command, site rebuild when the user says;
    fix the Mac install gaps (Open Anyway for pkg AND .command, restart after parking drivers, Access .pkg); check on
    our Mac with a Safari download first.
    Wish (#39, timemachine70 2026-11-20, answered issuecomment-7039532288): resize the plug-in window by dragging
