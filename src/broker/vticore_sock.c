@@ -1,5 +1,5 @@
 // vticore_sock.c - client backend of vticore.h for the Windows wrapper running under Wine on Linux
-// (findings/design-linux.md, L2): talks to the NATIVE Linux vtibroker over its Unix domain socket
+// (findings/design-linux.md, L2): talks to the NATIVE Linux tirevive-broker over its Unix domain socket
 // ($XDG_RUNTIME_DIR or /tmp/vtibroker-<uid>.sock, if this Wine's Winsock has AF_UNIX) or its token-protected TCP listener on 127.0.0.1
 // (Wine 10 as packaged by Ubuntu has no AF_UNIX, E117), with the same messages as the broker's pipe on Windows.
 // Broker audio (protocol 3): the broker's POSIX shared memory /dev/shm/tirevive-audio-<uid> is exposed to vtiaudio.c under the usual name VTI_AUDIO_SHM_NAME (a Windows file
@@ -252,7 +252,7 @@ vti *vti_open(vti_rx_cb cb, void *user)
             Sleep(100);
     }
     if (s == INVALID_SOCKET) {
-        vti_log("vti: vtibroker not reachable (TI Revive broker not installed / socket unit not enabled?)\n");
+        vti_log("vti: tirevive-broker not reachable (TI Revive broker not installed / socket unit not enabled?)\n");
         return NULL;
     }
     vti *v = calloc(1, sizeof *v);

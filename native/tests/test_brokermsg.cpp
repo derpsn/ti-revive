@@ -22,6 +22,7 @@ void bh_busy(int on);
 int bh_inside(void);
 int bh_stopped(void);
 int bh_send(int fd, int len);
+int bh_controls(void);
 }
 
 namespace {
@@ -50,6 +51,46 @@ bool until(const std::function<bool()> &f, int ms = 2000)
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return f();
+}
+
+// the reply to one control request (seq), -2 when none comes within `ms`
+int control_reply(int fd, uint32_t seq, int ms)
+{
+    for (;;) {
+        pollfd p{fd, POLLIN, 0};
+        vtimsg h;
+        uint8_t b[VTIMSG_MAX];
+        if (poll(&p, 1, ms) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
+            return -2;
+        for (size_t got = 0; got < h.len;) {
+            const ssize_t r = ::read(fd, b + got, h.len - got);
+            if (r <= 0)
+                return -2;
+            got += (size_t)r;
+        }
+        uint32_t s;
+        memcpy(&s, b, 4);
+        if (h.type == VTIMSG_CONTROL_REPLY && h.len >= 8 && s == seq)
+            return 0;
+    }
+}
+
+// true once the broker has handled everything this client sent so far: one client's messages are handled in order on
+// its reader thread, so the reply to a control request (a standard GET_DESCRIPTOR read) comes after all of them.
+// Replaces "sleep, then check that nothing happened": a slow broker can no longer pass by handling a message late.
+bool handled(int fd, uint32_t seq)
+{
+    msg(fd, VTIMSG_CONTROL, {(uint8_t)seq, (uint8_t)(seq >> 8), 0, 0, 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00});
+    return control_reply(fd, seq, 2000) == 0;
+}
+
+// every test starts from a quiet broker: a failed test before it can leave clients still being served (and owning
+// the Virus), busy on, or the fake device open; without this one failure hid the next test's catch (audit 2026-12-09)
+void fresh()
+{
+    CHECK(until([] { return bh_clients() == 0; }, 10000));
+    bh_busy(0);
+    bh_device(0);
 }
 
 void hello(int fd, const std::string &name)
@@ -89,13 +130,15 @@ int writes()
 
 TEST(broker_second_observe_keeps_one_observer)
 {
+    fresh();
     // B1: a second OBSERVE attached a second queue and writer; the first stayed in the observer list after the client
     // was freed (its writer then wrote to freed memory)
     int fd = client();
     msg(fd, VTIMSG_OBSERVE, {0});
     msg(fd, VTIMSG_OBSERVE, {0});
     CHECK(until([] { return bh_observers() >= 1; }));
-    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the second one is handled (no reply to wait for)
+    // an observer gets no reply to anything (read-only), so no handled() barrier here: a short wait instead
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK_EQ(bh_observers(), 1);
     close(fd);
     CHECK(until([] { return bh_clients() == 0; }));
@@ -104,6 +147,7 @@ TEST(broker_second_observe_keeps_one_observer)
 
 TEST(broker_write_never_passes_original_patch)
 {
+    fresh();
     // B3 (rule 2): the plug-in's sendguard.h rule for every client - a write carrying Multi "Original Patch" (72 00 03)
     // or status F4 is refused whole; other writes reach the Virus
     bh_device(1);
@@ -129,6 +173,7 @@ TEST(broker_write_never_passes_original_patch)
 
 TEST(broker_owner_hands_over_on_observe_and_close)
 {
+    fresh();
     // B11 (the POSIX side of B6): the owning plug-in becomes an observer -> the next waiting plug-in owns the Virus;
     // when that one leaves, the next one
     bh_device(1);
@@ -151,6 +196,7 @@ TEST(broker_owner_hands_over_on_observe_and_close)
 
 TEST(broker_next_owner_is_the_longest_waiting)
 {
+    fresh();
     // T23: the next owner was the waiting plug-in in the lowest slot; slots are reused, so a plug-in that came later
     // into a freed lower slot jumped ahead of one that had waited longer
     bh_device(1);
@@ -175,6 +221,7 @@ TEST(broker_next_owner_is_the_longest_waiting)
 
 TEST(broker_second_hello_changes_nothing)
 {
+    fresh();
     // B11 (the POSIX side of B6): the name and the owner are decided with the first HELLO; a client that says it is
     // the plug-in later does not take the Virus from the plug-in that comes next
     bh_device(1);
@@ -182,7 +229,7 @@ TEST(broker_second_hello_changes_nothing)
     hello(cc, "tirevive-cc");
     CHECK_EQ(next_state(cc), 1);
     hello(cc, VTI_PLUGIN_NAME);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // handled (no reply to wait for)
+    CHECK(handled(cc, 100)); // the second HELLO is handled
     hello(p, VTI_PLUGIN_NAME);
     CHECK_EQ(next_state(p), 1); // the owner, not waiting
     close(cc);
@@ -191,32 +238,10 @@ TEST(broker_second_hello_changes_nothing)
     bh_device(0);
 }
 
-namespace {
-// the reply to one control request (seq), -2 when none comes within `ms`
-int control_reply(int fd, uint32_t seq, int ms)
-{
-    for (;;) {
-        pollfd p{fd, POLLIN, 0};
-        vtimsg h;
-        uint8_t b[VTIMSG_MAX];
-        if (poll(&p, 1, ms) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
-            return -2;
-        for (size_t got = 0; got < h.len;) {
-            const ssize_t r = ::read(fd, b + got, h.len - got);
-            if (r <= 0)
-                return -2;
-            got += (size_t)r;
-        }
-        uint32_t s;
-        memcpy(&s, b, 4);
-        if (h.type == VTIMSG_CONTROL_REPLY && h.len >= 8 && s == seq)
-            return 0;
-    }
-}
-} // namespace
 
 TEST(broker_busy_write_does_not_hold_control_requests)
 {
+    fresh();
     // T5 (R12-5): a write waiting on a busy Virus held the global device lock, so another client's control request
     // (and audio, close, the dead-device check) waited for it. Now only the TX path waits; one message stays whole
     // on the wire, so a second client's write waits for the first message to end.
@@ -239,8 +264,103 @@ TEST(broker_busy_write_does_not_hold_control_requests)
     bh_device(0);
 }
 
+// audit 2026-11-29 #6: an observer that no longer reads has its writer thread waiting in send() (no timeout, by
+// design). When that client then ended its connection badly, obs_detach waited for the writer for good: the client
+// slot stayed taken and the broker never went idle.
+TEST(broker_observer_that_stopped_reading_can_still_leave)
+{
+    fresh();
+    bh_device(1);
+    int obs = client(), w = client();
+    msg(obs, VTIMSG_OBSERVE, {1}); // with traffic
+    CHECK(until([] { return bh_observers() == 1; }));
+    // the harness has no device traffic to copy: the broker's log lines fill the observer's socket and queue
+    // (one line per refused write, about 1 MB in all)
+    for (int i = 0; i < 12000; i++)
+        msg(w, VTIMSG_WRITE, {0x05, 0x19, 0x90, 0x3C, 0x64});
+    msg(w, VTIMSG_WRITE, {0x06, 0x29, 0x80, 0x3C, 0x00});
+    CHECK(until([] { return writes() == 1; }, 10000));
+    const vtimsg bad{VTIMSG_WRITE, 5000}; // longer than a message may be: the broker ends this client
+    CHECK_EQ(::write(obs, &bad, sizeof bad), (ssize_t)sizeof bad);
+    CHECK(until([] { return bh_clients() == 1; }, 3000));
+    close(obs);
+    close(w);
+    CHECK(until([] { return bh_clients() == 0; }, 3000));
+    bh_device(0);
+}
+
+// audit 2026-11-29 #5: the rule 2 helpers had tests (test_ctrlguard.cpp), their use in the client thread had none:
+// with the checks taken out there, every test still passed. These fail then.
+TEST(broker_refused_control_request_never_reaches_the_virus)
+{
+    fresh();
+    bh_device(1);
+    int fd = client();
+    const int before = bh_controls();
+    // GET_DESCRIPTOR (device), a standard read: passes, so the count is one that moves
+    msg(fd, VTIMSG_CONTROL, {7, 0, 0, 0, 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00});
+    CHECK_EQ(control_reply(fd, 7, 1000), 0);
+    CHECK_EQ(bh_controls(), before + 1);
+    // a vendor request to the device (the flash protocol uses these, E026/E040), one that reads and a class request
+    msg(fd, VTIMSG_CONTROL, {8, 0, 0, 0, 0x40, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+    CHECK_EQ(control_reply(fd, 8, 1000), 0); // answered (with an error), not passed on
+    msg(fd, VTIMSG_CONTROL, {9, 0, 0, 0, 0xC0, 0x01, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00});
+    CHECK_EQ(control_reply(fd, 9, 1000), 0);
+    msg(fd, VTIMSG_CONTROL, {10, 0, 0, 0, 0x21, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
+    CHECK_EQ(control_reply(fd, 10, 1000), 0);
+    CHECK_EQ(bh_controls(), before + 1);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_write_to_another_endpoint_never_reaches_the_virus)
+{
+    fresh();
+    bh_device(1);
+    int fd = client();
+    msg(fd, VTIMSG_WRITE, {0x05, 0x19, 0x90, 0x3C, 0x64}); // the MIDI port's endpoint
+    msg(fd, VTIMSG_WRITE, {0x86, 0x29, 0x90, 0x3C, 0x64}); // an IN endpoint
+    msg(fd, VTIMSG_WRITE, {0x02, 0x00, 0x00, 0x00, 0x00}); // the audio OUT endpoint
+    msg(fd, VTIMSG_WRITE, {0x06, 0x29, 0x80, 0x3C, 0x00}); // the plug-in channel: the only one that passes
+    CHECK(handled(fd, 100)); // all four writes are handled
+    uint8_t last[VTIMSG_MAX];
+    int n = 0;
+    CHECK_EQ(bh_writes(last, &n), 1);
+    CHECK_EQ(n, 4);
+    CHECK_EQ(last[1], 0x80);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_switches_the_notes_off_when_a_player_goes)
+{
+    fresh();
+    // a DAW that crashed cannot send its note-offs: the broker does, but only for a client that played notes
+    bh_device(1);
+    int quiet = client();
+    msg(quiet, VTIMSG_WRITE, {0x06, 0x2B, 0xB0, 0x07, 0x64}); // a controller, no note
+    CHECK(until([] { return writes() == 1; }));
+    close(quiet);
+    CHECK(until([] { return bh_clients() == 0; }));
+    CHECK_EQ(writes(), 1);
+    int player = client();
+    msg(player, VTIMSG_WRITE, {0x06, 0x29, 0x90, 0x3C, 0x64});
+    CHECK(until([] { return writes() == 2; }));
+    close(player);
+    CHECK(until([] { return bh_clients() == 0; }));
+    uint8_t last[VTIMSG_MAX];
+    int n = 0;
+    CHECK_EQ(bh_writes(last, &n), 3);
+    CHECK_EQ(n, 128); // sustain off + All Notes Off on 16 channels
+    CHECK_EQ(last[2], 64);
+    bh_device(0);
+}
+
 TEST(broker_busy_write_stops_when_its_client_goes)
 {
+    fresh();
     // T5: the retry loop keeps a message whole while the client is there; a client that left does not hold the TX
     // path for the whole bound
     bh_device(1);
@@ -291,6 +411,7 @@ std::vector<uint8_t> note(uint8_t n) { return {0x06, 0x29, 0x90, n, 0x64}; }
 
 TEST(broker_tells_whether_a_plugin_owns_the_virus)
 {
+    fresh();
     // T6 (R11-1): the Control Center asks before bulk work; only a plug-in other than the asker counts
     bh_device(1);
     int cc = client();
@@ -315,6 +436,7 @@ TEST(broker_tells_whether_a_plugin_owns_the_virus)
 
 TEST(broker_open_sysex_holds_other_clients_until_f7)
 {
+    fresh();
     // T6 (R12-3): the Virus has one parser for all cables but 5 (E252); another client's message inside a dump in
     // pieces would end or corrupt it. The holder's own events still go.
     bh_device(1);
@@ -339,6 +461,7 @@ TEST(broker_open_sysex_holds_other_clients_until_f7)
 
 TEST(broker_open_sysex_hold_ends_when_its_client_dies)
 {
+    fresh();
     // T6 (R12-9): a client that died inside its SysEx holds nobody; the broker sends nothing to close it (no F7 is
     // known to be harmless, E596)
     bh_device(1);
@@ -360,6 +483,7 @@ TEST(broker_open_sysex_hold_ends_when_its_client_dies)
 
 TEST(broker_open_sysex_hold_is_bounded)
 {
+    fresh();
     // T6: a SysEx that stays open (a client stuck mid-dump) holds the others at most 2 s, and a stale one (nothing
     // from its client for 2 s) holds nobody any more
     bh_device(1);
@@ -407,6 +531,7 @@ int64_t next_written(int fd, int ms = 1000, uint32_t *unsent = nullptr)
 
 TEST(broker_reports_each_write_done)
 {
+    fresh();
     // T7 (R3-3, R12-2): a protocol-6 client hears when each WRITE is handled - the running count of its data bytes -,
     // a refused one too, and a write the Virus still refuses only once it took it
     bh_device(1);
@@ -437,6 +562,7 @@ TEST(broker_reports_each_write_done)
 
 TEST(broker_old_client_gets_no_write_reports)
 {
+    fresh();
     // T7: a client of protocol 5 or older (and one without HELLO) gets no VTIMSG_WRITTEN: nothing it does not know
     bh_device(1);
     int a = client(), b = client();
@@ -458,6 +584,7 @@ TEST(broker_old_client_gets_no_write_reports)
 
 TEST(broker_send_refuses_a_message_longer_than_the_protocol)
 {
+    fresh();
     // review A10: the 16-bit header length wrapped and the client read the rest of the payload as the next messages
     int s[2];
     CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, s) == 0);

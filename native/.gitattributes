@@ -1,0 +1,2 @@
+# generated PDFs are compared byte for byte (test_chart_pdf.py); Windows checkouts must not convert their line ends
+*.pdf binary

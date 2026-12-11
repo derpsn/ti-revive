@@ -1,0 +1,13 @@
+# TI Revive (Linux, #64, optional): the Virus TI plays its own MIDI In while TI Revive is closed. snd-usb-audio links
+# the Virus whenever it binds it (E614); this sends the unlink and keeps the kernel driver off. Started at login and,
+# through 71-tirevive-free-midi-in.rules, whenever the Virus is plugged in; does nothing unless the option
+# free-midi-in is on (Control Center > Options), and nothing while a TI Revive session holds the Virus.
+[Unit]
+Description=TI Revive: Virus TI plays its own MIDI In while TI Revive is closed
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/tirevive/tirevive-broker -free-midi-in-auto
+
+[Install]
+WantedBy=default.target

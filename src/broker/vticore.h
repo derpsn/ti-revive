@@ -32,6 +32,13 @@ int vti_is_dead(vti *v);
 // the link global 0x52 by the raw handshake (linkrule.h, E524): 0 or the write's error; vti_linked = last state sent
 int vti_link(vti *v, int on);
 int vti_linked(vti *v);
+// Linux, `tirevive-broker -free-midi-in` (#64, freemidi.h): unlink and leave the Virus unbound; 0 = sent. `wait`: first
+// wait until snd-usb-audio holds it (the plug-in/start trigger, -free-midi-in-auto)
+int vti_free_midi_in_usb(int wait);
+// 1 when the user's settings file has the line KEY=on (native/src/cc/settings.h)
+int vti_setting_on(const char *key);
+// the whole settings file (the first size-1 bytes), "" without one; for options with values (ctrlcc.h)
+void vti_settings_text(char *buf, size_t size);
 // macOS: let the system re-enumerate the Virus (a software replug after a sleep, E472); at most once a minute;
 // 0 = done, -2 = skipped by the gap, other < 0 = libusb error or not supported (Linux, Windows)
 int vti_reenumerate(vti *v);

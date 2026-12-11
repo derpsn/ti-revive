@@ -5,9 +5,11 @@
 #include "access/library.h"
 #include "check.h"
 #include "device/answerwatch.h"
+#include "device/sendguard.h"
 #include "editor/editorrender.h"
 #include "model/remotedevice.h"
 #include "model/sectionlock.h"
+#include <chrono>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -70,6 +72,19 @@ TEST(access_encode_decode_all_parameters)
     CHECK_EQ(missing, 0);
 }
 
+// the round trip above goes through the same map both ways, so a controller number read wrong in the file passes
+// it: here the bytes the original sends, from a capture (E024: the plug-in's Cutoff knob = B0 28 vv on part 1)
+TEST(access_cutoff_is_cc_40_like_the_capture)
+{
+    const RemoteDevice &d = dev();
+    CHECK(d.encode("Filter 1/Cutoff", 100, 0) == (Bytes{0xB0, 0x28, 100}));
+    CHECK(d.encode("Filter 1/Cutoff", 100, 2) == (Bytes{0xB2, 0x28, 100})); // the part is the MIDI channel
+    bool found = false;
+    for (auto &c : d.decode(Bytes{0xB0, 0x28, 64}))
+        found |= c.path == "Filter 1/Cutoff" && c.value == 64;
+    CHECK(found);
+}
+
 TEST(access_single_dump_fast_path)
 {
     const RemoteDevice &d = dev();
@@ -130,6 +145,14 @@ TEST(access_init_messages_show_configuring_like_the_original)
     // state keeps it with bytes 25..40 and the checksum zeroed, but the Virus gets the table as it is)
     auto multi = files()->init_multi();
     CHECK_EQ(multi.size(), 267u);
+    // the state path's allow list (audit 2026-11-29 #1) must know the plug-in's own multi and init patch
+    CHECK(vti::state_sysex_known(multi.data(), multi.size()));
+    auto single = files()->init_single(); // as the default state holds it: addressed to a part's edit buffer
+    CHECK_EQ(single.size(), 524u);
+    if (single.size() == 524) {
+        single[7] = 0, single[8] = 3;
+        CHECK(vti::state_sysex_known(single.data(), single.size()));
+    }
     auto with = dev().init_messages(0x10, multi);
     CHECK_EQ(with.size(), msgs.size() + 1);
     if (with.size() == msgs.size() + 1) {
@@ -388,8 +411,14 @@ TEST(rom_banks_bad_files)
     // no Access files needed: a missing file and files that are no firmware package
     namespace fs = std::filesystem;
     std::string err;
-    CHECK(load_rom_banks("/nonexistent/firmware.bin", VirusModel::TI2, err).empty() && !err.empty());
-    fs::path dir = fs::temp_directory_path() / ("vtitests-fw-" + std::to_string(::time(nullptr)));
+    auto ends = [](const std::string &s, const std::string &tail) {
+        return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    CHECK(load_rom_banks("/nonexistent/firmware.bin", VirusModel::TI2, err).empty());
+    CHECK(ends(err, ": cannot read"));
+    // steady clock, not time(): two runs in the same second must not share (and remove) one folder
+    fs::path dir = fs::temp_directory_path() /
+                   ("vtitests-fw-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(dir);
     auto write = [&](const char *name, const Bytes &b) {
         std::string path = (dir / name).string();
@@ -399,11 +428,12 @@ TEST(rom_banks_bad_files)
         return path;
     };
     err.clear();
-    CHECK(load_rom_banks(write("junk.bin", Bytes(100, 0x55)), VirusModel::TI, err).empty() && !err.empty());
+    CHECK(load_rom_banks(write("junk.bin", Bytes(100, 0x55)), VirusModel::TI, err).empty());
+    CHECK(ends(err, ": not a Virus firmware package"));
     err.clear();
     Bytes form = {'F', 'O', 'R', 'M', 0, 0, 0, 4, 'X', 'X', 'X', 'X'}; // a FORM without TABL
-    CHECK(load_rom_banks(write("form.bin", form), VirusModel::Snow, err).empty() && !err.empty());
-    CHECK(firmware_path("").size() < 4096);
+    CHECK(load_rom_banks(write("form.bin", form), VirusModel::Snow, err).empty());
+    CHECK(ends(err, ": not a Virus firmware package"));
     fs::remove_all(dir);
 }
 
@@ -411,7 +441,8 @@ TEST(library_save_load_round_trip)
 {
     // no Access files needed: synthetic single dumps through the SMF writer and reader
     namespace fs = std::filesystem;
-    fs::path dir = fs::temp_directory_path() / ("vtitests-lib-" + std::to_string(::time(nullptr)));
+    fs::path dir = fs::temp_directory_path() /
+                   ("vtitests-lib-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(dir);
     PatchLibrary lib;
     lib.name = "Test";

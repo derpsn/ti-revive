@@ -40,15 +40,30 @@ inline bool one_message(const uint8_t *m, size_t n)
     return n == len && std::all_of(m + 1, m + n, [](uint8_t b) { return b < 0x80; });
 }
 
+// The SysEx a project's state holds (real projects, work/projcompat, and what the device description can encode): a
+// part's edit buffer (524 bytes), the multi edit buffer (267) and a parameter change on the pages 0x6E-0x74 (11).
+// Nothing else is "known" in the sense of rule 2: no other command, no other maker, and no dump addressed to a
+// stored bank (byte 7 not 0), which would be a flash write at every project load (audit 2026-11-29 #1).
+inline bool state_sysex_known(const uint8_t *m, size_t n)
+{
+    if (n < 11 || m[1] != 0x00 || m[2] != 0x20 || m[3] != 0x33 || m[4] != 0x01)
+        return false;
+    if (m[6] == 0x10 || m[6] == 0x11)
+        return m[7] == 0x00 && n == (m[6] == 0x10 ? 524u : 267u);
+    return m[6] >= 0x6E && m[6] <= 0x74 && n == 11;
+}
+
 // A project's state records before they go to the Virus (VirusPlugin::send_state): they come from the host's project
 // file, so a damaged or crafted file must not get past rule 2 or put a broken message on the wire. Removes what
-// blocked_to_virus() forbids and what is not one_message(), keeps the order; returns how many were removed.
+// blocked_to_virus() forbids, what is not one_message() and every SysEx that is not state_sysex_known(), keeps the
+// order; returns how many were removed.
 inline size_t drop_unsendable(std::vector<std::vector<uint8_t>> &recs)
 {
     const size_t before = recs.size();
     recs.erase(std::remove_if(recs.begin(), recs.end(),
                               [](const std::vector<uint8_t> &r) {
-                                  return blocked_to_virus(r.data(), r.size()) || !one_message(r.data(), r.size());
+                                  return blocked_to_virus(r.data(), r.size()) || !one_message(r.data(), r.size()) ||
+                                         (r[0] == 0xF0 && !state_sysex_known(r.data(), r.size()));
                               }),
                recs.end());
     return before - recs.size();

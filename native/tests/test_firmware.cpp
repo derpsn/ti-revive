@@ -122,7 +122,8 @@ TEST(firmware_rom_banks_from_sectors)
     std::remove(p2.c_str());
 }
 
-TEST(firmware_errors)
+// was firmware_errors (the name in older evidence and logs)
+TEST(firmware_each_bad_file_gets_its_own_error)
 {
     std::string err;
     CHECK(load_rom_banks("/vtitests-no-such-firmware.bin", VirusModel::TI2, err).empty() &&

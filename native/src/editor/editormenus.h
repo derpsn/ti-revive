@@ -15,7 +15,7 @@ namespace vti {
 // where bug reports go (the "?" menu's "Report a Problem")
 inline const char *issues_url() { return "https://github.com/derpsn/ti-revive/issues"; }
 
-enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, Size };
+enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Manual, Chart, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, Size };
 
 // the editor sizes of the right-click menu (the original has no such setting)
 struct EditorSize {
@@ -51,6 +51,7 @@ struct HelpMenuState {
     std::vector<int> manuals; // the Access manuals found (manuals.h kManual*), in menu order; none: no group
     bool snow = false;        // a Snow: its own manuals' names
     std::string update;       // a newer release the opt-in update check found (cc/updatecheck.h), "" = none
+    bool chart = false;       // the CC chart PDF is in the plug-in bundle (manuals.h kChartFile; not in a dev build)
 };
 
 inline BuiltMenu help_menu(const HelpMenuState &s)
@@ -68,6 +69,7 @@ inline BuiltMenu help_menu(const HelpMenuState &s)
     m.line();
     if (!s.update.empty())
         m.add(MenuAction::Update, "Download TI Revive " + s.update);
+    m.add(MenuAction::Chart, "MIDI Controller Chart (PDF)", s.chart); // greyed out without it (dev build)
     m.add(MenuAction::Website, "TI Revive Website and Manual");
     m.add(MenuAction::Report, "Report a Problem (GitHub)");
     m.add(MenuAction::SaveLogs, "Prepare a Bug Report...");

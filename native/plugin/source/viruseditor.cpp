@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #else
+#include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <thread>
@@ -24,6 +25,7 @@ extern char **environ;
 #include "vstgui/lib/platform/platformfactory.h"
 #include "access/library.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
@@ -33,7 +35,6 @@ extern char **environ;
 #include "editor/textfield.h"
 #include "editor/popupmenu.h"
 #include "popupwindow.h"
-#include "editor/upscale.h"
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include <algorithm>
@@ -86,6 +87,23 @@ static void open_url(const char *url)
 #endif
 }
 
+// the path of this plug-in binary (inside its bundle), "" if unknown: the bundle's Resources hold the CC chart
+static std::string own_binary_path()
+{
+#if SMTG_OS_WINDOWS
+    HMODULE mod = nullptr;
+    std::wstring buf(32768, L'\0'); // long paths
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&own_binary_path), &mod))
+        return {};
+    const DWORD n = GetModuleFileNameW(mod, buf.data(), (DWORD)buf.size());
+    return n > 0 && n < buf.size() ? vti::narrow(buf.substr(0, n)) : std::string();
+#else
+    Dl_info info;
+    return dladdr((const void *)&own_binary_path, &info) && info.dli_fname ? info.dli_fname : "";
+#endif
+}
+
 namespace vti {
 
 static bool env_debug()
@@ -97,13 +115,6 @@ static bool env_debug()
 static bool env_no_partial() // fallback / test reference: value changes repaint everything (as before 2026-10-14)
 {
     static const bool on = getenv("VTI_NATIVE_NO_PARTIAL") != nullptr;
-    return on;
-}
-
-// the 1x images only, also on scaled displays (reference / fallback for the sharper copies, skin option A)
-static bool env_no_hidpi()
-{
-    static const bool on = getenv("VTI_NATIVE_NO_HIDPI") != nullptr;
     return on;
 }
 
@@ -244,62 +255,43 @@ static SharedPointer<CBitmap> crop_rows(CBitmap *bmp, int y0, int h)
     return makeOwned<CBitmap>(pb);
 }
 
-// the pixels of `pb` (premultiplied) in the platform's channel order `fmt`
-static vti::Image read_pixels(IPlatformBitmap *pb, IPlatformBitmapPixelAccess::PixelFormat &fmt)
-{
-    vti::Image im;
-    auto in = pb ? pb->lockPixels(true) : nullptr;
-    if (!in)
-        return im;
-    fmt = in->getPixelFormat();
-    im.w = (int)pb->getSize().x, im.h = (int)pb->getSize().y;
-    im.px.resize((size_t)im.w * im.h * 4);
-    for (int y = 0; y < im.h; y++)
-        memcpy(&im.px[(size_t)y * im.w * 4], in->getAddress() + (size_t)y * in->getBytesPerRow(), (size_t)im.w * 4);
-    return im;
-}
-
-// rows [y0, y1) of `im` as a platform bitmap drawn at `scale` (its logical size = pixels / scale); nullptr if the
-// platform stores another channel order than `fmt`
-static PlatformBitmapPtr make_bitmap(const vti::Image &im, int y0, int y1, double scale,
-                                     IPlatformBitmapPixelAccess::PixelFormat fmt)
-{
-    auto pb = getPlatformFactory().createBitmap(CPoint(im.w, y1 - y0));
-    if (!pb)
-        return nullptr;
-    {
-        auto out = pb->lockPixels(true);
-        if (!out || out->getPixelFormat() != fmt)
-            return nullptr;
-        for (int y = y0; y < y1; y++)
-            memcpy(out->getAddress() + (size_t)(y - y0) * out->getBytesPerRow(), &im.px[(size_t)y * im.w * 4],
-                   (size_t)im.w * 4);
-    } // unlocked: the pixels are written back (Direct2D)
-    pb->setScaleFactor(scale);
-    return pb;
-}
+// the skin's decoded pictures, one set per plug-in instance for its whole life like the original's KBitmapManager
+// (E638): decoded once at 1x, reused by every editor the instance opens; the system scales them while drawing, as
+// the original's pictures are (no enlarged copies, #37: those cost ~50 ms at every open at 200 %)
+struct SkinPictures {
+    struct Tiles {
+        int h; // rows per tile
+        std::vector<SharedPointer<CBitmap>> t;
+    };
+    std::map<std::string, SharedPointer<CBitmap>> bitmaps; // by Access file name; empty pointer = missing
+    std::map<CBitmap *, Tiles> tiles;                       // of the pictures over tile_limit()
+};
 
 class VstguiCanvas : public Canvas {
 public:
-    VstguiCanvas(const AccessFiles &files, std::map<std::string, SharedPointer<CBitmap>> &cache)
-        : files_(files), cache_(cache)
+    VstguiCanvas(const AccessFiles &files, std::shared_ptr<SkinPictures> pictures)
+        : files_(files), pics_(std::move(pictures))
     {
     }
     CDrawContext *ctx = nullptr;
     CFrame *frame = nullptr; // set: drawing into the window - use the server-side copies (Linux)
-    std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies
+    std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies, per window
+    const SkinPictures &pictures() const { return *pics_; }
 
     void *image(const std::string &name) override
     {
         if (name.empty())
             return nullptr;
-        auto it = cache_.find(name);
-        if (it == cache_.end()) {
+        auto &cache = pics_->bitmaps;
+        auto it = cache.find(name);
+        if (it == cache.end()) {
             SharedPointer<CBitmap> bmp;
             const auto &d = files_.get(name);
             if (!d.empty())
                 if (auto pb = getPlatformFactory().createBitmapFromMemory(d.data(), (uint32_t)d.size()))
                     bmp = makeOwned<CBitmap>(pb);
+            if (env_drawtime())
+                fprintf(stderr, "editor: decoded %s\n", name.c_str());
             const int lim = tile_limit();
             if (bmp && bmp->getHeight() > lim) {
                 std::vector<SharedPointer<CBitmap>> t;
@@ -312,18 +304,15 @@ public:
                     fprintf(stderr, "editor: %s %dx%d split into %zu tiles%s\n", name.c_str(), (int)bmp->getWidth(),
                             (int)bmp->getHeight(), t.size(), ok ? "" : " - FAILED, drawn whole");
                 if (ok)
-                    tiles_[bmp.get()] = {lim, std::move(t)};
+                    pics_->tiles[bmp.get()] = {lim, std::move(t)};
             }
-            it = cache_.emplace(name, bmp).first;
+            it = cache.emplace(name, bmp).first;
         }
 #if SMTG_OS_LINUX
-        if (frame && it->second && !tiles_.count(it->second.get())) {
+        if (frame && it->second && !pics_->tiles.count(it->second.get())) {
             auto sv = server_.find(name);
-            if (sv == server_.end()) {
+            if (sv == server_.end())
                 sv = server_.emplace(name, server_bitmap(frame, it->second.get())).first;
-                if (sv->second)
-                    base_[sv->second.get()] = it->second.get();
-            }
             if (sv->second)
                 return sv->second.get();
         }
@@ -334,10 +323,8 @@ public:
     int image_height(void *i) override { return (int)((CBitmap *)i)->getHeight(); }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
-        if (scale > 1.01 && !sharp_.count((CBitmap *)img))
-            sharpen((CBitmap *)img);
-        auto t = tiles_.find((CBitmap *)img);
-        if (t == tiles_.end()) {
+        auto t = pics_->tiles.find((CBitmap *)img);
+        if (t == pics_->tiles.end()) {
             ((CBitmap *)img)->draw(ctx, CRect(dx, dy, dx + w, dy + h), CPoint(sx, sy), (float)alpha);
             return;
         }
@@ -349,22 +336,6 @@ public:
             t->second.t[i]->draw(ctx, CRect(dx, dy, dx + w, dy + n), CPoint(sx, off), (float)alpha);
             sy += n, dy += n, h -= n;
         }
-    }
-    void frames(void *img, int frame_h) override
-    {
-        if (img && frame_h > 0)
-            frame_h_.emplace((CBitmap *)img, frame_h);
-    }
-
-    // device pixels per editor pixel (display scaling x editor size). Above 1 the images are drawn from copies
-    // enlarged to it (vti::upscale), made when first drawn; a new scale drops every bitmap made so far.
-    double scale = 1;
-    void set_scale(double s)
-    {
-        if (s == scale)
-            return;
-        scale = s;
-        cache_.clear(), tiles_.clear(), server_.clear(), base_.clear(), sharp_.clear(), frame_h_.clear();
     }
     void fill(int x, int y, int w, int h, Rgba c) override
     {
@@ -403,78 +374,8 @@ public:
 
 private:
     const AccessFiles &files_;
-    std::map<std::string, SharedPointer<CBitmap>> &cache_;
-    struct Tiles {
-        int h; // logical rows per tile
-        std::vector<SharedPointer<CBitmap>> t;
-    };
-    std::map<CBitmap *, Tiles> tiles_;     // of the images in cache_ over tile_limit()
-    std::map<CBitmap *, CBitmap *> base_;  // server copy -> the image in cache_ it was made from
-    std::set<CBitmap *> sharp_;            // drawn bitmaps that have their copy at `scale` (or cannot have one)
-    std::map<CBitmap *, int> frame_h_;     // frames() hints
+    std::shared_ptr<SkinPictures> pics_; // the instance's (an editor outliving terminate() keeps them alive)
     std::vector<CRect> clips_;
-
-    // adds the copy at `scale` to `drawn`: to the image itself (offscreen drawing), to its server copy (Linux
-    // window), or as new tiles (images over the Direct2D limit, which an enlarged copy exceeds even sooner)
-    void sharpen(CBitmap *drawn)
-    {
-        sharp_.insert(drawn);
-        if (env_no_hidpi())
-            return;
-        auto b = base_.find(drawn);
-        CBitmap *src = b != base_.end() ? b->second : drawn;
-        auto fh = frame_h_.find(drawn);
-        const int f = fh != frame_h_.end() ? fh->second : 0;
-        auto t0 = std::chrono::steady_clock::now();
-        auto t = tiles_.find(src);
-        PlatformBitmapPtr have = src->getBestPlatformBitmapForScaleFactor(scale);
-        if (!have || have->getScaleFactor() != scale)
-            have = nullptr; // the image's own copy, made when the offscreen drew it first
-        vti::Image im, hi;
-        auto fmt = IPlatformBitmapPixelAccess::kBGRA;
-        if (t != tiles_.end() || !have) {
-            im = read_pixels(src->getPlatformBitmap().get(), fmt);
-            if (im.w <= 0)
-                return;
-            const int alpha = fmt == IPlatformBitmapPixelAccess::kARGB || fmt == IPlatformBitmapPixelAccess::kABGR ? 0 : 3;
-            hi = vti::upscale(im, scale, f, alpha);
-        }
-        if (t != tiles_.end()) {
-            // tiles of at most tile_limit() device pixels, cut at frame boundaries where the frames allow it
-            int th = std::max(1, (int)(tile_limit() / scale));
-            if (f > 0 && th >= f)
-                th = th / f * f;
-            std::vector<SharedPointer<CBitmap>> nt;
-            for (int y = 0; y < im.h; y += th) {
-                const int n = std::min(th, im.h - y);
-                auto tile = crop_rows(src, y, n);
-                int y0 = std::min(hi.h, (int)std::lround(y * scale)), y1 = std::min(hi.h, (int)std::lround((y + n) * scale));
-                auto pb = y1 > y0 ? make_bitmap(hi, y0, y1, scale, fmt) : nullptr;
-                if (!tile || !pb)
-                    return; // keep the 1x tiles
-                tile->addBitmap(pb);
-                nt.push_back(tile);
-            }
-            t->second = {th, std::move(nt)};
-        } else {
-            if (!have) {
-                have = make_bitmap(hi, 0, hi.h, scale, fmt);
-                if (!have)
-                    return;
-                src->addBitmap(have);
-            }
-#if SMTG_OS_LINUX
-            if (drawn != src && frame) { // the server copy gets its own enlarged pixmap
-                auto tmp = makeOwned<CBitmap>(have);
-                if (auto sv = server_bitmap(frame, tmp))
-                    drawn->addBitmap(sv->getPlatformBitmap());
-            }
-#endif
-        }
-        if (env_drawtime() && im.w > 0)
-            fprintf(stderr, "editor: %dx%d image enlarged x%.2f in %.1f ms\n", im.w, im.h, scale,
-                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-    }
 };
 
 // runs `fn` once the frame has finished the current event (a view must not remove itself while handling it), or now
@@ -1062,12 +963,20 @@ public:
     bool onDrop(DragEventData d) override { return drop(d); }
 };
 
+// the instance's picture set, made at its first editor (UI thread)
+static std::shared_ptr<SkinPictures> pictures_of(VirusPlugin *plugin)
+{
+    if (!plugin->skin_pictures)
+        plugin->skin_pictures = std::make_shared<SkinPictures>();
+    return plugin->skin_pictures;
+}
+
 class EditorCanvasView : public CView, public IControlListener, public TextEditListenerAdapter, public IKeyboardHook,
                         public IMouseObserver {
 public:
     EditorCanvasView(VirusPlugin *plugin, const CRect &r, VirusEditor *editor)
         : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
-          canvas_(plugin->files(), bitmaps_)
+          canvas_(plugin->files(), pictures_of(plugin))
     {
         renderer_.values = [this](const std::string &path, int part) { return plugin_->ui_value(path, part); };
         renderer_.patch_name = [this](int part) { return plugin_->patch_name(part); };
@@ -1320,13 +1229,13 @@ public:
         renderer_.clip_x0 = (int)std::floor(r.left), renderer_.clip_y0 = (int)std::floor(r.top);
         renderer_.clip_x1 = (int)std::ceil(r.right), renderer_.clip_y1 = (int)std::ceil(r.bottom);
         auto t0 = std::chrono::steady_clock::now();
-        // device pixels per editor pixel: VSTGUI picks the bitmap copy for it (CDrawContext::drawBitmap)
+        // device pixels per editor pixel: the static layer is drawn at it, the 1x pictures scaled by the system
         const CGraphicsTransform &tm = ctx->getCurrentTransform();
         double scale = ctx->getScaleFactor() * (tm.m11 == tm.m22 && tm.m12 == 0 && tm.m21 == 0 ? tm.m11 : 1.0);
-        if (env_no_hidpi() || scale < 1.01)
+        if (scale < 1.01)
             scale = 1;
-        if (scale != canvas_.scale) {
-            canvas_.set_scale(scale);
+        if (scale != scale_) { // the static layers are kept at device resolution
+            scale_ = scale;
             statics_.clear();
         }
         // the static layer (backgrounds, panels, labels) lives in an offscreen bitmap, rebuilt only when the
@@ -1434,7 +1343,7 @@ public:
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         if (env_debug()) {
             int ok = 0, missing = 0;
-            for (auto &b : bitmaps_)
+            for (auto &b : canvas_.pictures().bitmaps)
                 (b.second ? ok : missing)++;
             fprintf(stderr, "editor draw: %d bitmaps, %d missing\n", ok, missing);
         }
@@ -1834,6 +1743,28 @@ public:
             event.consumed = true;
         }
     }
+    // a drag VSTGUI breaks off (the window lost the mouse): no mouse up follows, so the drag's host gesture stayed
+    // open until the next click and Logic kept the parameter as touched (#37: one lane froze in Read). Nothing drops.
+    void onMouseCancelEvent(MouseCancelEvent &event) override
+    {
+        info_grab_ = -1;
+        if (dnd_ && drag_.element) // the copy hand of a drop that never comes goes back, as at mouse up
+            if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
+                f->setCursor(kCursorDefault);
+        if (drag_.element && drag_.element->type == "PatchBrowser" && dnd_prog_ >= 0) // no click: selection kept
+            browser_sel_.at(dnd_pane_, dnd_bank_).release(dnd_prog_, true);
+        dnd_ = false;
+        renderer_.highlighted.clear();
+        graph_handle_ = -1;
+        arp_grab_ = {};
+        plugin_->ui_drag_end();
+        drag_ = {};
+        drag_rects_.clear();
+        renderer_.pressed = nullptr;
+        partial_ = false;
+        invalid();
+        event.consumed = true;
+    }
     void onMouseUpEvent(MouseUpEvent &event) override
     {
         info_grab_ = -1;
@@ -2117,6 +2048,10 @@ private:
                                  : vti::whats_new_page(st.last_version, tirevive_version());
         if (which == vti::InfoStart::WhatsNew && info_page_.paras.empty())
             return; // nothing written for this version
+        if (which == vti::InfoStart::WhatsNew && from_menu) { // #71: a newer release found, with its "New in" text
+            const vti::cc::UpdateState us = vti::cc::read_update_state(); // a file read, no network
+            vti::add_update_news(info_page_, vti::cc::update_available(VTI_NATIVE_VERSION, us), us.newin);
+        }
         if (which == vti::InfoStart::Welcome && st.last_version.empty()) {
             vti::InfoState s = st; // a new install: this version's news count as seen, the welcome stays on
             s.last_version = tirevive_version();
@@ -3060,6 +2995,9 @@ private:
             if (!manual_paths_[(size_t)k].empty())
                 st.manuals.push_back(k);
         }
+        chart_path_ = vti::bundle_resource(own_binary_path(), vti::kChartFile); // in every release package
+        std::error_code ec;
+        st.chart = !chart_path_.empty() && std::filesystem::is_regular_file(std::filesystem::u8path(chart_path_), ec);
         vti::BuiltMenu m = vti::help_menu(st);
         const int checked = m.checked;
         auto items = std::move(m.items); // before m moves into the callback (argument order is unspecified)
@@ -3067,6 +3005,7 @@ private:
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
     std::vector<std::string> manual_paths_; // the manuals found when the "?" menu last opened, by kManual*
+    std::string chart_path_;                 // the CC chart PDF in the plug-in bundle (enabled only when it is there)
 
     // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Size: index in kEditorSizes)
     void menu_action(vti::MenuAction a, int arg)
@@ -3089,6 +3028,10 @@ private:
             if (arg >= 0 && arg < (int)manual_paths_.size() && !manual_paths_[(size_t)arg].empty())
                 open_url(manual_paths_[(size_t)arg].c_str());
             break;
+        case vti::MenuAction::Chart: // the system's PDF viewer, as for the manuals
+            if (!chart_path_.empty())
+                open_url(chart_path_.c_str());
+            break;
         case vti::MenuAction::Website:
             open_url(vti::website_url());
             break;
@@ -3098,8 +3041,10 @@ private:
         case vti::MenuAction::SaveLogs:
             save_logs_dialog();
             break;
-        case vti::MenuAction::Update:
-            open_url(vti::cc::kReleasesUrl);
+        case vti::MenuAction::Update: // an rc (#71: "update-check-rc") opens its own release page
+            open_url(vti::cc::release_page_url(
+                         vti::cc::update_available(VTI_NATIVE_VERSION, vti::cc::read_update_state()))
+                         .c_str());
             break;
         case vti::MenuAction::DiagLog:
             if (!vti::cc::set_plugin_log(!vti::cc::plugin_log_enabled(), err))
@@ -3180,7 +3125,7 @@ private:
                   [this, m = std::move(m)](int i) { menu_action(m.action_at(i), m.arg_at(i)); });
     }
     EditorRenderer renderer_;
-    std::map<std::string, SharedPointer<CBitmap>> bitmaps_;
+    double scale_ = 1; // device pixels per editor pixel of the static layers in statics_
     VstguiCanvas canvas_;
     SharedPointer<CVSTGUITimer> timer_;
     SharedPointer<CVSTGUITimer> frame_timer_; // 16 ms: draws what waits for the pacer (flush_dirty)
@@ -3221,20 +3166,13 @@ private:
     vti::BrowserKeyLoad key_load_;
 };
 
-// the user's size choice, kept for every editor (not per project): <plug-in folder>/ui-zoom ("1.5");
+// the user's size choice, kept for every editor (not per project): ui-zoom=1.5 in the settings file;
 // VTI_NATIVE_ZOOM overrides it (tests)
-static std::string zoom_file() { return vti::cc::plugin_file("ui-zoom"); } // empty without a plug-in folder
-
 static double load_zoom()
 {
-    double z = 1.0;
-    if (const char *e = getenv("VTI_NATIVE_ZOOM"))
-        z = atof(e);
-    else if (FILE *f = vti::u8fopen(zoom_file(), "r")) {
-        if (fscanf(f, "%lf", &z) != 1)
-            z = 1.0;
-        fclose(f);
-    }
+    const char *e = getenv("VTI_NATIVE_ZOOM");
+    const std::string s = e ? e : vti::cc::setting("ui-zoom");
+    const double z = s.empty() ? 1.0 : atof(s.c_str());
     return z >= 0.5 && z <= 4.0 ? z : 1.0;
 }
 
@@ -3274,10 +3212,10 @@ void VirusEditor::set_user_zoom(double z)
         return;
     user_zoom_ = z;
     apply_zoom();
-    if (FILE *f = vti::u8fopen(zoom_file(), "w")) {
-        fprintf(f, "%g\n", z);
-        fclose(f);
-    }
+    char v[32];
+    snprintf(v, sizeof v, "%g", z);
+    std::string err; // not saved: the next editor opens at the old size
+    vti::cc::set_settings({{"ui-zoom", v}}, err);
 }
 
 bool VirusEditor::beforeSizeChange(const CRect &newSize, const CRect &)

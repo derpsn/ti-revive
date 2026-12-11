@@ -1,5 +1,10 @@
 """src/installer/tirevive-driver.ps1 (issue #31): a later -match replaces $Matches, so the Access package's name was empty
-and pnputil ran without one: the Access driver stayed and Windows put the Virus back on it."""
+and pnputil ran without one: the Access driver stayed and Windows put the Virus back on it.
+
+The package selection itself is tested by behaviour in Pester (Get-AccessDriverPackages,
+src/installer/tests/tirevive-virusstate.Tests.ps1). What stays here are text checks on purpose: the order of the
+script's admin steps (pnputil, certificates, registry) cannot run outside a Windows setup with admin rights, and
+the $Matches lints guard every other line of the script."""
 import os
 import re
 import unittest

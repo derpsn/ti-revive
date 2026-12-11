@@ -6,7 +6,7 @@
 
 using namespace vti::cc;
 
-TEST(ccskin_parse)
+TEST(ccskin_reads_frames_containers_and_controls)
 {
     std::string xml = R"(<editor><frame width="300" height="200">
         <container left="0" top="0" width="300" height="40" forecolor="ffffffff" backcolor="000000ff" background="PNG/Head.png">

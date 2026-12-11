@@ -125,17 +125,20 @@ TEST(slipwatch_reset_starts_afresh)
 }
 
 // The restart after a slip goes through the broker's normal stream stop and start (what every session start does,
-// alt 0/1 + SET_CUR); bounded so it can never become a loop: at least 10 s apart, at most 5 per plug-in session
+// alt 0/1 + SET_CUR); bounded so it can never become a loop: the first 3 at least 1 s apart (#37: on a Catalina Mac
+// two restarts in a row came back slipped, 25 s of crackle at 10 s), then 10 s apart, at most 5 per plug-in session
 TEST(sliprestartgate_spacing_and_limit)
 {
     SlipRestartGate g;
     CHECK(g.allow(1000));
-    CHECK(!g.allow(5000));  // 4 s later: too soon
-    CHECK(g.allow(11000));  // 10 s after the first
-    CHECK(g.allow(21000));
-    CHECK(g.allow(31000));
-    CHECK(g.allow(41000));  // the fifth
-    CHECK(!g.allow(51000)); // no sixth in this session
+    CHECK(!g.allow(1500));  // 0.5 s later: too soon
+    CHECK(g.allow(2000));   // the second, 1 s after the first
+    CHECK(g.allow(3000));   // the third
+    CHECK(!g.allow(4000));  // from the fourth on 10 s apart
+    CHECK(g.allow(13000));  // the fourth
+    CHECK(!g.allow(20000));
+    CHECK(g.allow(23000));  // the fifth
+    CHECK(!g.allow(60000)); // no sixth in this session
     CHECK_EQ(g.count(), 5);
 }
 

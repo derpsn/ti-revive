@@ -5,7 +5,8 @@
 #
 # What it does (findings/design-linux.md):
 #   1. udev rule so you (not only root) may use the Virus over USB          (asks for your password once, sudo)
-#   2. TI Revive broker in ~/.local/lib/tirevive + systemd user socket (starts on demand, exits when idle)
+#   2. TI Revive broker in ~/.local/lib/tirevive + systemd user socket (starts on demand, exits when idle); asks whether
+#      the Virus should play its own MIDI In while TI Revive is closed (#64, one more udev rule, sudo)
 #   3. the files of your own Access "Virus TI Software Suite" .msi that the plug-in reads (skin + device description,
 #      ROM banks, manuals, factory patch libraries) - unpacked with msiextract (msitools) or Wine, NOT installed
 #   4. the plug-in "TI Revive" (Linux VST3, no Wine/yabridge) into ~/.vst3; the classic plug-in of
@@ -72,17 +73,11 @@ access_src() { # $1 = unpacked .msi -> its .../Access Music/Virus TI folder, emp
 
 # --- 1. USB access (udev) ------------------------------------------------------------------------------------------
 RULE=${TIREVIVE_UDEV_RULE:-/etc/udev/rules.d/70-tirevive-virus-ti.rules} # the variable: tests only
-virus_accessible() { # a plugged-in Virus whose device node we may already open (rule present or other setup)
-    for d in /sys/bus/usb/devices/*; do
-        [ "$(cat "$d/idVendor" 2>/dev/null)" = 133e ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = 0815 ] || continue
-        node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat "$d/busnum")" "$(cat "$d/devnum")")
-        [ -r "$node" ] && [ -w "$node" ] && return 0
-    done
-    return 1
-}
-# an installed rule that differs is always replaced (an older one may lack what this version needs); without one,
-# a Virus we may already open (another setup) needs none
-if ! cmp -s "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE" 2>/dev/null && { [ -e "$RULE" ] || ! virus_accessible; }; then
+# an installed rule that differs is always replaced (an older one may lack what this version needs), a missing one is
+# always installed: a Virus we may open now proves nothing, since uninstall.sh's removal leaves the access already
+# granted on the plugged-in Virus until a replug or restart, so a reinstall skipped the rule and every restart after
+# it refused the Virus (#70, E643)
+if ! cmp -s "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE" 2>/dev/null; then
     say "USB access for the Virus TI (udev rule, needs sudo)"
     sudo install -m 0644 "$HERE/udev/70-tirevive-virus-ti.rules" "$RULE"
     sudo udevadm control --reload
@@ -92,7 +87,8 @@ fi
 # --- 2. broker + systemd user socket --------------------------------------------------------------------------------
 say "TI Revive broker"
 mkdir -p "$LIB" "$UNITS" "$CONF"
-install -m 0755 "$HERE/bin/vtibroker" "$LIB/vtibroker"
+install -m 0755 "$HERE/bin/tirevive-broker" "$LIB/tirevive-broker"
+rm -f "$LIB/vtibroker" # its name until 0.8.45
 # the Control Center command line (read-only: device info, backup of the RAM banks, library export)
 mkdir -p "$HOME/.local/bin" && install -m 0755 "$HERE/bin/tirevive-cc" "$HOME/.local/bin/tirevive-cc"
 # ... and the same in a window, with a menu entry; it needs GTK 3 / gtkmm (the plug-in does not)
@@ -103,7 +99,7 @@ mkdir -p "$APPS" && cat > "$APPS/tirevive-control-center.desktop" <<EOF_DESKTOP
 Type=Application
 Name=TI Revive Control Center
 Comment=Access Virus TI: device info, backup of the RAM banks, patch library export
-Exec=$HOME/.local/bin/tirevive-control-center
+Exec="$HOME/.local/bin/tirevive-control-center"
 Terminal=false
 Categories=AudioVideo;Audio;Utility;
 EOF_DESKTOP
@@ -116,7 +112,8 @@ if [ -n "$CC_MISSING" ]; then
     echo "      The plug-in and tirevive-cc work without it."
 fi
 install -m 0644 "$HERE/systemd/tirevive-broker.socket" "$HERE/systemd/tirevive-broker.service" \
-    "$HERE/systemd/tirevive-broker@.socket" "$HERE/systemd/tirevive-broker@.service" "$UNITS/"
+    "$HERE/systemd/tirevive-broker@.socket" "$HERE/systemd/tirevive-broker@.service" \
+    "$HERE/systemd/tirevive-free-midi-in.service" "$HERE/systemd/tirevive-midi-ports.service" "$UNITS/"
 rm -f "$CONF/broker.token" # TI Revive 0.7: the TCP socket for the plug-in under Wine is gone
 if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
     # Virus 2-4 of several (#45): their brokers (template unit, instance = the Virus number) only start when a
@@ -126,12 +123,61 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
     if systemctl --user daemon-reload && systemctl --user enable $SOCKETS >/dev/null &&
         systemctl --user restart $SOCKETS; then
         echo "broker socket enabled (systemd user unit tirevive-broker.socket)"
+        # #65: the MIDI ports from login; ends at once unless the option midi-signin is on. Restarted so an update's
+        # helper and a switched option apply now
+        systemctl --user enable tirevive-midi-ports.service >/dev/null 2>&1 &&
+            systemctl --user restart tirevive-midi-ports.service 2>/dev/null || true
     else
-        echo "WARNING: could not enable the systemd user socket; start $LIB/vtibroker yourself before using the plug-in"
+        echo "WARNING: could not enable the systemd user socket; start $LIB/tirevive-broker yourself before using the plug-in"
     fi
 else
-    echo "no systemd user session: start $LIB/vtibroker yourself before using the plug-in"
+    echo "no systemd user session: start $LIB/tirevive-broker yourself before using the plug-in"
 fi
+
+# --- 2b. optional (#64): the Virus plays its own MIDI In while TI Revive is closed ------------------------------------
+# Asked on every interactive run until it is set up (a "no" is not remembered); a rule already in place means it was
+# chosen, so an update keeps it without asking. Without a terminal (a piped or silent install) nothing is asked and
+# nothing changes; TIREVIVE_FREE_MIDI_IN=yes|no answers for scripts.
+FREE_RULE=${TIREVIVE_FREE_MIDI_RULE:-/etc/udev/rules.d/71-tirevive-free-midi-in.rules} # the variable: tests only
+FREE=${TIREVIVE_FREE_MIDI_IN:-}
+KEPT=""
+if [ -e "$FREE_RULE" ]; then
+    FREE=yes KEPT=1 # the option itself stays as the user left it in the Control Center
+elif [ -z "$FREE" ] && [ -t 0 ]; then
+    say "Optional: play the Virus from its MIDI In while TI Revive is closed"
+    cat <<'EOT'
+Linux links the Virus to the computer as soon as it sees it. While it is linked, a keyboard on the Virus'
+MIDI In does not play the Virus: its notes only go to the computer. With this option TI Revive unlinks the
+Virus when it is plugged in, when you log in and after every TI Revive session, so it plays on its own again.
+While unlinked, the Virus is no Linux sound card or ALSA MIDI port; TI Revive itself works as usual.
+It needs one more udev rule, so sudo asks for your password. You can switch it off later in the
+Control Center (Options).
+EOT
+    printf 'Set it up? [y/N] '
+    read -r FREE || FREE=no
+fi
+case "$FREE" in
+y | Y | yes | YES | Yes)
+    # optional: a cancelled sudo or a failing systemctl only warns, the install goes on (review finding 7)
+    if ! cmp -s "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE" 2>/dev/null; then
+        { sudo install -m 0644 "$HERE/udev/71-tirevive-free-midi-in.rules" "$FREE_RULE" &&
+            sudo udevadm control --reload; } ||
+            echo "WARNING: udev rule for MIDI In not installed; run ./install.sh again to set it up" >&2
+    fi
+    [ -n "$KEPT" ] || "$HOME/.local/bin/tirevive-cc" option free-midi-in on >/dev/null ||
+        echo "WARNING: could not switch the option on; do it in the Control Center (Options)"
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+        if systemctl --user daemon-reload && systemctl --user enable tirevive-free-midi-in.service >/dev/null; then
+            systemctl --user start tirevive-free-midi-in.service || true # at once; a running TI Revive session: nothing
+            echo "MIDI In plays the Virus while TI Revive is closed: set up (switch: Control Center > Options)"
+        else
+            echo "WARNING: could not enable tirevive-free-midi-in.service; run: systemctl --user enable tirevive-free-midi-in.service" >&2
+        fi
+    else
+        echo "no systemd user session: run $LIB/tirevive-broker -free-midi-in after plugging in the Virus"
+    fi
+    ;;
+esac
 
 # --- 3. the Access files ---------------------------------------------------------------------------------------------
 # the same Access file setup for the other platforms: "src/installer-mac/Set up Access Virus TI files.command",

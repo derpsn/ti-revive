@@ -18,9 +18,9 @@ std::string plugin_file(const std::string &name);
 // `fallback` when the time cannot be converted
 std::string local_time(const char *fmt, time_t t, const char *fallback = "undated");
 
-// The plug-in writes diag.log unless diag.off exists (checked when the plug-in starts). On by default since 0.8.41
-// (before, diag.on switched it on; such a file changes nothing now and is removed when the log is switched off).
-// The same switch as the option "plugin-log" below.
+// The plug-in writes diag.log unless the option plugin-log is off (checked when the plug-in starts). On by default
+// since 0.8.41 (before, diag.on switched it on; such a file changes nothing now and is removed when the log is
+// switched off). The same switch as the option "plugin-log" below.
 bool plugin_log_enabled();
 bool set_plugin_log(bool on, std::string &error);
 
@@ -29,9 +29,10 @@ bool set_plugin_log(bool on, std::string &error);
 constexpr unsigned long long kPluginLogLimit = 4ull * 1024 * 1024;
 bool rotate_log(const std::string &path, unsigned long long limit);
 
-// The options of nerd mode (A/B tests against the original): a flag file each in plugin_dir(), read when a plug-in
-// instance starts. `name` is what tirevive-cc takes, `label` what the Control Center shows. An option that is on by
-// default (default_on) is switched OFF by its file.
+// The options of nerd mode (A/B tests against the original): "<name>=on|off" in the settings file (settings.h), read
+// when a plug-in instance starts; not set = default_on. `name` is what tirevive-cc takes, `label` what the Control
+// Center shows. `file` is the flag file of 0.8.45 and older (taken into the settings once): an option that is on by
+// default was switched OFF by its file.
 struct PluginOption {
     const char *name, *file, *label;
     bool default_on = false;
@@ -40,16 +41,18 @@ struct PluginOption {
 const std::vector<PluginOption> &plugin_options();
 bool plugin_option(const std::string &name);                                  // false for an unknown name
 bool set_plugin_option(const std::string &name, bool on, std::string &error); // refuses an unknown name
-// true for an option TI Revive's service reads by itself every few seconds (snow-idle-slow), so a change applies
-// without restarting the plug-in
+// true for an option TI Revive's service reads by itself (snow-idle-slow every 2 s, free-midi-in when a session
+// ends), so a change applies without restarting the plug-in
 bool option_applies_at_once(const std::string &name);
+// the option switched off when `name` is switched on (free-midi-in vs ctrl-cc, #70/#64), else nullptr
+const char *option_excludes(const std::string &name);
 
 // macOS libusb audio (E511, #37): the plug-in reads the Virus' audio from TI Revive's root service instead of Core
 // Audio. No Options page switch: only the separate libusb package writes mac-usb-audio.on (with its service), so the
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// Where the broker logs: a file on Windows (%TEMP%\vtibroker.log) and macOS (/tmp/tirevive-vtibroker.log), the user
+// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.
 std::string broker_log_location();
 // macOS: the user's own broker logs to /tmp; the libusb package's root service to a root-only folder (audit #6)

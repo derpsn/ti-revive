@@ -1,4 +1,4 @@
-// vtiproto.h - framing between vtibroker.exe and its clients over \\.\pipe\vtibroker (byte-mode named pipe).
+// vtiproto.h - framing between tirevive-broker.exe and its clients over \\.\pipe\vtibroker (byte-mode named pipe).
 // Every message: vtimsg header + `len` payload bytes. All integers little-endian.
 //
 // client -> broker                          broker -> client

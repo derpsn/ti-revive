@@ -73,6 +73,40 @@ TEST(sendguard_state_drops_what_rule_2_forbids)
     CHECK(recs[0][0] == 0xB0 && recs[1][0] == 0xB1); // order kept
 }
 
+// Audit 2026-11-29 #1: the state path is an allow list. Only what a project holds goes out: an unknown command, another
+// maker's SysEx or a dump addressed to a stored bank (a flash write at every project load) is dropped.
+static std::vector<uint8_t> access(uint8_t cmd, uint8_t b7, size_t size)
+{
+    std::vector<uint8_t> m(size, 0x00);
+    m[0] = 0xF0, m[1] = 0x00, m[2] = 0x20, m[3] = 0x33, m[4] = 0x01, m[5] = 0x10, m[6] = cmd, m[7] = b7;
+    m[size - 1] = 0xF7;
+    return m;
+}
+
+TEST(sendguard_state_keeps_only_known_record_kinds)
+{
+    std::vector<std::vector<uint8_t>> known = {
+        access(0x10, 0x00, 524), // a part's edit buffer
+        access(0x11, 0x00, 267), // the multi
+        access(0x6E, 0x00, 11), access(0x70, 0x03, 11), access(0x73, 0x00, 11), access(0x74, 0x00, 11),
+        v({0xA2, 0x10, 0x40})}; // page B as poly pressure
+    const size_t n = known.size();
+    CHECK(drop_unsendable(known) == 0);
+    CHECK(known.size() == n);
+
+    std::vector<std::vector<uint8_t>> unknown = {
+        access(0x10, 0x01, 524),                  // a dump into RAM bank A: a store
+        access(0x10, 0x00, 300),                  // a part dump of no known size
+        access(0x11, 0x01, 267),                  // a stored multi
+        access(0x30, 0x00, 11),                   // a request
+        access(0x75, 0x00, 11),                   // a page nobody documented
+        access(0x73, 0x00, 12),                   // a parameter change one byte long
+        v({0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7}),  // universal: identity request
+        v({0xF0, 0x41, 0x10, 0x42, 0x12, 0xF7})}; // another maker
+    CHECK(drop_unsendable(unknown) == 8);
+    CHECK(unknown.empty());
+}
+
 TEST(sendguard_state_drops_records_that_are_not_one_message)
 {
     std::vector<std::vector<uint8_t>> recs = {

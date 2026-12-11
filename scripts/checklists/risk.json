@@ -8,7 +8,7 @@
               "keys": ["reopen", "power"], "every": 3},
  "rules": [
   {"why": "docs, findings, site, project files",
-   "paths": ["*.md", "LICENSE", "CITATION.cff", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".gitmodules", "*/.gitignore",
+   "paths": ["*.md", "LICENSE", "CITATION.cff", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".gitmodules", "*/.gitignore", "*/.gitattributes",
              "findings/*", "docs/*", "native/docs/*", "site/*", "scripts/site/*", ".claude/*", ".github/ISSUE_TEMPLATE/*",
              ".github/FUNDING.yml", ".github/PULL_REQUEST_TEMPLATE.md", ".github/workflows/site.yml",
              ".github/workflows/cache.yml"],
@@ -17,7 +17,7 @@
    "paths": ["native/tests/*", "native/tools/*", "scripts/tests/*", "scripts/checklists/*", "scripts/*.py",
              "scripts/capture.sh", "scripts/ts.sh", "scripts/mac.sh", "scripts/mac-recon.sh",
              "scripts/vm.sh", "scripts/vm-winusb-install.ps1", "scripts/win11/*", "scripts/win10ref/*",
-             "scripts/virus.xml", "scripts/linux-usb-bounce.sh", "scripts/giveback-loop.sh", "scripts/hil.sh", "scripts/reaper-open.sh", "scripts/reaper-projcompat/*", "scripts/hil-win.ps1", "scripts/hil-win.cmd",
+             "scripts/virus.xml", "scripts/linux-usb-bounce.sh", "scripts/giveback-loop.sh", "scripts/hil.sh", "scripts/reaper-open.sh", "scripts/reaper-projcompat/*", "scripts/hil-win.ps1", "scripts/hil-win.cmd", "scripts/tirevive-portfeed.ps1",
              "scripts/hil-mac.command", "scripts/mac-libusb-test.command", "scripts/mutation.sh", "scripts/latency-orig.sh", "scripts/latency-native.sh", "scripts/latency-wine.sh",
              ".github/workflows/dev-mac.yml"],
    "class": "A"},

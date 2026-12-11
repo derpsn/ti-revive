@@ -47,3 +47,31 @@ TEST(sendtimeout_zero_means_blocking_again)
     close(sv[0]);
     close(sv[1]);
 }
+
+// #37 (auval on Catalina, exit code 141 = SIGPIPE): the plug-in's broker socket must never raise SIGPIPE when the
+// broker has gone; a host that keeps the default (auval) is killed without a crash report. MSG_NOSIGNAL alone did
+// not protect it there, so macOS gets SO_NOSIGPIPE on the socket (vti_no_sigpipe).
+#include <csignal>
+#include <sys/wait.h>
+TEST(sendtimeout_send_to_a_closed_peer_raises_no_sigpipe)
+{
+    int sv[2];
+    CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    CHECK(vti_no_sigpipe(sv[0]) == 0);
+#ifdef SO_NOSIGPIPE
+    int on = 0;
+    socklen_t n = sizeof on;
+    CHECK(getsockopt(sv[0], SOL_SOCKET, SO_NOSIGPIPE, &on, &n) == 0 && on);
+#endif
+    close(sv[1]);
+    pid_t pid = fork();
+    if (pid == 0) { // the default SIGPIPE action, as in auval
+        signal(SIGPIPE, SIG_DFL);
+        char b = 0;
+        _exit(send(sv[0], &b, 1, MSG_NOSIGNAL) < 0 ? 0 : 1);
+    }
+    int st = 0;
+    CHECK(pid > 0 && waitpid(pid, &st, 0) == pid);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    close(sv[0]);
+}

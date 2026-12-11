@@ -1,7 +1,7 @@
 // vtibroker_posix.c - the broker for macOS (and Linux): owns the Virus TI's vendor interfaces MI_03/MI_04 over libusb
 // (vticore.c) and serves clients over a Unix domain socket with the same messages as on Windows (vtiproto.h).
-// Started on demand (LaunchAgent / first client) and exits when no client has been connected for IDLE_EXIT_S
-// seconds, like vtibroker.exe since 0.3.1 (E080). On macOS audio is not streamed here: the Virus' class-compliant
+// Started on demand (LaunchAgent / first client) and exits when no client has been connected and no port message passed for IDLE_EXIT_S
+// seconds, like tirevive-broker.exe since 0.3.1 (E080). On macOS audio is not streamed here: the Virus' class-compliant
 // audio function stays with Apple's USB audio driver (Core Audio), see findings/design-macos.md. On Linux the broker
 // owns the whole device like on Windows (snd-usb-audio cannot share it, E113): VTIMSG_AUDIO streams the audio
 // function on libusb (vtiusbaudio_libusb.c) into POSIX shared memory (vtiaudioshm.h), with VTIMSG_AUDIO_TICK to
@@ -19,9 +19,11 @@
 #include "owner.h"
 #include "trafficring.h"
 #include "keyport.h"
+#include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "linkrule.h"
 #include "ratelever.h"
+#include "freemidi.h" // the exit code of -free-midi-in (#64)
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -53,6 +55,8 @@
 #include <sys/mman.h>
 #include "owneruid.h"
 #include "sendtimeout.h"
+#include "idleexit.h"
+#include "porthelper.h"
 static unsigned g_owner_uid; // the user served: getuid(), or SUDO_UID for the sudo broker (owneruid.h)
 static int g_usb_audio = 1;  // macOS: only with VTI_LIBUSB_AUDIO=1 (main)
 
@@ -284,6 +288,15 @@ static uint32_t uptime_ms(void)
     return (uint32_t)((ts.tv_sec - g_t0.tv_sec) * 1000 + (ts.tv_nsec - g_t0.tv_nsec) / 1000000);
 }
 
+// whole seconds for the idle exit: monotonic, so an NTP step back cannot end the broker at once; not uptime_ms()/1000,
+// which wraps after 49 days
+static uint32_t uptime_s(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint32_t)ts.tv_sec;
+}
+
 static void ring_put(obsq *q, const void *p, size_t n) // q->mu held, room checked
 {
     const uint8_t *b = p;
@@ -483,6 +496,9 @@ static void obs_detach(client *c)
     q->stop = 1;
     pthread_cond_signal(&q->cv);
     pthread_mutex_unlock(&q->mu);
+    // the writer may wait in send() on an observer that no longer reads (no timeout, obs_attach): it never saw `stop`
+    // and this join never came back (audit 2026-11-29 #6). The client is going: end its socket, send() returns
+    shutdown(c->fd, SHUT_RDWR);
     pthread_join(q->th, NULL);
     pthread_mutex_destroy(&q->mu);
     pthread_cond_destroy(&q->cv);
@@ -527,15 +543,31 @@ static void f5_second(void);
 
 static volatile int g_rate_lever; // a recovery switch ran (E331): log the Virus' report of the rate's global (E257)
 
+// a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
+static int g_port_traffic; // __atomic
+
+// the port senders keep single-thread state (a frame's tail, the Mac helper's restart), but two USB reader threads
+// call them: EP 0x85 (keys, DIN In) and, with ctrl-cc on, EP 0x86 (panel)
+static pthread_mutex_t g_cs_ports = PTHREAD_MUTEX_INITIALIZER;
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
+    pthread_mutex_lock(&g_cs_ports);
     vti_keyport_send(msg, n);
+    pthread_mutex_unlock(&g_cs_ports);
 }
+// option ctrl-cc (#70): set in main before any thread; then each path[] only by its endpoint's reader thread
+static vti_ctrlcc g_ctrlcc;
+static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
     (void)user;
+    pthread_mutex_lock(&g_cs_ports);
     vti_dinport_send(msg, n);
+    pthread_mutex_unlock(&g_cs_ports);
 }
 
 static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
@@ -547,8 +579,8 @@ static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
         if (v >= 0)
             blog("usbaudio: the Virus reports System Clock/Frequency = %s", v ? "48 kHz" : "44.1 kHz");
     }
-    vti_keyport_filter(ep, data, (int)len, keyport_out, NULL); // the Virus keys to the DAW (#29)
-    vti_dinport_filter(ep, data, (int)len, dinport_out, NULL); // its DIN MIDI In to the DAW (E517)
+    vti_ctrlcc_filter(&g_ctrlcc, ep, data, (int)len, keyport_out, NULL); // the Virus keys to the DAW (#29), panel CCs (#70)
+    vti_dinport_filter(ep, data, (int)len, &g_din_sysex, dinport_out, NULL); // its DIN MIDI In to the DAW (E517)
     pthread_mutex_lock(&g_cs_clients); // the owner and every sharing client
     for (int i = 0; i < MAX_CLIENTS; i++)
         if (g_clients[i] && !g_clients[i]->observer && g_clients[i]->ready && !waits(g_clients[i]))
@@ -840,8 +872,10 @@ static int audio_start(uint32_t wanted, int owner)
         blog("audio: %.1f kHz asked, starting at %.1f kHz (the last switch was less than a second ago)",
              wanted / 1000.0, rate / 1000.0);
     shm_rate(rate);
-    if (vla_start(ctx, h, rate, audio_in, audio_out, NULL))
+    if (vla_start(ctx, h, rate, audio_in, audio_out, NULL)) {
+        g_shm->streaming = 0; // it may still say 1 from a stream that died on its own (audit 2026-11-29 #25)
         return -1;
+    }
     g_shm->streaming = 1;
     g_audio_on = 1;
     return 1;
@@ -900,6 +934,45 @@ static void tx_lock(const void *c)
         blog("a write waited %d s for another client's SysEx to end: sent anyway", VTI_SX_HOLD_MS / 1000);
 }
 
+// The output ports (#65, vtikeyport.h): one whole message to EP 0x05 like a client's write - the same rule 2 check
+// (ctrlguard.h: Multi 72 00 00-03, F4), never inside a client's SysEx (tx_lock). The ports count as one writer.
+static const char g_port_writer = 0;
+static vti_sxwatch g_port_sx; // only the port reader threads write, one message at a time under g_cs_tx
+int vti_port_write(const uint8_t *packets, int len)
+{
+    static int refused, failed; // g_cs_tx
+    __atomic_store_n(&g_port_traffic, 1, __ATOMIC_RELAXED);
+    // a broker the sign-in helper started for a program's first notes (#65) gets them before it has opened the Virus:
+    // they wait for it (about 0.1 s), only while the broker is new, so a Virus that is not there costs no wait later
+    for (int i = 0; i < 300 && uptime_ms() < 5000; i++) {
+        pthread_mutex_lock(&g_cs_dev);
+        const int open = g_dev != NULL;
+        pthread_mutex_unlock(&g_cs_dev);
+        if (open)
+            break;
+        usleep(10000);
+    }
+    tx_lock(&g_port_writer);
+    if (vti_write_blocked(&g_port_sx, packets, len)) {
+        const int first = !refused++;
+        pthread_mutex_unlock(&g_cs_tx);
+        if (first) // once: a program may repeat it
+            blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
+        return 1;
+    }
+    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    if (!r)
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, uptime_ms());
+    else
+        vti_sx_gone(&g_sxhold, &g_port_writer);
+    // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
+    const int first_fail = r && !failed++, open = g_dev != NULL;
+    pthread_mutex_unlock(&g_cs_tx);
+    if (first_fail)
+        blog("MIDI port: a message to the Virus was not sent (%s)", open ? "USB write failed" : "no Virus open");
+    return r ? -1 : 0;
+}
+
 static int client_count(void)
 {
     int n = 0;
@@ -910,16 +983,31 @@ static int client_count(void)
     return n;
 }
 
+// option free-midi-in (#64/#65): a Virus opened with no plug-in or Control Center connected (only the MIDI ports) is
+// unlinked again, so its own keys and MIDI In play it; the next user's first write links it (vti_link_on_now).
+// The device thread calls it with g_cs_tx and g_cs_dev held (order: g_cs_dev, then g_cs_clients). On Linux the close
+// then keeps the Virus from snd-usb-audio as before (vticore.c).
+static void free_midi_in_at_open(void)
+{
+    const int on = vti_setting_on("free-midi-in");
+    int users = 0;
+    pthread_mutex_lock(&g_cs_clients);
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        users += g_clients[i] && !g_clients[i]->observer;
+    pthread_mutex_unlock(&g_cs_clients);
+    if (vti_link_off_at_open(users, on, g_ctrlcc.on))
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
+}
+
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more (audit #27)
 
 static void *device_thread(void *unused)
 {
     (void)unused;
-    time_t last_busy = time(NULL);
+    uint32_t last_busy = uptime_s();
     for (;;) {
-        if (client_count())
-            last_busy = time(NULL);
-        else if (!g_stay && time(NULL) - last_busy > IDLE_EXIT_S) {
+        if (vti_idle_exit(g_stay, client_count(), __atomic_exchange_n(&g_port_traffic, 0, __ATOMIC_RELAXED),
+                          uptime_s(), &last_busy, IDLE_EXIT_S)) {
             // decided under the client lock, and from then on no client is taken (audit #27). The lock is not held
             // to the end: vti_close joins the USB readers, and a reader in on_rx waits for it
             pthread_mutex_lock(&g_cs_clients);
@@ -929,7 +1017,7 @@ static void *device_thread(void *unused)
             g_exiting = !n;
             pthread_mutex_unlock(&g_cs_clients);
             if (g_exiting) {
-                blog("no clients for %d s: exiting", IDLE_EXIT_S);
+                blog("no clients or port messages for %d s: exiting", IDLE_EXIT_S);
                 vti_keyport_log_counts();
                 g_quit = 1;
                 pthread_mutex_lock(&g_cs_tx);
@@ -959,6 +1047,7 @@ static void *device_thread(void *unused)
         if (swap && !g_dev && (g_dev = vti_open(on_rx, NULL))) {
             g_dev_gen++;
             blog("device open, handshake sent");
+            free_midi_in_at_open();
             // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
             static int ports_started;
             if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
@@ -1164,6 +1253,9 @@ static void *client_thread(void *arg)
             pthread_mutex_lock(&g_cs_dev);
             pthread_mutex_lock(&g_cs_clients);
             c->observer = 1;
+            // a client that had audio on gets no more ticks: they would go past its queue, with no send timeout, under
+            // the clients lock (audit 2026-11-29 #26)
+            c->audio = 0;
             if (g_owner == c) {
                 g_owner = NULL;
                 next_owner();
@@ -1334,7 +1426,7 @@ static void *client_thread(void *arg)
     int users = 0; // plug-ins and the Control Center: when the last one is gone, unlink like the original (E524)
     for (int i = 0; i < MAX_CLIENTS; i++)
         users += g_clients[i] && !g_clients[i]->observer;
-    const int unlink = !c->observer && g_dev && vti_link_off_now(vti_linked(g_dev), users);
+    const int unlink = !c->observer && g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on);
     if (g_owner == c) { // hand the Virus to the next waiting program's plug-in
         g_owner = NULL;
         audio_stop();
@@ -1385,7 +1477,7 @@ int main(int argc, char **argv)
         g_verbose += !strcmp(argv[i], "-v") + 2 * !strcmp(argv[i], "-vv");
         g_stay |= !strcmp(argv[i], "-stay");
         if (!strcmp(argv[i], "-slot") && i + 1 < argc && !(vti_slot = vti_slot_parse(argv[++i]))) {
-            fprintf(stderr, "vtibroker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
+            fprintf(stderr, "tirevive-broker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
             return 2;
         }
     }
@@ -1399,6 +1491,21 @@ int main(int argc, char **argv)
     sigaddset(&sigs, SIGHUP);
     pthread_sigmask(SIG_BLOCK, &sigs, NULL);
     vti_log = on_vti_log;
+#ifdef __linux__
+    // #64 test: unlink the Virus once and leave it unbound, so its MIDI In plays its own sound engine (freemidi.h);
+    // a running broker holds the Virus, then this fails without sending anything
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "-free-midi-in"))
+            return vti_free_midi_in_exit(vti_free_midi_in_usb(0), 0);
+    // the same at plug-in and login (tirevive-free-midi-in.service, started by the optional udev rule), only when the
+    // user switched the option on; quiet and 0 otherwise
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "-free-midi-in-auto"))
+            // ctrl-cc keeps the Virus linked; settings from older builds may still have both on (#70, E643)
+            return vti_setting_on("free-midi-in") && !vti_setting_on("ctrl-cc")
+                       ? vti_free_midi_in_exit(vti_free_midi_in_usb(1), 1)
+                       : 0;
+#endif
 #ifdef __APPLE__
     // the MIDI port helper of the libusb package's root service (keyporthelper.h, #37): only the ports, no USB, no
     // socket; it ends when the broker closes its standard input
@@ -1407,6 +1514,12 @@ int main(int argc, char **argv)
         return vti_keyport_helper_main(argv[2]);
     }
 #endif
+    // #65: the MIDI ports from sign-in (option midi-signin; tirevive-midi-ports.service, the macOS LaunchAgent): only
+    // the ports and a socket, no USB; a program's first message starts the broker (porthelper.h)
+    if (argc == 2 && !strcmp(argv[1], "-ports-signin")) {
+        pthread_sigmask(SIG_UNBLOCK, &sigs, NULL);
+        return vti_porthelper_main(vti_setting_on("midi-signin"), vti_setting_on("ctrl-cc"));
+    }
     const char *tp = getenv("VTI_TRACE");
     if (tp && (g_trace = fopen(tp, "ab"))) {
         if (ftell(g_trace) == 0)
@@ -1460,7 +1573,7 @@ int main(int argc, char **argv)
         s = socket(AF_UNIX, SOCK_STREAM, 0);
         // single instance: if a broker answers on the socket, leave; else remove a stale socket file
         if (connect(s, (struct sockaddr *)&sa, sizeof sa) == 0) {
-            blog("another vtibroker is running, exiting");
+            blog("another tirevive-broker is running, exiting");
             return 0;
         }
         close(s);
@@ -1491,7 +1604,17 @@ int main(int argc, char **argv)
     if (tcp >= 0)
         blog("TCP listener on 127.0.0.1:%d (token required)", g_tcp_port);
 #endif
-    blog("vtibroker starting (protocol %d, %s)", VTI_PROTO_VERSION, sa.sun_path);
+    blog("tirevive-broker starting (protocol %d, %s)", VTI_PROTO_VERSION, sa.sun_path);
+    { // read once: the option applies from the next start of the broker (it ends 30 s after its last client)
+        char settings[8192];
+        vti_settings_text(settings, sizeof settings);
+        vti_ctrlcc_config(&g_ctrlcc, settings);
+        if (g_ctrlcc.on)
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port; the "
+                 "broker stays",
+                 g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+        g_stay |= g_ctrlcc.on; // #70: a DAW that only listens keeps no broker, so with the option on it never idles out
+    }
     // a test switch; the port is read-only and harmless when nothing listens. Virus 2+: once it is there (below)
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1)
         vti_keyport_start();

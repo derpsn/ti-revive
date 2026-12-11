@@ -23,6 +23,7 @@
 static int gb_claim(void *h, int i) { return libusb_claim_interface((libusb_device_handle *)h, i); }
 static int gb_release(void *h, int i) { return libusb_release_interface((libusb_device_handle *)h, i); }
 static int gb_reset(void *h) { return libusb_reset_device((libusb_device_handle *)h); }
+static int gb_keep(void *h) { libusb_set_auto_detach_kernel_driver((libusb_device_handle *)h, 0); return 0; }
 static int reset_allowed(void)
 {
     char path[64];
@@ -56,7 +57,7 @@ typedef struct rxep {
     int quiet;                // the reader clears a halt: transfers cancelled, parked until the clear (S142)
     int pace;                 // the Snow's bulk EP 0x85: idle-only reads rest their transfer (idlepace.h, #42)
     vti_pace pc;
-    char opt_path[512];       // the option snow-idle-slow in the user's TI Revive folder ("" = none), read every 2 s
+    char opt_path[512];       // the user's settings file with the option snow-idle-slow ("" = none), read every 2 s
     uint64_t opt_next_ns;
     vti_rx_rec recs[RX_QCAP];
     vti_rxq q;
@@ -204,6 +205,54 @@ static uint64_t mono_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+// a settings file's start into buf ("" when there is none)
+static void read_settings(const char *path, char *buf, size_t size)
+{
+    FILE *f = fopen(path, "rb");
+    size_t n = 0;
+    if (f) {
+        n = fread(buf, 1, size - 1, f);
+        fclose(f);
+    }
+    buf[n] = 0;
+}
+
+// an on/off option in the user's settings file; off when there is none
+static int settings_flag_on(const char *path, const char *key)
+{
+    // shortcut: only the first 8 KB are read; the writer sorts the keys and free-midi-in and snow-idle-slow come
+    // before the long tips-seen list, so they fit unless the file is edited by hand
+    char text[8192];
+    read_settings(path, text, sizeof text);
+    return vti_settings_flag_on(text, key);
+}
+
+// the plug-in's settings file (native/src/cc/settings.h) of this user; 0 = no HOME
+static int own_settings_path(char *path, size_t size)
+{
+#ifdef __APPLE__
+    const int mac = 1;
+#else
+    const int mac = 0;
+#endif
+    return !vti_pace_option_path(path, size, getenv("HOME"), mac);
+}
+
+void vti_settings_text(char *buf, size_t size)
+{
+    char path[1024];
+    if (own_settings_path(path, sizeof path))
+        read_settings(path, buf, size);
+    else
+        buf[0] = 0;
+}
+
+int vti_setting_on(const char *key)
+{
+    char path[1024];
+    return own_settings_path(path, sizeof path) && settings_flag_on(path, key);
+}
+
 // under e->mu: a rested transfer of the Snow's EP 0x85 goes out again, one per millisecond (idlepace.h)
 static void rx_pace(rxep *e)
 {
@@ -212,7 +261,7 @@ static void rx_pace(rxep *e)
         return;
     const uint64_t now = mono_ns();
     if (now >= e->opt_next_ns) { // the Control Center's switch takes effect within 2 s, no restart needed
-        const int slow = e->opt_path[0] && access(e->opt_path, F_OK) == 0;
+        const int slow = e->opt_path[0] && settings_flag_on(e->opt_path, "snow-idle-slow");
         if (slow != e->pc.slow)
             vti_log("vti: Snow idle reads %s (option snow-idle-slow)\n", slow ? "slower after a quiet second" : "every 1 ms");
         e->pc.slow = slow;
@@ -591,8 +640,12 @@ void vti_close(vti *v)
     // any of its interfaces is still bound ("USB device is in the shutdown state", E113). So: take all five (the
     // card is freed), reset the port, and give them back so snd-usb-audio probes a fresh card - the Virus is a
     // normal Linux sound card again after the broker. The reset comes before the release (giveback.h, E312).
-    const vti_giveback_ops ops = {gb_claim, gb_release, gb_reset};
-    if (!vti_giveback(&ops, v->h, reset_allowed()))
+    // Option free-midi-in (#64): kept from snd-usb-audio instead, whose probe would link the Virus again (E614).
+    const vti_giveback_ops ops = {gb_claim, gb_release, gb_reset, gb_keep};
+    if (vti_setting_on("free-midi-in")) {
+        vti_giveback(&ops, v->h, 0, 1);
+        vti_log("vti: Virus not given back to snd-usb-audio, its MIDI In plays the Virus (option free-midi-in)\n");
+    } else if (!vti_giveback(&ops, v->h, reset_allowed(), 0))
         vti_log("vti: give-back reset skipped (the last one was less than %d s ago, E136)\n", RESET_GAP_S);
 #else
     for (int i = 3; i <= 4; i++)
@@ -705,6 +758,57 @@ int vti_link(vti *v, int on)
 }
 
 int vti_linked(vti *v) { return v && v->linked; }
+
+#ifdef __linux__
+#include "freemidi.h"
+static int fm_detach(void *h, int i) { return libusb_detach_kernel_driver((libusb_device_handle *)h, i); }
+static int fm_attach(void *h, int i) { return libusb_attach_kernel_driver((libusb_device_handle *)h, i); }
+static int fm_unlink(void *h)
+{
+    uint8_t m[4];
+    vti_link_msg(m, 0);
+    int got = 0;
+    vti *v = calloc(1, sizeof *v); // only for find_bulk_endpoints/xfer: the Snow's EP 0x05 is bulk (E387, E388)
+    if (!v)
+        return LIBUSB_ERROR_NO_MEM;
+    v->h = h;
+    find_bulk_endpoints(v);
+    int r = xfer(v, VTI_EP_MI03_OUT, m, sizeof m, &got, 1000);
+    free(v);
+    return r;
+}
+
+static int fm_bound(void *h, int i) { return libusb_kernel_driver_active((libusb_device_handle *)h, i); }
+static void fm_nap(void *h) { (void)h; usleep(100000); }
+
+int vti_free_midi_in_usb(int wait)
+{
+    libusb_context *ctx;
+    if (libusb_init(&ctx))
+        return -1;
+    libusb_device_handle *h = open_slot(ctx);
+    // the plug-in trigger: the device node's access may come a moment after the unit starts
+    for (int i = 0; wait && !h && i < 50; i++) {
+        usleep(100000);
+        h = open_slot(ctx);
+    }
+    int r = -1;
+    if (h && wait && !vti_wait_kernel_bound(fm_bound, fm_nap, h, 100)) // 10 s
+        vti_log("vti: snd-usb-audio did not take the Virus within 10 s, unlinking anyway\n");
+    if (h) {
+        libusb_set_auto_detach_kernel_driver(h, 0); // a release must not give an interface back (freemidi.h)
+        const vti_freemidi_ops ops = {fm_detach, gb_claim, fm_unlink, gb_release, fm_attach};
+        r = vti_free_midi_in(&ops, h);
+        vti_log("vti: free MIDI In (4E 73 52 00): %s\n", r ? libusb_error_name(r) : "sent");
+        libusb_close(h);
+    } else {
+        vti_log("vti: Virus %d not found or no access\n", vti_slot);
+        r = VTI_FREEMIDI_NO_VIRUS;
+    }
+    libusb_exit(ctx);
+    return r;
+}
+#endif
 
 int vti_is_dead(vti *v)
 {

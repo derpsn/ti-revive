@@ -162,7 +162,7 @@ TEST(ratesw_audio_request_rate)
 
 // which rate the stream runs at after a client's request: the owner's wish when a switch is allowed now; otherwise
 // it stays (a sharing client never switches the owner's Virus; the debounce holds a second request back)
-TEST(ratesw_choose)
+TEST(ratesw_only_an_allowed_owner_switches_and_only_to_44k1_or_48k)
 {
     CHECK_EQ(vti_rate_choose(44100, 48000, 1, 1), 48000u);
     CHECK_EQ(vti_rate_choose(44100, 48000, 0, 1), 44100u);

@@ -2,8 +2,9 @@
 // asiohost.c - minimal ASIO host to test an ASIO driver without a DAW: loads it by CLSID, prints its name,
 // channels, latencies, buffer sizes and sample rate, creates buffers for every channel, runs N seconds and reports
 // buffer switches per second, sample position progress and the input peak per channel.
-// usage: asiohost [seconds] [{CLSID}|-] [tone] [panel]   (default driver: Virus TI (native), asio/asiodriver.cpp; tone: 440 Hz on the
-// outputs at -12 dBFS instead of silence)
+// usage: asiohost [seconds] [{CLSID}|-] [tone] [panel] [pairs]   (default driver: Virus TI (native), asio/asiodriver.cpp; tone: 440 Hz on the
+// outputs at -12 dBFS instead of silence; pairs: read getSamplePosition in a busy loop and count reads where only the
+// frame or only the time moved, i.e. one buffer's frame with another buffer's time - audit 2026-11-29 #20)
 // The IASIO interface is declared here from the ASIO ABI (COM-style vtable, x64 calling convention).
 #include <windows.h>
 #include <objbase.h>
@@ -114,9 +115,10 @@ int main(int argc, char **argv)
 {
     int secs = argc > 1 ? atoi(argv[1]) : 5;
     CLSID clsid = {0xf1da6f3f, 0x7a48, 0x49a9, {0x97, 0xf8, 0xc3, 0xa8, 0xc0, 0x08, 0xea, 0xbd}}; // Virus TI (native)
-    int panel = 0;
+    int panel = 0, pairs = 0;
     for (int i = 2; i < argc; i++) {
         g_tone |= !strcmp(argv[i], "tone");
+        pairs |= !strcmp(argv[i], "pairs");
         panel |= !strcmp(argv[i], "panel"); // open the driver's control panel (modal) after init
     }
     if (argc > 2 && argv[2][0] == '{') {
@@ -172,8 +174,22 @@ int main(int argc, char **argv)
     a->v->getSamplePosition(a, &p0, &t0);
     LONG s0 = g_switches;
     DWORD c0 = GetTickCount();
+    long long reads = 0, torn = 0;
+    ASIOSamples lp = p0;
+    ASIOTimeStamp lt = t0;
     for (int s = 1; s <= secs; s++) {
-        Sleep(1000);
+        if (!pairs)
+            Sleep(1000);
+        else // a pair is torn when exactly one of frame and time differs from the read before
+            for (DWORD end = GetTickCount() + 1000; GetTickCount() < end; reads++) {
+                ASIOSamples cp;
+                ASIOTimeStamp ct;
+                a->v->getSamplePosition(a, &cp, &ct);
+                int fm = cp.lo != lp.lo || cp.hi != lp.hi, tm = ct.lo != lt.lo || ct.hi != lt.hi;
+                torn += fm != tm;
+                lp = cp;
+                lt = ct;
+            }
         LONG sw = g_switches;
         a->v->getSamplePosition(a, &p1, &t1);
         double pos = ((double)p1.hi * 4294967296.0 + p1.lo) - ((double)p0.hi * 4294967296.0 + p0.lo);
@@ -188,6 +204,8 @@ int main(int argc, char **argv)
         printf("\n");
         fflush(stdout);
     }
+    if (pairs)
+        printf("pairs: %lld reads, %lld torn\n", reads, torn);
     printf("stop -> %ld, disposeBuffers -> %ld\n", a->v->stop(a), a->v->disposeBuffers(a));
     a->v->Release(a);
     CoUninitialize();

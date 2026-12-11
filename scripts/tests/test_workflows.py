@@ -3,6 +3,8 @@ pick up whatever a package index serves that day."""
 import glob
 import os
 import re
+import subprocess
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +40,46 @@ class Workflows(unittest.TestCase):
     def test_no_version_written_into_a_workflow(self):  # audit #34: dev-mac built "0.8.18-dev" for months
         for where, line in lines():
             self.assertNotRegex(line, r"\b\d+\.\d+\.\d+-dev\b", where)
+
+
+@unittest.skipIf(os.name == "nt", "the step runs on ubuntu only; bash on the Windows runner did not run it (rc1 CI)")
+class ReleaseTag(unittest.TestCase):
+    """audit 2026-11-29 #8: a tag run stops when the tag, the plug-in's version and the release text disagree.
+    The step's own script, run in a scratch checkout."""
+
+    def script(self):
+        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "build.yml"), encoding="utf-8") as f:
+            text = f.read()
+        block = text.split("- name: The tag matches the plug-in's version and the release text\n", 1)[1]
+        block = block.split("run: |\n", 1)[1].split("\n      - ", 1)[0]
+        return "\n".join(line[10:] for line in block.splitlines())
+
+    def run_step(self, tag, cmake="1.2.3", notes="1.2.3"):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "native"))
+            os.makedirs(os.path.join(d, ".github", "workflows"))
+            with open(os.path.join(d, "native", "CMakeLists.txt"), "w") as f:
+                f.write(f"cmake_minimum_required(VERSION 3.25)\nproject(virus-ti-native VERSION {cmake} LANGUAGES C CXX)\n")
+            with open(os.path.join(d, ".github", "workflows", "build.yml"), "w") as f:
+                f.write(f"          **New in {notes}: something.**\n")
+            return subprocess.run(["bash", "-c", self.script()], cwd=d, capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_REF_NAME=tag)).returncode
+
+    def test_matching_tag_passes(self):
+        self.assertEqual(self.run_step("v1.2.3"), 0)
+
+    def test_tag_other_than_the_plugin_version_fails(self):
+        self.assertEqual(self.run_step("v1.2.4"), 1)
+        self.assertEqual(self.run_step("v1.2.4-rc1"), 1)
+
+    def test_old_release_text_fails_only_for_a_final_tag(self):
+        self.assertEqual(self.run_step("v1.2.3", notes="1.2.2"), 1)
+        self.assertEqual(self.run_step("v1.2.3-rc2", notes="1.2.2"), 0)
+
+    def test_the_step_runs_on_tags_only(self):
+        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "build.yml"), encoding="utf-8") as f:
+            after = f.read().split("- name: The tag matches the plug-in's version and the release text\n", 1)[1]
+        self.assertEqual(after.splitlines()[0].strip(), "if: github.ref_type == 'tag'")
 
 
 if __name__ == "__main__":

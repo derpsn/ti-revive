@@ -14,7 +14,10 @@ if [ -f "$USBAUDIO" ]; then
     rm -f "$HOME/Library/Application Support/virus-ti-native/mac-usb-audio.on"
     LIBUSB_NOTE=1
 fi
-sudo pkill -x vtibroker 2>/dev/null
+launchctl bootout "gui/$(id -u)/io.github.derpsn.tirevive.midiports" 2>/dev/null # #65: the ports from login
+sudo rm -f /Library/LaunchAgents/io.github.derpsn.tirevive.midiports.plist "/tmp/tirevive-ports-$(id -u).sock"
+sudo pkill -x tirevive-broker 2>/dev/null
+sudo pkill -x vtibroker 2>/dev/null # its name until 0.8.45
 sudo pkill -x vtihelper 2>/dev/null
 # the old bundle names are also listed in src/installer-linux/install.sh, src/installer-linux/uninstall.sh,
 # src/installer-mac/scripts/postinstall, native/packaging/windows/native.wxs: change them together

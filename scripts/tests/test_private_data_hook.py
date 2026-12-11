@@ -27,7 +27,7 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args, check=True):
-        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                    GIT_COMMITTER_EMAIL="t@t")
         return subprocess.run(["git", "-C", self.repo, *args], check=check, env=env, capture_output=True,
                               text=True).stdout.strip()
@@ -112,6 +112,36 @@ class Rules(Base):
         for line in ("100.63.1.1 and 100.128.0.1", "macOS 10.15.7.1", "version 10.0.0.5", "fe80::1 2001:db8::1 the range fc00::/7",
                      "1+alice@users.noreply.github.com", "Co-Authored-By: Claude <noreply@anthropic.com>", "file:///home/user/x"):
             self.assertEqual(self.staged(line + "\n").returncode, 0, line)
+
+    def test_shapes_the_2026_11_29_audit_found_block(self):  # audit 2026-11-29 #7, one line per shape
+        for line in ("the NAS is at 192.168.178.20.", "file server 192.168.178.20 holds it", "driver 10.0.0.5",
+                     "rsync nas:/home/alice/backup .", "PATH=/usr/bin:/home/alice/bin", "gcc -I/home/alice/include",
+                     "/home/\u00e9lodie/x", "C:\\Users\\\u00d6mer\\x", "/Users/\u00c9lodie/x"):
+            self.assertEqual(self.staged(line + "\n").returncode, 1, line)
+
+    def test_compiler_option_after_quote_or_equals_blocks(self):  # review 2026-12-10 #12: only "\s-I" counted
+        for line in ('CFLAGS="-I/home/alice/inc"', "CFLAGS=-I/home/alice", "LDFLAGS='-L/home/alice/lib'"):
+            self.assertEqual(self.staged(line + "\n").returncode, 1, line)
+
+    def test_hyphen_letter_inside_a_url_or_name_passes(self):  # the wider option rule must not reach into words
+        for line in ("https://my-x/home/guide", "see docs-a/home.html"):
+            self.assertEqual(self.staged(line + "\n").returncode, 0, line)
+
+    def test_shapes_next_to_them_still_pass(self):
+        for line in ("ver. 10.0.0.5 and ver 10.0.0.6", "https://x.org:8080/home/guide", "see https://docs.example.com/home/intro.",
+                     "a-b/home.html", "git@github.com:derpsn/ti-revive.git"):
+            self.assertEqual(self.staged(line + "\n").returncode, 0, line)
+
+    def test_pre_push_scans_the_author_address(self):  # audit 2026-11-29 #7: user.name was checked, the address not
+        base = self.git("rev-parse", "HEAD")
+        self.write("d.txt", "clean\n")
+        self.git("add", "d.txt")
+        self.git("commit", "-q", "--no-verify", "-m", "clean", "--author", "t <jane.doe@mail.example.net>")
+        head = self.git("rev-parse", "HEAD")
+        r = self.run_hook("--git", "pre-push", "origin", "url",
+                          stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("author", r.stderr)
 
     def test_personal_word_blocks_case_insensitive(self):
         r = self.staged("written by SecretName\n")
@@ -268,6 +298,42 @@ class ClaudeHook(Base):
         self.assertEqual(r.returncode, 2)
         self.assertIn("pipe", r.stderr)
         self.assertEqual(self.bash('cat reply.md | gh pr create -F - --title "<WIP> fix"').returncode, 2)
+
+    def test_gh_body_from_command_substitution_blocks(self):  # audit 2026-11-29 #7: the hook saw "$(cat f)", not f
+        r = self.bash('gh issue comment 5 --body "$(cat /tmp/reply.md)"')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--body-file", r.stderr)
+        self.assertEqual(self.bash("gh issue comment 5 --body `cat /tmp/reply.md`").returncode, 2)
+        self.assertEqual(self.bash('v=$(gh release view --json tagName); echo "$v"').returncode, 0)  # reads only
+
+    # review finding 22 (round 0.8.46): a body file the hook cannot read was skipped, so it went out unchecked
+    def test_gh_unreadable_body_file_blocks(self):
+        for cmd in ("gh issue comment 41 --body-file /dev/stdin < reply.md",
+                    "gh issue comment 41 --body-file <(cat reply.md)",
+                    "gh issue comment 41 --body-file=/dev/fd/3 3< reply.md",
+                    "gh pr create --title t -F /nonexistent/reply.md",
+                    "gh api repos/o/r/issues/1/comments -F body=@/dev/stdin",
+                    "gh issue comment 41 -F - < <(cat reply.md)"):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+        self.assertIn("regular file", self.bash("gh issue comment 41 --body-file /dev/stdin").stderr)
+
+    def test_gh_stdin_body_from_clean_heredoc_passes(self):
+        self.assertEqual(self.bash("gh issue comment 41 -F - <<'EOF'\nThanks, rc3 fixed it.\nEOF").returncode, 0)
+        self.assertEqual(self.bash("gh issue comment 41 -F - <<'EOF'\nfrom secretname\nEOF").returncode, 2)
+
+    def test_gh_api_field_from_clean_file_passes(self):
+        body = os.path.join(self.tmp.name, "reply.md").replace(os.sep, "/")
+        with open(body, "w") as f:
+            f.write("Thanks, rc3 fixed it.\n")
+        self.assertEqual(self.bash(f"gh api repos/o/r/issues/1/comments -F body=@{body}").returncode, 0)
+        self.assertEqual(self.bash("gh api repos/o/r/issues -F title=hello").returncode, 0)
+
+    def test_gh_file_argument_is_read(self):  # gh gist create FILE publishes the file, not its name
+        body = os.path.join(self.tmp.name, "notes.md").replace(os.sep, "/")
+        with open(body, "w") as f:
+            f.write("from secretname\n")
+        self.assertEqual(self.bash(f"gh gist create {body}").returncode, 2)
 
     def test_heredoc_not_read_by_gh_passes(self):
         cmd = "python3 - <<'EOF'\nprint('the hook checks gh posts; secretname stays local')\nEOF"

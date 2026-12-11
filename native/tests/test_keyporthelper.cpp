@@ -18,17 +18,17 @@ TEST(keyporthelper_command_runs_in_the_users_session)
 {
     char uid[16];
     const char *argv[VTI_KEYPORT_HELPER_ARGS];
-    CHECK(vti_keyport_helper_argv(argv, uid, sizeof uid, "/Library/Application Support/TI Revive/vtibroker", 501));
+    CHECK(vti_keyport_helper_argv(argv, uid, sizeof uid, "/Library/Application Support/TI Revive/tirevive-broker", 501));
     CHECK(std::string(argv[0]) == "/bin/launchctl");
     CHECK(std::string(argv[1]) == "asuser");
     CHECK(std::string(argv[2]) == "501");
-    CHECK(std::string(argv[3]) == "/Library/Application Support/TI Revive/vtibroker");
+    CHECK(std::string(argv[3]) == "/Library/Application Support/TI Revive/tirevive-broker");
     CHECK(std::string(argv[4]) == "-midiports");
     CHECK(std::string(argv[5]) == "501"); // the helper gives up root for this user before it makes the ports
     CHECK(argv[6] == nullptr);
-    CHECK(!vti_keyport_helper_argv(argv, uid, sizeof uid, "/x/vtibroker", 0)); // never as root's
+    CHECK(!vti_keyport_helper_argv(argv, uid, sizeof uid, "/x/tirevive-broker", 0)); // never as root's
     CHECK(!vti_keyport_helper_argv(argv, uid, sizeof uid, nullptr, 501));
-    CHECK(!vti_keyport_helper_argv(argv, uid, 2, "/x/vtibroker", 501)); // no room for the number
+    CHECK(!vti_keyport_helper_argv(argv, uid, 2, "/x/tirevive-broker", 501)); // no room for the number
 }
 
 // a helper that ended (the user logged out, a crash) is started again at the next message, at most every 10 s: the

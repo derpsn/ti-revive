@@ -74,12 +74,12 @@ Access is installed or registered. These are the files it loads:
 - The displays (envelope, filter, oscillators, arpeggiator) are clipped to their element, like VSTGUI views.
 - The static layer (backgrounds, panels, labels) of the last 8 page states is cached; the skin bitmaps are decoded
   (and on Linux uploaded as X pixmaps) on idle ticks after the editor opens, so a page switch costs ~10 ms.
-- Scaled displays and editor sizes (branch `skins`, not released): the skin bitmaps are 1x artwork. When the editor
-  is drawn at more than one device pixel per editor pixel, each image gets a copy enlarged to that scale
-  (`vti::upscale`, Lanczos-3; filmstrips frame by frame through `Canvas::frames`) the first time it is drawn, in
-  memory only; VSTGUI picks the copy by scale factor. The static layer is rendered at device resolution. Cost: a
-  page's first visit at zoom 2 ~150-380 ms instead of ~15-40 ms (the 129x16512 knob strips take ~185 ms each), later
-  repaints as before. `VTI_NATIVE_NO_HIDPI=1` draws the 1x images.
+- Scaled displays and editor sizes: the skin bitmaps are 1x artwork and are drawn scaled by the system (VSTGUI's
+  draw context), like the original's (E638); the static layer is rendered at device resolution. The decoded
+  bitmaps belong to the plug-in instance (`VirusPlugin::skin_pictures`, kept until `terminate()`, like the
+  original's KBitmapManager), so a reopened editor decodes nothing; the Linux X pixmap copies and the static layers
+  belong to the editor window. Until round 0.8.46 each image got a Lanczos copy at the device scale at every open,
+  ~50-100 ms per open at zoom 2 (#37).
 
 ### Plug-in: `plugin/source/virusplugin.*`
 - **VST3 `SingleComponentEffect`:** stereo out, MIDI in, 224 automatable parameters with the original's IDs and an
@@ -150,7 +150,7 @@ Access is installed or registered. These are the files it loads:
 - The editor's size = the original layout (907 x 513) x the display scale the host reports
   (`IPlugViewContentScaleSupport`: Windows/Linux hosts pass e.g. 1.5 at 150 % display scaling; macOS scales itself
   and passes 1) x the user's choice. A right-click where there is no control opens "Size 100 % .. 200 %"; the choice
-  is kept per user in `<plug-in folder>/ui-zoom` (`VTI_NATIVE_ZOOM` overrides it for tests).
+  is kept per user as `ui-zoom` in `<plug-in folder>/settings` (`native/src/cc/settings.h`) (`VTI_NATIVE_ZOOM` overrides it for tests).
 - `CFrame::setZoom` scales drawing and mouse events; the new size goes to the host with `IPlugFrame::resizeView`
   (from `beforeSizeChange`); a host that refuses keeps the old size. No free resizing by dragging (`canResize` false).
 - The original images exist at one size only: enlarged they are interpolated (soft at 200 %); the displays (filter,
@@ -218,7 +218,7 @@ editor or a switch to another window closes the menu. Submenus open, switch and 
 |---|---|
 | plug-in format | VST3 bundle in `C:\Program Files\Common Files\VST3\TI Revive.vst3` (`x86_64-win`), built with MSVC in CI (`.github/workflows/build.yml`, artifacts `VirusTINative-windows` + `tools-windows`) |
 | UI | VSTGUI with Direct2D; our own popup (above) in WS_POPUP windows that never activate (`popupwindow_win.cpp`); images taller than 16384 px (Direct2D's limit; the cutoff knob filmstrips are 16512 px) are split into tiles when loaded |
-| broker | named pipe `\\.\pipe\vtibroker`; like TI Revive's own clients the plug-in starts `vtibroker.exe` on demand (path from `HKLM\SOFTWARE\TI Revive\InstallDir`, else `%ProgramW6432%\TI Revive`), detached from the DAW's job object; the broker exits by itself when idle |
+| broker | named pipe `\\.\pipe\vtibroker`; like TI Revive's own clients the plug-in starts `tirevive-broker.exe` on demand (path from `HKLM\SOFTWARE\TI Revive\InstallDir`, else `%ProgramW6432%\TI Revive`), detached from the DAW's job object; the broker exits by itself when idle |
 | USB | TI Revive's WinUSB binding (MSI); no Access driver |
 | audio ring | file mapping `Local\vtibroker_audio`, plus a named event per plug-in process |
 | cache | `%LOCALAPPDATA%\virus-ti-native\cache` |
@@ -253,7 +253,7 @@ output crackles because QEMU's USB passthrough corrupts isochronous OUT data (TI
 | plug-in format | VST3 bundle `~/Library/Audio/Plug-Ins/VST3/TI Revive.vst3`, universal (runs natively on Apple Silicon, no Rosetta), built with Xcode in CI (artifacts `VirusTINative-macos`, `tools-macos`) |
 | UI | VSTGUI with Cocoa / CoreGraphics; our own popup (above) in non-activating NSPanels (`popupwindow_mac.mm`) |
 | permissions | the DAW needs microphone access (System Settings > Privacy > Microphone): without it Core Audio delivers silent input buffers |
-| broker | same program and protocol as on Linux (`/tmp/vtibroker-<uid>.sock`); no socket activation on macOS, so the plug-in starts `/Library/Application Support/TI Revive/vtibroker` itself when nobody answers (like TI Revive's libVirusUSB; `$TIREVIVE_BROKER` overrides) |
+| broker | same program and protocol as on Linux (`/tmp/vtibroker-<uid>.sock`); no socket activation on macOS, so the plug-in starts `/Library/Application Support/TI Revive/tirevive-broker` itself when nobody answers (like TI Revive's libVirusUSB; `$TIREVIVE_BROKER` overrides) |
 | audio | **not** through the broker: the Virus' USB audio function is class compliant, so Core Audio offers it as an input device. The plug-in finds it (name contains "Virus", 6 inputs), sets 44.1 kHz and fills the same ring structure (`vti_audio_shm`) from an IOProc in its own memory; drift handling and latency are shared with the other platforms |
 | cache | `~/Library/Application Support/virus-ti-native/cache` |
 | Access files | `/Library/Application Support/Access Music/Virus TI/Common/Virus Control.bundle/Contents/Resources` (+ `firmware.bin` next to it); only read, the Intel-only Access plug-in is never loaded |

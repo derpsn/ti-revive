@@ -12,17 +12,18 @@
 //     the next read (the Virus holds it until it is asked, E517 (5)).
 //   - the option "snow-idle-slow" (off by default, #42, user 2026-11-17): after VTI_PACE_QUIET_NS without real data
 //     the paced reads come every VTI_PACE_SLOW_NS instead; the first message after a pause may then wait up to that
-//     long, real data brings back the 1 ms pace at once. The broker reads the option from the user's TI Revive folder.
+//     long, real data brings back the 1 ms pace at once. The broker reads the option from the user's settings file.
 // The TI/TI2 interrupt endpoints send nothing when idle and never get here.
 // Plain C, no locking (the caller holds its endpoint mutex), no I/O, no clock of its own; the unit test calls it.
 #pragma once
 #include <stdint.h>
 #include <string.h>
+#include "settingsline.h"
 
-#define VTI_PACE_NS 1000000ull       // 1 ms between paced reads while idle
+#define VTI_PACE_NS 1000000ull      // 1 ms between paced reads while idle
 #define VTI_PACE_SLOW_NS 4000000ull  // the option: 4 ms once the Snow has been quiet ...
 #define VTI_PACE_QUIET_NS 1000000000ull // ... for a second
-#define VTI_PACE_OPTION "snow-idle-slow.on"
+#define VTI_PACE_OPTION "settings" // the plug-in's settings file (native/src/cc/settings.h), line snow-idle-slow=on
 
 // 1 when b holds n > 0 bytes that are all whole FF FE 00 00 packets
 static inline int vti_idle_only(const uint8_t *b, int n)
@@ -140,3 +141,6 @@ static inline int vti_pace_option_path(char *buf, size_t size, const char *home,
     memcpy(buf + a + b, VTI_PACE_OPTION, c + 1);
     return 0;
 }
+
+// 1 when the settings file's text has the line snow-idle-slow=on (a CR before the line end is fine)
+static inline int vti_pace_option_on(const char *text) { return vti_settings_flag_on(text, "snow-idle-slow"); }

@@ -60,9 +60,11 @@ class Preview(unittest.TestCase):
         with open(os.path.join(HERE, "..", "..", "README.md")) as f:
             readme = " ".join(l[2:] if l.startswith("> ") else l for l in f.read().split("\n")) # quote blocks
         readme = " ".join(readme.split())
-        for v, new in sitebuild.PREVIEW_NEW.items():
-            if "**Preview: %s-rc" % v in readme:
-                self.assertIn("New: " + new, readme)
+        found = [(v, new) for v, new in sitebuild.PREVIEW_NEW.items() if "**Preview: %s-rc" % v in readme]
+        if not found:  # after a final release neither has a preview: nothing to compare, say so instead of passing
+            self.skipTest("no preview block in README.md")
+        for v, new in found:
+            self.assertIn("New: " + new, readme)
 
 
 if __name__ == "__main__":

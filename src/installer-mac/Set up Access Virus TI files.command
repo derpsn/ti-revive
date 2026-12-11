@@ -15,7 +15,9 @@ PKG=$(ls -1 Virus\ TI\ Software\ Suite*.pkg 2>/dev/null | head -1 || true)
 if [ -z "$PKG" ]; then
     echo "Drag your Access 'Virus TI Software Suite ... .pkg' into this window and press Return:"
     read -r PKG
-    PKG="${PKG%\'}"; PKG="${PKG#\'}"; PKG="${PKG//\\ / }"
+    # Terminal puts a backslash before every special character of a dragged file, not only before spaces: a second
+    # download named "... (1).pkg" was "not found" (audit 2026-11-29 #11)
+    PKG="${PKG%\'}"; PKG="${PKG#\'}"; PKG=$(printf '%s' "$PKG" | sed 's/\\\(.\)/\1/g')
 fi
 [ -f "$PKG" ] || { echo "not found: $PKG"; exit 1; }
 WORK=$(mktemp -d /tmp/tirevive-access.XXXXXX)
@@ -55,6 +57,9 @@ if [ -e "$AURA" ]; then
     read -r ans
     case "$ans" in
     [yY]*) sudo mkdir -p "/Library/Application Support/Aura driver (parked)"
+           # a copy parked earlier (Aura was installed again since): mv would fail on it and end this script before
+           # the Access files are copied (audit 2026-11-29 #12); same as for the Access drivers above
+           sudo rm -rf "/Library/Application Support/Aura driver (parked)/$(basename "$AURA")"
            sudo mv "$AURA" "/Library/Application Support/Aura driver (parked)/"
            echo "Parked. Please RESTART your Mac afterwards." ;;
     *) echo "Left active - disable it before using \"TI Revive\"." ;;

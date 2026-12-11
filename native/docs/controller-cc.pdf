@@ -1,0 +1,1278 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 7956 >>
+stream
+0 g BT /F2 16 Tf 50.00 771.89 Td (TI Revive - the Virus TI as a MIDI controller) Tj ET
+0 g BT /F1 9.5 Tf 50.00 750.89 Td (With the option "Panel as MIDI controller" \(ctrl-cc, issue #70\) the "TI Revive Synth" port turns the Virus' parameter) Tj ET
+0 g BT /F1 9.5 Tf 50.00 737.89 Td (moves into plain MIDI CCs, one MIDI channel per page, so a DAW can MIDI-learn them for other synths. Notes,) Tj ET
+0 g BT /F1 9.5 Tf 50.00 724.89 Td (wheels, pedals, bank select and program change go on as before, on their own channel. The channels are 14, 15 and) Tj ET
+0 g BT /F1 9.5 Tf 50.00 711.89 Td (16 unless the settings file says otherwise \(ctrl-cc-ch-a=, ctrl-cc-ch-b=, ctrl-cc-ch-c=, 1-16\). TI Revive's service reads) Tj ET
+0 g BT /F1 9.5 Tf 50.00 698.89 Td (the option when it starts.) Tj ET
+0 g BT /F1 9.5 Tf 50.00 679.89 Td (Page A uses the Virus' own CC numbers. Pages B and C never use 0, 6, 32, 38, 96-101 or 120-127 \(bank select,) Tj ET
+0 g BT /F1 9.5 Tf 50.00 666.89 Td (data entry, NRPN/RPN, channel mode\) nor 1, 2, 4, 7, 10, 11 or 64-69 \(wheels, volume, pan, expression, pedals\): a) Tj ET
+0 g BT /F1 9.5 Tf 50.00 653.89 Td (parameter with one of these numbers gets another CC, listed below. One exception: page B's Patch) Tj ET
+0 g BT /F1 9.5 Tf 50.00 640.89 Td (Distortion/Intensity is CC 2, because page B has no other free number. Oscillator Select and Filter Select \(page B\)) Tj ET
+0 g BT /F1 9.5 Tf 50.00 627.89 Td (pick what the knobs edit and send nothing. Several names on one line share a number: which one it is depends on) Tj ET
+0 g BT /F1 9.5 Tf 50.00 614.89 Td (the mode \(oscillator model, filter type, ...\). Parts are not told apart: in Multi mode every part's moves come on the) Tj ET
+0 g BT /F1 9.5 Tf 50.00 601.89 Td (same channels.) Tj ET
+0 g BT /F2 12 Tf 50.00 569.89 Td (Page A: MIDI channel 14) Tj ET
+0 g BT /F2 8.5 Tf 50.00 553.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 553.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 553.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 549.89 m 545.28 549.89 l S
+0 g BT /F1 8.5 Tf 50.00 535.89 Td (Patch Common/Portamento) Tj ET
+0 g BT /F1 8.5 Tf 481.55 535.89 Td (5) Tj ET
+0 g BT /F1 8.5 Tf 536.55 535.89 Td (5) Tj ET
+0.75 G 0.5 w 50.00 531.89 m 545.28 531.89 l S
+0 g BT /F1 8.5 Tf 50.00 517.89 Td (Patch Common/Panorama) Tj ET
+0 g BT /F1 8.5 Tf 476.83 517.89 Td (10) Tj ET
+0 g BT /F1 8.5 Tf 531.83 517.89 Td (10) Tj ET
+0.75 G 0.5 w 50.00 513.89 m 545.28 513.89 l S
+0 g BT /F1 8.5 Tf 50.00 499.89 Td (Oscillator 1/Shape / Oscillator 1 HyperSaw/Density / Oscillator 1 Wavetable/WaveTableIndex) Tj ET
+0 g BT /F1 8.5 Tf 476.83 499.89 Td (17) Tj ET
+0 g BT /F1 8.5 Tf 531.83 499.89 Td (17) Tj ET
+0.75 G 0.5 w 50.00 495.89 m 545.28 495.89 l S
+0 g BT /F1 8.5 Tf 50.00 481.89 Td (Oscillator 1/Pulsewidth / Oscillator 1 HyperSaw/DetuneSpread) Tj ET
+0 g BT /F1 8.5 Tf 476.83 481.89 Td (18) Tj ET
+0 g BT /F1 8.5 Tf 531.83 481.89 Td (18) Tj ET
+0.75 G 0.5 w 50.00 477.89 m 545.28 477.89 l S
+0 g BT /F1 8.5 Tf 50.00 463.89 Td (Oscillator 1/WaveSelect / Oscillator 1 Wavetable/WaveTableSelect) Tj ET
+0 g BT /F1 8.5 Tf 476.83 463.89 Td (19) Tj ET
+0 g BT /F1 8.5 Tf 531.83 463.89 Td (19) Tj ET
+0.75 G 0.5 w 50.00 459.89 m 545.28 459.89 l S
+0 g BT /F1 8.5 Tf 50.00 445.89 Td (Oscillator 1/Semitone) Tj ET
+0 g BT /F1 8.5 Tf 476.83 445.89 Td (20) Tj ET
+0 g BT /F1 8.5 Tf 531.83 445.89 Td (20) Tj ET
+0.75 G 0.5 w 50.00 441.89 m 545.28 441.89 l S
+0 g BT /F1 8.5 Tf 50.00 427.89 Td (Oscillator 1/Keyfollow) Tj ET
+0 g BT /F1 8.5 Tf 476.83 427.89 Td (21) Tj ET
+0 g BT /F1 8.5 Tf 531.83 427.89 Td (21) Tj ET
+0.75 G 0.5 w 50.00 423.89 m 545.28 423.89 l S
+0 g BT /F1 8.5 Tf 50.00 409.89 Td (Oscillator 2/Shape / Oscillator 2 HyperSaw/Density / Oscillator 2 Wavetable/WaveTableIndex) Tj ET
+0 g BT /F1 8.5 Tf 476.83 409.89 Td (22) Tj ET
+0 g BT /F1 8.5 Tf 531.83 409.89 Td (22) Tj ET
+0.75 G 0.5 w 50.00 405.89 m 545.28 405.89 l S
+0 g BT /F1 8.5 Tf 50.00 391.89 Td (Oscillator 2/Pulsewidth / Oscillator 2 HyperSaw/DetuneSpread) Tj ET
+0 g BT /F1 8.5 Tf 476.83 391.89 Td (23) Tj ET
+0 g BT /F1 8.5 Tf 531.83 391.89 Td (23) Tj ET
+0.75 G 0.5 w 50.00 387.89 m 545.28 387.89 l S
+0 g BT /F1 8.5 Tf 50.00 373.89 Td (Oscillator 2/WaveSelect / Oscillator 2 Wavetable/WaveTableSelect) Tj ET
+0 g BT /F1 8.5 Tf 476.83 373.89 Td (24) Tj ET
+0 g BT /F1 8.5 Tf 531.83 373.89 Td (24) Tj ET
+0.75 G 0.5 w 50.00 369.89 m 545.28 369.89 l S
+0 g BT /F1 8.5 Tf 50.00 355.89 Td (Oscillator 2/Semitone) Tj ET
+0 g BT /F1 8.5 Tf 476.83 355.89 Td (25) Tj ET
+0 g BT /F1 8.5 Tf 531.83 355.89 Td (25) Tj ET
+0.75 G 0.5 w 50.00 351.89 m 545.28 351.89 l S
+0 g BT /F1 8.5 Tf 50.00 337.89 Td (Oscillator 2/Detune) Tj ET
+0 g BT /F1 8.5 Tf 476.83 337.89 Td (26) Tj ET
+0 g BT /F1 8.5 Tf 531.83 337.89 Td (26) Tj ET
+0.75 G 0.5 w 50.00 333.89 m 545.28 333.89 l S
+0 g BT /F1 8.5 Tf 50.00 319.89 Td (Oscillator 2/FM Amount / Oscillator 2 HyperSaw/CrossOscillatorSyncFrequency / Oscillator 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 319.89 Td (27) Tj ET
+0 g BT /F1 8.5 Tf 531.83 319.89 Td (27) Tj ET
+0 g BT /F1 8.5 Tf 50.00 308.89 Td (Wavetable/FM Amount) Tj ET
+0.75 G 0.5 w 50.00 304.89 m 545.28 304.89 l S
+0 g BT /F1 8.5 Tf 50.00 290.89 Td (Oscillator 1/Sync) Tj ET
+0 g BT /F1 8.5 Tf 476.83 290.89 Td (28) Tj ET
+0 g BT /F1 8.5 Tf 531.83 290.89 Td (28) Tj ET
+0.75 G 0.5 w 50.00 286.89 m 545.28 286.89 l S
+0 g BT /F1 8.5 Tf 50.00 272.89 Td (Oscillator 2/FilterEnv > Pitch / Oscillator 2 HyperSaw/FilterEnv > Pitch / Oscillator 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 272.89 Td (29) Tj ET
+0 g BT /F1 8.5 Tf 531.83 272.89 Td (29) Tj ET
+0 g BT /F1 8.5 Tf 50.00 261.89 Td (Wavetable/FilterEnv > Pitch) Tj ET
+0.75 G 0.5 w 50.00 257.89 m 545.28 257.89 l S
+0 g BT /F1 8.5 Tf 50.00 243.89 Td (Oscillator 2/FilterEnv > FM / Oscillator 2 HyperSaw/FilterEnv > SyncFrequency / Oscillator 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 243.89 Td (30) Tj ET
+0 g BT /F1 8.5 Tf 531.83 243.89 Td (30) Tj ET
+0 g BT /F1 8.5 Tf 50.00 232.89 Td (Wavetable/FilterEnv > FM) Tj ET
+0.75 G 0.5 w 50.00 228.89 m 545.28 228.89 l S
+0 g BT /F1 8.5 Tf 50.00 214.89 Td (Oscillator 2/Keyfollow) Tj ET
+0 g BT /F1 8.5 Tf 476.83 214.89 Td (31) Tj ET
+0 g BT /F1 8.5 Tf 531.83 214.89 Td (31) Tj ET
+0.75 G 0.5 w 50.00 210.89 m 545.28 210.89 l S
+0 g BT /F1 8.5 Tf 50.00 196.89 Td (Oscillator 1/Balance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 196.89 Td (33) Tj ET
+0 g BT /F1 8.5 Tf 531.83 196.89 Td (33) Tj ET
+0.75 G 0.5 w 50.00 192.89 m 545.28 192.89 l S
+0 g BT /F1 8.5 Tf 50.00 178.89 Td (Suboscillator/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 178.89 Td (34) Tj ET
+0 g BT /F1 8.5 Tf 531.83 178.89 Td (34) Tj ET
+0.75 G 0.5 w 50.00 174.89 m 545.28 174.89 l S
+0 g BT /F1 8.5 Tf 50.00 160.89 Td (Suboscillator/Shape) Tj ET
+0 g BT /F1 8.5 Tf 476.83 160.89 Td (35) Tj ET
+0 g BT /F1 8.5 Tf 531.83 160.89 Td (35) Tj ET
+0.75 G 0.5 w 50.00 156.89 m 545.28 156.89 l S
+0 g BT /F1 8.5 Tf 50.00 142.89 Td (Oscillators/Volume+Saturation) Tj ET
+0 g BT /F1 8.5 Tf 476.83 142.89 Td (36) Tj ET
+0 g BT /F1 8.5 Tf 531.83 142.89 Td (36) Tj ET
+0.75 G 0.5 w 50.00 138.89 m 545.28 138.89 l S
+0 g BT /F1 8.5 Tf 50.00 124.89 Td (Noise Oscillator/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 124.89 Td (37) Tj ET
+0 g BT /F1 8.5 Tf 531.83 124.89 Td (37) Tj ET
+0.75 G 0.5 w 50.00 120.89 m 545.28 120.89 l S
+0 g BT /F1 8.5 Tf 50.00 106.89 Td (Noise Oscillator/Color) Tj ET
+0 g BT /F1 8.5 Tf 476.83 106.89 Td (39) Tj ET
+0 g BT /F1 8.5 Tf 531.83 106.89 Td (39) Tj ET
+0.75 G 0.5 w 50.00 102.89 m 545.28 102.89 l S
+0 g BT /F1 8.5 Tf 50.00 88.89 Td (Filter 1/Cutoff / Vocoder/Carrier Center Frequency) Tj ET
+0 g BT /F1 8.5 Tf 476.83 88.89 Td (40) Tj ET
+0 g BT /F1 8.5 Tf 531.83 88.89 Td (40) Tj ET
+0.75 G 0.5 w 50.00 84.89 m 545.28 84.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 1 of 8) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 8416 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page A: MIDI channel 14 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (Filter 2/Cutoff / Filter 2/Offset for FilterLink / Vocoder/Modulator Center Frequency /) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (41) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (41) Tj ET
+0 g BT /F1 8.5 Tf 50.00 732.89 Td (Vocoder/Modulator Frequency Offset) Tj ET
+0.75 G 0.5 w 50.00 728.89 m 545.28 728.89 l S
+0 g BT /F1 8.5 Tf 50.00 714.89 Td (Filter 1/Resonance / Vocoder/Carrier Q Factor) Tj ET
+0 g BT /F1 8.5 Tf 476.83 714.89 Td (42) Tj ET
+0 g BT /F1 8.5 Tf 531.83 714.89 Td (42) Tj ET
+0.75 G 0.5 w 50.00 710.89 m 545.28 710.89 l S
+0 g BT /F1 8.5 Tf 50.00 696.89 Td (Filter 2/Resonance / Vocoder/Modulator Q Factor) Tj ET
+0 g BT /F1 8.5 Tf 476.83 696.89 Td (43) Tj ET
+0 g BT /F1 8.5 Tf 531.83 696.89 Td (43) Tj ET
+0.75 G 0.5 w 50.00 692.89 m 545.28 692.89 l S
+0 g BT /F1 8.5 Tf 50.00 678.89 Td (Filter 1/Envelope Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 678.89 Td (44) Tj ET
+0 g BT /F1 8.5 Tf 531.83 678.89 Td (44) Tj ET
+0.75 G 0.5 w 50.00 674.89 m 545.28 674.89 l S
+0 g BT /F1 8.5 Tf 50.00 660.89 Td (Filter 2/Envelope Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 660.89 Td (45) Tj ET
+0 g BT /F1 8.5 Tf 531.83 660.89 Td (45) Tj ET
+0.75 G 0.5 w 50.00 656.89 m 545.28 656.89 l S
+0 g BT /F1 8.5 Tf 50.00 642.89 Td (Filter 1/Keyfollow / Vocoder/Carrier Frequency Spread) Tj ET
+0 g BT /F1 8.5 Tf 476.83 642.89 Td (46) Tj ET
+0 g BT /F1 8.5 Tf 531.83 642.89 Td (46) Tj ET
+0.75 G 0.5 w 50.00 638.89 m 545.28 638.89 l S
+0 g BT /F1 8.5 Tf 50.00 624.89 Td (Filter 2/Keyfollow / Vocoder/Modulator Frequency Spread) Tj ET
+0 g BT /F1 8.5 Tf 476.83 624.89 Td (47) Tj ET
+0 g BT /F1 8.5 Tf 531.83 624.89 Td (47) Tj ET
+0.75 G 0.5 w 50.00 620.89 m 545.28 620.89 l S
+0 g BT /F1 8.5 Tf 50.00 606.89 Td (Filters/Balance / Vocoder/Balance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 606.89 Td (48) Tj ET
+0 g BT /F1 8.5 Tf 531.83 606.89 Td (48) Tj ET
+0.75 G 0.5 w 50.00 602.89 m 545.28 602.89 l S
+0 g BT /F1 8.5 Tf 50.00 588.89 Td (Voice Saturation/Type) Tj ET
+0 g BT /F1 8.5 Tf 476.83 588.89 Td (49) Tj ET
+0 g BT /F1 8.5 Tf 531.83 588.89 Td (49) Tj ET
+0.75 G 0.5 w 50.00 584.89 m 545.28 584.89 l S
+0 g BT /F1 8.5 Tf 50.00 570.89 Td (Ring Modulator/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 570.89 Td (50) Tj ET
+0 g BT /F1 8.5 Tf 531.83 570.89 Td (50) Tj ET
+0.75 G 0.5 w 50.00 566.89 m 545.28 566.89 l S
+0 g BT /F1 8.5 Tf 50.00 552.89 Td (Filter 1/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 552.89 Td (51) Tj ET
+0 g BT /F1 8.5 Tf 531.83 552.89 Td (51) Tj ET
+0.75 G 0.5 w 50.00 548.89 m 545.28 548.89 l S
+0 g BT /F1 8.5 Tf 50.00 534.89 Td (Filter 2/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 534.89 Td (52) Tj ET
+0 g BT /F1 8.5 Tf 531.83 534.89 Td (52) Tj ET
+0.75 G 0.5 w 50.00 530.89 m 545.28 530.89 l S
+0 g BT /F1 8.5 Tf 50.00 516.89 Td (Filters/Routing) Tj ET
+0 g BT /F1 8.5 Tf 476.83 516.89 Td (53) Tj ET
+0 g BT /F1 8.5 Tf 531.83 516.89 Td (53) Tj ET
+0.75 G 0.5 w 50.00 512.89 m 545.28 512.89 l S
+0 g BT /F1 8.5 Tf 50.00 498.89 Td (Filter Envelope/Attack / Vocoder/Attack / Input Follower/Attack) Tj ET
+0 g BT /F1 8.5 Tf 476.83 498.89 Td (54) Tj ET
+0 g BT /F1 8.5 Tf 531.83 498.89 Td (54) Tj ET
+0.75 G 0.5 w 50.00 494.89 m 545.28 494.89 l S
+0 g BT /F1 8.5 Tf 50.00 480.89 Td (Filter Envelope/Decay / Vocoder/Release) Tj ET
+0 g BT /F1 8.5 Tf 476.83 480.89 Td (55) Tj ET
+0 g BT /F1 8.5 Tf 531.83 480.89 Td (55) Tj ET
+0.75 G 0.5 w 50.00 476.89 m 545.28 476.89 l S
+0 g BT /F1 8.5 Tf 50.00 462.89 Td (Filter Envelope/Sustain / Input Follower/Level) Tj ET
+0 g BT /F1 8.5 Tf 476.83 462.89 Td (56) Tj ET
+0 g BT /F1 8.5 Tf 531.83 462.89 Td (56) Tj ET
+0.75 G 0.5 w 50.00 458.89 m 545.28 458.89 l S
+0 g BT /F1 8.5 Tf 50.00 444.89 Td (Filter Envelope/Sustain Time / Vocoder/Spectral Balance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 444.89 Td (57) Tj ET
+0 g BT /F1 8.5 Tf 531.83 444.89 Td (57) Tj ET
+0.75 G 0.5 w 50.00 440.89 m 545.28 440.89 l S
+0 g BT /F1 8.5 Tf 50.00 426.89 Td (Filter Envelope/Release / Vocoder/Bands / Input Follower/Release) Tj ET
+0 g BT /F1 8.5 Tf 476.83 426.89 Td (58) Tj ET
+0 g BT /F1 8.5 Tf 531.83 426.89 Td (58) Tj ET
+0.75 G 0.5 w 50.00 422.89 m 545.28 422.89 l S
+0 g BT /F1 8.5 Tf 50.00 408.89 Td (Amp Envelope/Attack) Tj ET
+0 g BT /F1 8.5 Tf 476.83 408.89 Td (59) Tj ET
+0 g BT /F1 8.5 Tf 531.83 408.89 Td (59) Tj ET
+0.75 G 0.5 w 50.00 404.89 m 545.28 404.89 l S
+0 g BT /F1 8.5 Tf 50.00 390.89 Td (Amp Envelope/Decay) Tj ET
+0 g BT /F1 8.5 Tf 476.83 390.89 Td (60) Tj ET
+0 g BT /F1 8.5 Tf 531.83 390.89 Td (60) Tj ET
+0.75 G 0.5 w 50.00 386.89 m 545.28 386.89 l S
+0 g BT /F1 8.5 Tf 50.00 372.89 Td (Amp Envelope/Sustain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 372.89 Td (61) Tj ET
+0 g BT /F1 8.5 Tf 531.83 372.89 Td (61) Tj ET
+0.75 G 0.5 w 50.00 368.89 m 545.28 368.89 l S
+0 g BT /F1 8.5 Tf 50.00 354.89 Td (Amp Envelope/Sustain Time) Tj ET
+0 g BT /F1 8.5 Tf 476.83 354.89 Td (62) Tj ET
+0 g BT /F1 8.5 Tf 531.83 354.89 Td (62) Tj ET
+0.75 G 0.5 w 50.00 350.89 m 545.28 350.89 l S
+0 g BT /F1 8.5 Tf 50.00 336.89 Td (Amp Envelope/Release) Tj ET
+0 g BT /F1 8.5 Tf 476.83 336.89 Td (63) Tj ET
+0 g BT /F1 8.5 Tf 531.83 336.89 Td (63) Tj ET
+0.75 G 0.5 w 50.00 332.89 m 545.28 332.89 l S
+0 g BT /F1 8.5 Tf 50.00 318.89 Td (LFO 1/Rate) Tj ET
+0 g BT /F1 8.5 Tf 476.83 318.89 Td (67) Tj ET
+0 g BT /F1 8.5 Tf 531.83 318.89 Td (67) Tj ET
+0.75 G 0.5 w 50.00 314.89 m 545.28 314.89 l S
+0 g BT /F1 8.5 Tf 50.00 300.89 Td (LFO 1/Shape) Tj ET
+0 g BT /F1 8.5 Tf 476.83 300.89 Td (68) Tj ET
+0 g BT /F1 8.5 Tf 531.83 300.89 Td (68) Tj ET
+0.75 G 0.5 w 50.00 296.89 m 545.28 296.89 l S
+0 g BT /F1 8.5 Tf 50.00 282.89 Td (LFO 1/Envelope Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 282.89 Td (69) Tj ET
+0 g BT /F1 8.5 Tf 531.83 282.89 Td (69) Tj ET
+0.75 G 0.5 w 50.00 278.89 m 545.28 278.89 l S
+0 g BT /F1 8.5 Tf 50.00 264.89 Td (LFO 1/Poly Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 264.89 Td (70) Tj ET
+0 g BT /F1 8.5 Tf 531.83 264.89 Td (70) Tj ET
+0.75 G 0.5 w 50.00 260.89 m 545.28 260.89 l S
+0 g BT /F1 8.5 Tf 50.00 246.89 Td (LFO 1/Contour) Tj ET
+0 g BT /F1 8.5 Tf 476.83 246.89 Td (71) Tj ET
+0 g BT /F1 8.5 Tf 531.83 246.89 Td (71) Tj ET
+0.75 G 0.5 w 50.00 242.89 m 545.28 242.89 l S
+0 g BT /F1 8.5 Tf 50.00 228.89 Td (LFO 1/Keyfollow) Tj ET
+0 g BT /F1 8.5 Tf 476.83 228.89 Td (72) Tj ET
+0 g BT /F1 8.5 Tf 531.83 228.89 Td (72) Tj ET
+0.75 G 0.5 w 50.00 224.89 m 545.28 224.89 l S
+0 g BT /F1 8.5 Tf 50.00 210.89 Td (LFO 1/Trigger Phase) Tj ET
+0 g BT /F1 8.5 Tf 476.83 210.89 Td (73) Tj ET
+0 g BT /F1 8.5 Tf 531.83 210.89 Td (73) Tj ET
+0.75 G 0.5 w 50.00 206.89 m 545.28 206.89 l S
+0 g BT /F1 8.5 Tf 50.00 192.89 Td (LFO 1/Dest Osc1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 192.89 Td (74) Tj ET
+0 g BT /F1 8.5 Tf 531.83 192.89 Td (74) Tj ET
+0.75 G 0.5 w 50.00 188.89 m 545.28 188.89 l S
+0 g BT /F1 8.5 Tf 50.00 174.89 Td (LFO 1/Dest Osc2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 174.89 Td (75) Tj ET
+0 g BT /F1 8.5 Tf 531.83 174.89 Td (75) Tj ET
+0.75 G 0.5 w 50.00 170.89 m 545.28 170.89 l S
+0 g BT /F1 8.5 Tf 50.00 156.89 Td (LFO 1/Dest Pulsewidth) Tj ET
+0 g BT /F1 8.5 Tf 476.83 156.89 Td (76) Tj ET
+0 g BT /F1 8.5 Tf 531.83 156.89 Td (76) Tj ET
+0.75 G 0.5 w 50.00 152.89 m 545.28 152.89 l S
+0 g BT /F1 8.5 Tf 50.00 138.89 Td (LFO 1/Dest Reso1+2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 138.89 Td (77) Tj ET
+0 g BT /F1 8.5 Tf 531.83 138.89 Td (77) Tj ET
+0.75 G 0.5 w 50.00 134.89 m 545.28 134.89 l S
+0 g BT /F1 8.5 Tf 50.00 120.89 Td (LFO 1/Dest Filtergain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 120.89 Td (78) Tj ET
+0 g BT /F1 8.5 Tf 531.83 120.89 Td (78) Tj ET
+0.75 G 0.5 w 50.00 116.89 m 545.28 116.89 l S
+0 g BT /F1 8.5 Tf 50.00 102.89 Td (LFO 2/Rate) Tj ET
+0 g BT /F1 8.5 Tf 476.83 102.89 Td (79) Tj ET
+0 g BT /F1 8.5 Tf 531.83 102.89 Td (79) Tj ET
+0.75 G 0.5 w 50.00 98.89 m 545.28 98.89 l S
+0 g BT /F1 8.5 Tf 50.00 84.89 Td (LFO 2/Shape) Tj ET
+0 g BT /F1 8.5 Tf 476.83 84.89 Td (80) Tj ET
+0 g BT /F1 8.5 Tf 531.83 84.89 Td (80) Tj ET
+0.75 G 0.5 w 50.00 80.89 m 545.28 80.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 2 of 8) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 8080 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page A: MIDI channel 14 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (LFO 2/Envelope Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (81) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (81) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (LFO 2/Poly Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 725.89 Td (82) Tj ET
+0 g BT /F1 8.5 Tf 531.83 725.89 Td (82) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (LFO 2/Contour) Tj ET
+0 g BT /F1 8.5 Tf 476.83 707.89 Td (83) Tj ET
+0 g BT /F1 8.5 Tf 531.83 707.89 Td (83) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (LFO 2/Keyfollow) Tj ET
+0 g BT /F1 8.5 Tf 476.83 689.89 Td (84) Tj ET
+0 g BT /F1 8.5 Tf 531.83 689.89 Td (84) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (LFO 2/Trigger Phase) Tj ET
+0 g BT /F1 8.5 Tf 476.83 671.89 Td (85) Tj ET
+0 g BT /F1 8.5 Tf 531.83 671.89 Td (85) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (LFO 2/Dest Shape1+2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 653.89 Td (86) Tj ET
+0 g BT /F1 8.5 Tf 531.83 653.89 Td (86) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (LFO 2/Dest FM Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 635.89 Td (87) Tj ET
+0 g BT /F1 8.5 Tf 531.83 635.89 Td (87) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (LFO 2/Dest Cutoff1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 617.89 Td (88) Tj ET
+0 g BT /F1 8.5 Tf 531.83 617.89 Td (88) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (LFO 2/Dest Cutoff2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 599.89 Td (89) Tj ET
+0 g BT /F1 8.5 Tf 531.83 599.89 Td (89) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (LFO 2/Dest Panorama) Tj ET
+0 g BT /F1 8.5 Tf 476.83 581.89 Td (90) Tj ET
+0 g BT /F1 8.5 Tf 531.83 581.89 Td (90) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Patch Common/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 563.89 Td (91) Tj ET
+0 g BT /F1 8.5 Tf 531.83 563.89 Td (91) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Patch Common/Transpose) Tj ET
+0 g BT /F1 8.5 Tf 476.83 545.89 Td (93) Tj ET
+0 g BT /F1 8.5 Tf 531.83 545.89 Td (93) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (Oscillators/KeyMode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 527.89 Td (94) Tj ET
+0 g BT /F1 8.5 Tf 531.83 527.89 Td (94) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (Chorus/Type) Tj ET
+0 g BT /F1 8.5 Tf 472.10 509.89 Td (103) Tj ET
+0 g BT /F1 8.5 Tf 527.10 509.89 Td (103) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Chorus/Mix2) Tj ET
+0 g BT /F1 8.5 Tf 472.10 491.89 Td (104) Tj ET
+0 g BT /F1 8.5 Tf 527.10 491.89 Td (104) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Chorus/Mix) Tj ET
+0 g BT /F1 8.5 Tf 472.10 473.89 Td (105) Tj ET
+0 g BT /F1 8.5 Tf 527.10 473.89 Td (105) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Chorus/LFO Rate / Chorus/Speed) Tj ET
+0 g BT /F1 8.5 Tf 472.10 455.89 Td (106) Tj ET
+0 g BT /F1 8.5 Tf 527.10 455.89 Td (106) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (Chorus/LFO Depth / Chorus/Distance) Tj ET
+0 g BT /F1 8.5 Tf 472.10 437.89 Td (107) Tj ET
+0 g BT /F1 8.5 Tf 527.10 437.89 Td (107) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (Chorus/Delay / Chorus/Amount / Chorus/Mic Angle) Tj ET
+0 g BT /F1 8.5 Tf 472.10 419.89 Td (108) Tj ET
+0 g BT /F1 8.5 Tf 527.10 419.89 Td (108) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (Chorus/Feedback / Chorus/LowHigh Bal) Tj ET
+0 g BT /F1 8.5 Tf 472.10 401.89 Td (109) Tj ET
+0 g BT /F1 8.5 Tf 527.10 401.89 Td (109) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F1 8.5 Tf 50.00 383.89 Td (Chorus/LFO Shape) Tj ET
+0 g BT /F1 8.5 Tf 472.10 383.89 Td (110) Tj ET
+0 g BT /F1 8.5 Tf 527.10 383.89 Td (110) Tj ET
+0.75 G 0.5 w 50.00 379.89 m 545.28 379.89 l S
+0 g BT /F1 8.5 Tf 50.00 365.89 Td (Chorus/X Over) Tj ET
+0 g BT /F1 8.5 Tf 472.10 365.89 Td (111) Tj ET
+0 g BT /F1 8.5 Tf 527.10 365.89 Td (111) Tj ET
+0.75 G 0.5 w 50.00 361.89 m 545.28 361.89 l S
+0 g BT /F1 8.5 Tf 50.00 347.89 Td (Delay/Mode) Tj ET
+0 g BT /F1 8.5 Tf 472.10 347.89 Td (112) Tj ET
+0 g BT /F1 8.5 Tf 527.10 347.89 Td (112) Tj ET
+0.75 G 0.5 w 50.00 343.89 m 545.28 343.89 l S
+0 g BT /F1 8.5 Tf 50.00 329.89 Td (Delay/Send) Tj ET
+0 g BT /F1 8.5 Tf 472.10 329.89 Td (113) Tj ET
+0 g BT /F1 8.5 Tf 527.10 329.89 Td (113) Tj ET
+0.75 G 0.5 w 50.00 325.89 m 545.28 325.89 l S
+0 g BT /F1 8.5 Tf 50.00 311.89 Td (Delay/Time / Delay/Tape Delay Time) Tj ET
+0 g BT /F1 8.5 Tf 472.10 311.89 Td (114) Tj ET
+0 g BT /F1 8.5 Tf 527.10 311.89 Td (114) Tj ET
+0.75 G 0.5 w 50.00 307.89 m 545.28 307.89 l S
+0 g BT /F1 8.5 Tf 50.00 293.89 Td (Delay/Feedback / Delay/Tape Delay Feedback) Tj ET
+0 g BT /F1 8.5 Tf 472.10 293.89 Td (115) Tj ET
+0 g BT /F1 8.5 Tf 527.10 293.89 Td (115) Tj ET
+0.75 G 0.5 w 50.00 289.89 m 545.28 289.89 l S
+0 g BT /F1 8.5 Tf 50.00 275.89 Td (Delay/LFO Rate) Tj ET
+0 g BT /F1 8.5 Tf 472.10 275.89 Td (116) Tj ET
+0 g BT /F1 8.5 Tf 527.10 275.89 Td (116) Tj ET
+0.75 G 0.5 w 50.00 271.89 m 545.28 271.89 l S
+0 g BT /F1 8.5 Tf 50.00 257.89 Td (Delay/LFO Depth / Delay/Tape Delay Modulation) Tj ET
+0 g BT /F1 8.5 Tf 472.10 257.89 Td (117) Tj ET
+0 g BT /F1 8.5 Tf 527.10 257.89 Td (117) Tj ET
+0.75 G 0.5 w 50.00 253.89 m 545.28 253.89 l S
+0 g BT /F1 8.5 Tf 50.00 239.89 Td (Delay/LFO Shape) Tj ET
+0 g BT /F1 8.5 Tf 472.10 239.89 Td (118) Tj ET
+0 g BT /F1 8.5 Tf 527.10 239.89 Td (118) Tj ET
+0.75 G 0.5 w 50.00 235.89 m 545.28 235.89 l S
+0 g BT /F1 8.5 Tf 50.00 221.89 Td (Delay/Color / Delay/Tape Delay Center Frequency) Tj ET
+0 g BT /F1 8.5 Tf 472.10 221.89 Td (119) Tj ET
+0 g BT /F1 8.5 Tf 527.10 221.89 Td (119) Tj ET
+0.75 G 0.5 w 50.00 217.89 m 545.28 217.89 l S
+0 g BT /F2 12 Tf 50.00 191.89 Td (Page B: MIDI channel 15) Tj ET
+0 g BT /F2 8.5 Tf 50.00 175.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 175.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 175.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 171.89 m 545.28 171.89 l S
+0 g BT /F1 8.5 Tf 50.00 157.89 Td (Patch Distortion/Intensity) Tj ET
+0 g BT /F1 8.5 Tf 472.10 157.89 Td (101) Tj ET
+0 g BT /F1 8.5 Tf 188.84 157.89 Td (2 \(CC 2 is the breath controller number; the only exception, page B has no other free number\)) Tj ET
+0.75 G 0.5 w 50.00 153.89 m 545.28 153.89 l S
+0 g BT /F1 8.5 Tf 50.00 139.89 Td (Arpeggiator/OctaveRange) Tj ET
+0 g BT /F1 8.5 Tf 481.55 139.89 Td (3) Tj ET
+0 g BT /F1 8.5 Tf 536.55 139.89 Td (3) Tj ET
+0.75 G 0.5 w 50.00 135.89 m 545.28 135.89 l S
+0 g BT /F1 8.5 Tf 50.00 121.89 Td (Arpeggiator/NoteLength) Tj ET
+0 g BT /F1 8.5 Tf 481.55 121.89 Td (5) Tj ET
+0 g BT /F1 8.5 Tf 536.55 121.89 Td (5) Tj ET
+0.75 G 0.5 w 50.00 117.89 m 545.28 117.89 l S
+0 g BT /F1 8.5 Tf 50.00 103.89 Td (LFO 3/Shape) Tj ET
+0 g BT /F1 8.5 Tf 481.55 103.89 Td (8) Tj ET
+0 g BT /F1 8.5 Tf 536.55 103.89 Td (8) Tj ET
+0.75 G 0.5 w 50.00 99.89 m 545.28 99.89 l S
+0 g BT /F1 8.5 Tf 50.00 85.89 Td (LFO 3/Poly Mode) Tj ET
+0 g BT /F1 8.5 Tf 481.55 85.89 Td (9) Tj ET
+0 g BT /F1 8.5 Tf 536.55 85.89 Td (9) Tj ET
+0.75 G 0.5 w 50.00 81.89 m 545.28 81.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 3 of 8) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 8252 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page B: MIDI channel 15 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (LFO 3/Dest Assign Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (12) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (12) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (LFO 3/Fade In) Tj ET
+0 g BT /F1 8.5 Tf 476.83 725.89 Td (13) Tj ET
+0 g BT /F1 8.5 Tf 531.83 725.89 Td (13) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (Arpeggiator/Pattern) Tj ET
+0 g BT /F1 8.5 Tf 481.55 707.89 Td (2) Tj ET
+0 g BT /F1 8.5 Tf 531.83 707.89 Td (14) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (Arpeggiator/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 689.89 Td (15) Tj ET
+0 g BT /F1 8.5 Tf 531.83 689.89 Td (15) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (Patch Common/Tempo) Tj ET
+0 g BT /F1 8.5 Tf 476.83 671.89 Td (16) Tj ET
+0 g BT /F1 8.5 Tf 531.83 671.89 Td (16) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (Arpeggiator/Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 653.89 Td (17) Tj ET
+0 g BT /F1 8.5 Tf 531.83 653.89 Td (17) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (LFO 1/Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 635.89 Td (18) Tj ET
+0 g BT /F1 8.5 Tf 531.83 635.89 Td (18) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (LFO 2/Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 617.89 Td (19) Tj ET
+0 g BT /F1 8.5 Tf 531.83 617.89 Td (19) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (Delay/Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 599.89 Td (20) Tj ET
+0 g BT /F1 8.5 Tf 531.83 599.89 Td (20) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (LFO 3/Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 581.89 Td (21) Tj ET
+0 g BT /F1 8.5 Tf 531.83 581.89 Td (21) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Arpeggiator/HoldEnable) Tj ET
+0 g BT /F1 8.5 Tf 481.55 563.89 Td (4) Tj ET
+0 g BT /F1 8.5 Tf 531.83 563.89 Td (22) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Arpeggiator/Swing) Tj ET
+0 g BT /F1 8.5 Tf 481.55 545.89 Td (6) Tj ET
+0 g BT /F1 8.5 Tf 531.83 545.89 Td (23) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (LFO 3/Rate) Tj ET
+0 g BT /F1 8.5 Tf 481.55 527.89 Td (7) Tj ET
+0 g BT /F1 8.5 Tf 531.83 527.89 Td (24) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (Patch Common/Smooth Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 509.89 Td (25) Tj ET
+0 g BT /F1 8.5 Tf 531.83 509.89 Td (25) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Patch Common/Bender Up) Tj ET
+0 g BT /F1 8.5 Tf 476.83 491.89 Td (26) Tj ET
+0 g BT /F1 8.5 Tf 531.83 491.89 Td (26) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Patch Common/Bender Down) Tj ET
+0 g BT /F1 8.5 Tf 476.83 473.89 Td (27) Tj ET
+0 g BT /F1 8.5 Tf 531.83 473.89 Td (27) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Patch Common/Bender Scale) Tj ET
+0 g BT /F1 8.5 Tf 476.83 455.89 Td (28) Tj ET
+0 g BT /F1 8.5 Tf 531.83 455.89 Td (28) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (LFO 3/Keyfollow) Tj ET
+0 g BT /F1 8.5 Tf 476.83 437.89 Td (10) Tj ET
+0 g BT /F1 8.5 Tf 531.83 437.89 Td (29) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (Filter 1/Polarity) Tj ET
+0 g BT /F1 8.5 Tf 476.83 419.89 Td (30) Tj ET
+0 g BT /F1 8.5 Tf 531.83 419.89 Td (30) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (Filter 2/Polarity) Tj ET
+0 g BT /F1 8.5 Tf 476.83 401.89 Td (31) Tj ET
+0 g BT /F1 8.5 Tf 531.83 401.89 Td (31) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F1 8.5 Tf 50.00 383.89 Td (Filters/Keyfollow Base) Tj ET
+0 g BT /F1 8.5 Tf 476.83 383.89 Td (33) Tj ET
+0 g BT /F1 8.5 Tf 531.83 383.89 Td (33) Tj ET
+0.75 G 0.5 w 50.00 379.89 m 545.28 379.89 l S
+0 g BT /F1 8.5 Tf 50.00 365.89 Td (Oscillator 2/FM Mode / Oscillator 2 Wavetable/FM Mode WaveTable) Tj ET
+0 g BT /F1 8.5 Tf 476.83 365.89 Td (34) Tj ET
+0 g BT /F1 8.5 Tf 531.83 365.89 Td (34) Tj ET
+0.75 G 0.5 w 50.00 361.89 m 545.28 361.89 l S
+0 g BT /F1 8.5 Tf 50.00 347.89 Td (Oscillators/Phase Init) Tj ET
+0 g BT /F1 8.5 Tf 476.83 347.89 Td (35) Tj ET
+0 g BT /F1 8.5 Tf 531.83 347.89 Td (35) Tj ET
+0.75 G 0.5 w 50.00 343.89 m 545.28 343.89 l S
+0 g BT /F1 8.5 Tf 50.00 329.89 Td (Patch Common/Punch Intensity) Tj ET
+0 g BT /F1 8.5 Tf 476.83 329.89 Td (36) Tj ET
+0 g BT /F1 8.5 Tf 531.83 329.89 Td (36) Tj ET
+0.75 G 0.5 w 50.00 325.89 m 545.28 325.89 l S
+0 g BT /F1 8.5 Tf 50.00 311.89 Td (LFO 3/Dest Assign Target) Tj ET
+0 g BT /F1 8.5 Tf 476.83 311.89 Td (11) Tj ET
+0 g BT /F1 8.5 Tf 531.83 311.89 Td (37) Tj ET
+0.75 G 0.5 w 50.00 307.89 m 545.28 307.89 l S
+0 g BT /F1 8.5 Tf 50.00 293.89 Td (Vocoder/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 293.89 Td (39) Tj ET
+0 g BT /F1 8.5 Tf 531.83 293.89 Td (39) Tj ET
+0.75 G 0.5 w 50.00 289.89 m 545.28 289.89 l S
+0 g BT /F1 8.5 Tf 50.00 275.89 Td (Filters/Cutoff Link) Tj ET
+0 g BT /F1 8.5 Tf 476.83 275.89 Td (32) Tj ET
+0 g BT /F1 8.5 Tf 531.83 275.89 Td (40) Tj ET
+0.75 G 0.5 w 50.00 271.89 m 545.28 271.89 l S
+0 g BT /F1 8.5 Tf 50.00 257.89 Td (Oscillator 3/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 257.89 Td (41) Tj ET
+0 g BT /F1 8.5 Tf 531.83 257.89 Td (41) Tj ET
+0.75 G 0.5 w 50.00 253.89 m 545.28 253.89 l S
+0 g BT /F1 8.5 Tf 50.00 239.89 Td (Oscillator 3/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 239.89 Td (42) Tj ET
+0 g BT /F1 8.5 Tf 531.83 239.89 Td (42) Tj ET
+0.75 G 0.5 w 50.00 235.89 m 545.28 235.89 l S
+0 g BT /F1 8.5 Tf 50.00 221.89 Td (Oscillator 3/Semitone) Tj ET
+0 g BT /F1 8.5 Tf 476.83 221.89 Td (43) Tj ET
+0 g BT /F1 8.5 Tf 531.83 221.89 Td (43) Tj ET
+0.75 G 0.5 w 50.00 217.89 m 545.28 217.89 l S
+0 g BT /F1 8.5 Tf 50.00 203.89 Td (Oscillator 3/Detune) Tj ET
+0 g BT /F1 8.5 Tf 476.83 203.89 Td (44) Tj ET
+0 g BT /F1 8.5 Tf 531.83 203.89 Td (44) Tj ET
+0.75 G 0.5 w 50.00 199.89 m 545.28 199.89 l S
+0 g BT /F1 8.5 Tf 50.00 185.89 Td (EQ/Low Frequency) Tj ET
+0 g BT /F1 8.5 Tf 476.83 185.89 Td (45) Tj ET
+0 g BT /F1 8.5 Tf 531.83 185.89 Td (45) Tj ET
+0.75 G 0.5 w 50.00 181.89 m 545.28 181.89 l S
+0 g BT /F1 8.5 Tf 50.00 167.89 Td (EQ/High Frequency) Tj ET
+0 g BT /F1 8.5 Tf 476.83 167.89 Td (46) Tj ET
+0 g BT /F1 8.5 Tf 531.83 167.89 Td (46) Tj ET
+0.75 G 0.5 w 50.00 163.89 m 545.28 163.89 l S
+0 g BT /F1 8.5 Tf 50.00 149.89 Td (Velocity Response/Osc1 Shape) Tj ET
+0 g BT /F1 8.5 Tf 476.83 149.89 Td (47) Tj ET
+0 g BT /F1 8.5 Tf 531.83 149.89 Td (47) Tj ET
+0.75 G 0.5 w 50.00 145.89 m 545.28 145.89 l S
+0 g BT /F1 8.5 Tf 50.00 131.89 Td (Velocity Response/Osc2 Shape) Tj ET
+0 g BT /F1 8.5 Tf 476.83 131.89 Td (48) Tj ET
+0 g BT /F1 8.5 Tf 531.83 131.89 Td (48) Tj ET
+0.75 G 0.5 w 50.00 127.89 m 545.28 127.89 l S
+0 g BT /F1 8.5 Tf 50.00 113.89 Td (Velocity Response/Pulse Width) Tj ET
+0 g BT /F1 8.5 Tf 476.83 113.89 Td (49) Tj ET
+0 g BT /F1 8.5 Tf 531.83 113.89 Td (49) Tj ET
+0.75 G 0.5 w 50.00 109.89 m 545.28 109.89 l S
+0 g BT /F1 8.5 Tf 50.00 95.89 Td (Velocity Response/FM Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 95.89 Td (50) Tj ET
+0 g BT /F1 8.5 Tf 531.83 95.89 Td (50) Tj ET
+0.75 G 0.5 w 50.00 91.89 m 545.28 91.89 l S
+0 g BT /F1 8.5 Tf 50.00 77.89 Td (Soft Knobs/Name 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 77.89 Td (51) Tj ET
+0 g BT /F1 8.5 Tf 531.83 77.89 Td (51) Tj ET
+0.75 G 0.5 w 50.00 73.89 m 545.28 73.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 4 of 8) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 8304 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page B: MIDI channel 15 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (Soft Knobs/Name 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (52) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (52) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (Soft Knobs/Name 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 725.89 Td (53) Tj ET
+0 g BT /F1 8.5 Tf 531.83 725.89 Td (53) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (Velocity Response/Filter 1 Envelope Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 707.89 Td (54) Tj ET
+0 g BT /F1 8.5 Tf 531.83 707.89 Td (54) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (Velocity Response/Filter 2 Envelope Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 689.89 Td (55) Tj ET
+0 g BT /F1 8.5 Tf 531.83 689.89 Td (55) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (Velocity Response/Filter 1 Resonance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 671.89 Td (56) Tj ET
+0 g BT /F1 8.5 Tf 531.83 671.89 Td (56) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (Velocity Response/Filter 2 Resonance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 653.89 Td (57) Tj ET
+0 g BT /F1 8.5 Tf 531.83 653.89 Td (57) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (Surround/Balance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 635.89 Td (58) Tj ET
+0 g BT /F1 8.5 Tf 531.83 635.89 Td (58) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (Input Follower/Select) Tj ET
+0 g BT /F1 8.5 Tf 476.83 617.89 Td (38) Tj ET
+0 g BT /F1 8.5 Tf 531.83 617.89 Td (59) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (Velocity Response/Volume) Tj ET
+0 g BT /F1 8.5 Tf 476.83 599.89 Td (60) Tj ET
+0 g BT /F1 8.5 Tf 531.83 599.89 Td (60) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (Velocity Response/Panorama) Tj ET
+0 g BT /F1 8.5 Tf 476.83 581.89 Td (61) Tj ET
+0 g BT /F1 8.5 Tf 531.83 581.89 Td (61) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Soft Knobs/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 563.89 Td (62) Tj ET
+0 g BT /F1 8.5 Tf 531.83 563.89 Td (62) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Soft Knobs/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 545.89 Td (63) Tj ET
+0 g BT /F1 8.5 Tf 531.83 545.89 Td (63) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (Assign Slot 2/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 527.89 Td (70) Tj ET
+0 g BT /F1 8.5 Tf 531.83 527.89 Td (70) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (Assign Slot 2/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 509.89 Td (71) Tj ET
+0 g BT /F1 8.5 Tf 531.83 509.89 Td (71) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Assign Slot 3/Source) Tj ET
+0 g BT /F1 8.5 Tf 476.83 491.89 Td (72) Tj ET
+0 g BT /F1 8.5 Tf 531.83 491.89 Td (72) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Assign Slot 3/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 473.89 Td (73) Tj ET
+0 g BT /F1 8.5 Tf 531.83 473.89 Td (73) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Assign Slot 3/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 455.89 Td (74) Tj ET
+0 g BT /F1 8.5 Tf 531.83 455.89 Td (74) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (Assign Slot 3/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 437.89 Td (75) Tj ET
+0 g BT /F1 8.5 Tf 531.83 437.89 Td (75) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (Assign Slot 3/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 419.89 Td (76) Tj ET
+0 g BT /F1 8.5 Tf 531.83 419.89 Td (76) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (Assign Slot 3/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 401.89 Td (77) Tj ET
+0 g BT /F1 8.5 Tf 531.83 401.89 Td (77) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F1 8.5 Tf 50.00 383.89 Td (Assign Slot 3/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 383.89 Td (78) Tj ET
+0 g BT /F1 8.5 Tf 531.83 383.89 Td (78) Tj ET
+0.75 G 0.5 w 50.00 379.89 m 545.28 379.89 l S
+0 g BT /F1 8.5 Tf 50.00 365.89 Td (LFO 1/Dest Assign Target) Tj ET
+0 g BT /F1 8.5 Tf 476.83 365.89 Td (79) Tj ET
+0 g BT /F1 8.5 Tf 531.83 365.89 Td (79) Tj ET
+0.75 G 0.5 w 50.00 361.89 m 545.28 361.89 l S
+0 g BT /F1 8.5 Tf 50.00 347.89 Td (LFO 1/Dest Assign Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 347.89 Td (80) Tj ET
+0 g BT /F1 8.5 Tf 531.83 347.89 Td (80) Tj ET
+0.75 G 0.5 w 50.00 343.89 m 545.28 343.89 l S
+0 g BT /F1 8.5 Tf 50.00 329.89 Td (LFO 2/Dest Assign Target) Tj ET
+0 g BT /F1 8.5 Tf 476.83 329.89 Td (81) Tj ET
+0 g BT /F1 8.5 Tf 531.83 329.89 Td (81) Tj ET
+0.75 G 0.5 w 50.00 325.89 m 545.28 325.89 l S
+0 g BT /F1 8.5 Tf 50.00 311.89 Td (LFO 2/Dest Assign Amount) Tj ET
+0 g BT /F1 8.5 Tf 476.83 311.89 Td (82) Tj ET
+0 g BT /F1 8.5 Tf 531.83 311.89 Td (82) Tj ET
+0.75 G 0.5 w 50.00 307.89 m 545.28 307.89 l S
+0 g BT /F1 8.5 Tf 50.00 293.89 Td (Assign Slot 1/Source) Tj ET
+0 g BT /F1 8.5 Tf 476.83 293.89 Td (64) Tj ET
+0 g BT /F1 8.5 Tf 531.83 293.89 Td (83) Tj ET
+0.75 G 0.5 w 50.00 289.89 m 545.28 289.89 l S
+0 g BT /F1 8.5 Tf 50.00 275.89 Td (Phaser/Stages) Tj ET
+0 g BT /F1 8.5 Tf 476.83 275.89 Td (84) Tj ET
+0 g BT /F1 8.5 Tf 531.83 275.89 Td (84) Tj ET
+0.75 G 0.5 w 50.00 271.89 m 545.28 271.89 l S
+0 g BT /F1 8.5 Tf 50.00 257.89 Td (Phaser/Mix) Tj ET
+0 g BT /F1 8.5 Tf 476.83 257.89 Td (85) Tj ET
+0 g BT /F1 8.5 Tf 531.83 257.89 Td (85) Tj ET
+0.75 G 0.5 w 50.00 253.89 m 545.28 253.89 l S
+0 g BT /F1 8.5 Tf 50.00 239.89 Td (Phaser/Rate) Tj ET
+0 g BT /F1 8.5 Tf 476.83 239.89 Td (86) Tj ET
+0 g BT /F1 8.5 Tf 531.83 239.89 Td (86) Tj ET
+0.75 G 0.5 w 50.00 235.89 m 545.28 235.89 l S
+0 g BT /F1 8.5 Tf 50.00 221.89 Td (Phaser/Depth) Tj ET
+0 g BT /F1 8.5 Tf 476.83 221.89 Td (87) Tj ET
+0 g BT /F1 8.5 Tf 531.83 221.89 Td (87) Tj ET
+0.75 G 0.5 w 50.00 217.89 m 545.28 217.89 l S
+0 g BT /F1 8.5 Tf 50.00 203.89 Td (Phaser/Frequency) Tj ET
+0 g BT /F1 8.5 Tf 476.83 203.89 Td (88) Tj ET
+0 g BT /F1 8.5 Tf 531.83 203.89 Td (88) Tj ET
+0.75 G 0.5 w 50.00 199.89 m 545.28 199.89 l S
+0 g BT /F1 8.5 Tf 50.00 185.89 Td (Phaser/Feedback) Tj ET
+0 g BT /F1 8.5 Tf 476.83 185.89 Td (89) Tj ET
+0 g BT /F1 8.5 Tf 531.83 185.89 Td (89) Tj ET
+0.75 G 0.5 w 50.00 181.89 m 545.28 181.89 l S
+0 g BT /F1 8.5 Tf 50.00 167.89 Td (Phaser/Spread) Tj ET
+0 g BT /F1 8.5 Tf 476.83 167.89 Td (90) Tj ET
+0 g BT /F1 8.5 Tf 531.83 167.89 Td (90) Tj ET
+0.75 G 0.5 w 50.00 163.89 m 545.28 163.89 l S
+0 g BT /F1 8.5 Tf 50.00 149.89 Td (Assign Slot 1/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 149.89 Td (65) Tj ET
+0 g BT /F1 8.5 Tf 531.83 149.89 Td (91) Tj ET
+0.75 G 0.5 w 50.00 145.89 m 545.28 145.89 l S
+0 g BT /F1 8.5 Tf 50.00 131.89 Td (EQ/Mid Gain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 131.89 Td (92) Tj ET
+0 g BT /F1 8.5 Tf 531.83 131.89 Td (92) Tj ET
+0.75 G 0.5 w 50.00 127.89 m 545.28 127.89 l S
+0 g BT /F1 8.5 Tf 50.00 113.89 Td (EQ/Mid Frequency) Tj ET
+0 g BT /F1 8.5 Tf 476.83 113.89 Td (93) Tj ET
+0 g BT /F1 8.5 Tf 531.83 113.89 Td (93) Tj ET
+0.75 G 0.5 w 50.00 109.89 m 545.28 109.89 l S
+0 g BT /F1 8.5 Tf 50.00 95.89 Td (EQ/Mid Q) Tj ET
+0 g BT /F1 8.5 Tf 476.83 95.89 Td (94) Tj ET
+0 g BT /F1 8.5 Tf 531.83 95.89 Td (94) Tj ET
+0.75 G 0.5 w 50.00 91.89 m 545.28 91.89 l S
+0 g BT /F1 8.5 Tf 50.00 77.89 Td (EQ/Low Gain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 77.89 Td (95) Tj ET
+0 g BT /F1 8.5 Tf 531.83 77.89 Td (95) Tj ET
+0.75 G 0.5 w 50.00 73.89 m 545.28 73.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 5 of 8) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
+endobj
+15 0 obj
+<< /Length 8097 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page B: MIDI channel 15 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (Assign Slot 1/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (66) Tj ET
+0 g BT /F1 8.5 Tf 527.10 743.89 Td (102) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (Assign Slot 4/Source) Tj ET
+0 g BT /F1 8.5 Tf 472.10 725.89 Td (103) Tj ET
+0 g BT /F1 8.5 Tf 527.10 725.89 Td (103) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (Assign Slot 4/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 707.89 Td (104) Tj ET
+0 g BT /F1 8.5 Tf 527.10 707.89 Td (104) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (Assign Slot 4/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 689.89 Td (105) Tj ET
+0 g BT /F1 8.5 Tf 527.10 689.89 Td (105) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (Assign Slot 5/Source) Tj ET
+0 g BT /F1 8.5 Tf 472.10 671.89 Td (106) Tj ET
+0 g BT /F1 8.5 Tf 527.10 671.89 Td (106) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (Assign Slot 5/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 653.89 Td (107) Tj ET
+0 g BT /F1 8.5 Tf 527.10 653.89 Td (107) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (Assign Slot 5/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 635.89 Td (108) Tj ET
+0 g BT /F1 8.5 Tf 527.10 635.89 Td (108) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (Assign Slot 6/Source) Tj ET
+0 g BT /F1 8.5 Tf 472.10 617.89 Td (109) Tj ET
+0 g BT /F1 8.5 Tf 527.10 617.89 Td (109) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (Assign Slot 6/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 599.89 Td (110) Tj ET
+0 g BT /F1 8.5 Tf 527.10 599.89 Td (110) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (Assign Slot 6/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 472.10 581.89 Td (111) Tj ET
+0 g BT /F1 8.5 Tf 527.10 581.89 Td (111) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Assign Slot 2/Source) Tj ET
+0 g BT /F1 8.5 Tf 476.83 563.89 Td (67) Tj ET
+0 g BT /F1 8.5 Tf 527.10 563.89 Td (112) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Assign Slot 2/Destination 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 545.89 Td (68) Tj ET
+0 g BT /F1 8.5 Tf 527.10 545.89 Td (113) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (Assign Slot 2/Amount 1) Tj ET
+0 g BT /F1 8.5 Tf 476.83 527.89 Td (69) Tj ET
+0 g BT /F1 8.5 Tf 527.10 527.89 Td (114) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (EQ/High Gain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 509.89 Td (96) Tj ET
+0 g BT /F1 8.5 Tf 527.10 509.89 Td (115) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Analog Boost/Intensity) Tj ET
+0 g BT /F1 8.5 Tf 476.83 491.89 Td (97) Tj ET
+0 g BT /F1 8.5 Tf 527.10 491.89 Td (116) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Analog Boost/Tune) Tj ET
+0 g BT /F1 8.5 Tf 476.83 473.89 Td (98) Tj ET
+0 g BT /F1 8.5 Tf 527.10 473.89 Td (117) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Input Ring Modulator/Mix) Tj ET
+0 g BT /F1 8.5 Tf 476.83 455.89 Td (99) Tj ET
+0 g BT /F1 8.5 Tf 527.10 455.89 Td (118) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (Patch Distortion/Type) Tj ET
+0 g BT /F1 8.5 Tf 472.10 437.89 Td (100) Tj ET
+0 g BT /F1 8.5 Tf 527.10 437.89 Td (119) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (Filters/Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 419.89 Td (122) Tj ET
+0 g BT /F1 8.5 Tf 441.12 419.89 Td (not sent \(panel navigation\)) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (Oscillators/Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 401.89 Td (127) Tj ET
+0 g BT /F1 8.5 Tf 441.12 401.89 Td (not sent \(panel navigation\)) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F2 12 Tf 50.00 371.89 Td (Page C: MIDI channel 16) Tj ET
+0 g BT /F2 8.5 Tf 50.00 355.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 355.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 355.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 351.89 m 545.28 351.89 l S
+0 g BT /F1 8.5 Tf 50.00 337.89 Td (Reverb/Type) Tj ET
+0 g BT /F1 8.5 Tf 481.55 337.89 Td (3) Tj ET
+0 g BT /F1 8.5 Tf 536.55 337.89 Td (3) Tj ET
+0.75 G 0.5 w 50.00 333.89 m 545.28 333.89 l S
+0 g BT /F1 8.5 Tf 50.00 319.89 Td (Reverb/Damping) Tj ET
+0 g BT /F1 8.5 Tf 481.55 319.89 Td (5) Tj ET
+0 g BT /F1 8.5 Tf 536.55 319.89 Td (5) Tj ET
+0.75 G 0.5 w 50.00 315.89 m 545.28 315.89 l S
+0 g BT /F1 8.5 Tf 50.00 301.89 Td (Reverb/Clock) Tj ET
+0 g BT /F1 8.5 Tf 481.55 301.89 Td (8) Tj ET
+0 g BT /F1 8.5 Tf 536.55 301.89 Td (8) Tj ET
+0.75 G 0.5 w 50.00 297.89 m 545.28 297.89 l S
+0 g BT /F1 8.5 Tf 50.00 283.89 Td (Reverb/Feedback) Tj ET
+0 g BT /F1 8.5 Tf 481.55 283.89 Td (9) Tj ET
+0 g BT /F1 8.5 Tf 536.55 283.89 Td (9) Tj ET
+0.75 G 0.5 w 50.00 279.89 m 545.28 279.89 l S
+0 g BT /F1 8.5 Tf 50.00 265.89 Td (Delay/Tape Delay Ratio) Tj ET
+0 g BT /F1 8.5 Tf 476.83 265.89 Td (12) Tj ET
+0 g BT /F1 8.5 Tf 531.83 265.89 Td (12) Tj ET
+0.75 G 0.5 w 50.00 261.89 m 545.28 261.89 l S
+0 g BT /F1 8.5 Tf 50.00 247.89 Td (Delay/Tape Delay Left Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 247.89 Td (13) Tj ET
+0 g BT /F1 8.5 Tf 531.83 247.89 Td (13) Tj ET
+0.75 G 0.5 w 50.00 243.89 m 545.28 243.89 l S
+0 g BT /F1 8.5 Tf 50.00 229.89 Td (Delay/Tape Delay Right Clock) Tj ET
+0 g BT /F1 8.5 Tf 476.83 229.89 Td (14) Tj ET
+0 g BT /F1 8.5 Tf 531.83 229.89 Td (14) Tj ET
+0.75 G 0.5 w 50.00 225.89 m 545.28 225.89 l S
+0 g BT /F1 8.5 Tf 50.00 211.89 Td (Reverb/Mode) Tj ET
+0 g BT /F1 8.5 Tf 481.55 211.89 Td (1) Tj ET
+0 g BT /F1 8.5 Tf 531.83 211.89 Td (15) Tj ET
+0.75 G 0.5 w 50.00 207.89 m 545.28 207.89 l S
+0 g BT /F1 8.5 Tf 50.00 193.89 Td (Reverb/Send) Tj ET
+0 g BT /F1 8.5 Tf 481.55 193.89 Td (2) Tj ET
+0 g BT /F1 8.5 Tf 531.83 193.89 Td (16) Tj ET
+0.75 G 0.5 w 50.00 189.89 m 545.28 189.89 l S
+0 g BT /F1 8.5 Tf 50.00 175.89 Td (Delay/Tape Delay Bandwidth) Tj ET
+0 g BT /F1 8.5 Tf 476.83 175.89 Td (17) Tj ET
+0 g BT /F1 8.5 Tf 531.83 175.89 Td (17) Tj ET
+0.75 G 0.5 w 50.00 171.89 m 545.28 171.89 l S
+0 g BT /F1 8.5 Tf 50.00 157.89 Td (Reverb/Time) Tj ET
+0 g BT /F1 8.5 Tf 481.55 157.89 Td (4) Tj ET
+0 g BT /F1 8.5 Tf 531.83 157.89 Td (18) Tj ET
+0.75 G 0.5 w 50.00 153.89 m 545.28 153.89 l S
+0 g BT /F1 8.5 Tf 50.00 139.89 Td (Filter Bank/Type) Tj ET
+0 g BT /F1 8.5 Tf 476.83 139.89 Td (19) Tj ET
+0 g BT /F1 8.5 Tf 531.83 139.89 Td (19) Tj ET
+0.75 G 0.5 w 50.00 135.89 m 545.28 135.89 l S
+0 g BT /F1 8.5 Tf 50.00 121.89 Td (Filter Bank/Mix) Tj ET
+0 g BT /F1 8.5 Tf 476.83 121.89 Td (20) Tj ET
+0 g BT /F1 8.5 Tf 531.83 121.89 Td (20) Tj ET
+0.75 G 0.5 w 50.00 117.89 m 545.28 117.89 l S
+0 g BT /F1 8.5 Tf 50.00 103.89 Td (Filter Bank/Frequency / Filter Bank/Filter Frequency / Filter Bank/Vowel Frequency / Filter) Tj ET
+0 g BT /F1 8.5 Tf 476.83 103.89 Td (21) Tj ET
+0 g BT /F1 8.5 Tf 531.83 103.89 Td (21) Tj ET
+0 g BT /F1 8.5 Tf 50.00 92.89 Td (Bank/Comb Frequency) Tj ET
+0.75 G 0.5 w 50.00 88.89 m 545.28 88.89 l S
+0 g BT /F1 8.5 Tf 50.00 74.89 Td (Filter Bank/Stereo Phase) Tj ET
+0 g BT /F1 8.5 Tf 476.83 74.89 Td (22) Tj ET
+0 g BT /F1 8.5 Tf 531.83 74.89 Td (22) Tj ET
+0.75 G 0.5 w 50.00 70.89 m 545.28 70.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 6 of 8) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 15 0 R >>
+endobj
+17 0 obj
+<< /Length 8485 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page C: MIDI channel 16 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (Filter Bank/Shape L / Filter Bank/Filter Type / Filter Bank/Poles) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (23) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (23) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (Filter Bank/Shape R / Filter Bank/Slope) Tj ET
+0 g BT /F1 8.5 Tf 476.83 725.89 Td (24) Tj ET
+0 g BT /F1 8.5 Tf 531.83 725.89 Td (24) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (Filter Bank/Resonance) Tj ET
+0 g BT /F1 8.5 Tf 476.83 707.89 Td (25) Tj ET
+0 g BT /F1 8.5 Tf 531.83 707.89 Td (25) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (Analog Boost/Type) Tj ET
+0 g BT /F1 8.5 Tf 476.83 689.89 Td (26) Tj ET
+0 g BT /F1 8.5 Tf 531.83 689.89 Td (26) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (Reverb/Color) Tj ET
+0 g BT /F1 8.5 Tf 481.55 671.89 Td (6) Tj ET
+0 g BT /F1 8.5 Tf 531.83 671.89 Td (27) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (Soft Knobs/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 653.89 Td (28) Tj ET
+0 g BT /F1 8.5 Tf 531.83 653.89 Td (28) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (Reverb/Predelay) Tj ET
+0 g BT /F1 8.5 Tf 481.55 635.89 Td (7) Tj ET
+0 g BT /F1 8.5 Tf 531.83 635.89 Td (29) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (Oscillator 1/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 617.89 Td (30) Tj ET
+0 g BT /F1 8.5 Tf 531.83 617.89 Td (30) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (Delay/Type) Tj ET
+0 g BT /F1 8.5 Tf 476.83 599.89 Td (10) Tj ET
+0 g BT /F1 8.5 Tf 531.83 599.89 Td (31) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (Oscillator 2 Wavetable/Interpolation) Tj ET
+0 g BT /F1 8.5 Tf 476.83 581.89 Td (64) Tj ET
+0 g BT /F1 8.5 Tf 531.83 581.89 Td (33) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Assign Slot 4/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 563.89 Td (96) Tj ET
+0 g BT /F1 8.5 Tf 531.83 563.89 Td (34) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Oscillator 2/Mode) Tj ET
+0 g BT /F1 8.5 Tf 476.83 545.89 Td (35) Tj ET
+0 g BT /F1 8.5 Tf 531.83 545.89 Td (35) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (Assign Slot 4/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 527.89 Td (97) Tj ET
+0 g BT /F1 8.5 Tf 531.83 527.89 Td (36) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (Oscillator 1 Wavetable/Sync) Tj ET
+0 g BT /F1 8.5 Tf 476.83 509.89 Td (37) Tj ET
+0 g BT /F1 8.5 Tf 531.83 509.89 Td (37) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Assign Slot 4/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 491.89 Td (98) Tj ET
+0 g BT /F1 8.5 Tf 531.83 491.89 Td (39) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Assign Slot 4/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 473.89 Td (99) Tj ET
+0 g BT /F1 8.5 Tf 531.83 473.89 Td (40) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Assign Slot 5/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 472.10 455.89 Td (100) Tj ET
+0 g BT /F1 8.5 Tf 531.83 455.89 Td (41) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (Oscillator 1 Wavetable/FormantShift) Tj ET
+0 g BT /F1 8.5 Tf 476.83 437.89 Td (42) Tj ET
+0 g BT /F1 8.5 Tf 531.83 437.89 Td (42) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (Oscillator 1 Wavetable/Internal Detune) Tj ET
+0 g BT /F1 8.5 Tf 476.83 419.89 Td (43) Tj ET
+0 g BT /F1 8.5 Tf 531.83 419.89 Td (43) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (Oscillator 1 Wavetable/Interpolation) Tj ET
+0 g BT /F1 8.5 Tf 476.83 401.89 Td (44) Tj ET
+0 g BT /F1 8.5 Tf 531.83 401.89 Td (44) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F1 8.5 Tf 50.00 383.89 Td (Assign Slot 5/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 472.10 383.89 Td (101) Tj ET
+0 g BT /F1 8.5 Tf 531.83 383.89 Td (45) Tj ET
+0.75 G 0.5 w 50.00 379.89 m 545.28 379.89 l S
+0 g BT /F1 8.5 Tf 50.00 365.89 Td (Oscillators/BackupKeyMode) Tj ET
+0 g BT /F1 8.5 Tf 472.10 365.89 Td (122) Tj ET
+0 g BT /F1 8.5 Tf 531.83 365.89 Td (46) Tj ET
+0.75 G 0.5 w 50.00 361.89 m 545.28 361.89 l S
+0 g BT /F1 8.5 Tf 50.00 347.89 Td (Arpeggiator/BackupMode) Tj ET
+0 g BT /F1 8.5 Tf 472.10 347.89 Td (123) Tj ET
+0 g BT /F1 8.5 Tf 531.83 347.89 Td (47) Tj ET
+0.75 G 0.5 w 50.00 343.89 m 545.28 343.89 l S
+0 g BT /F1 8.5 Tf 50.00 329.89 Td (Oscillator 3/BackupMode) Tj ET
+0 g BT /F1 8.5 Tf 472.10 329.89 Td (124) Tj ET
+0 g BT /F1 8.5 Tf 531.83 329.89 Td (48) Tj ET
+0.75 G 0.5 w 50.00 325.89 m 545.28 325.89 l S
+0 g BT /F1 8.5 Tf 50.00 311.89 Td (Arpeggiator/UserPatternLength) Tj ET
+0 g BT /F1 8.5 Tf 472.10 311.89 Td (127) Tj ET
+0 g BT /F1 8.5 Tf 531.83 311.89 Td (49) Tj ET
+0.75 G 0.5 w 50.00 307.89 m 545.28 307.89 l S
+0 g BT /F1 8.5 Tf 50.00 293.89 Td (Oscillator 2 Wavetable/Sync) Tj ET
+0 g BT /F1 8.5 Tf 476.83 293.89 Td (57) Tj ET
+0 g BT /F1 8.5 Tf 531.83 293.89 Td (57) Tj ET
+0.75 G 0.5 w 50.00 289.89 m 545.28 289.89 l S
+0 g BT /F1 8.5 Tf 50.00 275.89 Td (Oscillator 2 Wavetable/FormantShift) Tj ET
+0 g BT /F1 8.5 Tf 476.83 275.89 Td (62) Tj ET
+0 g BT /F1 8.5 Tf 531.83 275.89 Td (62) Tj ET
+0.75 G 0.5 w 50.00 271.89 m 545.28 271.89 l S
+0 g BT /F1 8.5 Tf 50.00 257.89 Td (Oscillator 2 Wavetable/Internal Detune) Tj ET
+0 g BT /F1 8.5 Tf 476.83 257.89 Td (63) Tj ET
+0 g BT /F1 8.5 Tf 531.83 257.89 Td (63) Tj ET
+0.75 G 0.5 w 50.00 253.89 m 545.28 253.89 l S
+0 g BT /F1 8.5 Tf 50.00 239.89 Td (Patch Distortion/Treble Booster) Tj ET
+0 g BT /F1 8.5 Tf 476.83 239.89 Td (70) Tj ET
+0 g BT /F1 8.5 Tf 531.83 239.89 Td (70) Tj ET
+0.75 G 0.5 w 50.00 235.89 m 545.28 235.89 l S
+0 g BT /F1 8.5 Tf 50.00 221.89 Td (Patch Distortion/High Cut) Tj ET
+0 g BT /F1 8.5 Tf 476.83 221.89 Td (71) Tj ET
+0 g BT /F1 8.5 Tf 531.83 221.89 Td (71) Tj ET
+0.75 G 0.5 w 50.00 217.89 m 545.28 217.89 l S
+0 g BT /F1 8.5 Tf 50.00 203.89 Td (Patch Distortion/Mix) Tj ET
+0 g BT /F1 8.5 Tf 476.83 203.89 Td (72) Tj ET
+0 g BT /F1 8.5 Tf 531.83 203.89 Td (72) Tj ET
+0.75 G 0.5 w 50.00 199.89 m 545.28 199.89 l S
+0 g BT /F1 8.5 Tf 50.00 185.89 Td (Patch Distortion/Quality) Tj ET
+0 g BT /F1 8.5 Tf 476.83 185.89 Td (73) Tj ET
+0 g BT /F1 8.5 Tf 531.83 185.89 Td (73) Tj ET
+0.75 G 0.5 w 50.00 181.89 m 545.28 181.89 l S
+0 g BT /F1 8.5 Tf 50.00 167.89 Td (Patch Distortion/Tone127 / Patch Distortion/Tone64) Tj ET
+0 g BT /F1 8.5 Tf 476.83 167.89 Td (74) Tj ET
+0 g BT /F1 8.5 Tf 531.83 167.89 Td (74) Tj ET
+0.75 G 0.5 w 50.00 163.89 m 545.28 163.89 l S
+0 g BT /F1 8.5 Tf 50.00 149.89 Td (Envelope 3/Attack) Tj ET
+0 g BT /F1 8.5 Tf 476.83 149.89 Td (80) Tj ET
+0 g BT /F1 8.5 Tf 531.83 149.89 Td (80) Tj ET
+0.75 G 0.5 w 50.00 145.89 m 545.28 145.89 l S
+0 g BT /F1 8.5 Tf 50.00 131.89 Td (Envelope 3/Decay) Tj ET
+0 g BT /F1 8.5 Tf 476.83 131.89 Td (81) Tj ET
+0 g BT /F1 8.5 Tf 531.83 131.89 Td (81) Tj ET
+0.75 G 0.5 w 50.00 127.89 m 545.28 127.89 l S
+0 g BT /F1 8.5 Tf 50.00 113.89 Td (Envelope 3/Sustain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 113.89 Td (82) Tj ET
+0 g BT /F1 8.5 Tf 531.83 113.89 Td (82) Tj ET
+0.75 G 0.5 w 50.00 109.89 m 545.28 109.89 l S
+0 g BT /F1 8.5 Tf 50.00 95.89 Td (Envelope 3/Sustain Time) Tj ET
+0 g BT /F1 8.5 Tf 476.83 95.89 Td (83) Tj ET
+0 g BT /F1 8.5 Tf 531.83 95.89 Td (83) Tj ET
+0.75 G 0.5 w 50.00 91.89 m 545.28 91.89 l S
+0 g BT /F1 8.5 Tf 50.00 77.89 Td (Envelope 3/Release) Tj ET
+0 g BT /F1 8.5 Tf 476.83 77.89 Td (84) Tj ET
+0 g BT /F1 8.5 Tf 531.83 77.89 Td (84) Tj ET
+0.75 G 0.5 w 50.00 73.89 m 545.28 73.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 7 of 8) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
+endobj
+19 0 obj
+<< /Length 5483 >>
+stream
+0 g BT /F2 10 Tf 50.00 777.89 Td (Page C: MIDI channel 16 \(continued\)) Tj ET
+0 g BT /F2 8.5 Tf 50.00 761.89 Td (Parameter) Tj ET
+0 g BT /F2 8.5 Tf 454.17 761.89 Td (Number) Tj ET
+0 g BT /F2 8.5 Tf 529.01 761.89 Td (CC) Tj ET
+0.75 G 0.5 w 50.00 757.89 m 545.28 757.89 l S
+0 g BT /F1 8.5 Tf 50.00 743.89 Td (Envelope 4/Attack) Tj ET
+0 g BT /F1 8.5 Tf 476.83 743.89 Td (85) Tj ET
+0 g BT /F1 8.5 Tf 531.83 743.89 Td (85) Tj ET
+0.75 G 0.5 w 50.00 739.89 m 545.28 739.89 l S
+0 g BT /F1 8.5 Tf 50.00 725.89 Td (Envelope 4/Decay) Tj ET
+0 g BT /F1 8.5 Tf 476.83 725.89 Td (86) Tj ET
+0 g BT /F1 8.5 Tf 531.83 725.89 Td (86) Tj ET
+0.75 G 0.5 w 50.00 721.89 m 545.28 721.89 l S
+0 g BT /F1 8.5 Tf 50.00 707.89 Td (Envelope 4/Sustain) Tj ET
+0 g BT /F1 8.5 Tf 476.83 707.89 Td (87) Tj ET
+0 g BT /F1 8.5 Tf 531.83 707.89 Td (87) Tj ET
+0.75 G 0.5 w 50.00 703.89 m 545.28 703.89 l S
+0 g BT /F1 8.5 Tf 50.00 689.89 Td (Envelope 4/Sustain Time) Tj ET
+0 g BT /F1 8.5 Tf 476.83 689.89 Td (88) Tj ET
+0 g BT /F1 8.5 Tf 531.83 689.89 Td (88) Tj ET
+0.75 G 0.5 w 50.00 685.89 m 545.28 685.89 l S
+0 g BT /F1 8.5 Tf 50.00 671.89 Td (Envelope 4/Release) Tj ET
+0 g BT /F1 8.5 Tf 476.83 671.89 Td (89) Tj ET
+0 g BT /F1 8.5 Tf 531.83 671.89 Td (89) Tj ET
+0.75 G 0.5 w 50.00 667.89 m 545.28 667.89 l S
+0 g BT /F1 8.5 Tf 50.00 653.89 Td (Assign Slot 1/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 653.89 Td (90) Tj ET
+0 g BT /F1 8.5 Tf 531.83 653.89 Td (90) Tj ET
+0.75 G 0.5 w 50.00 649.89 m 545.28 649.89 l S
+0 g BT /F1 8.5 Tf 50.00 635.89 Td (Assign Slot 1/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 476.83 635.89 Td (91) Tj ET
+0 g BT /F1 8.5 Tf 531.83 635.89 Td (91) Tj ET
+0.75 G 0.5 w 50.00 631.89 m 545.28 631.89 l S
+0 g BT /F1 8.5 Tf 50.00 617.89 Td (Assign Slot 1/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 617.89 Td (92) Tj ET
+0 g BT /F1 8.5 Tf 531.83 617.89 Td (92) Tj ET
+0.75 G 0.5 w 50.00 613.89 m 545.28 613.89 l S
+0 g BT /F1 8.5 Tf 50.00 599.89 Td (Assign Slot 1/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 599.89 Td (93) Tj ET
+0 g BT /F1 8.5 Tf 531.83 599.89 Td (93) Tj ET
+0.75 G 0.5 w 50.00 595.89 m 545.28 595.89 l S
+0 g BT /F1 8.5 Tf 50.00 581.89 Td (Assign Slot 2/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 581.89 Td (94) Tj ET
+0 g BT /F1 8.5 Tf 531.83 581.89 Td (94) Tj ET
+0.75 G 0.5 w 50.00 577.89 m 545.28 577.89 l S
+0 g BT /F1 8.5 Tf 50.00 563.89 Td (Assign Slot 2/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 476.83 563.89 Td (95) Tj ET
+0 g BT /F1 8.5 Tf 531.83 563.89 Td (95) Tj ET
+0.75 G 0.5 w 50.00 559.89 m 545.28 559.89 l S
+0 g BT /F1 8.5 Tf 50.00 545.89 Td (Assign Slot 5/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 472.10 545.89 Td (102) Tj ET
+0 g BT /F1 8.5 Tf 527.10 545.89 Td (102) Tj ET
+0.75 G 0.5 w 50.00 541.89 m 545.28 541.89 l S
+0 g BT /F1 8.5 Tf 50.00 527.89 Td (Assign Slot 5/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 472.10 527.89 Td (103) Tj ET
+0 g BT /F1 8.5 Tf 527.10 527.89 Td (103) Tj ET
+0.75 G 0.5 w 50.00 523.89 m 545.28 523.89 l S
+0 g BT /F1 8.5 Tf 50.00 509.89 Td (Assign Slot 6/Destination 2) Tj ET
+0 g BT /F1 8.5 Tf 472.10 509.89 Td (104) Tj ET
+0 g BT /F1 8.5 Tf 527.10 509.89 Td (104) Tj ET
+0.75 G 0.5 w 50.00 505.89 m 545.28 505.89 l S
+0 g BT /F1 8.5 Tf 50.00 491.89 Td (Assign Slot 6/Amount 2) Tj ET
+0 g BT /F1 8.5 Tf 472.10 491.89 Td (105) Tj ET
+0 g BT /F1 8.5 Tf 527.10 491.89 Td (105) Tj ET
+0.75 G 0.5 w 50.00 487.89 m 545.28 487.89 l S
+0 g BT /F1 8.5 Tf 50.00 473.89 Td (Assign Slot 6/Destination 3) Tj ET
+0 g BT /F1 8.5 Tf 472.10 473.89 Td (106) Tj ET
+0 g BT /F1 8.5 Tf 527.10 473.89 Td (106) Tj ET
+0.75 G 0.5 w 50.00 469.89 m 545.28 469.89 l S
+0 g BT /F1 8.5 Tf 50.00 455.89 Td (Assign Slot 6/Amount 3) Tj ET
+0 g BT /F1 8.5 Tf 472.10 455.89 Td (107) Tj ET
+0 g BT /F1 8.5 Tf 527.10 455.89 Td (107) Tj ET
+0.75 G 0.5 w 50.00 451.89 m 545.28 451.89 l S
+0 g BT /F1 8.5 Tf 50.00 437.89 Td (LFO 1/BackupShape) Tj ET
+0 g BT /F1 8.5 Tf 472.10 437.89 Td (110) Tj ET
+0 g BT /F1 8.5 Tf 527.10 437.89 Td (110) Tj ET
+0.75 G 0.5 w 50.00 433.89 m 545.28 433.89 l S
+0 g BT /F1 8.5 Tf 50.00 419.89 Td (LFO 2/BackupShape) Tj ET
+0 g BT /F1 8.5 Tf 472.10 419.89 Td (111) Tj ET
+0 g BT /F1 8.5 Tf 527.10 419.89 Td (111) Tj ET
+0.75 G 0.5 w 50.00 415.89 m 545.28 415.89 l S
+0 g BT /F1 8.5 Tf 50.00 401.89 Td (LFO 3/BackupShape) Tj ET
+0 g BT /F1 8.5 Tf 472.10 401.89 Td (112) Tj ET
+0 g BT /F1 8.5 Tf 527.10 401.89 Td (112) Tj ET
+0.75 G 0.5 w 50.00 397.89 m 545.28 397.89 l S
+0 g BT /F1 8.5 Tf 50.00 383.89 Td (Assigns/Slot Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 383.89 Td (115) Tj ET
+0 g BT /F1 8.5 Tf 527.10 383.89 Td (115) Tj ET
+0.75 G 0.5 w 50.00 379.89 m 545.28 379.89 l S
+0 g BT /F1 8.5 Tf 50.00 365.89 Td (LFOs/Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 365.89 Td (116) Tj ET
+0 g BT /F1 8.5 Tf 527.10 365.89 Td (116) Tj ET
+0.75 G 0.5 w 50.00 361.89 m 545.28 361.89 l S
+0 g BT /F1 8.5 Tf 50.00 347.89 Td (FX Upper/Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 347.89 Td (117) Tj ET
+0 g BT /F1 8.5 Tf 527.10 347.89 Td (117) Tj ET
+0.75 G 0.5 w 50.00 343.89 m 545.28 343.89 l S
+0 g BT /F1 8.5 Tf 50.00 329.89 Td (FX Lower/Select) Tj ET
+0 g BT /F1 8.5 Tf 472.10 329.89 Td (118) Tj ET
+0 g BT /F1 8.5 Tf 527.10 329.89 Td (118) Tj ET
+0.75 G 0.5 w 50.00 325.89 m 545.28 325.89 l S
+0.35 g BT /F1 7 Tf 50.00 40.00 Td (TI Revive is an independent project, not affiliated with Access Music Electronics GmbH or Kemper GmbH. "Access", "Virus" and "Virus TI") Tj ET
+0.35 g BT /F1 7 Tf 50.00 31.00 Td (are trademarks of their owners, used only to describe compatibility.) Tj ET
+0.35 g BT /F1 7 Tf 509.47 40.00 Td (Page 8 of 8) Tj ET
+endstream
+endobj
+20 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 19 0 R >>
+endobj
+21 0 obj
+<< /Title (TI Revive - the Virus TI as a MIDI controller) /Producer (scripts/chart-pdf.py) >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000000314 00000 n 
+0000008322 00000 n 
+0000008464 00000 n 
+0000016932 00000 n 
+0000017074 00000 n 
+0000025206 00000 n 
+0000025349 00000 n 
+0000033654 00000 n 
+0000033798 00000 n 
+0000042155 00000 n 
+0000042299 00000 n 
+0000050449 00000 n 
+0000050593 00000 n 
+0000059131 00000 n 
+0000059275 00000 n 
+0000064811 00000 n 
+0000064955 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R /Info 21 0 R >>
+startxref
+65065
+%%EOF

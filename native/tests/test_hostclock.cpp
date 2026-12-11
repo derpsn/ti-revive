@@ -22,7 +22,7 @@ TEST(hostclock_continues_across_a_rate_change)
     CHECK(std::fabs(c.seconds(861) - before) < 1e-12); // no jump at the change
     CHECK(std::fabs(c.seconds(861 + 375) - (before + 375 * 512 / 48000.0)) < 1e-9); // 48 kHz blocks after it
     // frames count at the current rate from the same time line: the note grid (rate / 2) stays on half seconds
-    CHECK(c.frame(861) == std::lround(before * 48000));
+    CHECK(c.frame(861) == 479817); // 861 * 512 / 44100 s at 48 kHz = 479817.14 (written out, not recomputed)
 }
 
 TEST(hostclock_back_and_forth_keeps_the_time)

@@ -15,14 +15,27 @@ constexpr const char *kReleasesUrl = "https://github.com/derpsn/ti-revive/releas
 // pre-release, a draft, an rc tag or anything that is not such an answer (error, rate limit, garbage)
 bool latest_from_release_json(const std::string &json, std::string &version);
 
+// The same for one release or a list of them (/releases?per_page=10, option "update-check-rc", #71): the newest that
+// is no draft; with `test_builds` a pre-release / rc counts too, without it only a final release. `newin` gets its
+// "New in" text (new_in_text), "" when the release has none.
+bool pick_release(const std::string &json, bool test_builds, std::string &version, std::string &newin);
+
+// The paragraph of a release text that starts with "**New in X:" (build.yml's release text), as one line of plain
+// text: the markdown bold gone, at most ~400 characters, cut after a sentence or else at a word ("..."). "" = none.
+std::string new_in_text(const std::string &body);
+
+// The page the plug-in's Download entry opens: an rc's own release page, the latest release page for a final one
+std::string release_page_url(const std::string &version);
+
 // a newer than b, by the numbers x.y.z; a final release is newer than an rc of the same number. An unreadable `a`
 // is never newer, an unreadable `b` (our own version) is older than any readable `a`.
 bool version_newer(const std::string &a, const std::string &b);
 
 struct UpdateState {
     long long checked = 0; // when the Control Center last asked (Unix time), 0 = never
-    std::string latest;    // the newest final release it saw ("" = none known)
+    std::string latest;    // the newest release it saw ("" = none known); an rc only with "update-check-rc"
     std::string seen;      // the release the plug-in's note was shown for
+    std::string newin;     // the "New in" text of `latest` (new_in_text), one line, "" = none
 };
 std::string format_update_state(const UpdateState &s);
 bool parse_update_state(const std::string &text, UpdateState &s); // unknown lines and bad versions are dropped
@@ -39,16 +52,23 @@ const char *os_family(); // "Windows", "macOS" or "Linux"
 std::string update_state_path();
 UpdateState read_update_state();
 bool write_update_state(const UpdateState &s);
-// a check's answer (`checked`, `latest` of `answer`) written into update.txt as it is now: the file is read again
-// first, so what the plug-in wrote while the check ran (`seen`) is kept (review B23)
+// a check's answer (`checked`, `latest`, `newin` of `answer`) written into update.txt as it is now: the file is read
+// again first, so what the plug-in wrote while the check ran (`seen`) is kept (review B23)
 bool store_update_result(const UpdateState &answer);
 
 // The check itself (Control Center only; blocks up to ~20 s, so not on a UI thread). True when GitHub answered with a
 // release; `s` gets the time and the version. `error` says why not (no curl, no network, an odd answer).
 bool run_update_check(UpdateState &s, std::string &error);
+bool run_update_check(UpdateState &s, std::string &error, bool test_builds); // the option as the caller read it
+// "Include test builds" switched off: a stored test build is no longer offered (latest and newin cleared in
+// update.txt; a final release stays). set_plugin_option calls it, so every page and tirevive-cc do.
+bool clear_test_build_offer();
 
 // The Control Center's call: at its start (when "update-check" is on and a day has passed) and, with `now`, when the
 // option is switched on (then at once). Runs the check on a thread of its own and writes update.txt; returns at once.
-void start_update_check_if_due(bool now = false);
+// true = a check was started on its own thread (false: option off, not due, one running, or no thread)
+bool start_update_check_if_due(bool now = false);
+// true while that thread runs (tests wait for it instead of a fixed time)
+bool update_check_running();
 
 } // namespace vti::cc

@@ -207,6 +207,9 @@ private:
             tirevive::set_skin_page_active(skin_, false);
         if (nerd_)
             tirevive::set_nerd_page_active(nerd_, false);
+        // runs twice on macOS Quit: VSTGUI closes the window (onClosed, the frame frees the pages), then onQuit -
+        // the second run cast the freed skin page (#37, SIGSEGV in rc2 on Catalina)
+        skin_ = nerd_ = nullptr;
     }
 
     WindowPtr window_;
@@ -215,8 +218,30 @@ private:
     UiPage look_ = kPlainPage; // plain or Access look: where Nerd mode's "Back" returns to
     UiPage page_ = kPlainPage;
     double zoom_ = 1.0;
-    CPoint win_size_; // the current page's window size (zoomed)
+    CPoint page_size_; // the current page's own size
+    CPoint win_size_;  // the current page's window size (zoomed)
     bool sized_ = false;
+
+    // Linux (#66): on a 200 % desktop GTK's scale is 2. VSTGUI's GTK window multiplies the size it is given by it and
+    // GTK multiplies again (the window came 4x the page), while VSTGUI's X11 frame draws in device pixels, unscaled
+    // (the page sat in the window's top-left corner). So the size goes in divided once, the scale into the zoom.
+    double gtk_scale() const
+    {
+#ifdef __linux__
+        return std::max(1.0, window_->getScaleFactor());
+#else
+        return 1.0;
+#endif
+    }
+    void fit() // the page's own size, then the zoom (VSTGUI scales drawing and mouse events)
+    {
+        const double s = gtk_scale();
+        frame_->setZoom(1.0);
+        frame_->setSize(page_size_.x, page_size_.y);
+        frame_->setZoom(zoom_ * s);
+        win_size_ = {page_size_.x * zoom_, page_size_.y * zoom_};
+        window_->setSize({win_size_.x / s, win_size_.y / s});
+    }
 
     void set_zoom(double z)
     {
@@ -315,21 +340,16 @@ private:
     {
         if (p != kNerdPage && p != kOptionsPage)
             look_ = p;
-        CPoint size = p == kNerdPage      ? CPoint(tirevive::kNerdWidth, tirevive::kNerdHeight)
-                      : p == kOptionsPage ? CPoint(tirevive::kOptionsWidth, tirevive::options_page_height())
-                      : p == kSkinPage    ? tirevive::skin_page_size(skin_)
-                                       : CPoint(W, H);
+        page_size_ = p == kNerdPage      ? CPoint(tirevive::kNerdWidth, tirevive::kNerdHeight)
+                     : p == kOptionsPage ? CPoint(tirevive::kOptionsWidth, tirevive::options_page_height())
+                     : p == kSkinPage    ? tirevive::skin_page_size(skin_)
+                                      : CPoint(W, H);
         main_->setVisible(p == kPlainPage);
         tirevive::set_nerd_page_active(nerd_, p == kNerdPage);
         tirevive::set_options_page_active(options_, p == kOptionsPage);
         if (skin_)
             tirevive::set_skin_page_active(skin_, p == kSkinPage);
-        // the page's own size, then the zoom (VSTGUI scales drawing and mouse events)
-        frame_->setZoom(1.0);
-        frame_->setSize(size.x, size.y);
-        frame_->setZoom(zoom_);
-        win_size_ = {size.x * zoom_, size.y * zoom_};
-        window_->setSize(win_size_);
+        fit();
         page_ = p;
         window_->setTitle(p == kNerdPage      ? "TI Revive Control Center - Nerd mode"
                           : p == kOptionsPage ? "TI Revive Control Center - Options"
@@ -345,8 +365,10 @@ private:
     {
         if (!sized_) { // the window only takes a size once it is on screen (macOS, Windows and GTK ignored the one set
             sized_ = true; // before show(): the Access look started cut off or with an empty margin, user round 0.8.20)
-            window_->setSize(win_size_);
+            fit(); // GTK's scale too is only sure once the window is on screen
             printf("TI Revive Control Center: window %dx%d\n", (int)win_size_.x, (int)win_size_.y); // gui_test.sh
+            const CRect f = frame_->getViewSize(); // device pixels: the page must fill the window (#66)
+            printf("TI Revive Control Center: frame %dx%d\n", (int)f.getWidth(), (int)f.getHeight());
             fflush(stdout);
         }
         bool busy = tirevive::cc_busy(); // also an action of the Access look (review A26)
@@ -609,7 +631,8 @@ private:
             if (!vti::load_library_file(in, lib, files ? files->default_page_b() : std::vector<uint8_t>()) ||
                 lib.dumps.empty())
                 return set(&Shared::status, "No Virus TI patches in " + in);
-            bool to_syx = vti::u8path(in).extension() != ".syx";
+            // any spelling of the extension: BANK.SYX was taken for a .mid and written as .syx again (audit 2026-11-29 #3)
+            bool to_syx = vti::ascii_lower(vti::u8str(vti::u8path(in).extension())) != ".syx";
             auto save = owned(CNewFileSelector::create(frame_, CNewFileSelector::kSelectSaveFile));
             if (!save)
                 return;
@@ -629,8 +652,9 @@ private:
                     lib.path = out;
                     ok = vti::save_library(lib, e);
                 }
-                set(&Shared::status, ok ? std::to_string(lib.dumps.size()) + " patches saved: " + out
-                                        : "Not saved: " + e);
+                // a library keeps empty slots between its programs: those are no patches
+                const auto n = std::count_if(lib.dumps.begin(), lib.dumps.end(), [](auto &d) { return !d.empty(); });
+                set(&Shared::status, ok ? std::to_string(n) + " patches saved: " + out : "Not saved: " + e);
             });
             if (!saved)
                 no_dialog();

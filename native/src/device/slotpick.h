@@ -112,6 +112,14 @@ inline std::string core_audio_note(int devices, int slot, int pick, bool by_seri
            (pick < 0 ? "not among them" : by_serial ? "found by its USB serial" : "taken by order (no serial match)");
 }
 
+// #69 (E644): AudioDeviceStart refused the Virus' stream with 35 (EAGAIN on Darwin): seen only behind a hub, where
+// the full-speed Virus may not get its isochronous bandwidth (inferred); the plug-in says so on its display
+inline bool core_audio_refused(const std::string &note)
+{
+    static const std::string k = "; start failed (35)";
+    return note.size() >= k.size() && note.compare(note.size() - k.size(), k.size(), k) == 0;
+}
+
 // #50: which Virus an instance plays, after the model name in the browser and the menus - only with several Viruses
 // (this instance on Virus 2+, or another instance of this process on another one), so one Virus looks as before
 inline std::string slot_label(int slot, bool other_instance)

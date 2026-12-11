@@ -112,9 +112,22 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
   on each port note on 90 3C 64, CC B0 01 40, note off 80 3C 00 and SysEx F0 7E 7F 06 01 F7 arrived unchanged.
   After a cold boot the first device came at attempt 2 (the retry works). Not tested: the broker's USB side with
   real key or DIN traffic (no keyed Virus, nothing at the DIN In), Windows' own copy of the API (not out yet).
+- Option midi-preview (#65, 2026-12-05, helper of 69764d88, CI 47558305485; win11 VM 26300.9974, Microsoft's Tools
+  0.99.107-preview.15 installed, no Virus): option off -> exit 3, "no Windows MIDI Services API yet ... the option
+  midi-preview takes Microsoft's preview". Option on -> the Tools copy loaded by full path, "MIDI ports there" after
+  0.1 s, WinMM inputs 0 -> 2 ("TI Revive Synth", "TI Revive MIDI"). Closing the pipe: "closing the ports" logged,
+  then the helper hung in the teardown (no exit within 15 s); "TI Revive Synth" stayed as an input after the process
+  was gone, and a second start hung before creating any port (20 s) - #1047 again, as on 2026-11-15: this VM (last
+  update 11-26) does not have Microsoft's fix yet (rolling out since 11-19, up to 45 days). A reboot cleared it.
+  So on a Windows without that fix the ports work once per Windows start.
+- 2026-12-06 (E617), our Windows 11 26H2 with a Virus and Live 12: after the close the MIDI service itself hung, and
+  Live hung at its next start until MidiSrv.exe was ended. Change: the first helper of a Windows session keeps the
+  ports until sign-out and serves the pipe `\\.\pipe\tirevive-midiports-<session><slot>`; the helper of every later
+  broker finds the pipe (FILE_FLAG_FIRST_PIPE_INSTANCE fails) and only hands its standard input over. No pipe: the
+  old way (ports close with the broker). The installer ends the helper with the broker. Not built or tested yet.
 - Broker (`vtikeyport_win.c`): starts the helper when it lies next to `vtibroker.exe`, feeds it the frames of
-  `midifeed.h` on a non-blocking stdin pipe; the helper ends when the pipe closes, so the ports live as long as the
-  broker (as on macOS and Linux). `umpconv.h` turns the bytes into UMP (unit-tested).
+  `midifeed.h` on a non-blocking stdin pipe; since 0.8.46 the ports stay until Windows signs out (E617), unlike macOS and
+  Linux. `umpconv.h` turns the bytes into UMP (unit-tested).
 - MSI (`native/packaging/windows/native.wxs`): the helper's component only when CurrentBuildNumber >= 26200,
   `System32\Windows.Devices.Midi2.dll` exists and UseLegacyMidi is not 1.
 - CI: the .winmd of microsoft/MIDI's API-lock package (In-box Preview 11, `0.99.92-preview.11`) and cppwinrt.exe
@@ -122,3 +135,36 @@ macOS and Linux (DAW to Virus would be a separate decision under rule 2).
 - Known from the microsoft/MIDI repo (2026-11-14): the API comes in-box with the end-of-November 2026 update for
   25H2 (up to 45 days to reach every PC); virtual devices could hang the service at teardown before that update
   (#1047, #1236); WinMM apps fail to open ports after a `midisrv` restart until they restart (#1037, open).
+
+## Output ports (#65, decided by the user 2026-12-06; Linux built + heard E623, Windows built 2026-12-07, macOS open)
+
+Why: the original drivers offer both ports in both directions (E620: Windows INF render + capture, Mac entities with
+1 source + 1 destination); the Mac driver forwards host MIDI unfiltered to EP 0x05 with cable = port (E620 (3)).
+User: use the hardware fully, only prevent firmware update / bootloader. That path is USB vendor requests only
+(E459, E622), which ctrlguard.h already refuses and the ports never produce.
+
+- **Ports:** "TI Revive MIDI" (cable 0, out of the Virus' DIN MIDI Out) and "TI Revive Synth" (cable 1, the synth) become
+  destinations too: Linux ALSA port caps WRITE|SUBS_WRITE, macOS MIDIDestinationCreate (and the keyporthelper path of
+  the root broker), Windows: the helper's virtual devices take app MIDI and hand it back to the broker (new pipe
+  direction; the owner helper serves later brokers too, E617).
+- **Core (src/broker/portout.h, plain C, unit tests):** per port a byte-stream parser (running status, system common,
+  realtime, SysEx in pieces) -> USB-MIDI packets for its cable. Dropped: status 0xF4 and 0xF5 with their data (DSP-private,
+  E236/E248, E622), the Multi parameters 0-3 of page 0x72 (#7; a SysEx is held until its first 9 bytes decide, then
+  streamed, a forbidden one is dropped up to F7). Everything else passes, global writes (0x12) included.
+- **Rate:** token bucket per port at MIDI cable speed (3125 bytes/s, burst 1000): what a cable into the Virus' MIDI In
+  can deliver anyway, so a runaway program is slowed (the port's reader waits), never faster than real MIDI (rule 2).
+- **Write:** the broker's client path (tx_lock: never inside another client's SysEx; vti_write_keep) to EP 0x05, which
+  ctrlguard's vti_write_allowed gets for the broker's own port writer only (clients stay on EP 0x06).
+- **Lifetime:** the ports work while a broker runs (plug-in or Control Center open, +30 s), like the inputs; outside
+  that a write goes nowhere (Windows: the ports stay listed until sign-out, E617).
+- **Windows (2026-12-07, round-0.8.46):** the helper's function blocks are Bidirectional; what a program sends arrives
+  on the device connection (MessageReceived), goes back to MIDI 1.0 bytes (umpconv.h UmpBytes: types 1, 2, 3; utility,
+  MIDI 2.0 channel voice and stream messages have none) and in midifeed frames (1-3 bytes) to the broker: on the
+  helper's standard output for the broker that started it, through a second pipe `...-out` for later brokers (their
+  relay copies it to its standard output). The broker's reader thread (vtikeyport_win.c) feeds portout.h and the rate,
+  then vti_port_write (vtibroker.c, as on Linux). Ports created by a helper from before this change stay one way (and
+  keep their old name text) until Windows signs out. Known limit: an older broker after a newer one in the same session
+  (a downgrade) makes the owner wait for its "-out" connect, the ports stand still until sign-out.
+- **Tests:** core unit tests (packing per CIN, running status, F4/F5 and 72 00 00-03 dropped, 72 00 04 passes, SysEx
+  over many reads, rate); Linux on the own TI2 through hil.sh only when the user says so (aseqsend a note into
+  "TI Revive Synth" -> the Virus sounds; a SysEx request -> the answer on the input port).

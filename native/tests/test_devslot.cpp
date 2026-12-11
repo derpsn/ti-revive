@@ -69,6 +69,22 @@ TEST(slot_port_ids_never_collide)
                     CHECK((s == t && c == d) || vti_slot_port_id(c, s) != vti_slot_port_id(d, t));
 }
 
+// #65: the macOS output ports (CoreMIDI destinations) get IDs of their own, fixed per Virus and cable like the
+// sources', and never one of any source
+TEST(slot_dest_ids_never_collide)
+{
+    CHECK(vti_slot_dest_id(1, 1) == 0x56544F31); // "VTO1"
+    CHECK(vti_slot_dest_id(0, 1) == 0x56544F30);
+    CHECK(vti_slot_dest_id(1, 2) == 0x564F3231); // "VO21"
+    for (int s = 1; s <= VTI_SLOTS_MAX; s++)
+        for (int t = 1; t <= VTI_SLOTS_MAX; t++)
+            for (int c = 0; c < 2; c++)
+                for (int d = 0; d < 2; d++) {
+                    CHECK((s == t && c == d) || vti_slot_dest_id(c, s) != vti_slot_dest_id(d, t));
+                    CHECK(vti_slot_dest_id(c, s) != vti_slot_port_id(d, t));
+                }
+}
+
 // audit 20: the Linux broker socket lives in the user's runtime folder (systemd's %t, only theirs), /tmp only without
 // one (and always on macOS, where the launchd service of the libusb package owns /tmp/vtibroker-<uid>.sock)
 TEST(socket_path_in_the_runtime_dir_else_tmp)
@@ -88,4 +104,20 @@ TEST(socket_path_in_the_runtime_dir_else_tmp)
     CHECK(!strcmp(p, "/tmp/vtibroker-1000.sock"));
     vti_sock_path(p, sizeof p, 1000, "", "run/user/1000");
     CHECK(!strcmp(p, "/tmp/vtibroker-1000.sock"));
+}
+
+// #65: the sign-in port helper's socket (porthelper_posix.c), beside the broker's and by the same rule; Virus 1 only
+TEST(ports_socket_path_beside_the_brokers)
+{
+    char p[108];
+    vti_ports_sock_path(p, sizeof p, 1000, "/run/user/1000");
+#ifdef __APPLE__
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
+#else
+    CHECK(!strcmp(p, "/run/user/1000/tirevive-ports-1000.sock"));
+#endif
+    vti_ports_sock_path(p, sizeof p, 1000, nullptr);
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
+    vti_ports_sock_path(p, sizeof p, 1000, "run/user/1000");
+    CHECK(!strcmp(p, "/tmp/tirevive-ports-1000.sock"));
 }

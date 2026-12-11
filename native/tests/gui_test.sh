@@ -1,8 +1,9 @@
 #!/bin/sh
 # gui_test.sh - end-to-end checks of the plug-in's editor and the Control Center app in a virtual X display (Linux,
-# registered with ctest). No Virus and no broker needed. Skipped (exit 77) without xvfb-run.
+# registered with ctest). Skipped (exit 77) without xvfb-run; duplicate also without a reachable Virus.
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
+#   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -26,20 +27,58 @@ duplicate)
         exit 77
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    # the takeover is only logged once a Virus answers: without one (off, not plugged in, no broker) it cannot pass
+    if ! grep -q "device connected" "$out"; then
+        cat "$out"
+        echo "no Virus reachable (the takeover needs one): skipped"
+        exit 77
+    fi
     # since #45 (several Viruses) the duplicate tries Virus 2 first and logs "this instance uses Virus 1" at the takeover
     grep -q -e "this one takes over the Virus" -e "this instance uses Virus 1" "$out" || fail "the duplicate did not take over"
     # the editor's open and close are in the log (E287: REAPER crashes only with the editor open)
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the two editors' opening is not logged"
     grep -q "editor closed" "$out" || fail "the first editor's close is not logged"
     ;;
-ccclose)
+reopen)
+    # #37: every editor open decoded all pictures again and enlarged them for the display (~50 ms per open at 200 %);
+    # the original keeps its pictures per plug-in instance and makes no enlarged copies (E638). At 200 % with the
+    # tile limit lowered to 500 px (the 864 px strip of the "not connected" page must come as tiles, #62), the
+    # reopened editor (a DAW's FX window closed and opened) must neither decode nor tile any picture a second time
+    plugin=$(cd "$2" && pwd)
+    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
+        "$plugin" --editor --reopen 4 --seconds 7 >"$out" 2>&1
+    rc=$?
+    if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the editor was not reopened"
+    # #73: Bitwig 6.2 with Wayland took our yes to Wayland (the SDK's default) and got no window: X11 only
+    grep -q "editor platform types: X11 1 Wayland 0" "$out" || fail "the editor must take X11 and refuse Wayland (#73)"
+    first=$(awk '/editor opened/ { n++ } n == 1' "$out")
+    again=$(awk '/editor opened/ { n++ } n >= 2' "$out")
+    echo "$first" | grep -q "editor: decoded" || fail "no picture decoded at the first open"
+    grep -q "split into [0-9]* tiles$" "$out" || fail "the picture over the tile limit did not come as tiles"
+    echo "$again" | grep -q "editor draw .* ms" || fail "the reopened editor did not draw"
+    # the first window's idle preload may still be running at the reopen (a loaded machine): new names are fine there
+    twice=$(sed -n 's/^editor: decoded //p' "$out" | sort | uniq -d)
+    [ -z "$twice" ] || fail "pictures decoded again: $twice"
+    ! grep "image enlarged" "$out" || fail "pictures were enlarged (the system scales them, E638)"
+    ;;
+ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was
     # created with instead of the start page's
+    # cchidpi: a 200 % desktop (GDK_SCALE=2): GTK doubles the window, and the page must be drawn over all of it, not
+    # at 1x in its top-left quarter (#66)
     # its own session bus: GTK runs one instance per session, and a second start (the test while the user's Control
     # Center is open) only hands over to that one and exits (2026-11-15)
+    scale=1
+    [ "$mode" = cchidpi ] && scale=2
     bus=""
     command -v dbus-run-session >/dev/null 2>&1 && bus="dbus-run-session --"
-    $bus timeout 90 xvfb-run -a sh -c '
+    GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
         "$1" >"$3" 2>&1 &
         app=$!
         sleep 4
@@ -50,11 +89,14 @@ ccclose)
     grep -q "^app exit 0$" "$out" || fail "the Control Center did not exit cleanly"
     want=$(sed -n 's/^TI Revive Control Center: window \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
     got=$(sed -n 's/^window [0-9a-f]* \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
+    frame=$(sed -n 's/^TI Revive Control Center: frame \([0-9]*x[0-9]*\)$/\1/p' "$out" | head -1)
     [ -n "$want" ] || fail "the app did not report its window size"
+    want=$(echo "$want" | awk -F x -v s=$scale '{ print $1 * s "x" $2 * s }') # GTK sizes the window in its scale
     [ "$want" = "$got" ] || fail "window $got, the page wants $want"
+    [ "$frame" = "$got" ] || fail "the page is drawn at $frame in a window of $got"
     ;;
 *)
-    echo "usage: gui_test.sh duplicate NATIVEHOST PLUGIN | ccclose CONTROLCENTER XCLOSE"
+    echo "usage: gui_test.sh duplicate|hidpi NATIVEHOST PLUGIN | ccclose|cchidpi CONTROLCENTER XCLOSE"
     exit 2
     ;;
 esac

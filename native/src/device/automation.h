@@ -8,9 +8,18 @@
 // Realtime safe: fixed ring, no allocation. The pending values live with the caller (one slot per parameter).
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace vti {
+
+// the host's 0..1 value as the Virus value, on the original's automation scale (x 127, docs/formats.md), clamped to
+// the parameter's range; process() sends it and getParamStringByValue shows its LCD text, so both always agree (#37)
+inline int automation_value(double v, int min, int max)
+{
+    v = v >= 0.0 ? std::min(v, 1.0) : 0.0; // outside 0..1 or NaN: lround(v * 127) overflowed
+    return std::min(std::max((int)std::lround(v * 127), min), max);
+}
 
 class AutomationQueue {
 public:

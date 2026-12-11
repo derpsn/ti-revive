@@ -1,7 +1,7 @@
 # libusb.sh - the libusb the macOS and Linux brokers link statically, sourced by mac-build-release.sh,
 # linux-build-release.sh and the release job (build.yml, LGPL source asset). One place for the version and the
 # SHA-256 of its release tarball: it used to be downloaded and built without a check, and the libusb Mac package's
-# vtibroker runs as root (audit 2026-11-17 #7). A new version: change both lines together.
+# tirevive-broker runs as root (audit 2026-11-17 #7). A new version: change both lines together.
 LIBUSB_VER=1.0.30
 LIBUSB_SHA256=fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
 

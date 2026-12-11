@@ -1,5 +1,5 @@
 """Tests for scripts/libusb.sh (audit 2026-11-17 #7): the libusb the macOS and Linux brokers link statically was
-downloaded and built without a checksum (the vtibroker of the libusb Mac package runs as root). libusb_verify must
+downloaded and built without a checksum (the tirevive-broker of the libusb Mac package runs as root). libusb_verify must
 refuse a tarball whose SHA-256 is not the pinned one. Run: python3 -I -m unittest discover -s scripts/tests"""
 import hashlib
 import os

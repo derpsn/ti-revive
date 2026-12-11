@@ -50,12 +50,14 @@
 #include "device/stallwatch.h"
 #include "model/bankdrop.h"
 #include "model/editgestures.h"
+#include "model/gesturelog.h"
 #include "model/hostgestures.h"
 #include "model/patchhistory.h"
 #include "model/syncalert.h"
 #include "device/resampler.h"
 #include "device/sidechain.h"
 #include "device/directmon.h"
+#include "device/textprobe.h"
 #include "model/devicestatus.h"
 #include "model/otherdrivers.h"
 #include "model/utf8.h"
@@ -88,6 +90,8 @@
 #include <vector>
 
 namespace vti {
+
+struct SkinPictures; // viruseditor.cpp
 
 // Class ids (formats.md). Ours is the 0.7.x plug-in's (Windows/Linux: the original's last byte XOR 0x5A; macOS the
 // bridge's), so it can sit next to the original, which keeps its own id.
@@ -194,11 +198,12 @@ public:
     StallWatch stall_;              // worker: the stream stood still and runs on (sleep) -> generation + 1
     ReplugGate replug_gate_;        // worker, macOS: at most one software replug a minute (E472)
     SlipWatch slip_;                // worker (scan_audio): the stream arrives byte-slipped (E488)
-    SlipRestartGate slip_gate_;     // worker: restarts after a slip, 10 s apart, at most 5 a session
+    SlipRestartGate slip_gate_;     // worker: restarts after a slip, 3 quick then 10 s apart, at most 5
     bool slip_fired_ = false;       // worker: scan_audio saw a slip, the loop acts on it
     FreezeWatch freeze_;            // worker (scan_audio): the stream froze (E493), only a power cycle helped
     int slip_rate_ = 0;             // worker: the rate slip_ was set for
     std::string audio_note_;        // worker: AudioIn::open_note last logged (#50: once per change, not per retry)
+    std::atomic<bool> audio_refused_{false}; // macOS: Core Audio refused the stream with 35 (#69), for the display
     bool connected() const { return broker_.device_present(); }
     void stop_worker(); // the worker and the broker's reader have ended when it returns; the destructor does it too
     void leave_virus(); // what the Virus is left with when the plug-in closes (closeseq.h); blocks 350 ms, up to ~1.5 s
@@ -206,6 +211,7 @@ public:
     AudioIn &audio() { return audio_; }
     AudioGate &audio_gate() { return audio_gate_; }
     bool audio_ready() const { return audio_gate_.is_open(); }
+    bool audio_refused() const { return audio_refused_.load(std::memory_order_relaxed); } // #69
     // R5 sync marker (docs/protocol.md "Sync marker"): after the sync ping the Virus puts one non-zero sample on USB 2
     // where its 14-bit time stamp clock is 0, so a stamp s plays at the ring frame marker + s (mod 16384).
     // process() calls calibrate() with the ring frame of its ping; the worker finds the marker (-1 = searching or
@@ -449,12 +455,20 @@ public:
     Steinberg::tresult PLUGIN_API process(Steinberg::Vst::ProcessData &data) override;
     Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream *state) override;
     Steinberg::tresult PLUGIN_API getState(Steinberg::IBStream *state) override;
+    // an automation value as the Virus' LCD shows it ("+63", "100%"), not the host's 0..1 (#37)
+    Steinberg::tresult PLUGIN_API getParamStringByValue(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue v,
+                                                        Steinberg::Vst::String128 string) override;
+    Steinberg::tresult PLUGIN_API getParamValueByString(Steinberg::Vst::ParamID tag, Steinberg::Vst::TChar *string,
+                                                        Steinberg::Vst::ParamValue &v) override;
 
     Steinberg::IPlugView *PLUGIN_API createView(Steinberg::FIDString name) override;
 
     // editor support (viruseditor.cpp)
     const AccessFiles &files() const { return *files_; }
     const EditorLayout &layout() const { return layout_; }
+    // the skin's decoded pictures, kept for the instance's life like the original's KBitmapManager (E638): a
+    // reopened editor draws at once instead of decoding them again (#37). UI thread only; let go in terminate()
+    std::shared_ptr<SkinPictures> skin_pictures;
     // the editor's open and close in the log: REAPER's crash after a render needs the editor open (E287)
     void editor_event(const char *what)
     {
@@ -480,7 +494,18 @@ public:
     void ui_drag_begin() { edit_gestures_.drag_begin(); }
     void ui_drag_end()
     {
-        edit_gestures_.drag_end([this](uint32_t id) { endEdit(id); });
+        edit_gestures_.drag_end([this](uint32_t id) { gesture_end(id, vti::GestureLog::Editor); });
+    }
+    // beginEdit / endEdit of the plug-in's own gestures, counted for the diag log (gesturelog.h, #37)
+    void gesture_begin(uint32_t id, vti::GestureLog::Source s)
+    {
+        gesture_log_.begin(id, s, now_ms());
+        beginEdit(id);
+    }
+    void gesture_end(uint32_t id, vti::GestureLog::Source s)
+    {
+        gesture_log_.end(id, s);
+        endEdit(id);
     }
     void hover(const std::string &path, int part); // the control under the mouse on the LCD ("" = none, E353)
     std::string patch_name(int part);
@@ -498,13 +523,13 @@ public:
     void set_locks(int part, const std::vector<std::pair<std::string, int>> &values); // menu: one part
     void unlock_all_parts();
     bool part_locked(int part);  // any section of the part (the part strip's indicator)
-    // the setup page (setuptips.h): this DAW and this setup; which points were read, in setup-tips.seen
+    // the setup page (setuptips.h): this DAW and this setup; which points were read, tips-seen in the settings file (cc/settings.h)
     vti::TipsFacts tips_facts() const;
     int audio_freezes() const { return out_ ? out_->freezes.load(std::memory_order_relaxed) : 0; } // E493, editor
     std::vector<std::string> tips_seen() const;
     void tips_save_seen(const std::vector<std::string> &seen) const;
-    // the welcome / What's New pages (infopage.h): what the user chose, in info-page.state; has_history = TI Revive
-    // ran here before (its RAM cache or setup-tips.seen exists), so no state means an update, not a new install
+    // the welcome / What's New pages (infopage.h): what the user chose, in the settings file; has_history = TI Revive
+    // ran here before (its RAM cache or tips-seen exists), so no state means an update, not a new install
     vti::InfoState info_state() const;
     void info_save_state(const vti::InfoState &s) const;
     bool has_history() const;
@@ -559,7 +584,8 @@ public:
     void editor_opened();  // the editor's open(): knob moves from the Virus become host edits
     void editor_closed();  // its close(): open edits end
     void tick_gestures();  // the gesture timer (UI thread): beginEdit / performEdit / endEdit
-    void tick_timer() { tick_gestures(); check_latency(); } // the gesture timer's tick, or the editor's without one
+    void tick_timer() { tick_gestures(); check_latency(); log_text_probe(); } // the gesture timer's tick, or the editor's without one
+    void log_text_probe(); // #37: automation values vs value-text requests, one diag line a second (textprobe.h)
     // the editor ticks only while the plug-in's own gesture timer does not run (a Linux host without a run loop)
     bool gesture_timer_running() const { return gesture_timer_ran_.load(std::memory_order_relaxed); }
     bool undo_drop(); // "Undo last operation": writes back what the last drop overwrote
@@ -995,6 +1021,8 @@ private:
     Steinberg::FUnknownPtr<Steinberg::Linux::IRunLoop> gesture_loop_;
 #endif
     std::atomic<bool> gesture_timer_ran_{false};
+    vti::TextProbe text_probe_; // host() from process(), the rest on the UI thread
+    vti::GestureLog gesture_log_; // the gestures we open ourselves, one diag line per 10 s (#37)
     std::atomic<int> editors_open_{0};
     // starts write_ram on the background RAM thread (download_thread_); false: refused, a RAM operation runs. `rename`:
     // the new name of a one-slot rename (applied to the patch read from the Virus); `on_fail` when nothing is written
@@ -1043,6 +1071,8 @@ private:
     int64_t sync_tick_ms_ = 0, sync_log_ms_ = 0; // worker
     int sync_logged_ = 0;                        // worker
     void tick_sync_alert();
+    void tick_audio_refused(); // worker: #69, the display says when macOS refuses the Virus' audio
+    bool audio_refused_shown_ = false; // worker
     // host rate != the Virus' rate: its audio through the resampler, read from a steered fractional position. One per
     // Virus rate (index vidx(): 0 = 44.1, 1 = 48 kHz), both built in setupProcessing: a switch outside setActive (an
     // older broker that stays at 44.1, a refusal, another program on macOS) costs process() only the choice

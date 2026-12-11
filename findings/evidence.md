@@ -6412,3 +6412,1179 @@ Logic lag while automating TI Revive, reproduced on our Mac (MacBook Air M3, mac
 - **Method:** hardware session with the maintainer, USB capture, ps, macOS sample
 - **Confidence:** HIGH (the traffic and CPU numbers) / MED (the lockup an after-effect of the profiler: not reproduced after a restart with the same project)
 - **Hardware:** yes (TI2 Desktop, macOS 27.2.1, M3)
+
+### E610
+
+The post-rc9 send path (E596, E597, T5 "no cut message", clean sync, E601) on Windows with a real Virus for the first
+time: 0.8.46-rc2 (dfc1ace, setup.exe /quiet exit 0, VST3 0bb2a1ee) in the win11 VM (WinUSB broker), our TI2 Desktop
+attached, RAM D's cache moved aside so the first sessions fetch all 128 singles as in #51 (edy013: the Virus stopped
+answering during the single fetches and stayed silent until a power cycle, rc7-rc9). Two hil-win runs, 12 sessions
+(nativehost, plug-in closed after each item, broker idle exits and one broker kill in between): every session's probe
+answered ("Virus ready after 1.0 s", 4.0/4.1 s after the broker kill); RAM D filled across sessions 7, 8, 7, 43, 10, 27,
+8, 8, 8, 2 = 128 of 128, each stop "stopped after N fetched (kept, the next start goes on)" because the item closed the
+plug-in, never a "no reply"; afterwards "RAM D sync: 0 fetched, bank sync done in 3.6-3.7 s". One shortened reply
+(`single RAM D 1: reply 449 bytes, expected 524 (try 1 of 3)`), the retry got the full dump; cause not looked at.
+vtibroker.log: no error, timeout, reset or "gave up" line. hil-win: run 1 all items silent (the clean sync drops notes
+while it runs, E604, and RAM D never finished inside one item); run 2 after the sync: H3 pass, H6 notes on time but
+jitter 1.30 ms (> 1 ms; VM, a game running on the host). The #51 failure did NOT appear here; that says the Windows
+path of rc2 works with our TI2 in a VM, not that edy013's case (TI, Apollo Twin, Studio Pro, real PC) is fixed. Also
+the first Windows run of the settings file (round 0.8.46): the old option files were taken in and removed.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-0846rc2/out (diag.log, diag-run2.log, vtibroker.log, console logs; git-ignored); VM: C:\vti\0846rc2\hil\results-20261202-200102 and -200557, RAM D cache backup in %LOCALAPPDATA%\virus-ti-native\cache-ramd-backup-20261202; issue #51; E591, E592, E596, E597, E601, E604
+- **Method:** hardware run (hil-win via the tirevive-hil task in the VM's console session), plug-in and broker logs
+- **Confidence:** HIGH (what happened in these 12 sessions) / LOW (whether it covers #51's cause)
+- **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11, WinUSB)
+
+### E611
+
+Windows installer rollback (audit 2026-11-29 #19) and the broker pipe rules (review 2026-11-25 B4-B6, D17) run in the
+win11 VM with our TI2 Desktop attached, 0.8.46-rc2 CI build (MSI and setup.exe). (1) Rollback: after a full uninstall
+(bundle /uninstall exit 0: no certificate, driver package, registry values, uninstall entry or program folder), a copy
+of the rc2 MSI with one added deferred action that fails (type 3106 = exe in the install script without impersonation,
+`cmd.exe /c exit 1`, sequence 4007, right after CA_DriverInstall 4004 and CA_StaleBundles 4006) was installed with
+`/qn`: exit 1603; the log shows CA_DriverInstall really ran (vti_winusb.inf added as oem9.inf and installed on MI_00,
+MI_03, MI_04 of the Virus), then VTI_ForceFail returned 1, then CA_DriverRollback ran (driver package removed with
+/uninstall, the certificate removed from Root and TrustedPublisher). Afterwards: no certificate, no driver package, no
+HKLM\SOFTWARE\TI Revive values, no uninstall entry; left only driver.log and bundles.log in C:\Program Files\TI Revive
+(written by the scripts, unknown to Windows Installer; a normal uninstall removes the folder). A first try with an
+immediate error action (type 19) failed during script generation, before any deferred action ran, so it tested
+nothing. (2) Upgrade: 0.8.45 MSI /qn exit 0, then rc2 MSI /qn exit 0 (WIX_UPGRADE_DETECTED, RemoveExistingProducts):
+one certificate (the new one replaced the old), one uninstall entry "TI Revive 0.8.46", driver package present, Virus
+interfaces on WinUSB, VST3 0bb2a1ee, nativehost "Virus ready after 1.0 s". (3) Pipe (scheduled tasks in the console
+session, user vti, Limited vs Highest run level): a normal host started broker 3036 and an elevated host connected to
+the same broker; an elevated host started broker 1764 and a normal host connected to it; all four "Virus ready after
+1.0 s", exit 0, no refused connection (that broker 1764 ran elevated is inferred from its parent, its token not read).
+(4) A second vtibroker.exe started by hand during a session exited at once (task result 0, still one broker, the
+session played on): the per-session mutex (vtibroker.c 984); its line "another vtibroker is running, exiting" is NOT
+in vtibroker.log because the first broker opens the log with FILE_SHARE_READ only (vtibroker.c 980), so the second
+cannot append. Not tested: a foreign process holding the pipe name first (FILE_FLAG_FIRST_PIPE_INSTANCE is behind the
+mutex), another user's client, a real DAW.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-0846rc2/out (rollback-test.log, rollback-test2.log, install-0.8.45.log, install-0.8.46.log, dacl/*.log; git-ignored); work/vm-0846rc2/dacl (failmsi.ps1, nh.ps1, state.ps1); src/installer/TIRevive.wxs (CA_DriverRollback), src/installer/tirevive-driver.ps1; src/broker/vtibroker.c (pipe_security, mutex, FILE_FLAG_FIRST_PIPE_INSTANCE); native/src/device/broker.cpp (os_connect server check); findings/audit-2026-11-29.md #19
+- **Method:** VM install runs with verbose MSI logs and a state script; nativehost sessions as scheduled tasks
+- **Confidence:** HIGH (1), (2), (3) as observed / MED (4)'s cause of the missing log line (code reading)
+- **Hardware:** yes (TI2 Desktop in the win11 VM, Windows 11)
+
+### E612
+
+Three Windows fixes of the 2026-11-29 audit run in the win11 VM (0.8.46-rc2 installed; its tirevive-access.ps1 is the
+repo's file with CRLF and a BOM, content identical). (1) #15: the new unit test diag_anonymize_windows_short_profile_path
+(cross-compiled with mingw, test_diag.cpp + diag.cpp + utf8.cpp + settings.cpp and a one-line cache_dir stub) passes;
+the same build with the GetShortPathNameW line taken out fails its check (the 8.3 form of a folder named "tirevive long
+profile name" stays in the text). (2) #10: with Virus Control.dll renamed for the test, tirevive-access.ps1 started not
+elevated in the console session (user vti) with the Access 5.1.7 64-bit .msi unpacked it and showed the admin prompt;
+consent.exe was then ended from an elevated task (a "No" cannot be clicked from a script on the secure desktop), so the
+error was "Unknown error (0xffffffff)", not the 1223 of a real "No". The script went on: logged "the admin prompt was
+declined or failed", removed TEMP\tirevive-access-extract, showed "The Access Virus TI files are still missing (was the
+admin prompt declined?)..." and exited 1. The dll was put back with the same SHA-256. (3) #20: asiohost's new `pairs`
+mode read getSamplePosition in a busy loop for 30 s while TI Revive Audio ran with our TI2 (256 frames, ~44.08 kHz):
+8,939,143,858 reads, 0 where only the frame or only the time moved. Not shown: that the check finds a torn pair at all
+(no run of a driver without the fix), a real "No" click, a real DAW.
+
+- **Date:** 2026-12-02
+- **Pointer:** work/vm-audit-20261202 (run.log, boxes.log, killer.log, prep.log, t20.log, t10/*.ps1; git-ignored); native/tests/test_diag.cpp; native/tools/asiohost.c (pairs); src/installer/tirevive-access.ps1; native/asio/asiodriver.cpp (pair_seq_); findings/audit-2026-11-29.md #10 #15 #20
+- **Method:** VM runs as scheduled tasks (Limited / Highest), message boxes read and closed by a watcher script
+- **Confidence:** HIGH (1), (3) as observed / MED (2): the prompt ended by killing consent.exe, not by "No"
+- **Hardware:** yes for (3) (TI2 Desktop in the win11 VM); (1), (2) need none
+
+### E613
+
+How the original Access Audio Unit tells the host about parameter changes, and how TI Revive's AU (Steinberg's
+wrapper) differs (#37: Logic 10.6.3 on Catalina leaves the track header's value standing during automation playback,
+Logic on macOS 27 follows it with rc3). Static analysis (REA/Hopper, read-only) of the user's own VirusTI.component
+5.1.7 (x86_64 slice, sha256 a91a3c9c..): it is a VST2-in-AU wrapper (debug strings "AUWrapper::updateDisplay",
+"AUWrapper::Initialize") around Common/Virus Control.bundle. Its host callback (dispatch at 0xafb0) forwards the
+plug-in's calls to the AU host: begin edit (0x3fb0) as kAudioUnitEvent_BeginParameterChangeGesture, end edit (0x3ed8)
+as EndParameterChangeGesture, automate (0x4088) as kAudioUnitEvent_ParameterValueChange via AUEventListenerNotify, and
+updateDisplay (0x48aa) as property-change events plus a pass over all parameters; a flag in the wrapper (+0x18499)
+picks AUParameterListenerNotify / AUParameterSet instead of AUEventListenerNotify. So the original reports a value to
+the host only when Virus Control calls automate/begin/end itself (E304: setParameterAutomated, the CVSTAutomation
+tick). Not determined: whether Virus Control calls automate when the HOST sets a value (automation playback); the Mac
+bundle is stripped (only the type names 14CVSTAutomation, 20CVSTAutomationObject), not traced further. Steinberg's
+AUWrapper (vst3sdk auwrapper.mm): SetParameter from the host goes to the processor only, no listener call; the
+controller copy is updated only by listener events (setControllerParameter, AUListenerCreateWithDispatchQueue 60 Hz);
+onTimer notifies only the plug-in's own output changes; ParameterStringFromValue with inValue NULL took the controller
+copy (fixed in rc3, a9570879). Next: diag probe (native/src/device/textprobe.h, one line a second while automation
+arrives: automation values in vs value texts asked) in the next Catalina build, to see what Logic 10.6.3 asks.
+
+- **Date:** 2026-12-04
+- **Pointer:** work/mac/payload/Core_components (the user's Access 5.1.7 .pkg, git-ignored); vst3sdk public.sdk/source/vst/auwrapper/auwrapper.mm (SetParameter, onTimer, beginEdit/performEdit/endEdit, ParameterStringFromValue); #37 packman83 2026-12-03 20:22
+- **Method:** REA static analysis (Hopper), SDK code reading
+- **Confidence:** HIGH (the wrapper's four callbacks and their AU events) / open (whether the original reports host automation back; what Logic 10.6.3 asks)
+- **Hardware:** no
+
+### E614
+
+#64 (Linux, Ubuntu 26.04.1 per the same reporter's #62, Virus TI Desktop = TI1): with the computer on and no DAW
+open, a keyboard on the Virus' MIDI In no longer plays the Virus; unplugging the USB cable brings it back, and routing
+the Virus' MIDI port back to the Virus in qpwgraph works around it. Cause (kernel source, read 2026-12-05 from
+git.kernel.org torvalds/linux master): `snd-usb-audio`'s boot quirk for 133e:0815, `snd_usb_accessmusic_boot_quirk`
+in sound/usb/quirks.c, sends the raw `4E 73 52 01` ("midi send enable") as an interrupt OUT on EP 0x05, and
+usb_audio_probe (sound/usb/card.c) applies the boot quirk at EVERY interface probe; no kernel code sends `52 00`
+(quirks.c, midi.c and quirks-table.h searched: the Virus' MIDI quirk is a fixed endpoint on interface 3 with
+out_cables/in_cables 0x0003 and interface 4 ignored, so ALSA exposes cables 0 and 1 only and the raw cable-4 unlink
+cannot be sent through ALSA). E028 saw the frame on the wire 1.3 ms after SET_CONFIGURATION. While the link global
+0x52 is set, the host CPU hands every MIDI In byte to the USB packer and none to the DSPs (E392 (3), E517 (1)), so on
+Linux the Virus is linked from the moment the kernel binds it. On Windows (the original's driver links only while a
+MIDI stream is open, E524) and with TI Revive's broker (started on demand, unlinks before it lets the Virus go, E524)
+the link is off without a client; TI Revive's Linux give-back (E312) hands the Virus to snd-usb-audio, which links it
+again. Test for the reporter: `vtibroker -free-midi-in` (src/broker/freemidi.h) takes all five interfaces from
+snd-usb-audio (3 and 4 first, so a running broker refuses before anything else is detached; only 3 and 4 would leave
+a dead card, E113), sends the original driver's raw unlink `4E 73 52 00` once (a known write, E524 (3): 16 times in
+captures of the original; our broker sends it at every close) and releases them without re-attaching; the Virus is
+then no Linux sound card until a replug or the next TI Revive session. Rule 2: 0x52 is not kept over a power cycle
+(boot forces 0x52 = 0, E392 (6), static MED, TI2 image).
+
+Run on our TI2 Desktop (Linux, OS 5.1.7, 2026-12-05 19:06, build of 6b2a3a58, no broker running, no keyboard on MIDI
+In): before, snd-usb-audio held interfaces 0, 3, 4 and ALSA had "Virus TI MIDI"/"Virus TI Synth" (card 4); the command
+printed `free MIDI In (4E 73 52 00): sent`, exit 0, afterwards all five interfaces unbound, the ALSA MIDI ports gone,
+no kernel error. Then `tirevive-cc info` through the installed broker: OS 5.1.7, RAM A-D read normally; the broker's
+idle exit gave the Virus back at 19:07:01 (port reset, "falling back to MIDI 1.0"), interfaces 0, 3, 4 bound again,
+both MIDI ports back. So the command is safe and the Virus comes back; whether MIDI In plays again was not checked.
+
+- **Date:** 2026-12-05
+- **Pointer:** #64, #62; Linux sound/usb/quirks.c (snd_usb_accessmusic_boot_quirk, snd_usb_apply_boot_quirk case 0x133e:0x0815), sound/usb/card.c (usb_audio_probe), sound/usb/quirks-table.h (VirusTI Desktop), sound/usb/midi.c (port names only); src/broker/freemidi.h, native/tests/test_freemidi.cpp; E028, E113, E312, E392, E517, E524
+- **Method:** kernel source reading; the reporter's description; code (unit test of the order)
+- **Confidence:** HIGH (the kernel links at every probe and never unlinks; the command and the recovery on a TI2) / MED (that this silences MIDI In: firmware static + model for the TI2 image, matches the report; the TI1 image not read) / open: that `-free-midi-in` brings MIDI In back on a real Virus (no MIDI keyboard here; the reporter tests it)
+- **Hardware:** yes, TI2 Desktop: the command and the recovery; MIDI In not tested
+
+### E615
+
+#64 follow-up to E614. (1) The reporter (TI Desktop = TI1, Linux) ran `vtibroker -free-midi-in` from 0.8.46-rc7
+(2026-12-05, issue comment): it printed `free MIDI In (4E 73 52 00): sent`, and afterwards the keyboard on the Virus'
+MIDI In played the Virus while the USB cable stayed in, both after closing the DAW and right after booting without
+any DAW or TI Revive. So the open point of E614 holds on a TI1: the kernel's link is what silences MIDI In, and the
+original driver's unlink brings it back.
+
+(2) The option `free-midi-in` (0.8.46, user 2026-12-06: the full feature, asked in install.sh before the sudo):
+the Linux broker's close skips the give-back to snd-usb-audio and releases all five interfaces without re-attaching
+and without the port reset (src/broker/giveback.h, keep op); `vtibroker -free-midi-in-auto` (user unit
+tirevive-free-midi-in.service, at login and from the optional udev rule 71-tirevive-free-midi-in.rules) waits until
+snd-usb-audio holds interface 4 (up to 10 s, freemidi.h) and then runs the E614 command.
+
+Runs on our TI2 Desktop (Linux, OS 5.1.7, Ubuntu with systemd 259, 2026-12-06, broker built from the round branch,
+no keyboard on MIDI In):
+- After a session (`tirevive-cc info`, option on): the broker logged `link off (4E 73 52 00) -> 0`, at its idle exit
+  `Virus not given back to snd-usb-audio ...`; all five interfaces unbound, no ALSA ports, no kernel error.
+- The user unit started by hand with nothing bound: it waited the 10 s, logged `snd-usb-audio did not take the Virus
+  within 10 s, unlinking anyway`, `sent`, exit 0.
+- A udev rule on the usb_device add event did NOT fire after `scripts/linux-usb-bounce.sh` (two tries): the sysfs
+  `authorized` 0/1 drop re-adds only the interfaces (udev initialized 1-8:1.0 and 1-8:1.4 at the bounce, 1-8 kept
+  its time from 06:46), and the kernel bound and linked the Virus again (interfaces 0-4 on snd-usb-audio, ALSA ports
+  back). A rule on the add event of interface 4 (`ATTR{bInterfaceNumber}=="04"`) fired: the unit started 5 ms after
+  the re-add, `free MIDI In (4E 73 52 00): sent` 29 ms later (snd-usb-audio already held 4, no wait), interfaces all
+  unbound, ALSA ports gone, no kernel error. A real cable plug-in and boot were not tried (the interfaces get add
+  events there too).
+- The way back: option off, one session: the broker gave the Virus back, interfaces 0, 3, 4 on snd-usb-audio, both
+  ALSA ports back; the unit did not start at that give-back.
+
+- **Date:** 2026-12-06
+- **Pointer:** #64; E614, E312, E113; src/broker/giveback.h, src/broker/freemidi.h, src/broker/vticore.c (vti_close, vti_free_midi_in_usb), src/installer-linux/71-tirevive-free-midi-in.rules, src/installer-linux/tirevive-free-midi-in.service, native/tests/test_giveback.cpp, native/tests/test_freemidi.cpp, scripts/tests/test_install_flow_linux.py
+- **Method:** the reporter's test; hardware test on our TI2 (journal, sysfs drivers, aconnect, udevadm info/test); unit tests
+- **Confidence:** HIGH (MIDI In plays after the unlink on the reporter's TI1; the option's session end, the interface-4 trigger and the way back on our TI2) / open: a real cable plug-in and a cold boot with the rule (not tried), MIDI In with the automatic option (no keyboard here; the reporter's next test)
+- **Hardware:** yes, TI2 Desktop (ours) and TI Desktop (reporter, the command only)
+
+### E616
+
+#37 rc6 (Logic 10.6.3, Catalina, reporter's log 2026-12-06 04:10 and Terminal output). (1) auval of "TI Revive"
+(`aumu VTIr TIRv`) with the Virus off: `AU VALIDATION SUCCEEDED`, exit code 0 (the SIGPIPE fix of rc6 works there);
+the reporter says "TI Revive Snow" still fails, but the Terminal output holds no Snow run (`aumu VTIs TIRv`), so
+what fails is unknown. (2) The rc5 notice from the AU's UI timer reaches Logic 10.6.3: the plug-in's value text probe
+logs "text asked" 0 in every rc4 session (38cccf77) and up to 432 a second in rc5/rc6 (dc21d940, f58a1d23); in the
+rc6 automation run Logic sets id 153 1-2 times a second (a slow ramp 0.00 -> 0.47) and asks its text 46-62 times a
+second, always for the current value, yet the reporter's track header stays still. (3) The rc6 AU probe (auprobe.h,
+what the host reads in the AU layer) logged NOTHING: the AU handed its line to the plug-in through
+IConnectionPoint::notify, but the SDK's SingleComponentEffect::queryInterface answers kNoInterface for
+IConnectionPoint ("no need to expose IConnectionPoint to the host", vst3sdk vstsinglecomponenteffect.cpp), so the
+FUnknownPtr was always null and the line was dropped without a trace; the unit test covered only the line text. Fixed
+2026-12-06: the AU appends the line to the plug-in's diag.log itself (same folder and line format, skipped with
+plugin-log=off). Still open: what Logic 10.6.3's track header reads (the fixed probe answers that), and the Snow
+failure (needs the reporter's `auval -v aumu VTIs TIRv` output).
+
+- **Date:** 2026-12-06
+- **Pointer:** #37 packman83 2026-12-06 00:47 (TI-Revive-logs-2026-12-06-0409.txt, Terminal Saved Output.txt; not in git); native/au/tirevive_au.mm (sendProbeLine), native/src/device/auprobe.h, native/tests/test_auprobe.cpp; vst3sdk public.sdk/source/vst/vstsinglecomponenteffect.cpp (queryInterface); E613
+- **Method:** reporter's log and Terminal output; SDK code reading
+- **Confidence:** HIGH (auval VTIr passes; the notice reaches 10.6.3; the probe line could never arrive) / open (what the header reads; the Snow failure)
+- **Hardware:** no (the reporter's Mac; the AU fix not built yet: macOS only, CI on the next tag)
+
+### E617
+
+#65, Windows MIDI Services with Microsoft's preview Tools (In-box Preview 15), our Windows 11 test (build
+26300.9974, Ableton Live 12.4.16, a Virus attached, 2026-12-06), rc8 with the option midi-preview on. The helper
+loaded the preview API and created both ports at 07:57:29, when the plug-in in Live started the broker; Microsoft's
+MIDI monitor listed "TI Revive Synth" and "TI Revive MIDI", Live's MIDI preferences showed neither (the ports came
+after Live had listed its devices; whether Live picks up ports that appear while it runs was not checked). Live
+closed at 10:04:17, the broker 30 s later, the helper closed the ports at 10:04:46 (0 messages sent: no MIDI went
+through). Afterwards the monitor listed only "TI Revive Synth", and Live hung at its next start; ending MidiSrv.exe
+in the Task Manager let it start. That is microsoft/MIDI#1047 (a closed virtual device stays half there) and more: the
+service itself hangs, so every program that lists MIDI devices does. Change 2026-12-06: the first helper of a
+Windows session keeps the ports until sign-out and serves a named pipe; the helpers of later brokers hand their
+stream to it (src/midiports-win/tirevive-midiports.cpp, port_pipe_name/relay); the installer ends the helper with
+the broker. win11 VM test (2026-12-06, build 26300, preview Tools, no Virus; scratchpad t65.ps1: three helpers with
+stdin pipes as three broker sessions, note frames fed in, a WinMM input open on "TI Revive Synth"): with 3a0c1d8d
+(CI 47643911736) the later helpers got ERROR_PIPE_BUSY (231) from CreateNamedPipe, not ACCESS_DENIED, became owners,
+made second devices and the ports vanished (one helper hung in its teardown); with 4a10eff1 (CI 47644486808, both
+errors relay) A kept both ports after its stdin closed, B and C relayed (2 notes each reached WinMM, exit 0 at
+their end), both ports stayed listed throughout, and a fresh WinMM open+close took 12 ms at the end.
+
+- **Date:** 2026-12-06
+- **Pointer:** #65 (our comment of 2026-12-06 09:4x with tirevive-midiports.log, vtibroker.log; not in git); microsoft/MIDI#1047; src/midiports-win/tirevive-midiports.cpp, src/broker/vtikeyport_win.c, src/installer/TIRevive.wxs
+- **Method:** hardware test on Windows (logs, MIDI monitor, Task Manager)
+- **Confidence:** HIGH (the hang after the close and that ending midisrv cures it, one run; the keep-and-relay helper in the VM, one run) / open: Live with the new helper on a Windows with a Virus, whether Live sees ports that appear while it runs, the real broker as the stdin writer, a sign-out, the MSI taskkill
+- **Hardware:** yes (Windows 11 26H2 build 26300.9974 with a Virus)
+
+### E618
+
+#66, the Control Center on a 200 % Linux desktop (reporter: Ubuntu 26.04.1, rc9, screenshot 2758x1932): the page
+was drawn at 1x in the top-left corner of a window four times its size. Reproduced in xvfb with GDK_SCALE=2: the
+X window came 2748x1852 for the 687x463 page. VSTGUI's GTK standalone window (vstgui standalone gdkwindow.cpp
+Window::setSize) multiplies the size it is given by GTK's scale factor, and GTK's resize takes scaled units and
+multiplies again; VSTGUI's X11 frame draws in device pixels without the scale. Fix 2026-12-06 (native/ccapp/ccapp.cpp
+fit): the size goes to VSTGUI divided by the scale once, and the scale becomes part of the frame's zoom (the size
+menu's 100-200 % on top). gui_test.sh cchidpi: window and frame both 1374x926 at GDK_SCALE=2, ccclose unchanged
+at 1x. GTK's scale is an integer: fractional desktop scaling (125, 150 %) is not covered beyond what GTK reports.
+
+- **Date:** 2026-12-06
+- **Pointer:** #66; native/ccapp/ccapp.cpp (gtk_scale, fit), native/tests/gui_test.sh (cchidpi), vst3sdk vstgui4 standalone/source/platform/gdk/gdkwindow.cpp (setSize, getScaleFactor)
+- **Method:** reporter's screenshot; xvfb test with GDK_SCALE=2 (xclose --size, the app's frame size)
+- **Confidence:** HIGH (cause and fix in xvfb) / open: the reporter's desktop, mouse hits at 2x (not clicked in the test), fractional scaling
+- **Hardware:** no (display only)
+
+### E619
+
+#65 on the bare-metal Windows 11 (build 26300, Microsoft's preview Tools, option midi-preview on, rc10, TI2 Desktop,
+Live 12, 2026-12-06 19:20-19:35). (1) The "turn a Virus knob" test planned in HANDOFF cannot reach the ports: with
+the plug-in linked, panel knob moves come as CC on EP 0x86 cable 2 (Panel Data cable 0x3C = 2 from GlobalInit; E397
+on the Mac, E339/E340), and the editor's Cutoff followed the hardware knob here too, while the key-port filter
+(src/broker/keyport.h) takes channel messages from EP 0x85 cable 1 only (keys, wheels, pressure, pedals, E392 (3)).
+Broker log: no "first message handed to the helper" during the session, at the exit "0 messages handed to the helper"
+on both ports; the Windows MIDI Monitor on "TI Revive Synth" showed nothing, Live listed both ports (Track on).
+E024 and spec.md section 4 described knob CCs on EP 0x85 cable 1: that is the state before GlobalInit or after the
+close sequence (3C = 1), not a plug-in session (inferred from E039/E391/E397, no 0x3C write test). (2) The path behind
+the broker works: with no broker running, scripts/tirevive-portfeed.ps1 wrote 8 notes on/off and 8 CC 40 into the
+owner helper's pipe (`\.\pipe\tirevive-midiports-<session>`, the frames a later broker's helper relays). Helper log
+"first message sent to Windows", "24 messages sent, 0 failed"; the Windows MIDI Monitor on "TI Revive Synth" listed
+the 12 messages of that port in order (UMP 2090.. Note On 60/68, 2080.. Note Off, 20B028vv CC 40 = 0/32/64/96,
+group 1 channel 1, ~250 ms apart as sent); Live's MIDI-in indicators blinked on tracks from both ports (user).
+Not covered: the broker's stdin write (vtikeyport_win.c send_to) with real Virus messages, and whether a keyed Virus
+sends its keys on EP 0x85 cable 1 under TI Revive (E392 prediction, still not observed): needs a TI Keyboard/Polar or a
+device on the DIN MIDI In ("TI Revive MIDI", E517).
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; %TEMP%\vtibroker.log and tirevive-midiports.log on the bare-metal Windows; user screenshots (Live MIDI settings, Windows MIDI Monitor)
+- **Method:** broker/helper logs, scripts/tirevive-portfeed.ps1, Windows MIDI Monitor (preview Tools), src/broker/keyport.h, native/plugin/source/virusplugin.cpp (panel_ on EP 0x86 cable 2)
+- **Confidence:** HIGH (helper -> Windows MIDI Services -> apps; knobs not on the key port) / MED (why E024 saw cable 1) / open: keys of a keyed Virus
+- **Hardware:** yes (TI2 Desktop, bare-metal Windows 11 26300)
+
+### E620
+
+The original Access drivers offer both MIDI ports in BOTH directions (#65, Funkmastabuzz: TI Revive's Windows ports
+are inputs only; user 2026-12-06: "check first if the original also supported out, then we should for sure do it").
+(1) Windows: the user's own vtimidi.inf (Virus TI MIDI USB Device Driver 1.0.64.0, binds USB\VID_133E&PID_0815&MI_03)
+registers two kernel-streaming filters, VTIMIDI01 = "Virus TI MIDI" and VTIMIDI02 = "Virus TI Synth", each under
+KSCATEGORY_RENDER (output to the device) and KSCATEGORY_CAPTURE (input), with wdmaud as WinMM driver: so WinMM listed
+both names as MIDI In and MIDI Out. (2) macOS: the Access MIDI driver (MidiDriver_x64, sha256 52a173fd..., the same
+slice as E514) creates its device in 0x3b70 ("SampleUSBMIDIDriver::CreateDevice") and adds two entities in a loop,
+each with 1 source and 1 destination (MIDIDeviceAddEntity call at 0x3f24); the driver also imports
+MIDIEntityGetDestination / MIDIEntityGetNumberOfDestinations. TI Revive's ports (all three platforms) are read-only
+since the 2026-11-15 decision (design-midi-ports.md), so output ports are a missing feature, not a choice of the
+original. (3) What the Mac driver sends (REA, same slice): Send entry 0xcda0 queues every packet under a lock with the
+destination's port number and arms a write timer; the writer 0xd820 packs with Apple's generic USB-MIDI packer
+(driver vtable +0x88 = 0x4100 -> 0x10eb0: cable = port number in the high nibble, CIN by status, SysEx in CIN 4 pieces
+with 5/6/7 endings, stray data bytes skipped, zero padding) and writes asynchronously to the PUBLIC port's OUT pipe
+(interface at device +0x40 = MI_03, so EP 0x05; up to 8 writes in flight, completion 0xd950). No filter: no message
+type dropped, no check of Access SysEx, no rate or size limit. Port order 1 -> cable 0 "Virus TI MIDI", 2 -> cable 1
+"Virus TI Synth" likely (MED, not traced). Windows vtimidi.sys not analysed. Open: how host output on cables 0/1
+interleaves with the plug-in's own traffic.
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; vtimidi.inf (user's 5.1.7 MSI, read locally); REA ev_21279da6 (MIDIDeviceAddEntity xrefs), ev_1fe87847 (0x3b70), ev_21a52a40 (0xcda0), ev_134a5f82 (0xd820), ev_d56bd638 (0x4100), ev_17fe2bd2 (0x10eb0), ev_d7bc6cbf (0xd950)
+- **Method:** INF text; REA/Ghidra 12.1.4 static on MidiDriver_x64
+- **Confidence:** HIGH (both platforms offer outputs; Mac: no filter, EP 0x05) / MED (cable per name) / open: Windows driver
+- **Hardware:** no (static)
+
+### E621
+
+#37 (packman83, Catalina, Logic 10.6.3, rc9): automation could not reach some values of a filter parameter (2, 7, 12,
+16, ...). (1) Pattern: exactly the values missed when 1 % steps of the 0..1 range are rounded onto 0..127
+(round(k x 1.27) jumps 1 -> 3, 6 -> 8, 10 -> 13, 13 -> 17); the rc9 value text probe in the reporter's log also moves
+in steps of 0.010. (2) The ORIGINAL Audio Unit (VirusTI_au_x64, sha256 4bdea3b9..., Access' own AUWrapper around their
+VST2, no symbols) answers the parameter info in 0x6c20: range 0..1 like TI Revive, unit Generic (CustomUnit with
+ValuesHaveStrings when the parameter has a label), and for automatable parameters the flag IsHighResolution
+(0x00800000), also when the plug-in reports properties with max <= 1 or more than 100 steps. The VST3 SDK's
+AUWrapper that TI Revive builds on never sets IsHighResolution (auwrapper.mm ~2633). Fix: TIReviveAU::GetParameterInfo
+(native/au/tirevive_au.mm) adds IsHighResolution next to ValuesHaveStrings; no value scaling, existing automation
+(0..1) unchanged. (3) The rc9 AU probe: per value Logic sets, it reads the value back once and gets one change notice
+from us, yet the track header stays still (separate, open). Not built or tested yet (macOS only: CI on the next tag,
+then Logic on our Mac and #37's 10.6.3); that the flag alone removes the 1 % steps is inferred, not tested.
+
+- **Date:** 2026-12-06
+- **Pointer:** #37 TI-Revive-logs-2026-12-06-2247.txt; REA ev_0aff378a8d21 (0x6c20), ev_79e0a0155c3c (byte search)
+- **Method:** log arithmetic; REA/Ghidra 12.1.4 static on the original AU; SDK source
+- **Confidence:** HIGH (original sets the flag; the skip pattern) / MED (the flag fixes Logic's steps) / open: header
+- **Hardware:** no
+
+### E622
+
+Which MIDI messages on the Virus' MIDI interface (MI_03, EP 0x05, cables 0/1) can reach flash or the bootloader, for
+the #65 output ports (simulator session S151, virus-ti-sim b05d136, static reading and byte scans only, nothing sent
+to a unit). (1) The normal-mode TI2 image (vti2_flash.bin, 8.25 MB) and the USB chip code (tusbcode.bin) contain no
+JEDEC erase/program sequence and no write to the uPSD VM register 0x02E2 (the switch into the flash write space)
+(sim tools/flash_scan.py + its test). (2) Stores (single, multi, global SysEx) write battery SRAM through MOVX, not
+flash (S011, E392 (6), E258): no flash wear, no wear limit needed. (3) The host SysEx parser (0x3ae4) knows only
+parameter pages 0x6E-0x74 and the dump/store states (E258); none leads to the bootloader. (4) The one compare with 0x55
+in the host common area (0x1b82, called from boot 0x4f8d) is the boot wait for 'U' from the USB chip. (5) Inferred:
+the bootloader and its flash writer sit outside the update image and are reached only by the vendor request OUT 0x41
+req 1 wIndex 0x27 = 0x55 (E459), which ctrlguard.h refuses for every client and the ports never send. Not bricking but
+kept off the ports: status 0xF4 (the DSPs' private commands, a wrong sequence hangs them, E236/E248) and 0xF5 (stamped
+traffic, a flood wraps the DSP queue and freezes the unit until power-off, E248); Multi "Original Patch" 72 00 03 (#7,
+ctrlguard). Global writes (command 0x12) are allowed (user 2026-12-06: use the hardware fully, only no update/bootloader).
+Open: the 0x27 handler in the USB chip is not traced (likely table-driven); O8 on the model asked (trace it, sweep
+Access SysEx commands 0x00-0x7F on cables 0 and 1).
+
+- **Date:** 2026-12-06
+- **Pointer:** virus-ti-sim S151 (commit b05d136), its docs/CLAIMS.md C1-C5
+- **Method:** byte scans of the images, static reading (simulator session)
+- **Confidence:** HIGH (scan counts) / MED (no MIDI message programs flash) / LOW-MED (none enters the bootloader, until O8)
+- **Hardware:** no
+
+### E623
+
+The #65 output port "TI Revive Synth" on the real Virus (Linux, own TI2 Desktop, dev broker 993c07a7 built with
+`make -C src/broker`, installed over rc10 for the test and restored afterwards; installed plug-in rc10 in nativehost;
+notes sent with `aseqsend -p 128:1`). (1) Both sequencer ports are listed as writable (`aconnect -o`). (2) Plug-in
+linked (nativehost, 35 s, no notes of its own, audio streaming): a C4 note on/off sent at t ~22 s reached the broker
+("first message from a program to the Virus", "2 from programs to the Virus", no refusal) and went to EP 0x05 cable 1
+without an error, but did not sound in the USB recording (peak 0.000 every second). Control with the same plug-in and
+--notes, 25 s: sound from t = 13 s (the sync marker comes ~7.5 s after the start; shorter runs are silent by design).
+So while the plug-in link is up the Virus does not play notes arriving on EP 0x05 cable 1, as E517/S133 found for the
+DIN MIDI In: in a session the DAW plays the Virus through the plug-in. (3) Link off (only `tirevive-cc watch`, an
+observer, connected): three C4 notes (0.8 s each) through the port played; the maintainer heard them on the Virus'
+outputs; log "6 from programs to the Virus". Earlier silence in this session came from too-short control runs, not
+from the Virus (a power cycle was done in between, not needed in hindsight). Not tested: SysEx and the "TI Revive
+MIDI" port to the DIN MIDI Out (no DIN device here), macOS and Windows (not built yet), the rate bucket under load.
+
+- **Date:** 2026-12-06
+- **Pointer:** #65; broker journal 22:29-22:32; scratchpad recordings (not kept)
+- **Method:** hardware test, aseqsend, nativehost recordings, the maintainer's ears
+- **Confidence:** HIGH (port path works unlinked; not played while linked)
+- **Hardware:** yes (TI2 Desktop, Linux)
+
+### E624
+
+#37 test build 080f6763 (packman83, 2026-12-07; Intel MacBook, macOS 10.15.7, Logic 10.6.3, libusb package): the
+"distorted audio at the beginning of playback, gone after a few seconds" is E488's byte slip, not the Play burst. The
+plug-in's log: the first stream after the start arrived slipped (`byte slip, E488, marker`) and was restarted (1); the
+restarted stream was slipped again (detected about 1 s later), so was restart (2) 10 s later; restart (3) another 10 s
+later was clean (sync marker 5 s after it, then drops 0, fades 0 to the end; the broker's stream stopped "after 4877268
+frames" = 110 s, i.e. it began at restart 3). About 25 s of crackle, made long by SlipRestartGate's 10 s spacing. Byte
+slips appear in nearly every log of this reporter (rc2, rc6 x5, rc7, this one; E510: 9 of 22 starts), against about
+1 in 250 starts on our TI2 on Linux; why restarts come back slipped several times in a row on his Mac is not known.
+Change (round-0.8.46): the first 3 restarts of a session may follow 1 s apart, then 10 s as before, at most 5 per
+session (slipwatch.h SlipRestartGate::wait_ms, test sliprestartgate_spacing_and_limit red -> green). Each restart is
+the same broker stream stop/start (alt 0/1 + SET_CUR) as every session start. Not run on any Mac and not on a slipped
+stream (our TI2 rarely slips); his three tries would take about 3 s instead of 25 s (inferred).
+
+- **Date:** 2026-12-07
+- **Pointer:** #37 issuecomment-7472762570; work/issue37-hires/logs-0704.txt (plug-in lines 1774-1880, broker line 3007)
+- **Method:** log analysis; unit test (Linux, vtitests 1173 checks, ctest 12/12)
+- **Confidence:** HIGH (slip sequence in the log) / LOW (cause of repeated slips)
+- **Hardware:** no (the change is not run on hardware)
+
+### E625
+
+#65 Windows output ports on the real Virus (win11 VM, Windows 11 build 26300, Microsoft's preview MIDI Tools with
+the option midi-preview, own TI2 Desktop attached; CI run 47760160836 of round-0.8.46 commit 99cefe7e: its
+vtibroker.exe and tirevive-midiports.exe copied over rc10 in C:\Program Files\TI Revive, rc10 kept as .bak-rc10; the
+MSI itself not installed: same version 0.8.46). The helper logs "MIDI ports there (in and out)"; Microsoft's
+midi1enum lists "TI Revive Synth" and "TI Revive MIDI" as WinMM inputs AND outputs (rc10: inputs only). A broker
+started by `tirevive-cc watch` (observer, plug-in not linked); a PowerShell WinMM sender (midiOutShortMsg) played 4
+note on/off pairs into output "TI Revive Synth" twice. Both times through a LATER broker, i.e. the relay and the new
+"-out" pipe (helper: "a broker is there again (both ways)", "first message from a program, port 1, handed to the
+broker"); broker: "first message from a program to the Virus", at exit "8 from programs to the Virus", no refusal.
+The maintainer heard the 4 notes on the Virus (second run, 07:12 VM time). Not tested: "TI Revive MIDI" output (cable
+0, DIN MIDI Out), SysEx, the first broker's stdout path with a program sending, a DAW as the sender, bare metal.
+
+- **Date:** 2026-12-07
+- **Pointer:** #65; VM %TEMP%\vtibroker.log and tirevive-midiports.log 07:08-07:12; scratchpad portsend.ps1 (not kept)
+- **Method:** hardware test in the VM, WinMM sender, the maintainer's ears
+- **Confidence:** HIGH (Synth output through the relay path plays)
+- **Hardware:** yes (TI2 Desktop, win11 VM)
+
+### E626
+
+#65 macOS output ports on the real Virus (MacBook Air M3, macOS 27.2.1, own TI2 Desktop on the Mac's USB; dev broker
+of round-0.8.46 commit 3f439315 built on the Mac with `make -C src/broker mac` against MacOSX26.5.sdk (the 27.0 SDK's
+.tbd stubs fail with this Command Line Tools linker: "tapi error: malformed file"), started by hand as the user, the
+installed tirevive-cc 0.8.46 as an observer client; all in a .command opened in the GUI session). The broker made
+both ports as source AND destination ("is there (... to the DAW, and back)"); a CoreMIDI sender (MIDISend) listed the
+destinations "TI Revive Synth" id 0x56544F31 ("VTO1") and "TI Revive MIDI" id 0x56544F30 ("VTO0", vti_slot_dest_id)
+and played 4 note on/off pairs into "TI Revive Synth" (07:25:17-21): broker "first message from a program to the
+Virus", at exit "8 from programs to the Virus", no refusal; the maintainer heard the 4 notes. This is the user
+broker path (normal package); not tested: the libusb package's root broker with the helper's standard output as the
+way back, "TI Revive MIDI" output, SysEx, a DAW as the sender, an Intel Mac.
+
+- **Date:** 2026-12-07
+- **Pointer:** #65; Mac ~/tirevive-out65/broker.log, result.txt
+- **Method:** hardware test, CoreMIDI sender, the maintainer's ears
+- **Confidence:** HIGH (Synth output on the user broker path plays)
+- **Hardware:** yes (TI2 Desktop, macOS)
+
+### E627
+
+#65 Windows output ports from the rc11 release installer on bare metal (this PC booted into Windows 11 build 26300,
+Microsoft's preview MIDI Tools, option midi-preview on, own TI2 Desktop on USB, Ableton Live 12). The v0.8.46-rc11
+MSI was installed over rc10 (MSI log: "Installation completed successfully", exit 0, 09:48) and Windows was
+restarted, so the rc10 helper and its input-only ports were gone. The first broker after the restart (09:50:56, a
+13 s plug-in session) started the helper fresh: "MIDI ports there (in and out)", broker "to the DAW and back". A
+later broker started by `tirevive-cc watch` (observer, plug-in not linked; helper: "a broker is there again (both
+ways)") carried Live's notes on the output "TI Revive Synth": broker "first message from a program to the Virus"
+(09:54:17), at exit "1093 from programs to the Virus", 0 failed; helper "1093 from programs". The maintainer heard
+the notes on the Virus, clean, with no hanging or missing notes. Not tested: the "TI Revive MIDI" output (DIN MIDI Out,
+0 messages), SysEx, a program sending through the first broker after the restart (it was a plug-in session), what the
+1093 messages were (the log does not list them).
+
+- **Date:** 2026-12-07
+- **Pointer:** #65 issuecomment-7476913017; work/issue65-rc11-bare (vtibroker.log 09:50-09:55, tirevive-midiports.log)
+- **Method:** hardware test, Ableton Live 12 as the sender, the maintainer's ears
+- **Confidence:** HIGH (rc11 Synth output from a DAW plays on bare metal)
+- **Hardware:** yes (TI2 Desktop, Windows 11 bare metal)
+
+### E628
+
+#65 the MIDI ports without the plug-in (round-0.8.46 code, option 3 of 2026-12-07), on our TI2 Desktop with note
+on/off pairs only (channel 1, middle C). **Linux** (this PC, broker 93d859c2 installed by hand, 13:23-13:27): option
+off, `tirevive-cc info` started the broker and left at 13:24:01; 6 pairs through "TI Revive Synth" (aseqsend) every
+10 s kept it running ("12 from programs to the Virus") and it exited 30 s after the last (13:25:25), where it used to
+exit 30 s after the client. Option midi-signin on, `tirevive-broker -ports-signin` (tirevive-midi-ports.service) made
+the ports without a broker; a note started the broker through systemd's socket 25 ms later, which used the helper's
+ports ("using the ports of the sign-in helper"), got the held 5 bytes and opened the Virus 7 ms later; it exited
+30 s after the note, the ports stayed, and the next note started a new one. **Windows** (win11 VM, build 26300,
+Microsoft's preview MIDI Tools, option midi-preview on, CI test build 47820453322 MSI, Virus passed into the VM, a
+WinMM sender in the signed-in session): option off, 6 pairs kept the broker after `tirevive-cc info` left (12
+messages, exit 30 s after the last, the helper kept the ports); with no broker, one note made the helper start
+tirevive-broker.exe 73 ms later and hand over the held 5 bytes 28 ms after that; with midi-signin on and a guest
+restart, the Run entry started only the helper ("started at sign-in: the ports wait for a program"), and a note
+started the broker 83 ms later, which played it. The maintainer heard every note on all three systems. **macOS** (our Mac, macOS 27.2.1 arm64, CI 47820453322 package
+installed by the maintainer, TI2 on the Mac, a CoreMIDI sender started in Terminal): option off, 6 pairs after
+`tirevive-cc info` left kept the broker (12 messages), exit 13:47:08, 30 s after the last; option on and the
+LaunchAgent restarted with `launchctl kickstart -k` (not a real sign-in): the helper made the ports without a broker,
+a note started the broker 12 ms later, which used the helper's ports, got the held 5 bytes and opened the Virus. That
+broker only exited at 13:52:34 because the Mac went to idle sleep at 13:47:42 (pmset log) and the exit came at the
+wake; the helper kept the ports. Not tested: a real macOS sign-in, "TI Revive MIDI" as an output, a DAW as the sender, several Viruses (the sign-in helper serves Virus 1 only).
+
+- **Date:** 2026-12-07
+- **Pointer:** findings/log/2026-12.md (#65 Linux on the TI2, #65 Windows VM); commits 00ac6834..cc7c8723
+- **Method:** hardware test (Linux bare metal, Windows 11 VM with the Virus passed through), aseqsend / WinMM, logs, ears
+- **Confidence:** HIGH (all three platforms by log and by ear)
+- **Hardware:** yes (TI2 Desktop; Linux bare metal, Windows 11 VM, macOS 27 on Apple Silicon)
+
+### E629
+
+#70 (the Virus as a controller): what the TI2's front panel sends over USB without a plug-in, listened to read-only
+(virusmon as a broker observer plus aseqdump on the "TI Revive Synth" ALSA port; round-0.8.46 broker, TI2 Desktop on
+Linux, the maintainer at the panel, 2026-12-07 14:00-14:16). Filter 1 Cutoff: CC 40 on channel 1, on the Synth port as
+CC 40. Oscillator select: Poly Pressure note 127; Oscillator 3 Semitone: Poly Pressure note 43; Arpeggiator Mode and
+Octave Range: Poly Pressure notes 15 and 3 - page B goes out as Poly Pressure with the parameter number as the note
+byte, and the Synth port passes it on as such. Arpeggiator "BackupMode": SysEx `6E 40 7B vv` (page C), not on the
+Synth port. Patch arrow buttons: per press one SysEx `73 40 10 01` (4 presses, 4 messages; our decoder names it
+"Global System Clock/Frequency", the meaning is open), no patch number; with a plug-in linked the Virus reports
+`72 00 21 pp` instead (E033, E152), so a program change for the DAW is only known in that mode. Part select (Multi): SysEx
+`72 pp 1D vv` "Panel Part", each sent twice (part byte 0..3, values 1, 2, 3, 2 for "1 to 2 and back" - the pairing is
+open). Not on the Synth port: all SysEx. midi.guide's Virus TI chart (CC-BY-SA, pencilresearch/midi) lists page A only
+(126 CCs), no oscillator 3, no NRPN or program change. Also seen: truncated messages (`F0 F4 00`, `F0 F4 0C ...`, and
+unreadable bytes for 8 s in the first run) around mode/menu changes; open whether the Virus or our decoder causes them. Firmware
+reading by the sim session (TI2 image listings, static only, nothing run): the DSP's reporter (0x52453) picks the form:
+page 0x70 as CC when global 0x5E ("Midi Control Low Page", name from Gearmulator) is on, page 0x71 as Poly Pressure
+when global 0x5F ("High Page") is on, otherwise SysEx; pages 0x6E/0x6F/0x72 always SysEx; global 0x79 ("Panel
+Destination") 0 sends nothing (0x5244f). The unit has code to send Bank Select + Program Change itself (0x52dc0,
+0x52dd7), gated by a global flag (X:$48354, also behind Channel Mode 0x41) and per part by multi 0x4B "Keyb To Midi"
+and 0x4E "Part Prog Change Enable" - likely Multi mode only (LOW, not run). `73 40 10 01` is the DSP echoing the
+sample-rate word (01 = 48 kHz, E331) after a patch load re-sends the globals (FUN_2bf9, FUN_5953): not a patch event
+(MED-HIGH). Multi 0x1D is the one Panel Part of the multi, the value byte is the new part (MED); the part byte as the
+old part is a guess. Model run by the sim (S152, sim commit 4d65a1c, TI2 image with the emulated DSP core,
+nothing on hardware, link up by the broker handshake): in MULTI mode with global 0x41 (Channel Mode) = 1 and the
+part's multi 0x4B (Keyb To Midi) on, each panel program step sends `72 00 21 vv` then `C0 vv` on the part's channel,
+a bank step `72 00 20 01` then `B0 00 00` + `B0 20 01`; with 0x41 = 0 or 0x4B off: SysEx only; multi 0x4E (Prog
+Change Enable) off changes nothing (the static reading's third gate was wrong); SINGLE mode never sends them. The
+arrow press echo is the stored global 0x10: `73 40 10 01` with 1, `73 40 10 00` with 0 (confirmed). HIGH on the
+model, MED for a real TI2; not covered: DIN output, other channels/parts, 0x5E/0x5F/0x79 on the model. 0x41 and the
+mode are in the plug-in's REMOTE restore list (E392 (7)), so a plug-in session resets them. **Our TI2** (same day 14:41-14:57, the maintainer at
+the panel, user OK for both writes): Channel Mode and Keyb To Midi are not in the Desktop's menus (its EDIT MULTI
+"Switches" page shows Hold Pedal, Volume RX and Prog Change only), so both were set over USB with virusctl:
+`73 00 41 01` and `72 00 4B 01`. Every virusctl client sent link off at its end (`4E 73 52 00`), after which the panel
+sent nothing over USB until the broker restarted (handshake, link on). Then in Multi mode: the Value/Program buttons
+switch the Multi, and each switch sent `B0 00 00`, `B0 20 00`, `C0 00` on channel 1 (part 1's bank/program in that
+Multi; 16 switches, all bank 0 program 0) plus the `73 00 10 01` echo; Parameters/Bank sent nothing; changing part
+1's patch in EDIT MULTI sent `72 00 21 pp` followed by `C0 pp` with the same number (14 steps, 113 down to 71). The
+Synth port passed the CC/PC on. Afterwards both set back with `73 00 41 00` and `72 00 4B 00`; the maintainer
+switched back to Single mode. Garbled "other" lines (`c0 47 00`, `c7 00`, ...) came again after Multi/patch changes,
+the first time also on the "TI Revive MIDI" port: open. Result for #70: program changes from the panel exist in
+Multi mode only (HIGH on our TI2); Single mode sends none (model, E629 above). Logs: work/issue70 (git-ignored).
+
+- **Date:** 2026-12-07
+- **Pointer:** session scratchpad t70/virusmon.txt, run2-virusmon.txt, synth.txt (not kept in git); issue #70
+- **Method:** hardware listening test (read-only observer), the maintainer's panel actions
+- **Confidence:** HIGH (page A CC, page B Poly Pressure, the SysEx seen), open (`73 40 10 01`, part pairing, truncation)
+- **Hardware:** yes (TI2 Desktop, Linux)
+
+### E630
+
+The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream. Raw
+capture (virusmon --raw, 3085bcb0; TI2 Desktop on Linux, broker link on, the maintainer switching Single to Multi,
+2026-12-07 15:04): the Virus streams one 4-byte packet per IN transfer and routes cable 1 to EP 0x85, cables 2/3 to
+EP 0x86 (spec 5). At the mode switch it sent `14 f0 f4 00` (EP 0x85), `20 14 33 01` (EP 0x86), `10 14 73 00`,
+`10 16 01 f7`, `00 00 00 00` (EP 0x85): the normal `14 f0 00 20 | 14 33 01 10 | 14 73 00 10 | 16 01 f7 00` of the
+sample-rate echo (E629) with one `F4` byte inserted after the `F0`, so every later packet header is off by one byte -
+and the device routed the shifted packet with header byte 0x20 to EP 0x86, so the shift happens before its cable
+routing, in the unit. The zero packet ends it; the next messages are framed correctly. Packets with CIN 0 (headers
+0x10, 0x20) are skipped by our decoder; others of the shifted stream (e.g. `c0 47 00`, `c7 7F` in E629's run) decode as
+messages without status bytes, and once (14:55:50) the broker handed something to the "TI Revive MIDI" port right
+then. Firmware reading by the sim (S153, sim commit 2c81318, static; the model did not
+reproduce it): the F4 is the DSP's one-word "buffer received" acknowledgement (0x529ed, called from the receive
+parser's 0x52740 when a host upload is complete), put at the READ end of its transmit ring (X:$4C800, pointer X:$2A)
+without regard to where the transmit interrupt is inside a 4-word frame; the 8051 frames per byte (FUN_2644 classifies
+only the first byte: F5 + 1, F4 + 3, else a USB-MIDI header + 3, passed unchanged) and only a timeout (FUN_2632)
+or another inserted/lost byte ends the shift. Triggers are host uploads to the DSP (mode switches, panel patch
+changes, likely our edit-buffer dumps). HIGH for the code paths, MED that this race is the cause. Fix on our side
+(this round): vti_dinport_filter (keyport.h) passes cable-0 packets only when their bytes fit the code index (system
+common with its status, SysEx pieces with F0 only first and F7 only last, real-time single bytes); unit test
+dinport_drops_packets_shifted_by_the_virus with the captured shapes. The key port already dropped them. After the
+sim's remark: SysEx pieces pass only after an F0 on cable 0 (state per port; a channel message ends it, real-time
+bytes may come inside), since a shifted piece of pure data bytes fits its code index.
+
+- **Date:** 2026-12-07
+- **Pointer:** work/issue70/run6-raw.txt lines 11-15 (git-ignored); run5-virusmon.txt 676.787-676.921
+- **Method:** hardware capture of the raw USB transfers (read-only observer)
+- **Confidence:** HIGH (the inserted byte and shifted framing are the unit's own), MED (cause, firmware reading)
+- **Hardware:** yes (TI2 Desktop, Linux)
+
+### E631
+
+A read() on /dev/snd/seq pads a variable-length (SysEx) event's bytes to whole events; a write() does not. Measured on
+this PC (kernel 7.0.0-44, x86-64, no Virus, a throwaway client writing to its own port): sizeof(struct
+snd_seq_event) = 28; writing `F0 00 20 33 01 F7` then `90 3C 64` took 62 bytes (28 + 6 + 28), the read returned 84
+(header, the 6 bytes padded with zeros to 28, the note). Matches seq_kernel.h's `snd_seq_expand_var_event(...,
+size_aligned)`. TI Revive's decoder (seqevent.h, Linux output ports #65) stepped 28 + 6 and lost or misread the event
+after any SysEx in the same read (round review 2026-12-07, finding 1); now it steps over the padding (unit test
+seqevent_decode_walks_a_padded_sysex_then_a_note; porthelper-test.py sends a SysEx then a note end to end).
+
+- **Date:** 2026-12-07
+- **Pointer:** native/tests/test_seqevent.cpp; src/broker/seqevent.h
+- **Method:** measurement on the Linux kernel (raw sequencer read), unit test
+- **Confidence:** HIGH
+- **Hardware:** no (ALSA sequencer only)
+
+### E632
+
+#70 "Panel as MIDI controller" (option ctrl-cc, commit 6aea4303 + local build) on our TI2 Desktop (Linux, 2026-12-07
+18:11-18:20, the maintainer at the panel, Single mode; read-only: the test broker plus virusmon as observer and aseqdump on
+the "TI Revive Synth" port, nothing new sent to the Virus). Page A knobs arrived as their own CC numbers on channel 14
+(Filter 1 Cutoff 40, Noise Volume 37, Filter Env Attack 54, Amp Env Attack 59, Amp Env Decay 60, Chorus LFO Rate 106,
+Chorus Feedback 109); page B (Poly Pressure from the Virus) as CCs on channel 15 (Oscillator 3 Semitone 43, Oscillator
+Select 127 moved to 102); page C (SysEx 6E) as CCs on channel 16 (Reverb Send 2, Time 4, Damping 5, FX Upper Select
+117) - each count matched the observer's count of the Virus' messages. After this the maintainer decided that pages B
+and C also move off the performance numbers 1, 2, 4, 7, 10, 11, 64-69 (Reverb Send no longer CC 2); page A keeps the
+Virus' own numbers. Not tested: notes and performance controls passing unchanged (no keyboard; unit test only), Multi
+mode, DIN, macOS/Windows. Side finding: the test broker exited 30 s after its only client (virusmon, 120 s default)
+left, as designed (idle exit) - a test needs an observer for its whole length.
+
+- **Date:** 2026-12-07
+- **Pointer:** src/broker/ctrlcc.h, native/docs/controller-cc.md; logs in the session scratchpad (not kept)
+- **Method:** hardware listening test (read-only observer), the maintainer's panel actions
+- **Confidence:** HIGH (pages A, B, C as listed)
+- **Hardware:** yes (TI2 Desktop, Linux)
+
+### E633
+
+Windows MIDI port helper (rc12, win11 VM build 26300, Microsoft's preview copy of the Windows MIDI Services API via
+the option midi-preview; no Virus; 2026-12-07). (1) Force-kill: a helper that made its ports and was then ended with
+`taskkill /F` (as the MSI's CA_StopBroker does before every update and uninstall) left Windows' MIDI service (midisrv)
+stuck: each later helper hung while creating its virtual device (no ports in 90 s, three tries, also 3.5 min after the
+kill; the hung helper did not even end when its broker left), and `Restart-Service midisrv` waited without end. A
+Windows restart cleared it (twice: the first helper after each boot had its ports in 11-12 s). Not tested: Windows'
+own copy of the API (this VM has none: "no Windows MIDI Services API yet"), sign-out, a crash of the helper. (2) Review
+finding 5: a client that opened the in pipe and never the "-out" pipe held the owner 3 s, then it went on "to programs
+only"; the next real relay got both ways and a program's note (a1 03 90 3c 64 / 80 3c 00) arrived on its broker's
+side. (3) Review finding 4: both pipes allow only SYSTEM and the signed-in user (full control), read from a client
+handle. (4) The fix (maintainer's choice: the MSI no longer force-closes the helper), tried by editing a copy of the
+rc12 MSI (row SetWixQuietExec64CmdLine without the helper) and running it over rc12 with `REINSTALL=ALL /qn` while a
+helper held its ports: the helper kept running (same process), Windows Installer's Restart Manager tried to close it in
+the no-UI mode and gave up after 30 s ("Failed to shut down all applications in the service's session. Error: 351"),
+and a second helper (slot 2) made its ports at once, so the MIDI service was fine. That install itself then ended with
+1601 at InstallInitialize (cause not found; maybe the edited copy over a setup.exe install over SSH): the real update
+path (setup.exe of a build with the change) is still to be tested. Side note for tests: Windows ends every process an
+SSH session started when that session closes, which is also a force-kill of a test helper.
+
+**Update 2026-12-08 (rc14 MSI, win11 VM; and the maintainer's bare-metal PC):** in the VM (two older 0.8.46 products installed, rc12 and the edited copy) the helper ran from sign-in (option midi-signin, console session, ports in 11 s); `msiexec /i rc14.msi /qn /norestart MSIRESTARTMANAGERCONTROL=DisableShutdown /l*v` ended 0, and rc14's own CA_StopBroker named only the broker. But the major upgrade's RemoveExistingProducts ran the OLD product's sequence, whose CA_StopBroker still force-killed `tirevive-midiports.exe` (log: process ended, PID of the sign-in helper). A new helper started in the console session 1 min later hung after loading the API, no ports in 2.5 min = the same midisrv wedge as (1). So the fix holds only when the installed version already has it (rc13 or later): an update from rc8-rc12 (the RCs with the helper) still kills it and wedges midisrv until a restart; 0.8.45 and older have no helper. On the maintainer's bare-metal PC (rc14 setup.exe over rc13 with the helper running, interactive) Restart Manager's dialog offered to close the TI Revive MIDI helper or restart later (later chosen, setup completed; ports before the restart not checked). MSI log: work/rc14-vm-msi/ (git-ignored).
+
+**Update 2026-12-08 (rc16 setup.exe, bare metal, own TI2 Desktop on USB):** Windows had started at 13:07 (after the
+rc14 install); rc16 setup.exe over rc14 at 13:10-13:11 ("Installation completed successfully", no Restart Manager
+event; no helper was running, option midi-signin off), no restart after it. Live 12 loading the plug-in at 13:17:07
+started the broker and a fresh helper: "MIDI ports there (in and out)", midi1enum lists "TI Revive Synth" and
+"TI Revive MIDI" as WinMM inputs and outputs = midisrv fine. A WinMM sender (midiOutShortMsg, note on/off only) into
+"TI Revive Synth": during the plug-in session reached the broker but did not sound (= E623, the Virus does not play
+cable 1 while linked); after the plug-in left (12 s after link off, same broker) and through a broker the helper
+started for the held first note ("no broker is there: started one", "5 bytes held for the broker handed to it" in
+16 ms) the notes reached the Virus; heard on the Virus' headphones once the notes were 2 s long (the patch had a very
+long attack, which hid the 0.5 s notes of the earlier rounds). Broker exit 30 s after the last port message, "24 from
+programs to the Virus", 0 failed. Note: the broker counts a port message after vti_write without checking its
+result, so the count alone does not prove the USB write. Not tested: "TI Revive MIDI" output (no DIN device), the
+input direction (Desktop has no keys; panel moves in a session go to cable 2, E619).
+
+- **Date:** 2026-12-07
+- **Pointer:** src/midiports-win/tirevive-midiports.cpp (open_port, relay, pipe_security), src/installer/TIRevive.wxs (CA_StopBroker); test scripts in the session scratchpad (not kept)
+- **Method:** VM test (helper started by a PowerShell script with redirected standard input/output, WinMM program sends notes)
+- **Confidence:** HIGH for the preview API copy; open for Windows' own copy
+- **Hardware:** no (VM, no Virus)
+
+### E634
+
+#70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): page A
+came on the part's channel (3 in Multi, 1 in Single), pages B and C could not be MIDI-learned = the Virus' raw stream
+(E629). Cause from the code: the translation runs only in the broker (src/broker/ctrlcc.h, called from on_rx), and
+with no TI Revive program open no broker runs, so snd-usb-audio had the Virus and Bitwig was on the kernel's own port
+"Virus TI Synth" (E016). E632's test always had an observer (virusmon) keeping the broker. A second gap from E619:
+with the plug-in linked the panel's moves leave the Virus on EP 0x86 cable 2, which the filter did not read, so the
+option did nothing in a plug-in session either. Change (round-0.8.46, for rc14): the filter also translates EP 0x86
+cable 2, but only mapped panel parameters (the plug-in channel's own traffic, notes, wheels and globals stay off the
+port; cable 1 and cable 2 keep separate SysEx state); with ctrl-cc on the broker never idles out (POSIX and Windows),
+and the sign-in helpers (`tirevive-broker -ports-signin`, `tirevive-midiports.exe -signin`) start a broker at sign-in
+even with midi-signin off. Assumed, not seen: pages B and C come on cable 2 in the same format as on cable 1 (the
+plug-in's own decoder, remotedevice.cpp RemoteDevice::decode, takes CC, poly pressure and the page SysEx alike).
+
+Hardware test (2026-12-08 07:28-07:32, Linux, our TI2 Desktop, Single mode, the maintainer at the panel, read-only:
+the fc11995c broker started by hand with ctrl-cc on and the installed socket stopped, aseqdump on "TI Revive Synth";
+nothing new sent to the Virus). (1) No TI Revive program open: Filter 1 Cutoff as CC 40 on channel 14 (24 messages),
+Oscillator 3 Semitone as CC 43 on channel 15 (13), Reverb Send as CC 16 on channel 16 (12), FX Upper Select CC 117 on
+16 (5); the broker stayed for over 3 minutes without a client ("the broker stays"). (2) REAPER with the plug-in
+connected (07:29:52, the plug-in owned the Virus, audio on): Cutoff CC 40/ch 14 (56), Oscillator 1 Semitone CC 20/ch 14
+(37), Oscillator 3 Semitone CC 43/ch 15 (49), Reverb Send CC 16/ch 16 (37), and the editor followed the knobs as
+before. So pages A, B and C come on EP 0x86 cable 2 in the same format in a plug-in session. Not run: the sign-in
+start by the helper with the real broker (only porthelper-test.py), Multi mode, a keyboard model, macOS, Windows.
+
+- **Date:** 2026-12-08
+- **Pointer:** #70 (icaria36 2026-12-07 19:57, 20:16); src/broker/ctrlcc.h, vtibroker_posix.c, vtibroker.c, porthelper_posix.c, src/midiports-win/tirevive-midiports.cpp; native/tests/test_ctrlcc.cpp, scripts/porthelper-test.py
+- **Method:** reporter's description + code reading; unit tests (16 ctrlcc), porthelper-test.py ALL PASS (Linux, fake broker, no Virus); hardware listening test
+- **Confidence:** HIGH (cause; both paths translated on the TI2, Single mode)
+- **Hardware:** yes (Linux, TI2 Desktop, 2026-12-08)
+
+### E635
+
+#63, second reporter (GregorBeyerle 2026-12-07: Intel Mac Pro 2019, macOS 15, Studio Pro 8, 0.8.45, Virus TI on OS
+5.1.1.0): after opening a song the Virus sounds like a sample-rate mismatch, garbled; a power cycle of the Virus with
+the song open always cures it, and so does switching the "Virus TI" device in Audio MIDI Setup to 48 kHz and back to
+44.1 kHz WHILE the bad audio plays (diag.log then shows the two rate changes as new timelines); the same switch while
+the Virus' audio is idle, before opening the song, does not help. coreaudiod log (reporter): after a power-on the
+device appears at 48 kHz and macOS sets 44.1 kHz about a second later, before any stream; on a bad song open the
+stream starts on the device left at 44.1 kHz and no rate is set. Fits E331 (the Virus' USB chip ignores a request for
+the rate it has stored) and explains why E377's RateMeter does not fire: the amount of audio is right, only its content
+is garbled. Change (round-0.8.46, for rc14): native/src/device/audioin.cpp settle_clock - after each stream start on
+macOS the plug-in sets the other rate and then the wanted one again with its IOProc running (as Audio MIDI Setup does;
+switch_rate, used by E377's relock, stops the IOProc first). sbostock76 (first #63 reporter) reports rc12 at 44.1 kHz
+clean (they had been at 48 kHz).
+
+- **Date:** 2026-12-08
+- **Pointer:** #63 (GregorBeyerle 2026-12-07 20:06, sbostock76 22:34); native/src/device/audioin.cpp (settle_clock, open)
+- **Method:** reporter's tests and coreaudiod log (not attached), code reading
+- **Confidence:** MEDIUM (one reporter, every time; the change is the reporter's manual cure done by the plug-in) / open: whether the cure holds when the plug-in does it at the stream start, the extra start time (two rate changes, up to 1 s each)
+- **Hardware:** no (macOS only: not built locally, CI on the next tag; not run on a Mac)
+
+### E636
+
+#37: does the original Audio Unit group its parameters (clumps)? REA (Ghidra) on VirusTI_au_x64 (sha256 4bdea3b9...,
+the same function 0x6c20 as E621): yes. For a parameter whose name starts with "Part NN" it parses NN as the clump ID
+(and logs "Clump ID not parsed correctly" when that fails), otherwise it takes the group number the wrapped plug-in
+reports, and in both cases sets HasClump (0x00100000) when the ID is above 0; with a name it also sets
+ValuesHaveStrings (0x00200000), HasCFNameString and CFNameRelease, and unit CustomUnit (0x1a) when the parameter has a
+label. So the VST3 SDK wrapper's clumps (one per "Part NN/" unit) are what the original does too: the clump flag is
+not why Logic 10.6.3 refreshes the original's or AUFilter's header text and not TI Revive's (rc11 probe: Logic gets
+our change notice and reads the value but never asks for the text, until the mouse makes it redraw). The test build
+without clumps proposed on 2026-12-08 is dropped; cause still open.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37 (packman83 2026-12-07 19:53, TI-Revive-logs-2026-12-07-2317.txt, rc11 85f24629; not in git); E621; native/au/tirevive_au.mm (GetParameterInfo)
+- **Method:** static analysis (REA, Ghidra 12.1.4) of the user's own Access file
+- **Confidence:** HIGH (the original sets HasClump) / open (why Logic does not ask for our text)
+- **Hardware:** no
+
+### E637
+
+#37 on our Mac (MacBook Air M3, macOS 27.2.1, Logic Pro Creator Studio 12.4, TI Revive 0.8.46-rc14 b2c354bb, TI2
+Desktop on the Mac; 2026-12-08 07:45-08:00, the maintainer at the Mac). One TI Revive instance as a multi-timbral
+instrument (tracks "Inst 1 | Ch1" to "Ch4", every header showing "[1] Filter1 Cutoff"), a ramp drawn on Ch1, Read,
+played: Ch1's header followed (12), Ch2 and Ch3 stayed at 93. AU probe per second during the ramp: set ~128, value
+reads ~750 (all id 153), notices sent 50, value text asked ~85 (property 33) - Logic 12.4 asks for the text all the
+time, unlike 10.6.3 (rc11 log of the reporter: about 1 read per set, 0 text). Stopped, Cutoff turned in the plug-in
+and on the Virus: only the SELECTED track's header ("Ch3") followed, the others did not. The same with Apple's
+DLSMusicDevice as a multi-timbral instrument (ramp on Ch1): the other Ch tracks' headers do not follow either. So in
+Logic 12.4 a header follows only on the selected track and on the track whose lane plays the value; that is Logic's
+own behaviour, not TI Revive's. Our notices reach Logic (the selected track follows an edit from the plug-in). The
+reporter's case (10.6.3: no text asked even on the playing track) stays open; which track's header he watches is
+not known.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37; our Mac diag.log AU probe lines (not in git), screenshot in the session scratchpad (not kept); native/au/tirevive_au.mm (onTimer notices)
+- **Method:** hardware test in Logic 12.4 with a reference Audio Unit (Apple DLSMusicDevice)
+- **Confidence:** HIGH (Logic 12.4 behaviour, same with Apple's AU) / open (Logic 10.6.3)
+- **Hardware:** yes (macOS 27.2.1, TI2 Desktop)
+
+### E638
+
+How the original loads and draws its skin pictures (REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 x64,
+sha256 a622f9a2..., static only; asked because TI Revive's editor redoes 50 ms of work at every open, #37 lag). (1)
+Ownership: the plug-in instance's start-up (CVSTPlugIn constructor 0x180029970 -> init 0x180029af0) creates one
+KBitmapManager (class table 0x18015a088) and keeps it in the instance (offset 0x480) for the instance's whole life,
+next to its preferences object; it is not made per editor open and not shared between instances. (2) The manager
+holds a map name -> KBitmap (lookup/create 0x180032e10): the first request for a name creates the KBitmap (0x180032120,
+a VSTGUI CBitmap made from the name) and keeps it, later requests, also from later editor opens, get the same object;
+a picture that comes out empty is dropped. The skin's "Bitmaps" list is read by 0x180032ff0 (per entry: get the
+bitmap, set a flag and a rectangle from the XML). The PNG is decoded with GDI+ from a stream (0x180013bb0, once per
+platform bitmap). (3) Drawing: no scaled copies are made at all. The DLL imports no DPI function (no DPI awareness
+declared in code), so on a scaled Windows display the system stretches the finished window; GDI+ drawing is set to
+its low-quality interpolation and no pixel offset (0x1800140a0). The preference DisableD2D (read in 0x180029af0)
+shows VSTGUI draws with Direct2D by default, GDI+ as the fallback. Difference to TI Revive (0.8.46): ours keeps the
+decoded pictures in the editor view (bitmaps_), so every editor open decodes again, and on a scaled display it also
+makes Lanczos-enlarged copies (upscale.h) again, ~50 ms per open at zoom 2 under Xvfb (7 ms at zoom 1, 9-11 ms with
+VTI_NATIVE_NO_HIDPI). Not checked: the macOS build (CoreGraphics, Retina), D2D's interpolation setting, when the
+skin list is first read (instance start or first editor open). Update 2026-12-08 (round 0.8.46, user: "do both and
+the caching the original also did"): TI Revive now does the same - the decoded 1x pictures (and the tiles of pictures
+over the bitmap limit, #62) belong to the plug-in instance until terminate() (VirusPlugin::skin_pictures), and the
+Lanczos copies are gone (upscale.h removed, the system scales). Measured (Linux, Xvfb, nativehost, TI2 on USB, EASY
+page, first frame per open, before -> after): zoom 1 20.7/18.3 ms -> 12.7/2.8 ms (first open/reopen); zoom 2
+128.5/110.7 ms -> 19.2/9.5 ms; peak memory at zoom 2 307 MB -> 201 MB (the same as zoom 1). Test gui_editor_reopen
+(no picture decoded twice, none enlarged, the over-limit picture tiled). Not measured: Windows (Direct2D) and macOS. rc16 on our Mac (Logic 12.4, 2026-12-08, user by eye): the editor
+reopens fast; not timed. **Windows bare metal, rc16 (2026-12-08, this PC booted into Windows 11 build 26300,
+Ableton Live 12, TI2 Desktop on USB, Direct2D):** the maintainer opened and closed the editor ~20 times at 100 %
+display scaling and ~23 times at 150 % and 200 %; diag.log's 10 s "stats: draws" windows show the longest single draw
+29.4 ms (the window with the first open after loading), otherwise 13.0-20.6 ms, averages ~3-8 ms per full draw (the
+log counts per 10 s window, not per open). At 150 %/200 % the system's usual scaling softness, no broken or misplaced
+pictures (user by eye: "looks good"). rc11 on a Mac (packman83's log) had 220-320 ms per open.
+
+- **Date:** 2026-12-08
+- **Pointer:** native/plugin/source/viruseditor.cpp (SkinPictures, VstguiCanvas::image), native/plugin/source/virusplugin.h (skin_pictures), native/tests/gui_test.sh reopen
+- **Method:** static analysis (REA: imports, xrefs, decompiler) + Xvfb timing of our editor (VTI_NATIVE_DRAWTIME)
+- **Confidence:** HIGH (per-instance manager and name map, no scaled copies) / open (macOS build, first read time)
+- **Hardware:** no
+
+### E639
+
+#37, Logic 10.6.3 header text: how the original Audio Unit tells the host about values, compared with ours, other AU
+layers and Logic's release notes (four read-only agents, 2026-12-08, user: "send 4 sub agents"). (1) Original AU
+(REA/Ghidra 12.1.4 on VirusTI_au_x64, sha256 4bdea3b9..., static): Apple's old AUBase/MusicDeviceBase plus Access' own
+wrapper around their VST2. Property 33 (StringFromValue) formats the value the host passes and does not handle a NULL
+value (GetProperty override 0x7ffa, info 0x87e0); 16 (ValueStrings), 34 and 38 are not supported. Parameter info
+0x6c20: HasCFNameString + ValuesHaveStrings + CFNameRelease always, Readable/Writable only for automatable ones,
+IsHighResolution only when the VST answers getParameterProperties. Host SetParameter (0x78b8 -> 0x3b4c) only passes
+the value on, no notice. VST "automate" -> 0x4088: ParameterValueChange event (or AUParameterSet without QuickTime 7,
+flag from Gestalt 'qtim' at 0xa02e), sender NULL; begin/end edit -> gesture events (0x3fb0, 0x3ed8). VST
+updateDisplay (opcode 42) -> 0x48aa: PropertyChanged ParameterInfo (4) and ParameterList (3), then for every
+automatable parameter PropertyChange events for 4 and 16 with that parameter as element, i.e. a "re-read everything"
+broadcast. OURS never sends such info/value-strings notices, only ParameterValueChange (and echoes host-set values on
+a 20 ms timer, tirevive_au.mm onTimer; the rc4 build without the echo and rc11 with it both got 0 text requests in
+10.6.3). Open: whether and when Virus Control (VST2) calls updateDisplay or automate, e.g. during playback. (2) Other
+AU layers (source reading): JUCE, iPlug2, the VST3 SDK wrapper, DPF and Apple's AudioUnitSDK send no notice for
+values the host set; only JUCE sets ValuesHaveStrings on continuous parameters; JUCE and iPlug2 give stepped
+parameters unit Indexed + ValueStrings. (3) Logic release notes (support.apple.com/en-us/106014): 10.7 "Automation is
+now reliably chased and displayed in the track header control when playback is started at any point in a project";
+10.7.4 "Automation and Smart Controls are now available for all Audio Units Instrument parameters". No report found
+of exactly our symptom. Reading: Logic before 10.7 had known header display faults, so 10.6.3 may be Logic; the
+original's updateDisplay broadcast is the one AU-side difference that could make 10.6.3 re-read the text. But the
+reporter's AUFilter and Spire do follow in his 10.6.3 (#37 video 2026-12-07), so it is not Logic alone. rc11 probe:
+when Logic asks for text it asks 50-60 times in a second (hover), never GetParameterInfo. Decided (user 2026-12-08):
+the echo of host-set values (rc5-rc14, pendingids.h) is removed, as it did not help and no other AU layer does it.
+Follow-up (REA on the Mac VirusControl_x64, sha256 52bd4a7d..., static): Virus Control calls updateDisplay only after
+a state load (setChunk, near 0x509ce) and after the parameter context menu adds/removes automation (0x9ffb2 ->
+0xe9540 -> 0x9a124); never on a timer, program change or MIDI input. Its automate reports (0xe9996, from three
+parameter set-and-report methods) close a gesture after 250 ms of silence (pending list drained by 0xe9a58). A host
+setParameter (0x527be -> 0xaae38 -> 0xe9452) first consumes an echo counter of its own earlier report, else applies
+the value silently (0x9f302); it reaches neither the automate report nor updateDisplay. So during automation playback
+the original sends Logic nothing either: the broadcast is not why its header would follow in 10.6.3 (HIGH). Cause
+still open; the remaining differences are parameter info only (unit CustomUnit with label vs our Generic, range,
+IsHighResolution only when the VST answers getParameterProperties). Correction (REA, 2026-12-08, AU 0x6c20 + Virus
+Control getParameterProperties 0x5253c, label 0x52746, names 0xaac7a): Virus Control DOES answer
+getParameterProperties (only UsesFloatStep; label = its parameter name; category = part + 1, categoryLabel
+"Part %02d"), so the AU always takes that branch: range 0..1, default 0, unit Generic (getParameterLabel is always
+empty, so never CustomUnit), unitName an EMPTY CFString, name = the parameter name without its "Part NN/" prefix,
+clump = part with clump name "Part NN", flags of an automatable part parameter 0xC8B00010 (Readable, Writable,
+HasCFNameString, ValuesHaveStrings, HasClump, IsHighResolution when (max-min)/step > 100, CFNameRelease). No scaling
+between AU and VST values. 125 dynamic slots, automatable only when mapped (context menu). Ours (wrapper + override)
+already has the same range, default, unit and flags except CFNameRelease (the wrapper owns its cached names);
+unitName now an empty string as well (user 2026-12-08: follow the original 1:1). Names (user 2026-12-08: "follow the same name as the original"; REA on VirusControl_x64 getParameterName
+0xaac7a -> per-part instance name 0x9f230): Virus Control names a part parameter "Part 01/[1] <text>" ("[%d] " from
+the part index, <text> = the XML "shortname" attribute, else "name", stored by the parser 0xabde0 at +0x38; no other
+change), and the original AU cuts "Part 01" + "/" off: Logic sees "[1] <text>" in clump 1 "Part 01". That is our
+title exactly (automation_title: shortname, else the last path segment = name; no empty shortname in any of 27 copies
+of the XML here). So the AU keeps the name and only adds the clump (auname.h; our plug-in has no VST3 units, so
+before there was NO clump and no clump name), answers ClumpName with "Part NN" and sets CFNameRelease. Not copied:
+the original's 51-character Latin-1 limit; our parameter set is fixed, the original's 125 slots are mapped by menu.
+rc15 in Logic 12.4 on our Mac (2026-12-08, maintainer at the Mac, screenshots): the automation menu shows "1 TI
+Revive" > "Part 01".."Part 16" submenus with "[1] A-Boost Intens", "[1] AmpEnv Attack", ...; lanes and the "used"
+list show the full names ("1 TI Revive: [2] Filter1 Cutoff"); automation in Latch/Touch plays with the editor closed
+and open, value text in the header ("+7"). The track header field next to the lane power button shortens "[1] Filter2 Offset FL" to
+"[]Filtr2Of..." (Logic's own abbreviation: spaces, vowels and the 1 dropped; the lane below shows the full name, a
+header without the button "[1] Filter1 Cu..."). Neither the original AU nor ours (nor Steinberg's wrapper) answers
+kAudioUnitProperty_ParameterIDName (34, a short name for a given length), so Logic abbreviates both the same way. Related
+(forum.juce.com/t/44477, user link 2026-12-08): Logic 10.6.1 stopped recording automation of DISCRETE parameters
+moved in a plug-in's window (JUCE, iPlug2, Apple's AURogerBeep; Chromaverb, FabFilter, Diva fine); workaround: wait
+>= 40 ms between the begin gesture and the value; Apple confirmed the bug 2021-02-22, fix version not stated. Not our
+#37 symptom (header text during playback), and our parameters are continuous 0..1 like the original's; it only shows
+Logic 10.6 had acknowledged AU automation bugs. Odd: our 16 "Aftertouch" and 16
+"Pitchbend" parameters (one per channel, not in the original) had no clump and stood as 32 bare entries around the
+Part submenus; now each channel's pair is in its part's clump (midi_param_part, auname.h). E636's
+"getParameterName branch" is not the one taken with Virus Control.
+
+- **Date:** 2026-12-08
+- **Pointer:** #37; native/au/tirevive_au.mm (GetParameterInfo, property 33, SetParameter/onTimer); E621, E636, E637
+- **Method:** static analysis (REA) of the user's own Access file; reading public AU framework sources; Apple release notes
+- **Confidence:** HIGH (original's wrapper behaviour, other layers' code) / open (Virus Control's updateDisplay calls, Logic 10.6.3 cause)
+- **Hardware:** no
+
+### E640
+
+#37, one lane frozen (packman83, Logic 10.6.3, Catalina, rc15/16 by the lane names "1 TI Revive: [1] ..."; screen
+recording 12 s, frames every second, 2026-12-08 13:39 UTC): in Read with cycle, every lane's value box follows its
+line (AmpEnv Attack 56 -> 66 -> 70, Decay 47 -> 92 -> 112, Sustain 43.8 -> 60.9 -> 68.0 %, Slope +20 -> +46, Chorus
+Mix 18 -> 96) except [1] Filter1 Cutoff, which stays 0 while its line ramps 0 -> 127; he says Resonance behaves the same.
+So it is per parameter, not Logic 10.6.3 failing to ask in general (cf. E639), and our own Logic 12.4 test followed a
+Cutoff ramp (E637). Our Mac (Logic 12.4, rc16, the maintainer 2026-12-08): filter-graph drags, an interrupted drag
+(Cmd-Tab while held) and the normal lanes all followed = NOT reproduced; holding the mouse on Logic's own lane while
+playing gives exactly the look of the video (value box stands, line moves): Logic shows a touched parameter's held
+value even in Read. Reading (MED): Cutoff/Resonance are held as touched in his session, by Logic or by a gesture the
+plug-in left open. The two plug-in paths that open gestures on their own: Virus knob reports (hostgestures.h; Cutoff
+and Resonance are the Virus' CC 40/42 knobs, E139) and editor drags (editgestures.h; the filter graph drags exactly
+Cutoff + Resonance), the latter ended only at mouse up or editor close, with VSTGUI's mouse cancel unhandled. Changes
+(rc17): onMouseCancelEvent ends the drag's gestures (viruseditor.cpp); GestureLog (gesturelog.h, test) writes one diag
+line per 10 s with the gestures begun/ended per source and every parameter still held with its age, so his next log
+shows whether the plug-in holds Cutoff. Not run on hardware; the cancel path not triggered on purpose (no repro).
+
+- **Date:** 2026-12-08
+- **Pointer:** #37 issuecomment-7518765370 (video); native/src/model/gesturelog.h, native/tests/test_gesturelog.cpp
+- **Method:** video frames; code reading; Logic 12.4 test on our Mac (maintainer)
+- **Confidence:** HIGH (only Cutoff froze in the video, Logic touch look) / open (who holds it in his session)
+- **Hardware:** no
+
+### E641
+
+#68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 local =
+UTC+1). After 16 clean minutes (bank sync 3.7 s, queue 0, normal peaks) all three MIDI endpoints failed in the same
+millisecond: `20:43:45.120 vticore: vti: write ep 06: error 31`, `read ep 86: error 31`, `read ep 85: error 31`. The
+isochronous audio kept running (`errors 1, stalled 0 ms`) but carried only silence; the broker reopened the Virus every
+31 s (`device open, handshake sent`, so Windows still enumerated it) and every write was refused for 30 s; the plug-in
+ended at the E591 warning. After a cable pull and a PC restart the Virus refused the very first transfer of every
+reconnect (`read ep 85: error 31`, `control c0/81 wIndex 0001: error 31`, until 21:04): only the Virus' own power
+cycle clears it (as E179). Not a message flood, not a rate or stream stall; the trigger is unknown (8 sync reports in
+the 2.5 min before vs 2 in the 12 min earlier, LOW). Nothing in round-0.8.46 changes this path (E592 D is libusb only).
+
+- **Date:** 2026-12-08
+- **Pointer:** #68 (DerWhistler 2026-12-08 19:51-20:07 UTC; logs in work/issue68-1208, not in git); reply issuecomment-7529919530
+- **Method:** reporter's plug-in diag.log and broker log
+- **Confidence:** HIGH (what happened) / open (why; hub or not unknown)
+- **Hardware:** yes (reporter's TI Keyboard on Windows 11)
+
+### E642
+
+#70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the maintainer at
+the panel; 2026-12-08 21:33-21:51). With the plug-in open (rc17 broker): Filter 1 Cutoff CC 40, CC 42, CC 43 on channel
+14, Oscillator 3 Semitone CC 43 on 15, Reverb Send CC 16 and FX Upper Select CC 117 on 16 (aseqdump on "TI Revive
+Synth"); through `snd-virmidi` + `aconnect` into Bitwig ("Virtual Raw MIDI/1" added as a generic controller) a
+Polysynth knob mapped by "Map to Controller or Key" followed the Virus' Cutoff. Bitwig on Linux lists only raw MIDI
+devices: the 16 "Virtual Raw MIDI" subdevices, not the sequencer ports "TI Revive MIDI/Synth"; Linux' own "Virus TI"
+ports go away while TI Revive holds the Virus. Then the plug-in removed: the broker stayed (ctrl-cc) but nothing more
+came out of the port. Cause: the broker unlinks the Virus when its last user leaves (`vti: link off (4E 73 52 00)`,
+linkrule.h, E524), and unlinked the Virus sends its panel to DIN, not USB; E634's "no program open" case passed only
+because the broker had just linked the Virus at its open. Fix: with ctrl-cc on the broker keeps the link
+(vti_link_off_now `keep`, POSIX and Windows brokers); no new message, one known one left out. Tested with the fixed
+broker (93fab695 installed in ~/.local/lib/tirevive): plug-in session, plug-in removed at 21:50:32 without a link off,
+"first message handed to the sequencer" at 21:50:35, Cutoff CC 40/ch 14 (56), Reverb Send CC 16/ch 16 (22), FX Upper
+Select CC 117/ch 16 (3), and the mapped Polysynth knob followed. Side effect (E520): linked, a TI with keys keeps Local
+off, so its keys play only through the DAW while the option is on (README).
+
+- **Date:** 2026-12-08
+- **Pointer:** src/broker/linkrule.h, vtibroker_posix.c (client exit), vtibroker.c; native/tests/test_linkrule.cpp; README "The Virus as a MIDI controller"
+- **Method:** hardware listening test (aseqdump, Bitwig), broker journal; unit test link_stays_on_with_the_panel_as_controller
+- **Confidence:** HIGH (Linux, TI2 Desktop) / open: Windows broker (built, not run), macOS, a TI with keys, Multi mode
+- **Hardware:** yes (our TI2 Desktop on Linux)
+
+### E643
+
+#70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 22:43-23:11
+local) and our PC (Ubuntu, GDM Wayland, ctrl-cc on, 2026-12-09). Three separate faults. (1) With ctrl-cc the sign-in
+helper starts the broker right at sign-in, and it opens /dev/snd/seq once: `MIDI port: no ALSA sequencer
+(/dev/snd/seq: Permission denied)` in the reporter's log after the reboot and on our PC (logind: session 2 new at
+18:32:17.090, broker open 18:32:17.460; minutes later the device ACL held a user entry `rw-` for us, yet `aconnect -l` listed
+no "TI Revive" client): the session's ACL arrives just after the broker's open, and the broker, which stays until
+sign-out, never tried again. Fix: the broker retries every 2 s on EACCES/EPERM/ENOENT (seqretry.h, a thread in
+vtikeyport_linux.c), the sign-in helper waits the same way before its loop. (2) After the reporter's reboot the Virus
+appeared at 23:08:37 with the user signed in (Control Center at 23:09) and every libusb_open failed
+(`vti: open Virus 1 (USB 001-004): LIBUSB_ERROR_ACCESS`, 848 lines, to 23:11:47): the device node never got the user's
+access. Inferred cause (LOW until the reporter's `ls /etc/udev/rules.d`): uninstall.sh removes
+70-tirevive-virus-ti.rules but the ACL already on the plugged-in Virus stays, so the reinstall's `virus_accessible`
+check skipped the rule and every later boot had none (the reporter: "I can only uninstall and install again"; a replug
+at 23:00 that still opened does not fit). Fix: install.sh installs a missing rule always. (3) `tirevive-broker
+-free-midi-in-auto` from install.sh with a ctrl-cc broker running: `free MIDI In (4E 73 52 00): LIBUSB_ERROR_BUSY`,
+unit failed. Fix: the auto start does nothing while ctrl-cc is on and treats BUSY (a broker holds the Virus and unlinks
+at its own end) as nothing to do; switching ctrl-cc or free-midi-in on switches the other off (set_plugin_option, the
+Control Center, `tirevive-cc option`, install.sh's question).
+
+- **Date:** 2026-12-09
+- **Pointer:** #70 (log issue attachment 36066557, work/issue70-1208, not in git), #64 (install transcript 2026-12-08 21:52 UTC); src/broker/seqretry.h, vtikeyport_linux.c, freemidi.h, vtibroker_posix.c; native/src/cc/diag.cpp option_excludes; src/installer-linux/install.sh
+- **Method:** reporter's broker journal, our PC's journal + getfacl + aconnect, logind journal; unit tests seq_open_retry_only_for_access, freemidi_exit_code_no_virus_is_fine_only_for_auto, diag_free_midi_in_and_ctrl_cc_exclude_each_other, test_a_missing_rule_is_installed
+- **Confidence:** HIGH (1) and (3) / LOW (2, inferred; reporter asked for the rule listing and the node's ACL)
+- **Hardware:** yes, partly: (1) seen on our PC without the Virus attached; the retry itself waits for our next sign-in; (2) and (3) not reproduced here
+
+### E644
+
+#69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the Mac's
+interface at 48 kHz / 1024-2048; the Virus only through a USB hub / USB-C adapter, "not possible without a hub"; log of
+2026-12-08 19:58 covering several days, work/issue69-1208, not in git). The Access driver is gone (E134 case of 12-07
+solved): the broker opens the Virus, reads the flash info and serves MIDI. Two faults remain, both on the USB path: (1)
+Core Audio finds the Virus' audio device every time but `AudioDeviceStart` fails with 35 (`audio input: 1 Virus audio
+device, taken for Virus 1; start failed (35)`, 10 of 12 starts; once 1852797029 = 'nope' when the Virus was being
+switched off); audio ran in one session only. 35 is EAGAIN on Darwin, which Apple's USB audio driver returns when the
+stream cannot start, typically when the isochronous bandwidth cannot be reserved (inferred, LOW: Apple does not
+document it); the Virus is a full-speed device (E136: the kernel's "reset full-speed USB device"), and a hub puts it behind a
+transaction translator it may share with other full-speed audio devices (the UCA202 is one); the same "audio never
+starts behind a hub" as #9 on Linux (E285, `Not enough bandwidth`). (2) The Virus drops off USB mid-session every 20-60
+min on several days (`read ep 85: 9 errors in a row (last LIBUSB_ERROR_NO_DEVICE), giving up on the device`, often
+after `write ep 06: LIBUSB_ERROR_OTHER`), the broker reopens it 15-20 s later; with the plug-in waiting meanwhile, the
+project load "crawls" (`Virus ready after 26.5 s (no reply to the probe)`). Not caused by TI Revive's messages (no
+burst before the drops). Next: the reporter's test with a USB-B to USB-C cable straight into the Mac (2026-12-10).
+
+- **Date:** 2026-12-09
+- **Pointer:** #69 (log attachment 36061269); native/src/device/audioin.cpp (AudioDeviceStart, open_note_)
+- **Method:** reporter's plug-in diag.log and broker log
+- **Confidence:** HIGH (what fails: start error 35, the USB drops) / LOW (why: bandwidth behind the hub, inferred)
+- **Hardware:** yes (reporter's TI Desktop on macOS 26.6.2)
+
+### E645
+
+#37 (packman83, Logic 10.6.3, Catalina libusb package, TI Revive 0.8.46-rc17, log of 2026-12-09 08:41, work/issue37-1209,
+not in git): the rc17 gesture lines (gesturelog.h, E640) show that the plug-in holds Filter 1 Cutoff only while the
+user turns it (`held: [1] Filter 1/Cutoff (editor) 0.6 s` at 05:08:49 UTC, `(Virus) 4.2 s` at 05:09:09, `0.3 s` at
+05:10:10; every begun gesture ended, 10 of 10), so TI Revive does not keep the parameter "touched" while the header
+stays frozen. Logic sets id 153 (Filter 1 Cutoff) all through playback (`value text probe: automation in` 15-297 per
+10 s) and mostly asks no text (`text asked 0`; its 14-28 requests come in single bursts). The frozen header is therefore
+Logic's side, limited to Filter 1 Cutoff and Resonance (Filter 2's two and the envelope follow, reporter 2026-12-08).
+Open guess (LOW, not checked: no Logic 10.6.3 here): Logic's automatic Smart Control mapping takes parameters named
+Cutoff/Resonance first, and 10.6.3's header may show the mapped Smart Control instead of the automation; the
+reporter is asked to look at the Smart Controls mapping, and whether Logic 10.7+ is possible (its release notes name
+a fix for track header automation display).
+
+- **Date:** 2026-12-09
+- **Pointer:** #37 (log attachment 36077507); native/src/model/gesturelog.h (E640), native/au/tirevive_au.mm (probe)
+- **Method:** reporter's plug-in diag.log (rc17 gesture and value text probe lines)
+- **Confidence:** HIGH (no held parameter, Logic does not ask) / LOW (Smart Controls guess)
+- **Hardware:** yes (reporter's Virus TI on macOS Catalina, Logic 10.6.3)
+
+### E646
+
+win11 VM, 2026-12-09 20:00-20:11 local, TI Revive 0.8.46-rc19 setup.exe (CI 48374241563, sha256 4d4ffe68...; the
+own-window bundle with Theme rtfLicense 8533f2ff and MSIRESTARTMANAGERCONTROL=Disable). (1) `setup.exe /quiet` over
+rc15: exit 0, two uninstall entries (bundle + MSI), VST3 replaced. (2) `setup.exe /uninstall /quiet`: exit 0, no
+uninstall entry, no VST3, no ASIO key, no Run key; `C:\Program Files\TI Revive` kept only two files the installer never
+installed (our own `.bak-rc10` copies of 2026-12-06), so nothing of the package was left. (3) `/quiet` again: exit 0.
+(4) The Windows broker with ctrl-cc (E642's keep, first run on Windows; our TI2 Desktop passed to the VM): `tirevive-cc
+option ctrl-cc on`, `tirevive-cc info` as the only client (20:09:43-20:09:49, read-only identity requests): the broker
+logged `panel as MIDI controller (ctrl-cc) ... the broker stays`, no `vti: link off` when the client left, and still ran
+40 s later (beyond the 30 s idle exit). ctrl-cc set off again in the VM. Not run: Virus knob moves arriving on "TI
+Revive Synth" on Windows (needs a person at the panel), the setup.exe window by hand (done on bare metal 12-08).
+
+- **Date:** 2026-12-09
+- **Pointer:** src/installer (TIReviveSetup.wxs, TIRevive.wxs), src/broker/vtibroker.c (vti_link_off_now keep); %TEMP%\tirevive-broker.log in the VM
+- **Method:** VM run over SSH (scripts/vm.sh), installer exit codes and registry/file checks, broker log
+- **Confidence:** HIGH (install/uninstall, keep on Windows) / open: panel CCs on Windows
+- **Hardware:** yes (TI2 Desktop in the win11 VM for (4); (1)-(3) without the Virus)
+
+### E647
+
+#37 reproduced here (first time on our side): an Intel MacBook Pro (2009, macOS 11.7.10 Big Sur), Logic Pro X 10.7.4,
+TI Revive 0.8.46-rc19 libusb package (the reporter's package type), the AU as a 16-part multi-timbral instrument. Part 1's
+track header with "[1] Filter1 Cutoff" stays at one value (61, later 7, later 93) while its automation ramp plays (three
+screenshots 1.2 s apart per run, several runs, cycle on). In the same header slot "[2] Filter1 Cutoff" with the same kind
+of ramp follows (106, 25, 60), and so does a "[2] Filter1 Cutoff" sub-lane (6, 39, 71). Removing the second track (which
+had its own flat [1] lane at 61) changes nothing, and with the Virus switched off the header still freezes (93), so
+neither a second track nor values coming back from the Virus cause it. The plug-in's probe (rc19 diag.log) shows Logic
+setting id 153 ([1] Filter1 Cutoff) all through playback (`automation in` 258-371 per second, values rising with the
+ramp), never reading a value (`value reads 0`), and our AU sending no notices (`notices sent 0`); text requests for 153
+came with the ramp's values in a run with two tracks (`text asked` 70-139 per second) and not at all in the run without
+the Virus (`text asked 0`). The parameters are registered in one loop with the same flags for every part
+(virusplugin.cpp addParameter, kCanAutomate; only id and "Part NN" clump differ), so the difference is not in the
+registration. This narrows E645: Logic 10.7 does not fix it (its release-note fix was the open hope), and the reporter
+found no Smart Control mapped to Filter 1 (2026-12-10), so that guess is out. Cause: open (only part 1, only in the
+track header; candidates: something in the AU's run-time answers for part 1's ids, e.g. the hidden MIDI-mapping
+parameters of channel 1 or the wrapper's MIDI learn path; not checked).
+
+- **Date:** 2026-12-10
+- **Pointer:** #37; native/au/tirevive_au.mm (probe, ParameterStringFromValue), native/plugin/source/virusplugin.cpp:1488-1496 (registration)
+- **Method:** Logic 10.7.4 test project (multi-timbral, 16 parts) on the MacBook, screenshots over SSH during playback, plug-in diag.log probe lines
+- **Confidence:** HIGH (reproduction, part 2 follows, no Virus needed) / open (cause)
+- **Hardware:** yes - our TI2 Desktop on macOS 11.7.10 Intel, rc19 libusb package (runs 1-4); run 5 with the Virus switched off
+
+### E648
+
+#37 cause found: Logic 10.7.4 freezes the track-header value of the AU parameters at positions 25, 26 and 27 of the
+AU parameter list, whatever parameter sits there; the audio side is not affected (the plug-in gets every automation
+value, E647). The AU SDK keeps the list sorted by parameter id (our registration order does not matter: a reversed
+registration froze the same way), so with TI Revive's ids (part 1 starts at 128) those positions are part 1's Filter1
+Cutoff (153), EnvAmt (154) and Reso (155): exactly packman83's report (Filter1 Cutoff and Reso frozen, Filter2 follows).
+Found with a stripped test AU (branch test-37-name, native/tools/t37au: our parameter list from the Access files in
+our AU wrapper, no sound, no Virus, no editor), which reproduced it (full list: [1] Filter1 Cutoff frozen, part 2
+follows) and was cut down by switches: not the name ("Filter1 Cut", "F1 Freq" in the real plug-in, both frozen), not
+the count (336 parameters frozen, 352 followed), not a single neighbour; [1] Filter1 Cutoff froze at position 25
+(keep=0-26) and followed at 24 (keep=1-26, keep=0-21 twice); with N fillers of ids 0..N-1 in front (pad=N, only3)
+[1] Filter2 Cutoff froze at 25, [1] Filter1 Cutoff at 26 and 27, and followed at 28. Logic 12.4 (macOS 27.2.1, Apple
+Silicon) does not have it: the full list followed. Fix: 28 read-only, hidden fillers with ids 100..127 when the host
+is Logic (bundle id com.apple.logic10): Logic counts them (rofill=28: [1] Filter1 Cutoff followed on 10.7.4 and 12.4)
+and leaves them out of its automation menu (screenshots of both menus: only "Part 01".."Part 16"). Existing projects
+keep their automation: WRONG, corrected in E649 (Logic binds lanes to the list position, a 10.6.3 lane became
+"Reserved"; rc21's 28 fillers are replaced by the original's full list). Why Logic treats 25..27 that way: open. Related, not
+proof (web search 2026-12-10, no exact match found): Logic 10.4.1 showed only the first 28 AU parameters in its
+automation menu for plug-ins with 29-46 parameters, position-dependent, reproduced by Apple (JUCE forum threads 27383
+and 29113, 2018), the same boundary as our 25..27 + 28 fillers; Logic stores automation as Fader events numbered by
+list position (Sound On Sound, Logic Pro GEM); Logic 10.7.4's notes: "Automation and Smart Controls are now available
+for all Audio Units Instrument parameters". No release note up to 12.x names a fix for the frozen header value.
+
+- **Date:** 2026-12-10
+- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/tests/test_logicfill.cpp; branch test-37-name (t37plugin.cpp, dev-mac runs 48520950334, 48525137633, 48531337395, 48534871637)
+- **Method:** test AU in Logic 10.7.4 (Big Sur Intel MacBook) and 12.4, multi-timbral 16 parts, ramp on the header lane, 2 screenshots per run over SSH, the AU's note of the registered variant
+- **Confidence:** HIGH (positions 25-27, fix in the test AU on 10.7.4 and 12.4, fix in the real plug-in on 10.7.4: the [1] Filter1 Cutoff header followed the ramp, 8 then 52, Logic still setting id 153) / open (Logic's reason, versions between 10.7.4 and 12.4, positions 1-3, 5-20, 22-23 not tested one by one; rc21 (the fix as released) on Logic 12.4: works (maintainer, 2026-12-10 14:00: existing project with TI Revive automation opened and played, [1] Filter1 Cutoff header showing the ramp, audio on the meters)
+- **Hardware:** yes - our TI2 Desktop on macOS 11.7.10 Intel, Logic 10.7.4, round-0.8.46 dev-mac build 48540851279 (AU only, rc19 libusb package otherwise); the test AU runs without the Virus
+
+### E649
+
+#37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access AU
+lists every id 0..10371 in Logic and GarageBand, so position == id there. (1) Reporter (packman83, #37 2026-12-11,
+Logic 10.6.3, rc21): Filter1/Res1/FilterEnv1 of part 1 now follow, but his old [1] Filter1 automation became
+"Reserved" (the name of rc21's fillers, E648) and left the automation list; a new lane works. Our AU passes VST3 ids
+unchanged (VST3 SDK auwrapper), so the lane moved with its position, not its id. (2) Web (read-only agent,
+2026-12-11): Apple on coreaudio-api 2008 (search snippets only, pages gave 502): "Logic relies on the order that you
+export the parameters via kAudioUnitProperty_ParameterList"; JUCE staff 2024 (forum thread 61031): Logic restores
+automation "using parameter indices instead of parameter identifiers", other AU hosts use the id; Apple via JUCE 2023:
+"a known limitation of Logic, but not one that is likely to be fixed"; feedback FB21201142 (2025-11) still open. No
+note of a change in Logic 11/12 found (12.x likely by position too; E648's 12.4 "existing project" check did not
+look at which lane plays what). (3) Original AU (REA: Hopper + Ghidra on VirusTI_au_x64, sha256 4bdea3b9..., static):
+GetParameterList 0x7806 (vtable slot +0xd8 at 0x4b688; Ghidra missed the function, Hopper shows it) answers the
+global scope with ids 0..AEffect.numParams-1, nothing filtered; GetParameterInfo 0x6c20 uses the id as the VST index;
+a parameter the VST says it cannot automate is named "(free)" with flags 0x08200010 (HasCFNameString,
+ValuesHaveStrings, CFNameRelease; not readable, not writable), unit Generic, 0..1; Get/SetParameter 0x7964/0x78b8,
+StringFromValue and the automate/gesture events also pass the VST index as id. The VST product string it gives the
+plug-in is the host's CFBundleName (0x6b30); vendor-specific calls are not answered. State is Virus Control's own
+data (ClassInfo "data"), no per-id AU values. (4) Virus Control 5.1.7 (REA/Ghidra on VirusControl_x64, sha256
+52bd4a7d..., static): its "Parameter Mapping" (setting UseParameterMapping, default on) gives numParams 125
+(user-assigned slots, "Add to Automation"); it is forced off, numParams 10372 (0x2884, the size of its parameter
+table), when the host product name starts with "Logic" or "Garage", is "32-Bit Audio Unit Bridge", answers 'accs'/
+'VST3', is Ableton Live > 8000 or the FXPansion RTAS wrapper (setup 0x54a1a). With it off, canParameterBeAutomated
+(0x5272a) is true only for table slots filled from automation.xml (readAutomationXML 0xb4856, slot = Index; 128..9894
+for the TI, automationPR.xml for the Snow), getParameterName (0x5278e) says "(unmapped)" for empty slots (0..127, the
+gaps, 9895..10371), "Part %02d/<name>" or "Global/<name>" otherwise. Same count for TI, TI2 and Snow. So in Logic and
+GarageBand the original AU lists 10372 entries, the unused ones "(free)". Change (2026-12-11, maintainer: "like the
+original"): in Logic and GarageBand (bundle id com.apple.logic* / com.apple.garageband*) TI Revive registers a hidden
+read-only "(free)" filler for every id 0..10371 that is not one of its parameters, and its AU gives them the
+original's flags; rc21's 28 "Reserved" fillers are gone. Projects saved with TI Revive in Logic/GarageBand before
+this move once (accepted by the maintainer, noted in README/site). MainStage (the original's 125-slot mode there)
+is not copied. Run (2026-12-11, dev-mac 48737893065 = 8bbc0d3a, AU on the Big Sur MacBook, Logic 10.7.4, no Virus, maintainer at the
+GUI, screenshots over SSH): Test.logicx saved 2026-12-10 under rc19 (no fillers): every track header's lane now
+shows "(free)" 0.0000 where the rc19 parameters were, the old ramp still in the region = Logic binds by position
+(our own lists, now confirmed here). Automation menu: "1 TI Revive" > Part 01..16 only, no "(free)" anywhere. A new
+[1] Filter1 Cutoff ramp 0..127: the header followed during playback (47 at 2.2, 79 at 3.2, 1.2 s apart). Saved as
+Test-full, closed, reopened: the lane is still [1] Filter1 Cutoff, 78 at 3.2 (stopped), and during playback the header followed (51 at 2.2, 81 at 3.2). Logic's memory with the AU
+loaded about 290-300 MB (no earlier reading to compare). "[1] Chorus Mix" is listed twice in Part 01 (two
+parameters with one short name, not from this change; not checked).
+
+Logic 12.4 (macOS 27.2.1, Apple Silicon, 2026-12-11, AU 8e0c6be5 = dev-mac 48737893065, maintainer at the GUI,
+screenshots over SSH): Logic runs the AU out of process in AUHostingServiceXPC_arrow (lsof: only that process holds
+TI Revive.component; Logic Pro Creator Studio itself not), so the bundle-id check saw no Logic and added NO fillers
+there (rc21's 28 included: the E648 12.4 runs most likely had none either). automation.logicx (2026-12-04, no
+fillers) kept its [1] Filter1 Cutoff lanes (same list). Test-full (saved on 10.7.4 with the full list, its [1] Filter1
+Cutoff lane at position 153) opened in 12.4 without fillers: track 1's lane showed "[1] Env3 Attack" = position 153 of
+the list without fillers (automation.xml: id 281, Envelope 3/Attack part 1), the "(free)" lanes of tracks 2/3 showed
+"[1] Filter1 Cutoff" (position 25) = Logic 12.4 binds by position too. Changed (maintainer: "why cant we just enable
+it for AU plugin?"): the fillers go into every AU instance, recognised by our AU wrapper's host name "VST3-AU Wrapper"
+(auwrapper.mm getName), so the list no longer depends on the process Logic uses; VST3 hosts unchanged. Other AU hosts
+(Live/REAPER as AU, MainStage) get the list too: by id there per JUCE staff (not tested); the original used its
+125-slot mode in non-Logic hosts. AU-wide build (4b315d32, dev-mac 48749551129, AU f1f1366b) in Logic 12.4: Test-full
+looks as on 10.7.4: track 1's lane [1] Filter1 Cutoff, 109 at 4.2 during playback; tracks 2/3 "(free)" = the same list
+in both Logic versions.
+
+- **Date:** 2026-12-11
+- **Pointer:** native/src/device/logicfill.h, native/plugin/source/virusplugin.cpp (registration), native/au/tirevive_au.mm (GetParameterInfo), native/tests/test_logicfill.cpp; #37 issuecomment-7605201287
+- **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
+- **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (the AU-wide build in Logic 10.7.4 (in-process path unchanged), a project made with the original Access AU, GarageBand, other AU hosts, load time)
+- **Hardware:** yes - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached
+
+### E650
+
+Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67). Every broker links the Virus at its open (the raw
+`4E 73 52 01` handshake, vticore.c / vticore_winusb.c) and unlinked it only when its last plug-in or Control Center
+left (E524). A broker started only for the MIDI ports (#65: a program's notes through "TI Revive Synth", or the
+sign-in helper) never had such a user, so the Virus stayed linked until the broker quit, and while linked a Keyboard
+or Polar sends its keys and MIDI In only to USB (E392, E520): its own keys were silent (Funkmastabuzz #65,
+swestphal-noise #67 in a plug-in session). macOS and Windows have no kernel driver that links the Virus (Linux'
+snd-usb-audio does, E527/E614), so outside a broker its keys already play there. Change: right after the open's
+handshake every broker (vtibroker.c, vtibroker_posix.c) sends the known `4E 73 52 00` when the option is on, no
+non-observer client is connected and ctrl-cc is off (linkrule.h vti_link_off_at_open); a plug-in's first write links
+it again (vti_link_on_now, E526), its leave unlinks as before. The Windows broker now reads the settings file at each
+open too. Port notes play an unlinked Virus (E623 (3)). Inferred, not seen: that the keys of a Keyboard/Polar play
+during a ports-only session with the option on (no keyed Virus here). Limit: in a plug-in session the Virus stays
+linked (audio and knobs need it), so the keys stay silent there (Local On, #67).
+
+- **Date:** 2026-12-11
+- **Pointer:** src/broker/linkrule.h (vti_link_off_at_open), src/broker/vtibroker.c + vtibroker_posix.c (free_midi_in_at_open), native/src/cc/diag.cpp, native/ccapp/optionspage.cpp, native/tests/test_linkrule.cpp; E392, E520, E524, E526, E615, E623
+- **Method:** code reading; unit test link_goes_off_at_open_for_free_midi_in_without_a_user (red before the rule, green after; dropping `users == 0` by hand is caught); Linux + mingw broker builds, ctest 12/12
+- **Confidence:** HIGH (the link state in a ports-only session, from the code) / open: macOS build (CI only), a run on any Virus, keys of a keyed Virus
+- **Hardware:** no
+
+### E651
+
+#37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU hosts on
+our Mac (Apple Silicon, macOS 27.2.1, TI2 Desktop attached), run by the maintainer 2026-12-11, readings over SSH with
+`footprint`. (1) GarageBand 10.4.12 did not start at all on macOS 27.2.1 (dyld: `_BNNSGraphGetSize` missing from
+Accelerate, referenced by its own MAMachineLearning.framework; crash reports 12:21), not related to TI Revive; after
+the App Store update to 10.4.15 it starts. (2) GarageBand 10.4.15: TI Revive loads out of process
+(AUHostingServiceXPC_arrow), the editor shows the Virus, notes sound; the automation lane's parameter menu shows names
+like "[1] Filter1 Cutoff" and no "(free)" entry. (3) Memory of the AU host process: 1 instance 300 MB; 2 instances
+311 MB (+11 MB, its editor not yet opened); 3 instances after opening the editors of instances 2 and 3 and closing them
+393 MB (+82 MB). GarageBand itself 312 -> 474 -> 480 MB (the tracks and editor windows on its side). So one instance
+with the full list costs about 11 MB (the estimate was ~10 MB), and an instance keeps about 35 MB more once its editor
+was opened (its own skin pictures for its lifetime, E638; inferred from the difference, not measured per editor).
+(4) Live 12 AU with the TI attached: editor showed the Virus, knobs moved, Configure list: names fit ("[1] ..."), no
+"(free)" anywhere. MainStage and REAPER as AU hosts are not tested (not installed on the Mac, user decision). (5) Logic Pro Creator
+Studio updated to 13.0.1 the same day: Logic 13 is sandboxed (entitlement com.apple.security.app-sandbox) and our AU
+says `sandboxSafe = false` (it needs the broker socket and the Access files), so at the first load Logic asks to
+lower its security settings ("Fuer die gewuenschte(n) Audiounit(s) muessen die Sicherheitseinstellungen fuer Logic Pro
+gesenkt werden"). Left unanswered, the AU host logged an XPC timeout 10 s later and Logic reported "Audio Unit TI
+Revive konnte nicht geladen werden"; our diag.log shows no load in that time (inferred: the timeout came from the open
+question). After "Niedrige Sicherheitseinstellungen" and a reopen, Test-full.logicx loaded: the editor shows the
+Virus, track 1's lane "[1] Filter1 Cutoff" follows the ramp (45, knob 44), tracks 2/3 "(free)" as in E649. Logic
+12.4 never asked this (E649 runs). Every Logic 13 user will see the question once.
+
+- **Date:** 2026-12-11
+- **Pointer:** E649, E638; native/src/device/logicfill.h; Mac crash reports GarageBand-2026-12-11-1221*.ips (not kept)
+- **Method:** hardware test by the maintainer, footprint over SSH
+- **Confidence:** HIGH (2), (4), (5) the dialog and the load after it / MED (3) the editor share (one run, from differences), (5) why the unanswered dialog ended in the load error
+- **Hardware:** yes (TI2 Desktop on the Mac, macOS 27.2.1)
+
+### E652
+
+#73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop,
+0.8.46-rc19: the TI Revive editor does not open with Wayland on (with X11 it does; OsTirus opens in both; 200 % and
+100 % displays alike). Cause from the code: our editor inherits the VST3 SDK 3.8.1 `VSTGUIEditor::
+isPlatformTypeSupported`, which on Linux says yes to `kPlatformTypeWaylandSurfaceID` without condition
+(public.sdk/source/vst/vstguieditor.cpp), while our VSTGUI is built with SMTG_ENABLE_WAYLAND_SUPPORT=OFF, so its
+LinuxFactory::createFrame returns no frame for a Wayland parent (vstgui/lib/platform/linux/linuxfactory.cpp, the
+Wayland branch only with VSTGUI_ENABLE_WAYLAND_SUPPORT) and nothing is drawn. Inferred: Bitwig asks for Wayland first and
+takes the yes; OsTirus (JUCE, X11 only) says no and gets an X11 (XWayland) embed. Change: VirusEditor answers no to
+Wayland on Linux (viruseditor.h), X11 unchanged. Test: nativehost prints the editor's answers, gui_editor_reopen
+requires "X11 1 Wayland 0" (red before: "X11 1 Wayland 1"); ctest 12/12 on Linux. Not run in Bitwig 6.2 with Wayland
+(none here): that Bitwig falls back to X11 after a no is inferred from OsTirus. Reporter's test of rc25
+(2026-12-11 12:26 UTC, issue comment, closed #73 as completed): the editor opens in both Wayland options Bitwig 6.2
+offers and in X11.
+
+- **Date:** 2026-12-11
+- **Pointer:** #73; native/plugin/source/viruseditor.h, native/tools/nativehost.cpp, native/tests/gui_test.sh
+- **Method:** code reading of the VST3 SDK and VSTGUI in our submodule; GUI test in Xvfb
+- **Confidence:** HIGH (cause from the code; the fix confirmed by the reporter in Bitwig 6.2 beta 1, both Wayland modes and X11)
+- **Hardware:** yes (reporter: TI Desktop, Ubuntu 26.10, rc25)

@@ -28,9 +28,16 @@ summary="$out/summary.txt"
 say() { echo "$*" | tee -a "$summary"; }
 
 # the broker exits 30 s after its last client; the plug-in starts it again on the next connect
+# the broker's PIDs, not the sign-in port helper (tirevive-broker -ports-signin, #65): nothing starts that one again
+broker_pids() {
+    local p
+    for p in $(pgrep -x tirevive-broker); do
+        case " $(ps -o args= -p "$p" 2>/dev/null) " in *" -ports-signin "*) ;; *) echo "$p" ;; esac
+    done
+}
 broker_gone() {
     local t=0
-    while pgrep -x vtibroker >/dev/null; do
+    while [ -n "$(broker_pids)" ]; do
         [ $t -ge 120 ] && { say "  broker still running after 120 s"; return 1; }
         sleep 2; t=$((t + 2))
     done
@@ -64,7 +71,7 @@ run_item H3 54 --offline 12 --offline-end 36 --notes-off 36:40 || fails=$((fails
 say "H6 broker killed at 20 s while playing, playback to 60 s"
 run_item H6 60 &
 item=$!
-sleep 20; pkill -TERM -x vtibroker
+sleep 20; kill -TERM $(broker_pids) 2>/dev/null
 wait $item || fails=$((fails + 1))
 
 say ""

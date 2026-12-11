@@ -5,6 +5,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -59,6 +60,29 @@ struct ChangeNote {
 inline const std::vector<ChangeNote> &changelog()
 {
     static const std::vector<ChangeNote> notes = {
+        {"0.8.46",
+         {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
+          "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "
+          "the option \"MIDI ports from sign-in\" the ports are there from sign-in, for using the Virus without the "
+          "plug-in. Windows needs Microsoft's MIDI Services preview for now (option midi-preview).",
+          "The Virus as a MIDI controller (#70): with the option \"Panel as MIDI controller\" its knobs come out of "
+          "\"TI Revive Synth\" as CCs for MIDI learn (page A on channel 14, B on 15, C on 16).",
+          "Keys and MIDI In play the Virus (#64): with this option the Virus' own keys and its MIDI In play it while "
+          "no plug-in uses it, also while programs use only the MIDI ports.",
+          "Audio Unit (#37): the parameters sit at the original Access Audio Unit's places, so Logic and GarageBand "
+          "keep automation like the original. Automation recorded with TI Revive before 0.8.46 may move once: "
+          "record or draw those lanes again. Logic 13 asks once to lower its security settings: allow it.",
+          "The plug-in window reopens much faster, and opens in Bitwig with Wayland on Linux (#73).",
+          "Linux: the plug-in no longer crashes in Bitwig on high-resolution screens (#62), and the Control Center "
+          "fills its window at 200 % (#66).",
+          "Windows: setup.exe has its own window and logo and sets up the Access files from its last page."}},
+        {"0.8.45",
+         {"A smoother plug-in window while you record automation (#37): redraws are collected, so the DAW no longer "
+          "lags and records knob drags in coarse steps.",
+          "macOS: the Virus' audio is also found on Macs that do not read its USB name (#60).",
+          "Fixes from a full code review: a knob moved on the Virus is no longer sent back to it twice, a lost "
+          "broker connection no longer leaves the plug-in waiting, and a damaged project or Access file is refused.",
+          "Like with the original, start a bar or two before the first note (pre-roll or count-in)."}},
         {"0.8.44",
          {"A clean bank sync like the original: while the RAM banks are read or checked, the notes you play are not "
           "played and the MIDI clock pauses. After banks were changed elsewhere the start stays silent for about a "
@@ -196,6 +220,17 @@ inline InfoPage whats_new_page(const std::string &from, const std::string &to)
     return p;
 }
 
+// #71: a newer release the opt-in update check found (cc/updatecheck.h) on top of What's New, with its "New in" text
+inline void add_update_news(InfoPage &p, const std::string &version, const std::string &text)
+{
+    if (version.empty())
+        return;
+    std::vector<InfoPara> top{{"TI Revive " + version + " is out: ? > Download TI Revive " + version, true, false}};
+    if (!text.empty())
+        top.push_back({text, false, false});
+    p.paras.insert(p.paras.begin(), top.begin(), top.end());
+}
+
 inline InfoPage welcome_page(const std::string &version)
 {
     InfoPage p;
@@ -247,6 +282,30 @@ inline InfoState info_state_parse(const std::string &text)
         else if (line == "log=seen")
             s.log_notice_seen = true;
     }
+    return s;
+}
+
+// the state as keys of the settings file (cc/settings.h, since 0.8.46; "" = not set): welcome=off, whats-new=off,
+// news-seen=<version>, log-notice=seen. The text above is the info-page.state file of 0.8.45 and older.
+inline std::map<std::string, std::string> info_state_settings(const InfoState &s)
+{
+    return {{"welcome", s.welcome_off ? "off" : ""},
+            {"whats-new", s.news_off ? "off" : ""},
+            {"news-seen", s.last_version},
+            {"log-notice", s.log_notice_seen ? "seen" : ""}};
+}
+
+inline InfoState info_state_from(const std::map<std::string, std::string> &m)
+{
+    const auto get = [&](const char *k) {
+        const auto i = m.find(k);
+        return i == m.end() ? std::string() : i->second;
+    };
+    InfoState s;
+    s.welcome_off = get("welcome") == "off";
+    s.news_off = get("whats-new") == "off";
+    s.last_version = get("news-seen");
+    s.log_notice_seen = get("log-notice") == "seen";
     return s;
 }
 

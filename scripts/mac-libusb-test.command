@@ -6,7 +6,7 @@
 # 1. Quit your DAW and the TI Revive Control Center. 2. Double-click this file. 3. Start your DAW (its audio device:
 # NOT the Virus TI, e.g. the Mac's built-in output) and load TI Revive. 4. When done: quit the DAW, then
 # Ctrl-C in this window. The Virus goes back to Apple's driver and the plug-in uses Core Audio again from its next start.
-BROKER="/Library/Application Support/TI Revive/vtibroker"
+BROKER="/Library/Application Support/TI Revive/tirevive-broker"
 OPT="$HOME/Library/Application Support/virus-ti-native"
 LOG="$HOME/Desktop/tirevive-libusb-broker.log"
 cleanup() {
@@ -19,9 +19,16 @@ if [ ! -x "$BROKER" ]; then
     echo "TI Revive is not installed ($BROKER missing)."
     exit 1
 fi
-if pgrep -x vtibroker >/dev/null; then # the normal service exits 30 s after its last client; this test needs it gone
+# the broker's PIDs, not the sign-in port helper (tirevive-broker -ports-signin, #65): nothing starts that one again
+broker_pids() {
+    local p
+    for p in $(pgrep -x tirevive-broker); do
+        case " $(ps -o args= -p "$p" 2>/dev/null) " in *" -ports-signin "*) ;; *) echo "$p" ;; esac
+    done
+}
+if [ -n "$(broker_pids)" ]; then # the normal service exits 30 s after its last client; this test needs it gone
     echo "Stopping the running TI Revive service (quit your DAW first if it is open)..."
-    pkill -x vtibroker
+    kill $(broker_pids) 2>/dev/null
     sleep 1
 fi
 mkdir -p "$OPT" && touch "$OPT/mac-usb-audio.on"

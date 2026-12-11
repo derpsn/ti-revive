@@ -153,8 +153,16 @@ class BrokerSlotUnits(unittest.TestCase):
         self.assertIn("ListenStream=%t/vtibroker-%U-%i.sock", self.read("tirevive-broker@.socket"))
         self.assertIn("ListenStream=%t/vtibroker-%U.sock", self.read("tirevive-broker.socket"))  # audit 20
         svc = self.read("tirevive-broker@.service")
-        self.assertIn("ExecStart=%h/.local/lib/tirevive/vtibroker -slot %i", svc)
+        self.assertIn("ExecStart=%h/.local/lib/tirevive/tirevive-broker -slot %i", svc)
         self.assertIn("Requires=tirevive-broker@%i.socket", svc)
+
+    def test_midi_ports_unit_runs_the_sign_in_helper(self):
+        # #65: the ports from login, only with the option on (the broker exits 0 at once when it is off)
+        svc = self.read("tirevive-midi-ports.service")
+        self.assertIn("ExecStart=%h/.local/lib/tirevive/tirevive-broker -ports-signin", svc)
+        self.assertIn("WantedBy=default.target", svc)
+        with open(os.path.join(HERE, "..", "linux-build-release.sh"), encoding="utf-8") as f:
+            self.assertIn('"$I/tirevive-midi-ports.service"', f.read())
 
     def test_installer_enables_virus_2_to_4_and_package_ships_them(self):
         for script in ("install.sh", "uninstall.sh"):

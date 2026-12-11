@@ -1,6 +1,8 @@
 // diag.cpp - see diag.h.
 #include "diag.h"
 #include "controlcenter.h"
+#include "settings.h"
+#include "updatecheck.h"
 #include "model/utf8.h"
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +11,12 @@
 #include <filesystem>
 #include <fstream>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX // std::max below, not the windows.h macro
+#endif
+#include <windows.h>
+#endif
 
 namespace vti::cc {
 
@@ -40,6 +48,7 @@ std::string local_time(const char *fmt, time_t t, const char *fallback)
     return ok && strftime(buf, sizeof buf, fmt, &tm) > 0 ? std::string(buf) : std::string(fallback);
 }
 
+// a marker file that is no user choice (mac-usb-audio.on, written by the libusb package)
 static bool flag(const char *file)
 {
     std::error_code ec;
@@ -47,34 +56,20 @@ static bool flag(const char *file)
     return !f.empty() && fs::exists(u8path(f), ec);
 }
 
-static bool set_flag(const char *file, bool on, std::string &error)
-{
-    if (plugin_dir().empty()) { // not the current folder instead (review B24)
-        error = "no plug-in folder (HOME / LOCALAPPDATA not set)";
-        return false;
-    }
-    fs::path f = u8path(plugin_file(file));
-    std::error_code ec;
-    if (on) {
-        fs::create_directories(f.parent_path(), ec);
-        std::ofstream o(f);
-        if (!o) {
-            error = "cannot create " + u8str(f);
-            return false;
-        }
-    } else if (!fs::remove(f, ec) && ec) { // false without an error: it was not there (review B26: ec decides)
-        error = "cannot remove " + u8str(f) + ": " + ec.message();
-        return false;
-    }
-    return true;
-}
-
-bool plugin_log_enabled() { return !flag("diag.off"); }
+bool plugin_log_enabled() { return plugin_option("plugin-log"); }
 
 bool set_plugin_log(bool on, std::string &error)
 {
+    if (!set_plugin_option("plugin-log", on, error))
+        return false;
     // the switch of 0.8.40 and older goes when the log is switched off, so no file suggests it is still on
-    return set_flag("diag.off", !on, error) && (on || set_flag("diag.on", false, error));
+    std::error_code ec;
+    const fs::path old = u8path(plugin_file("diag.on"));
+    if (!on && !fs::remove(old, ec) && ec) { // false without an error: it was not there (review B26: ec decides)
+        error = "cannot remove " + u8str(old) + ": " + ec.message();
+        return false;
+    }
+    return true;
 }
 
 bool rotate_log(const std::string &path, unsigned long long limit)
@@ -137,11 +132,48 @@ const std::vector<PluginOption> &plugin_options()
         {"keep-rest", "keep-rest.off", "Clean first notes after Play (#37, E589)", true, "Clean first notes after Play",
          "When the DAW reads ahead at Play, TI Revive keeps the difference instead of correcting it on the first "
          "notes. Notes you play live can then sound up to about 40 ms later until the next correction."},
+        // off by default (0.8.46, #65, user 2026-12-05): read by the Windows MIDI port helper at its start
+        // (src/midiports-win), not by the plug-in; does nothing once Windows has its own copy of the API
+        {"midi-preview", "midi-preview.on", "Windows MIDI ports with Microsoft's preview (#65)", false,
+         "Windows MIDI ports (preview)",
+         "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). They "
+         "stay until you sign out: closing them can hang Windows' MIDI service."},
+        // off by default (0.8.46, #64, E614, user 2026-12-06; all OS since 2026-12-11, #65): read by every broker when
+        // it opens the Virus (linkrule.h vti_link_off_at_open), by the Linux broker when a session ends and by
+        // `tirevive-broker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
+        {"free-midi-in", "free-midi-in.on", "The Virus plays its own keys and MIDI In while no plug-in uses it (#64, #65)",
+         false, "Keys and MIDI In play the Virus",
+         "Its keys and a keyboard on its MIDI In play the Virus while no plug-in uses it, also while only the MIDI "
+         "ports are used. Linux: the Virus is then no sound card or ALSA MIDI port."},
+        // off by default (0.8.46, #65, user 2026-12-07): read at sign-in by the port helper (Windows: tirevive-midiports
+        // -signin from the Run key of native.wxs; Linux/macOS: tirevive-broker -ports-signin, porthelper.h), not by the
+        // plug-in
+        {"midi-signin", "midi-signin.on", "MIDI ports from sign-in, for playing the Virus without the plug-in (#65)",
+         false, "MIDI ports from sign-in",
+         "The MIDI ports are there from sign-in; a program's first note starts TI Revive's service, which lets the "
+         "Virus go 30 s after the last one."},
+        // off by default (0.8.46, #70, E629): read by the broker at its start (src/broker/ctrlcc.h), not by the
+        // plug-in; channels from the settings keys ctrl-cc-ch-a/b/c (no page for them yet)
+        {"ctrl-cc", "ctrl-cc.on", "The Virus' panel as MIDI CCs on the Synth port, for other synths (#70)", false,
+         "Panel as MIDI controller",
+         "Virus knob moves come out of \"TI Revive Synth\" as CCs for MIDI learn: page A on channel 14, B on 15, "
+         "C on 16. TI Revive's service then runs from sign-in on."},
+        // off by default (0.8.46, #71): the update check (above) also offers test builds; the Control Center's own job
+        {"update-check-rc", "update-check-rc.on", "Update check: include test builds (pre-releases, #71)", false,
+         "Include test builds",
+         "Only with \"Check for updates\" on: test builds (release candidates) count too. What's New in the plug-in's "
+         "? menu then names the newest release first."},
     };
     return opts;
 }
 
-bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow"; }
+bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow" || name == "free-midi-in"; }
+
+// free-midi-in unlinks the Virus, ctrl-cc keeps it linked from sign-in on: both on made them take turns (#70, E643)
+const char *option_excludes(const std::string &name)
+{
+    return name == "free-midi-in" ? "ctrl-cc" : name == "ctrl-cc" ? "free-midi-in" : nullptr;
+}
 
 static const PluginOption *find_option(const std::string &name)
 {
@@ -156,7 +188,10 @@ bool mac_usb_audio() { return flag("mac-usb-audio.on"); }
 bool plugin_option(const std::string &name)
 {
     const PluginOption *o = find_option(name);
-    return o && (o->default_on ? !flag(o->file) : flag(o->file));
+    if (!o)
+        return false;
+    const std::string v = setting(name);
+    return v.empty() ? o->default_on : v == "on";
 }
 
 bool set_plugin_option(const std::string &name, bool on, std::string &error)
@@ -166,14 +201,22 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
         error = "unknown option " + name;
         return false;
     }
-    return set_flag(o->file, o->default_on ? !on : on, error);
+    // the default is not written, so a later release can change a default the user never touched
+    const char *other = on ? option_excludes(name) : nullptr;
+    if (other) // both are off by default: "" is off
+        return set_settings({{name, on == o->default_on ? "" : "on"}, {other, ""}}, error);
+    if (!set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error))
+        return false;
+    if (name == "update-check-rc" && !on) // #71: off, a stored test build would stay offered with the check off
+        clear_test_build_offer();
+    return true;
 }
 
 std::string mac_broker_log(bool usb_audio)
 {
     // the root service's log must not sit in /tmp: the user's broker creates that file first, and a symlink there
     // made root append to any file (audit 2026-11-17 #6); postinstall creates the folder root:wheel 755
-    return usb_audio ? "/Library/Logs/TI Revive/vtibroker.log" : "/tmp/tirevive-vtibroker.log";
+    return usb_audio ? "/Library/Logs/TI Revive/tirevive-broker.log" : "/tmp/tirevive-broker.log";
 }
 
 #if defined(_WIN32) || defined(__APPLE__) // Linux: the journal
@@ -181,7 +224,7 @@ static std::string broker_log_file()
 {
 #ifdef _WIN32
     const std::string t = u8env("TEMP");
-    return t.empty() ? std::string() : t + "\\vtibroker.log";
+    return t.empty() ? std::string() : t + "\\tirevive-broker.log";
 #else
     return mac_broker_log(mac_usb_audio());
 #endif
@@ -257,6 +300,13 @@ std::string anonymize(const std::string &text)
     // both spellings: TI Revive's own lines are UTF-8, the broker (C) writes the ANSI code page
     homes = {u8env("USERPROFILE"), getenv("USERPROFILE") ? getenv("USERPROFILE") : ""};
     users = {u8env("USERNAME"), getenv("USERNAME") ? getenv("USERNAME") : ""};
+    // Windows hands out %TEMP% in the 8.3 form for a long profile name or one with a space
+    // (the profile folder as its first six letters and ~1): the broker log's path showed the start of the name
+    // (audit 2026-11-29 #15)
+    wchar_t brief[MAX_PATH];
+    const DWORD n = GetShortPathNameW(u8path(homes[0]).c_str(), brief, MAX_PATH);
+    if (n > 0 && n < MAX_PATH)
+        homes.push_back(u8str(fs::path(brief)));
 #else
     homes = {u8env("HOME")};
     users = {u8env("USER")};

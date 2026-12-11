@@ -2,21 +2,27 @@
 // card is freed, E113), the port is reset while the broker still holds them, and only then they are released, so
 // snd-usb-audio probes the Virus once after the reset. Released first, snd-usb-audio started probing at once and the
 // reset hit it mid-probe; once in five give-backs the next probe failed with -71 and the Virus hung until a power
-// cycle (E136, E300, E312). Header-only so the order is tested without hardware.
+// cycle (E136, E300, E312). With the option free-midi-in (#64) the Virus is NOT given back: snd-usb-audio links it at
+// every probe (E614), so the interfaces are released without re-attaching and the port is not reset; the broker's
+// close has already sent the unlink. Header-only so the order is tested without hardware.
 #pragma once
 
 typedef struct {
     int (*claim)(void *ctx, int iface);
     int (*release)(void *ctx, int iface);
     int (*reset)(void *ctx);
+    int (*keep)(void *ctx); // the releases below leave the kernel driver off
 } vti_giveback_ops;
 
-// returns 1 if the port was reset; `reset_ok` = the reset guard's answer (E136)
-static inline int vti_giveback(const vti_giveback_ops *ops, void *ctx, int reset_ok)
+// returns 1 if the port was reset; `reset_ok` = the reset guard's answer (E136), `keep_free` = option free-midi-in
+static inline int vti_giveback(const vti_giveback_ops *ops, void *ctx, int reset_ok, int keep_free)
 {
     for (int i = 0; i <= 4; i++)
         ops->claim(ctx, i);
-    if (reset_ok)
+    if (keep_free) {
+        ops->keep(ctx);
+        reset_ok = 0;
+    } else if (reset_ok)
         ops->reset(ctx);
     for (int i = 0; i <= 4; i++)
         ops->release(ctx, i);

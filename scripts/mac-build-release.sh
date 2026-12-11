@@ -1,6 +1,6 @@
 #!/bin/bash
 # mac-build-release.sh - build the macOS release of TI Revive on a Mac (Xcode; the release workflow's macOS runner):
-#   TI-Revive-<version>-mac.zip = TI Revive.pkg (plug-in "TI Revive" as VST3 + Audio Unit, universal;
+#   TI-Revive-<version>-mac.zip = TI Revive <version>.pkg (plug-in "TI Revive" as VST3 + Audio Unit, universal;
 #     the broker) + "Set up Access Virus TI files.command" + "Uninstall TI Revive.command" + README-mac.txt
 # usage: mac-build-release.sh <repo dir> <version> [out dir]
 # needs: Xcode (the plug-in: native/, VST3 SDK submodule; the AudioUnitSDK is fetched by CMake), curl (libusb).
@@ -17,6 +17,9 @@ MAC_MIN="${MAC_MIN:-14.4}"; MAC_ARCHS="${MAC_ARCHS:-arm64 x86_64}"; PLUGIN_MIN="
 LIBUSB_AUDIO="${LIBUSB_AUDIO:-0}"
 PKG_SUFFIX="${PKG_SUFFIX:-$([ "$LIBUSB_AUDIO" = 1 ] && echo mac-libusb || echo mac)}"
 export VERSION MACOSX_DEPLOYMENT_TARGET="$MAC_MIN"
+# the version in the file name: Installer shows "Install <file name>" for the plain component package of the
+# Catalina build, which has no <title> (#37 wish 2026-12-03)
+PKG_NAME="TI Revive $VERSION.pkg"
 # a stale MacOSX27.0.sdk in some Command Line Tools installs breaks ld (E098): use a working SDK
 if [ -z "${SDKROOT:-}" ]; then
     for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk $(xcrun --show-sdk-path); do
@@ -49,13 +52,13 @@ fi
 lipo -info "$LIBUSB/lib/libusb-1.0.a"
 echo "== broker (static libusb)"
 make -C "$REPO/src/broker" mac-static OUT="$BUILD" LIBUSB_PREFIX="$LIBUSB" MAC_ARCH_FLAGS="$(for A in $MAC_ARCHS; do printf -- '-arch %s ' $A; done)"
-otool -L "$BUILD/mac/vtibroker" | grep -q libusb && { echo "broker still links a libusb dylib"; exit 1; }
-ARCHS=$(lipo -archs "$BUILD/mac/vtibroker")
+otool -L "$BUILD/mac/tirevive-broker" | grep -q libusb && { echo "broker still links a libusb dylib"; exit 1; }
+ARCHS=$(lipo -archs "$BUILD/mac/tirevive-broker")
 for A in $MAC_ARCHS; do
     case " $ARCHS " in *" $A "*) ;; *) echo "broker is not universal (has: $ARCHS, lacks $A; issue #33)"; exit 1 ;; esac
 done
 echo "broker: $ARCHS"
-codesign --force --sign - "$BUILD/mac/vtibroker"
+codesign --force --sign - "$BUILD/mac/tirevive-broker"
 
 echo "== plug-in TI Revive: VST3 + Audio Unit ($MAC_ARCHS)"
 # the VST3 SDK's SMTG_BUILD_UNIVERSAL_BINARY (default ON) sets ARCHS = standard (arm64 + x86_64) on its targets and
@@ -82,7 +85,7 @@ mkdir -p "$ROOT/Library/Audio/Plug-Ins/VST3" "$ROOT/Library/Audio/Plug-Ins/Compo
 # 0.8.0: only the native plug-in (VST3 + Audio Unit, the codes / class ids of the classic bridge, which it replaces)
 cp -R "$VST3" "$ROOT/Library/Audio/Plug-Ins/VST3/"
 cp -R "$AU" "$AU_SNOW" "$ROOT/Library/Audio/Plug-Ins/Components/"
-cp "$BUILD/mac/vtibroker" "$SUP/TI Revive/vtibroker"
+cp "$BUILD/mac/tirevive-broker" "$SUP/TI Revive/tirevive-broker"
 cp "$CC_BIN" "$SUP/TI Revive/tirevive-cc"
 cp -R "$CCAPP" "$ROOT/Applications/"
 cp "$REPO/src/installer-mac/Uninstall TI Revive.command" "$REPO/src/installer-mac/Set up Access Virus TI files.command" \
@@ -112,23 +115,23 @@ pkgbuild --root "$ROOT" --component-plist "$BUILD/components.plist" --identifier
 # open the product archive below ("can't instantiate package", pagecontroller error -1, #37 log 2026-11-10), while the
 # plain package of 0.8.40 installed there
 if [ "${MAC_MIN%%.*}" = 10 ]; then
-cp "$BUILD/tirevive-component.pkg" "$STAGE/TI Revive.pkg"
+cp "$BUILD/tirevive-component.pkg" "$STAGE/$PKG_NAME"
 else
 # a product archive around it that refuses macOS older than MAC_MIN (14.4 for the release) with Installer's own message: on Catalina the old
 # package installed and the plug-in then failed to load (#37: UniformTypeIdentifiers missing); the broker and libusb
 # are built for 14.4 (MACOSX_DEPLOYMENT_TARGET above). TI Revive is for systems where the original no longer runs.
 productbuild --synthesize --package "$BUILD/tirevive-component.pkg" "$BUILD/distribution.xml"
-python3 - "$BUILD/distribution.xml" "$MAC_MIN" <<'PYEOF'
+python3 - "$BUILD/distribution.xml" "$MAC_MIN" "$VERSION" <<'PYEOF'
 import sys
 p = sys.argv[1]
 lines = open(p).read().split('\n')
 i = next(k for k, l in enumerate(lines) if '<installer-gui-script' in l)
-lines[i + 1:i + 1] = ['    <title>TI Revive</title>',
+lines[i + 1:i + 1] = ['    <title>TI Revive ' + sys.argv[3] + '</title>',
                       '    <allowed-os-versions><os-version min="' + sys.argv[2] + '"/></allowed-os-versions>']
 open(p, 'w').write('\n'.join(lines))
 PYEOF
 grep -q "os-version min=\"$MAC_MIN\"" "$BUILD/distribution.xml" || { echo "distribution.xml without the OS minimum" >&2; exit 1; }
-productbuild --distribution "$BUILD/distribution.xml" --package-path "$BUILD" "$STAGE/TI Revive.pkg"
+productbuild --distribution "$BUILD/distribution.xml" --package-path "$BUILD" "$STAGE/$PKG_NAME"
 fi
 README="$REPO/src/installer-mac/README-mac.txt"
 [ "$LIBUSB_AUDIO" != 1 ] || README="$REPO/src/installer-mac/README-mac-libusb.txt"

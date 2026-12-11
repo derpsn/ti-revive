@@ -80,11 +80,12 @@ TEST(keyport_rejects_a_packet_whose_status_does_not_fit)
 // driver gave cable 0 its own source "MIDI" and passed everything but code index 0 and 1, SysEx and single bytes too
 // (E521 (4)), so a keyboard or a sequencer on MIDI In reaches the DAW.
 namespace {
-std::vector<std::vector<uint8_t>> din(uint8_t ep, std::vector<uint8_t> packets)
+std::vector<std::vector<uint8_t>> din(uint8_t ep, std::vector<uint8_t> packets, int *in_sysex = nullptr)
 {
     std::vector<std::vector<uint8_t>> out;
+    int fresh = 0;
     vti_dinport_filter(
-        ep, packets.data(), (int)packets.size(),
+        ep, packets.data(), (int)packets.size(), in_sysex ? in_sysex : &fresh,
         [](void *u, const uint8_t *m, int n) { ((std::vector<std::vector<uint8_t>> *)u)->push_back(std::vector<uint8_t>(m, m + n)); },
         &out);
     return out;
@@ -105,9 +106,13 @@ TEST(dinport_passes_sysex_in_its_pieces)
     auto o = din(0x85, {0x04, 0xF0, 0x43, 0x10, 0x04, 0x4C, 0x00, 0x00, 0x06, 0x00, 0xF7, 0x00});
     CHECK_EQ(o.size(), 3u);
     CHECK(o.size() == 3 && o[0] == (std::vector<uint8_t>{0xF0, 0x43, 0x10}) && o[2] == (std::vector<uint8_t>{0x00, 0xF7}));
-    auto e5 = din(0x85, {0x05, 0xF7, 0, 0}); // ends with 1 byte
-    auto e7 = din(0x85, {0x07, 0x01, 0x02, 0xF7}); // ends with 3 bytes
-    CHECK(e5.size() == 1 && e5[0].size() == 1 && e7.size() == 1 && e7[0].size() == 3);
+    auto e5 = din(0x85, {0x04, 0xF0, 0x43, 0x10, 0x05, 0xF7, 0, 0}); // ends with 1 byte
+    auto e7 = din(0x85, {0x04, 0xF0, 0x43, 0x10, 0x07, 0x01, 0x02, 0xF7}); // ends with 3 bytes
+    CHECK(e5.size() == 2 && e5[1].size() == 1 && e7.size() == 2 && e7[1].size() == 3);
+    int in = 0; // a SysEx over two USB transfers
+    auto a = din(0x85, {0x04, 0xF0, 0x43, 0x10}, &in);
+    auto b = din(0x85, {0x04, 0x4C, 0x00, 0x00, 0x06, 0x00, 0xF7, 0x00}, &in);
+    CHECK(a.size() == 1 && b.size() == 2 && in == 0);
 }
 
 TEST(dinport_passes_system_and_single_bytes)
@@ -126,4 +131,34 @@ TEST(dinport_only_cable_0_of_this_endpoint)
     CHECK(din(0x85, {0xFF, 0xFE, 0, 0}).empty());    // the Snow's idle packets (E387)
     CHECK(din(0x85, {0x09, 0x40, 60, 100}).empty()); // a garbled channel message
     CHECK(din(0x85, {0x09, 0x90, 60}).empty());      // a short tail
+}
+
+// The Virus sometimes puts one extra F4 into its USB-MIDI stream (E630): every later header is off by one byte, and
+// what lands on cable 0 decodes as system common or SysEx pieces made of bytes from the middle of other messages.
+// Bare data bytes would reach the DAW, which may take them as running status (a stray note or CC).
+TEST(dinport_drops_packets_shifted_by_the_virus)
+{
+    CHECK(din(0x85, {0x02, 0x47, 0x00, 0x00}).empty()); // CIN 2 without a status byte (E629 "c0 47 00")
+    CHECK(din(0x85, {0x02, 0x0C, 0x00, 0x00}).empty()); // "c0 0C 00"
+    CHECK(din(0x85, {0x03, 0x00, 0x02, 0x00}).empty()); // CIN 3 without a status byte ("c0 00 02 00")
+    CHECK(din(0x85, {0x02, 0x90, 0x3C, 0x00}).empty()); // CIN 2 carries system common only
+    CHECK(din(0x85, {0x03, 0xF2, 0x90, 0x00}).empty()); // a status byte where data belongs
+    CHECK(din(0x85, {0x04, 0xF0, 0xF4, 0x00}).empty()); // the inserted F4 inside a SysEx piece
+    CHECK(din(0x85, {0x04, 0x33, 0xF0, 0x10}).empty()); // F0 only starts a piece
+    CHECK(din(0x85, {0x05, 0x40, 0x00, 0x00}).empty()); // CIN 5: F7 (SysEx end) or F6 (tune request) only
+    CHECK(din(0x85, {0x06, 0x01, 0x10, 0x00}).empty()); // a SysEx end without F7
+    CHECK(din(0x85, {0x07, 0x01, 0x02, 0x03}).empty());
+    // pieces that fit their code index but follow no F0 on cable 0: stray data bytes of a shifted stream
+    CHECK(din(0x85, {0x04, 0x33, 0x01, 0x10}).empty());
+    CHECK(din(0x85, {0x06, 0x01, 0xF7, 0x00}).empty());
+    CHECK(din(0x85, {0x07, 0x01, 0x02, 0xF7}).empty());
+    CHECK(din(0x85, {0x05, 0xF7, 0x00, 0x00}).empty());
+    int in = 0; // a channel message ends a SysEx (MIDI 1.0), real-time bytes may come inside one
+    CHECK(din(0x85, {0x04, 0xF0, 0x43, 0x10, 0x0F, 0xF8, 0, 0, 0x04, 0x4C, 0x00, 0x00}, &in).size() == 3 && in);
+    CHECK(din(0x85, {0x09, 0x90, 60, 100, 0x04, 0x4C, 0x00, 0x00}, &in).size() == 1 && !in);
+    CHECK(din(0x85, {0x0F, 0x47, 0x00, 0x00}).empty()); // a single data byte
+    CHECK(din(0x85, {0x0F, 0xF4, 0x00, 0x00}).empty()); // undefined status
+    auto tune = din(0x85, {0x05, 0xF6, 0, 0});           // still fine: tune request, song select
+    auto song = din(0x85, {0x02, 0xF3, 5, 0});
+    CHECK(tune.size() == 1 && song.size() == 1);
 }

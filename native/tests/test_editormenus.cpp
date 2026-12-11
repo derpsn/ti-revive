@@ -302,3 +302,41 @@ TEST(editormenus_help_menu_bug_report_and_update)
     CHECK(u < index_of(m, MenuAction::Website));
     CHECK(m.items.size() == m.actions.size());
 }
+
+// 0.8.46 (#70, user 2026-12-07): the CC chart of "Panel as MIDI controller" as a PDF in the plug-in bundle, opened from
+// the "?" menu; greyed out where the bundle has none (a development build)
+TEST(editormenus_help_menu_controller_chart)
+{
+    HelpMenuState s;
+    BuiltMenu m = help_menu(s);
+    const int c = index_of(m, MenuAction::Chart);
+    CHECK(c >= 0 && m.items[c].text == "MIDI Controller Chart (PDF)");
+    CHECK(!m.items[c].enabled);
+    CHECK(c < index_of(m, MenuAction::Website));
+    s.chart = true;
+    m = help_menu(s);
+    CHECK(m.items[index_of(m, MenuAction::Chart)].enabled);
+    s.update = "0.8.47"; // the download stays the first link
+    m = help_menu(s);
+    CHECK(index_of(m, MenuAction::Update) < index_of(m, MenuAction::Chart));
+}
+
+// the chart's path from the plug-in binary's own path: Contents/<platform folder>/<binary> -> Contents/Resources
+TEST(manuals_bundle_resource_per_platform)
+{
+    CHECK(bundle_resource("/home/u/.vst3/TI Revive.vst3/Contents/x86_64-linux/TI Revive.so", kChartFile) ==
+          "/home/u/.vst3/TI Revive.vst3/Contents/Resources/controller-cc.pdf");
+    CHECK(bundle_resource("/Library/Audio/Plug-Ins/VST3/TI Revive.vst3/Contents/MacOS/TI Revive", kChartFile) ==
+          "/Library/Audio/Plug-Ins/VST3/TI Revive.vst3/Contents/Resources/controller-cc.pdf");
+    // the Audio Unit carries its own copy of the VST3 bundle
+    CHECK(bundle_resource("/Library/Audio/Plug-Ins/Components/TI Revive.component/Contents/Resources/plugin.vst3/"
+                          "Contents/MacOS/TI Revive",
+                          kChartFile) == "/Library/Audio/Plug-Ins/Components/TI Revive.component/Contents/Resources/"
+                                         "plugin.vst3/Contents/Resources/controller-cc.pdf");
+    CHECK(bundle_resource("C:\\Program Files\\Common Files\\VST3\\TI Revive.vst3\\Contents\\x86_64-win\\TI Revive.vst3",
+                          kChartFile) ==
+          "C:\\Program Files\\Common Files\\VST3\\TI Revive.vst3\\Contents\\Resources\\controller-cc.pdf");
+    CHECK(bundle_resource("", kChartFile).empty());
+    CHECK(bundle_resource("/TI Revive.so", kChartFile).empty());
+    CHECK(bundle_resource("x/TI Revive.so", kChartFile).empty());
+}

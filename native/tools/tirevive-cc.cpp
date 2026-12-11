@@ -12,7 +12,7 @@
 //   tirevive-cc list FILE                     patch names in a library (.mid or .syx), no Virus needed
 //   tirevive-cc export FILE OUT.syx|OUT.mid   convert a library, no Virus needed
 //   tirevive-cc logs [--out FILE]             plug-in + broker logs in one file for a bug report (anonymized)
-//   tirevive-cc debug on|off                  the plug-in's log (on by default; off = diag.off; takes effect when the plug-in starts)
+//   tirevive-cc debug on|off                  the plug-in's log (on by default; off = plugin-log=off in settings; applies at the plug-in's start)
 //   tirevive-cc option [NAME on|off]          A/B options against the original (nerd mode's Options menu)
 //   tirevive-cc watch [--seconds N]           Nerd mode in the terminal: broker status, log and the traffic, decoded
 //                                             (a read-only observer: works while the plug-in uses the Virus)
@@ -63,7 +63,8 @@ static int usage()
                     "       tirevive-cc option [NAME on|off]\n"
                     "       tirevive-cc watch [--seconds N]\n"
                     "       tirevive-cc capture [--seconds N] [--out FILE]\n"
-                    "       tirevive-cc update-check   (asks GitHub once for the latest release, now)\n"
+                    "       tirevive-cc update-check   (asks GitHub once for the latest release, now; test builds too with\n"
+                    "                                  the option update-check-rc)\n"
                     "Only restore writes to the Virus (RAM, never flash). Close the TI Revive plug-in (or your DAW)\n"
                     "first: the bank list, backup and restore do not run while a plug-in uses the Virus.\n");
     return 2;
@@ -86,7 +87,9 @@ static int update_check()
         fprintf(stderr, "tirevive-cc: %s not written\n", vti::cc::update_state_path().c_str());
     const std::string v = vti::cc::update_available(TIREVIVE_VERSION, s);
     printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_VERSION,
-           v.empty() ? "up to date" : ("update available at " + std::string(vti::cc::kReleasesUrl)).c_str());
+           v.empty() ? "up to date" : ("update available at " + vti::cc::release_page_url(v)).c_str());
+    if (!v.empty() && !s.newin.empty())
+        printf("%s\n", s.newin.c_str());
     return 0;
 }
 
@@ -125,10 +128,11 @@ static int info(bool raw)
         printf("Virus OS     %s\n", vti::tios_from_flash(fl).empty() ? "(not found)" : vti::tios_from_flash(fl).c_str());
     for (int i = 0; raw && i < n; i += 16) {
         printf("  %06x ", (unsigned)(i < 96 ? 0xFF7FA0 + i : 0x800000 + i - 96));
-        for (int k = 0; k < 16; k++)
+        const int row = std::min(16, n - i); // a reply that is no multiple of 16 bytes: a short last row
+        for (int k = 0; k < row; k++)
             printf(" %02x", fl[i + k]);
         printf("  |");
-        for (int k = 0; k < 16; k++)
+        for (int k = 0; k < row; k++)
             putchar(fl[i + k] >= 32 && fl[i + k] < 127 ? fl[i + k] : '.');
         printf("|\n");
     }
@@ -337,7 +341,8 @@ static int option(int argc, char **argv)
     if (argc == 2) {
         for (auto &o : vti::cc::plugin_options())
             printf("%-18s %-3s  %s\n", o.name, vti::cc::plugin_option(o.name) ? "on" : "off", o.label);
-        printf("Options take effect when the plug-in starts.\n");
+        printf("Options take effect when the plug-in starts (snow-idle-slow within seconds, free-midi-in when a TI Revive "
+               "session ends, midi-signin at the next sign-in, ctrl-cc when TI Revive's service starts).\n");
         return 0;
     }
     if (argc != 4 || (strcmp(argv[3], "on") && strcmp(argv[3], "off")))
@@ -347,7 +352,12 @@ static int option(int argc, char **argv)
         fprintf(stderr, "tirevive-cc: %s\n", err.c_str());
         return 1;
     }
-    printf("%s %s; takes effect when the plug-in starts.\n", argv[2], argv[3]);
+    printf("%s %s; %s.\n", argv[2], argv[3],
+           !strcmp(argv[2], "free-midi-in")              ? "takes effect when the next TI Revive session ends"
+           : !strcmp(argv[2], "midi-signin")             ? "takes effect at the next sign-in"
+           : !strcmp(argv[2], "ctrl-cc")                 ? "takes effect when TI Revive's service starts next"
+           : vti::cc::option_applies_at_once(argv[2]) ? "TI Revive's service picks it up within a few seconds"
+                                                      : "takes effect when the plug-in starts");
     return 0;
 }
 

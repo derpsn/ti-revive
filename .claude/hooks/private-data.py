@@ -41,19 +41,25 @@ ALLOWED_EMAIL = re.compile(r"^(?:callmederpsn@proton\.me|[\w.+-]+@users\.noreply
                            r"|noreply@anthropic\.com"
                            r"|[\w.+-]+@example\.(?:com|org))$", re.I)
 # "macOS 10.15.7.1" is a version, not an address (a bare 10.15.7.1 still counts: it could be either)
-VERSION_BEFORE = re.compile(r"(?:macos|os x|version|ver\.?|build|firmware|\bv)\s*$", re.I)
+# whole words: "ser-ver" and "dri-ver" are no version prefix (audit 2026-11-29 #7)
+VERSION_BEFORE = re.compile(r"(?:macos|os x|version|\bver\.?|build|firmware|\bv)\s*$", re.I)
+# where a home folder path may start: not inside a word, a file name or a URL (after "//"), but after a ":" (PATH
+# lists, host:/path) and right after a compiler option like -I, also after a quote or "=" (CFLAGS="-I/..."); not
+# after any "-x", that would reach into host names and words (https://my-x/home/...)
+PATH_START = r"(?:(?<![\w./])|(?<=[\s=\"']-[A-Za-z]))"
 
 GENERIC = [
     # also under a prefix (/var/home, /mnt/c/Users in WSL, /System/Volumes/Data/Users), not inside a URL
-    ("home folder with a user name", re.compile(r"(?<![\w.:/])(?:/[\w.-]+)*?/home/([A-Za-z_][\w.-]*)")),
-    ("macOS home folder with a user name", re.compile(r"(?<![\w.:/])(?:/[\w.-]+)*?/Users/([A-Za-z][\w.-]*)")),
-    ("home folder in a file:// link", re.compile(r"file://(?:/[\w.-]+)*?/(?:home|Users)/([A-Za-z_][\w.-]*)")),
-    ("Windows home folder with a user name", re.compile(r"\b[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}([A-Za-z][\w.-]*)",
+    # the name's first character is any letter ([^\W\d]), not only an ASCII one
+    ("home folder with a user name", re.compile(PATH_START + r"(?:/[\w.-]+)*?/home/([^\W\d][\w.-]*)")),
+    ("macOS home folder with a user name", re.compile(PATH_START + r"(?:/[\w.-]+)*?/Users/([^\W\d_][\w.-]*)")),
+    ("home folder in a file:// link", re.compile(r"file://(?:/[\w.-]+)*?/(?:home|Users)/([^\W\d][\w.-]*)")),
+    ("Windows home folder with a user name", re.compile(r"\b[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}([^\W\d_][\w.-]*)",
                                                          re.I)),
     # RFC 1918 and 100.64.0.0/10 (carrier-grade NAT, Tailscale)
     ("private IP address", re.compile(
         r"(?<![\d.])(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))"
-        r"\.\d{1,3}\.\d{1,3}(?![\d.])")),
+        r"\.\d{1,3}\.\d{1,3}(?!\d|\.\d)")),  # a full stop after it ends the sentence, not the address
     ("private IPv6 address", re.compile(r"(?<![\w:])f[cd][0-9a-f]{2}(?::[0-9a-f]{0,4}){1,6}:[0-9a-f]{1,4}(?![\w:])", re.I)),
     ("e-mail address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,})\b")),
 ]
@@ -177,6 +183,8 @@ def git_mode(args, personal):
             for c in commits_to_push(parts[1], parts[3]):
                 short = c[:9]
                 findings += scan_text(git("log", "-1", "--format=%B", c), personal, f"commit {short} message")
+                # the addresses a push makes public with every commit (audit 2026-11-29 #7)
+                findings += scan_text(git("log", "-1", "--format=%ae %ce", c), personal, f"commit {short} author")
                 if len(git("rev-list", "--parents", "-1", c).split()) <= 2:  # merges: their own commits count
                     findings += scan_diff(git("diff-tree", "-p", "-U0", "--no-color", "--root", "--no-commit-id",
                                               c), personal, f"commit {short} ")
@@ -234,6 +242,20 @@ def read_file(path):
             return f.read()
     except OSError:
         return ""
+
+
+def read_body_file(path, unreadable):
+    """A gh body file's text; a path the check cannot read (missing, /dev/stdin, <(...), a fifo) goes to `unreadable`,
+    since gh would still post what it reads there (review finding 22, round 0.8.46)."""
+    p = os.path.realpath(os.path.expanduser(path))
+    if os.path.isfile(p) and not p.startswith(("/dev/", "/proc/")):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            pass
+    unreadable.append(path)
+    return ""
 
 
 # Commands that run the command after them: name -> options that take a value, number of positional arguments
@@ -318,8 +340,9 @@ def skips_hooks(seg):
     return False
 
 
-def texts_to_check(seg):
-    """The texts a gh or git commit command would publish (file contents, not their paths)."""
+def texts_to_check(seg, unreadable):
+    """The texts a gh or git commit command would publish (file contents, not their paths); body files it cannot
+    read go to `unreadable`."""
     if not seg:
         return []
     is_gh = seg[0] == "gh"
@@ -338,13 +361,15 @@ def texts_to_check(seg):
             if flag in BODY_FILE_FLAGS:
                 key, kv, v = arg.partition("=")
                 if kv and flag == "-F":  # gh api -F key=@file or key=value
-                    out.append(read_file(v[1:]) if v.startswith("@") else v)
-                elif arg and arg != "-":
-                    out.append(read_file(arg))
+                    out.append(read_body_file(v[1:], unreadable) if v.startswith("@") else v)
+                elif arg != "-":  # "-": stdin, checked in claude_mode
+                    out.append(read_body_file(arg, unreadable))
             else:
                 out.append(arg)
         elif is_gh and not tok.startswith("-"):
             out.append(tok)
+            if os.path.isfile(os.path.expanduser(tok)):  # gh gist create FILE: the file is what gets published
+                out.append(read_file(tok))
         i += 1
     return out
 
@@ -357,11 +382,18 @@ def claude_mode(personal):
     if not command or not re.search(r"""(^|[\s;&|(`'"])(gh|git)\s""", command):
         return 0
     findings = []
+    # gh ... --body "$(cat FILE)": the check sees the command, not what it prints (audit 2026-11-29 #7)
+    if re.search(r"(?:^|[\s;&|(])gh\s[^\n]*\s(?:" + "|".join(sorted(BODY_FLAGS, key=len, reverse=True)) +
+                 r")[\s=][^\n]*(?:\$\(|`)", command):
+        findings.append("gh text from $(...) or `...`: the check cannot read it; use --body-file FILE or a heredoc")
     for seg in simple_commands(command):
         if skips_hooks(seg):
             findings.append("git commit/push --no-verify skips the private-data git hooks; commit without it")
-        for text in texts_to_check(seg):
+        unreadable = []
+        for text in texts_to_check(seg, unreadable):
             findings += scan_text(text, personal, " ".join(seg[:2]))
+        findings += ["gh body file " + p + ": the check cannot read it; use --body-file with a regular file so it can be "
+                     "checked" for p in unreadable]
         if seg[:1] != ["gh"] or not any(a in BODY_FILE_FLAGS and b == "-" for a, b in zip(seg, seg[1:])):
             continue
         # gh reads its body from stdin: a heredoc, a "< FILE" redirect, or a pipe the hook cannot see into

@@ -1,19 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   TI-Revive-<version>-setup.exe: the same installer as TI Revive.msi, wrapped in a setup.exe (WiX Burn bundle) for
-  machines / users where opening an .msi directly does not work. WixInternalUIBootstrapperApplication shows the MSI's
-  own dialogs (licence, progress, "Install the Access Virus TI software now"); the bundle passes its own folder as
+  machines / users where opening an .msi directly does not work. The bundle passes its own folder as
   TIREVIVE_SOURCEDIR so the Access .msi next to the setup.exe is found (Burn runs the MSI from its package cache).
   Built by build.ps1 -Bundle after the MSI.
+  Its own window (WixStandardBootstrapperApplication, theme in bundle/): until rc16 the bundle showed the MSI's dialogs
+  (WixInternalUIBootstrapperApplication), which have no window of their own there: a setup started behind another
+  window stayed hidden with no taskbar button, even with a splash screen; the .msi alone does have one (user, Windows
+  bare metal, 2026-12-08). The MSI now runs without its dialogs, so its exit dialog's "Set up the Access Virus TI
+  files now" is the Success page's button here (LaunchTarget, run as the user like the MSI's CA_LaunchAccess;
+  tirevive-access.ps1 asks for elevation itself). Art: art/make_art.py.
+  Theme="rtfLicense" on purpose: ThemeFile/LocalizationFile/LogoFile/LicenseFile only replace that built-in
+  theme's payloads; Theme="none" drops its WixStdbaInformation data and the setup ends at once with 0x80070490
+  ("manifest is missing wixstdba information", CI build of 2026-12-08).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
   <Bundle Name="TI Revive" Manufacturer="TI Revive" Version="$(var.Version)" UpgradeCode="B785EEA0-32B6-4B72-BD0E-62ADA99417BA"
-          AboutUrl="https://github.com/derpsn/ti-revive">
+          AboutUrl="https://github.com/derpsn/ti-revive" IconSourceFile="$(sys.SOURCEFILEDIR)art\tirevive.ico">
     <BootstrapperApplication>
-      <bal:WixInternalUIBootstrapperApplication />
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
+          ThemeFile="$(sys.SOURCEFILEDIR)bundle\theme.xml" LocalizationFile="$(sys.SOURCEFILEDIR)bundle\theme.wxl"
+          LicenseFile="$(sys.SOURCEFILEDIR)notice.rtf" LogoFile="$(sys.SOURCEFILEDIR)art\logo.png"
+          ShowVersion="yes" SuppressOptionsUI="yes" SuppressRepair="yes"
+          LaunchTarget="[System64Folder]WindowsPowerShell\v1.0\powershell.exe"
+          LaunchArguments="-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[ProgramFiles64Folder]TI Revive\tirevive-access.ps1&quot; -SourceDir &quot;[WixBundleOriginalSourceFolder]&quot;"
+          LaunchHidden="yes" />
     </BootstrapperApplication>
     <Chain>
-      <MsiPackage SourceFile="$(var.Msi)" bal:PrimaryPackageType="default">
+      <MsiPackage SourceFile="$(var.Msi)">
         <MsiProperty Name="TIREVIVE_SOURCEDIR" Value="[WixBundleOriginalSourceFolder]" />
         <!-- the MSI then leaves the bundle entries to Burn (tirevive-bundles.ps1, E186) -->
         <MsiProperty Name="TIREVIVE_BUNDLE" Value="1" />

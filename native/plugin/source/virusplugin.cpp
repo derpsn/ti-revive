@@ -11,10 +11,15 @@
 #include "access/library.h"
 #include "cc/controlcenter.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "base/source/fstreamer.h"
 #include "device/closeseq.h"
 #include "device/usbmidi.h"
 #include "device/slotpick.h"
+#include "device/logicfill.h"
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 extern "C" {
 #include "devslot.h"
 }
@@ -80,17 +85,11 @@ static const std::string DM_PATH = "VirusControl/Direct Monitoring"; // the D bu
 static const std::string LIVE_MODE_PATH = "VirusControl/Live Mode";
 static const char *const SYNC_INFO_PATH = "Global USB/Sync Information Event"; // global 0x54 from the Virus (E205)
 
-// the USB IO configuration of this computer: VTI_IO_CONFIG (tests), else <plug-in folder>/usb-io, else 0
+// the USB IO configuration of this computer: VTI_IO_CONFIG (tests), else usb-io in the settings file, else 0
 static int load_usb_io()
 {
-    int v = 0;
-    if (const char *e = std::getenv("VTI_IO_CONFIG"))
-        v = std::atoi(e);
-    else if (FILE *f = vti::u8fopen(vti::cc::plugin_file("usb-io"), "r")) {
-        if (std::fscanf(f, "%d", &v) != 1)
-            v = 0;
-        std::fclose(f);
-    }
+    const char *e = std::getenv("VTI_IO_CONFIG");
+    const int v = std::atoi(e ? e : vti::cc::setting("usb-io").c_str());
     return v >= 0 && v <= 2 ? v : 0;
 }
 
@@ -453,6 +452,7 @@ int DeviceOut::start_audio()
     // macOS: which Core Audio device, or why none opened (#50, E562); the retry runs every 500 ms, so once per change
     if (audio_.open_note() != audio_note_) {
         audio_note_ = audio_.open_note();
+        audio_refused_.store(vti::core_audio_refused(audio_note_), std::memory_order_relaxed);
         if (!audio_note_.empty())
             log("Virus TI native: audio input: %s\n", audio_note_.c_str());
     }
@@ -1034,9 +1034,14 @@ void DeviceOut::run()
                 log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - slip-restart is "
                     "off, not restarted\n", how);
             else if (!slip_gate_.allow(now))
-                log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - %s\n",
-                    how, slip_gate_.count() >= 5 ? "restarted 5 times already, giving up"
-                                                                 : "restarted less than 10 s ago, waiting");
+            {
+                char why[64];
+                if (slip_gate_.count() >= 5)
+                    snprintf(why, sizeof why, "restarted 5 times already, giving up");
+                else
+                    snprintf(why, sizeof why, "restarted less than %d s ago, waiting", slip_gate_.wait_ms() / 1000);
+                log("Virus TI native: the Virus' audio arrives scrambled (byte slip, E488, %s) - %s\n", how, why);
+            }
             else {
                 // the broker's normal stop and start (alt 0/1 + SET_CUR, as at every session start), then a new
                 // timeline and sync ping on the new stream, as after a rate change
@@ -1484,6 +1489,15 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     }
     // the part dumps in the current format (E174: the Virus would convert old ones and reset the newer fields)
     upgrade_state_dumps(default_);
+    // Logic binds lanes to the list position: in the AU the original's full list, position == id (#37, E648, E649)
+    if (au_needs_fillers(host_name_)) {
+        std::vector<int> real;
+        for (auto &e : autom)
+            real.push_back(e.id);
+        for (int id : logic_fillers(real, ORIGINAL_LOGIC_PARAMS))
+            parameters.addParameter(UString128(LOGIC_FILL_NAME), nullptr, 0, 0.0,
+                                    ParameterInfo::kIsReadOnly | ParameterInfo::kIsHidden, id);
+    }
     for (auto &e : autom) {
         char title[128], units[16];
         snprintf(title, sizeof title, "[%d] %s", e.part, automation_title(dev_, e).c_str());
@@ -1513,10 +1527,10 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     // the timing (E363, E364): the original's lead of 3072 and the safety net; timing-classic.on = as before 0.8.35
     {
         std::error_code tec;
-        timing_classic_ = std::filesystem::exists(vti::u8path(vti::cc::plugin_file("timing-classic.on")), tec);
+        timing_classic_ = vti::cc::plugin_option("timing-classic");
         note_probe_on_ = diag_enabled() && std::filesystem::exists(vti::u8path(vti::cc::plugin_file("noteprobe.on")), tec);
         // the output delays only on change, not at every Play/Stop (Control Center option, outputdelay.h resend_all)
-        od_changes_only_ = std::filesystem::exists(vti::u8path(vti::cc::plugin_file("outdelay-changes.on")), tec);
+        od_changes_only_ = vti::cc::plugin_option("outdelay-changes");
         live_notes_ = vti::cc::plugin_option("live-notes"); // the plug-in folder itself: no cache folder needed (S065 C9)
         low_latency_ = vti::cc::plugin_option("low-latency") && !getenv("VTI_NATIVE_A"); // a measurement's A wins
 #ifdef _WIN32
@@ -1579,6 +1593,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         send_output_delays();
         report_offline();
         tick_sync_alert();
+        tick_audio_refused();
         diag_report(); // also with the editor closed (host rate and block sizes, E187)
     });
     sync_ = std::make_unique<MemorySync>([this](const std::vector<uint8_t> &m) {
@@ -1673,11 +1688,9 @@ void VirusPlugin::set_usb_io(int value, bool save)
     if (value < 0 || value > 2)
         return;
     const int old = usb_io_.exchange(value);
-    if (save && value != old)
-        if (FILE *f = vti::u8fopen(vti::cc::plugin_file("usb-io"), "w")) {
-            std::fprintf(f, "%d\n", value);
-            std::fclose(f);
-        }
+    std::string err;
+    if (save && value != old && !vti::cc::set_settings({{"usb-io", std::to_string(value)}}, err) && out_)
+        out_->log("Virus TI native: USB IO configuration not saved: %s\n", err.c_str());
     if (value != old && out_)
         out_->log("Virus TI native: USB IO configuration %d (%s)\n", value,
                   value == 1   ? "3 Outs / No Input: Out 3 = USB 3"
@@ -1699,9 +1712,10 @@ std::vector<std::vector<uint8_t>> VirusPlugin::startup_messages() const
 
 tresult PLUGIN_API VirusPlugin::terminate()
 {
-    gestures_.flush([this](uint32_t id) { endEdit(id); });
+    gestures_.flush([this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
     note_probe_flush();
     shutdown();
+    skin_pictures.reset(); // terminate() runs on the UI thread, where the pictures were made (an open editor keeps its own)
     return SingleComponentEffect::terminate();
 }
 
@@ -2088,47 +2102,27 @@ vti::TipsFacts VirusPlugin::tips_facts() const
     return f;
 }
 
-std::vector<std::string> VirusPlugin::tips_seen() const
-{
-    std::vector<uint8_t> d;
-    vti::u8read(vti::cc::plugin_file("setup-tips.seen"), d, 1 << 16);
-    return vti::tips_seen_parse(std::string(d.begin(), d.end()));
-}
+std::vector<std::string> VirusPlugin::tips_seen() const { return vti::tips_seen_parse(vti::cc::setting("tips-seen")); }
 
 void VirusPlugin::tips_save_seen(const std::vector<std::string> &seen) const
 {
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(vti::cc::plugin_dir()), ec);
-    if (FILE *f = vti::u8fopen(vti::cc::plugin_file("setup-tips.seen"), "wb")) {
-        const std::string text = vti::tips_seen_text(seen);
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
-    }
+    std::string err; // not saved: the page opens again next time, nothing else is lost
+    vti::cc::set_settings({{"tips-seen", vti::tips_seen_text(seen)}}, err);
 }
 
-vti::InfoState VirusPlugin::info_state() const
-{
-    std::vector<uint8_t> d;
-    vti::u8read(vti::cc::plugin_file("info-page.state"), d, 1 << 16);
-    return vti::info_state_parse(std::string(d.begin(), d.end()));
-}
+vti::InfoState VirusPlugin::info_state() const { return vti::info_state_from(vti::cc::load_settings()); }
 
 void VirusPlugin::info_save_state(const vti::InfoState &s) const
 {
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(vti::cc::plugin_dir()), ec);
-    if (FILE *f = vti::u8fopen(vti::cc::plugin_file("info-page.state"), "wb")) {
-        const std::string text = vti::info_state_text(s);
-        fwrite(text.data(), 1, text.size(), f);
-        fclose(f);
-    }
+    std::string err; // not saved: the page shows again next time
+    vti::cc::set_settings(vti::info_state_settings(s), err);
 }
 
 bool VirusPlugin::has_history() const
 {
     std::error_code ec;
     return std::filesystem::exists(vti::u8path(own_cache_dir() + "/RAM A"), ec) ||
-           std::filesystem::exists(vti::u8path(vti::cc::plugin_file("setup-tips.seen")), ec);
+           !vti::cc::setting("tips-seen").empty();
 }
 
 bool VirusPlugin::diag_enabled()
@@ -2464,9 +2458,9 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                 continue;
             if (gestures_.echo(id, v, now_ms())) // our own edit of a knob moved on the Virus, handed back: not again
                 continue;
-            int value = (int)std::lround(v * 127); // the original's automation scale (docs/formats.md)
-            if (const Parameter *p = dev_.find(it->second.path))
-                value = std::min(std::max(value, p->min), p->max);
+            text_probe_.host(id, v);
+            const Parameter *p = dev_.find(it->second.path);
+            const int value = automation_value(v, p ? p->min : 0, p ? p->max : 127);
             if (idle_edits_.from_host(id, value, prev_block)) // an editor edit the worker sent while we were idle (T13)
                 continue;
             // coalesce: only the latest value per parameter waits for the budget below (and its 20 ms, T20)
@@ -2750,6 +2744,27 @@ void VirusPlugin::tick_sync_alert()
         sync_log_ms_ = now;
         out_->log("Virus TI native: %d sync reports from the Virus so far (%d since Play)\n", sync_alert_.total(),
                   sync_alert_.since_play());
+    }
+}
+
+static const char *const AUDIO_REFUSED_LCD = "macOS refused the Virus audio";
+
+// worker thread (#69, E644): Core Audio found the Virus but refused to start its stream (35); behind a hub that was
+// the USB bandwidth, so the display names the cure; an audio start takes the message back
+void VirusPlugin::tick_audio_refused()
+{
+    const bool now = out_->audio_refused();
+    if (now == audio_refused_shown_)
+        return;
+    audio_refused_shown_ = now;
+    if (now) {
+        lcd_message(AUDIO_REFUSED_LCD, "connect it directly, no USB hub");
+        return;
+    }
+    std::lock_guard<std::mutex> lk(values_mu_);
+    if (lcd_param_ == AUDIO_REFUSED_LCD) {
+        lcd_param_.clear(), lcd_value_.clear();
+        lcd_dirty_ = true;
     }
 }
 
@@ -3394,8 +3409,9 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
             idle_edits_.edit(id->second, value, pm->second.standard ? -1 : pm->second.part, now_ms());
         setParamNormalized(id->second, value / 127.0);
         edit_gestures_.edit( // one gesture per drag, else begin + perform + end (editgestures.h)
-            id->second, value / 127.0, [this](uint32_t i) { beginEdit(i); },
-            [this](uint32_t i, double v) { performEdit(i, v); }, [this](uint32_t i) { endEdit(i); });
+            id->second, value / 127.0, [this](uint32_t i) { gesture_begin(i, vti::GestureLog::Editor); },
+            [this](uint32_t i, double v) { performEdit(i, v); },
+            [this](uint32_t i) { gesture_end(i, vti::GestureLog::Editor); });
     } else if (out_) { // not automatable (menus, globals): straight to the Virus
         auto msg = dev_.encode(path, value, part < 0 ? 0 : part);
         if (!msg.empty())
@@ -4892,19 +4908,19 @@ void VirusPlugin::editor_closed()
         // our own gesture timer keeps ticking without an editor: it still hands the last Virus knob move to the host
         // and ends the edit; a flush here dropped that value (Latch ended early, audit #23)
         if (!gesture_timer_running())
-            gestures_.flush([this](uint32_t id) { endEdit(id); });
+            gestures_.flush([this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
     }
 }
 
 void VirusPlugin::tick_gestures()
 {
     gestures_.tick(
-        now_ms(), [this](uint32_t id) { beginEdit(id); },
+        now_ms(), [this](uint32_t id) { gesture_begin(id, vti::GestureLog::Virus); },
         [this](uint32_t id, double v) {
             setParamNormalized(id, v);
             performEdit(id, v);
         },
-        [this](uint32_t id) { endEdit(id); });
+        [this](uint32_t id) { gesture_end(id, vti::GestureLog::Virus); });
 }
 
 bool VirusPlugin::can_undo_drop()
@@ -5329,6 +5345,53 @@ std::string VirusPlugin::value_text(const Parameter &p, int value) const
                     v = en->text;
     }
     return v;
+}
+
+tresult PLUGIN_API VirusPlugin::getParamStringByValue(ParamID tag, ParamValue v, String128 string)
+{
+    text_probe_.text(tag, v);
+    auto it = params_.find(tag); // fixed after initialize(): read without a lock like process()
+    const Parameter *p = it != params_.end() ? dev_.find(it->second.path) : nullptr;
+    if (!p) // aftertouch, pitch bend, mapped controllers: the SDK's number
+        return SingleComponentEffect::getParamStringByValue(tag, v, string);
+    UString128(value_text(*p, automation_value(v, p->min, p->max)).c_str()).copyTo(string, 128);
+    return kResultTrue;
+}
+
+void VirusPlugin::log_text_probe()
+{
+    if (const std::string l = text_probe_.line((uint32_t)now_ms()); !l.empty() && out_)
+        out_->log("Virus TI native: %s\n", l.c_str());
+    const std::string g = gesture_log_.line(now_ms(), [this](uint32_t id) {
+        auto it = params_.find(id); // fixed after initialize()
+        return it == params_.end() ? "id " + std::to_string(id)
+                                   : "[" + std::to_string(it->second.part + 1) + "] " + it->second.path;
+    });
+    if (!g.empty() && out_)
+        out_->log("Virus TI native: %s\n", g.c_str());
+}
+
+// getParamStringByValue backwards: a value typed into a host's parameter field ("Saw", "+63"), which the SDK's number
+// parser read as 0..1 (#37; not the rc2 validation failure: auval passes without it)
+tresult PLUGIN_API VirusPlugin::getParamValueByString(ParamID tag, TChar *string, ParamValue &v)
+{
+    auto it = params_.find(tag);
+    const Parameter *p = it != params_.end() ? dev_.find(it->second.path) : nullptr;
+    if (!p)
+        return SingleComponentEffect::getParamValueByString(tag, string, v);
+    char text[128] = {}; // toAscii mirrors the fromAscii of getParamStringByValue, so a text comes back unchanged
+    UString128(string).toAscii(text, sizeof text);
+    int value = 0;
+    bool found = false;
+    for (const RemoteDevice *d : {&ed_, &dev_}) { // value_text's order turned round: the editor's list wins
+        auto vl = d->valuelists.find(p->valuelist);
+        if (!found && vl != d->valuelists.end())
+            found = vl->second.parse(text, value);
+    }
+    if (!found && !Valuelist().parse(text, value)) // no list: the plain number value_text shows
+        return kResultFalse;
+    v = std::min(std::max(value, p->min), p->max) / 127.0;
+    return kResultTrue;
 }
 
 // like the original's hover handler (E354): name, value, [the value stored in the loaded patch], part - always "Part
@@ -5817,24 +5880,8 @@ void VirusPlugin::send_state()
     if (!out_)
         return;
     std::lock_guard<std::mutex> lk(state_mu_);
-    std::vector<std::vector<uint8_t>> recs;
-    for (auto &r : state_) {
-        // R8-2: the stored multi is not sent; like the original at connect (0x180070520) the fixed start-up table
-        // goes out with the project's per-part Detune and Output Select, again here only when they differ from it
-        // (the start-up messages sent the table unchanged, E321), so a default project sends what it did before
-        if (!init_multi_.empty() && r.size() > 6 && r[0] == 0xF0 && r[6] == 0x11) {
-            if (auto m = startup_multi(init_multi_, r); m != init_multi_)
-                recs.push_back(std::move(m));
-            continue;
-        }
-        if (!r.empty() && r[0] != 0xFF && // not the original's Parameter Mapping record (R8-6), no MIDI
-            !(r.size() > 2 && r[0] == 0xF0 && r[1] == 0x7D)) { // nor our editor-only records
-            recs.push_back(r);
-            auto &m = recs.back(); // a project's USB IO configuration: this computer's setting wins
-            if (m.size() == 11 && m[0] == 0xF0 && m[6] == 0x73 && m[7] == 0x00 && m[8] == 0x09)
-                m[9] = (uint8_t)usb_io_.load();
-        }
-    }
+    // which records go out: state.cpp records_to_send (with a test, audit 2026-11-29 #17)
+    auto recs = records_to_send(state_, init_multi_, usb_io_.load());
     const int n = (int)recs.size();
     const int dropped = out_->send_state(std::move(recs));
     out_->log("Virus TI native: state sent (%d messages, part 1 \"%s\", device %s)%s\n", n, part1_name(state_).c_str(),
@@ -5863,6 +5910,16 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
     if (out_)
         out_->log("Virus TI native: setState %zu bytes, %zu records, part 1 \"%s\"\n", d.size(), recs.size(),
                   part1_name(recs).c_str());
+    // a project has a few hundred records, at most a few thousand with every parameter of every part touched. Far
+    // more (16 MB of 3-byte records are two million messages) would flood the Virus: handled as unreadable
+    // (audit 2026-11-29 #16)
+    constexpr size_t kMaxRecords = 32768;
+    if (recs.size() > kMaxRecords) {
+        if (out_)
+            out_->log("Virus TI native: setState with %zu records (more than %zu): not a state of ours\n", recs.size(),
+                      kMaxRecords);
+        recs.clear();
+    }
     if (recs.empty()) {
         // R8-5: unreadable (truncated, damaged): the next save writes it back as it came instead of our state, until
         // something is edited
@@ -5877,26 +5934,31 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
         out_) // R8-6: kept in the project, never sent; our automation follows automation.xml's fixed ids
         out_->log("Virus TI native: the project holds the original's Parameter Mapping record: not used, its "
                   "automation may move other parameters here\n");
-    // R8-6: Input/Atomizer records, removed at load like the original
-    if (int atom = drop_input_atomizer(recs); atom && out_)
-        out_->log("Virus TI native: %d Input/Atomizer record(s) in the project ignored, like the original\n", atom);
-    // R8-3: a Snow has 4 parts: no dumps or controllers for parts it does not have
-    if (int other = parts_ < 16 ? keep_parts(recs, parts_) : 0; other && out_)
-        out_->log("Virus TI native: %d record(s) for parts above %d ignored\n", other, parts_);
-    // R8-4: a project's patches are marked as not from a bank of the Virus, with fresh checksums, like the original
-    mark_project_dumps(recs);
-    // a project saved by 0.8.38 or older may hold the Virus' report of its rate: sent back it switched the Virus' clock
-    // at every load (E445). Gone here, so the next save is clean too
-    if (int clock = drop_system_clock_globals(recs); clock && out_)
-        out_->log("Virus TI native: %d System Clock setting(s) in the project ignored\n", clock);
+    // the load steps on the records, in one place with a test (state.cpp prepare_project, audit 2026-11-29 #17):
+    // Input/Atomizer records out like the original (R8-6), a Snow's parts only (R8-3), the patches marked as a
+    // project's (R8-4), the Virus' clock report out (E445), missing part dumps from the default, and old dump formats
+    // upgraded as the Virus does on receipt (E174), so the editor shows what it plays
+    const ProjectLoad load = prepare_project(recs, default_, parts_);
+    if (out_) {
+        if (load.atomizer)
+            out_->log("Virus TI native: %d Input/Atomizer record(s) in the project ignored, like the original\n",
+                      load.atomizer);
+        if (load.other_parts)
+            out_->log("Virus TI native: %d record(s) for parts above %d ignored\n", load.other_parts, parts_);
+        if (load.clock)
+            out_->log("Virus TI native: %d System Clock setting(s) in the project ignored\n", load.clock);
+        if (load.added)
+            out_->log("Virus TI native: the project has no patch for %d part(s): those start from the default\n",
+                      load.added);
+        if (load.upgraded)
+            out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", load.upgraded);
+    }
     {
         std::lock_guard<std::mutex> lk(undo_mu_);
         undo_.clear(); // another project: the steps belong to the one before
     }
-    // a truncated project: without a part's dump every edit and patch load of that part was dropped silently
-    if (int add = add_missing_part_dumps(recs, default_); add && out_)
-        out_->log("Virus TI native: the project has no patch for %d part(s): those start from the default\n", add);
     {
+        // after the upgrade: against the older form an untouched part counted as changed (audit 2026-11-29 #23)
         std::lock_guard<std::mutex> lk(compare_mu_);
         compare_.clear(); // the project's patches are the parts' references
         for (int p = 0; p < 16; p++)
@@ -5904,10 +5966,6 @@ tresult PLUGIN_API VirusPlugin::setState(IBStream *state)
                 if (is_part_dump(r, p))
                     compare_.set_reference(p, r);
     }
-    // part dumps of an older format: upgraded as the Virus does on receipt, so the editor shows what it plays and
-    // later edits of the newer fields (Input Mode, unison, envelopes 3/4 ...) reach it (E174)
-    if (int up = upgrade_state_dumps(recs); up && out_)
-        out_->log("Virus TI native: %d part dump(s) of the project upgraded to the current format\n", up);
     for (auto &r : recs) { // the Virus this project used when several are connected (#45, getState)
         std::string path;
         int part, value;

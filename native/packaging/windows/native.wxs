@@ -34,9 +34,9 @@
     </StandardDirectory>
 
     <!-- Windows MIDI ports (user 2026-11-15: "it detects if your windows supports it and if not its not installed"):
-         tirevive-midiports.exe goes in only on Windows 11 25H2 or later (build 26200) whose OWN copy of the Windows
-         MIDI Services API is in System32 (it comes with a Windows update; we never ship one) and that is not in
-         legacy MIDI mode. The helper checks the same again at every start (src/midiports-win). -->
+         tirevive-midiports.exe goes in only on Windows 11 25H2 or later (build 26200) that is not in legacy MIDI
+         mode. Since #65 (user 2026-12-05) also without Windows' own copy of the API in System32: the option
+         midi-preview can take Microsoft's preview copy, and the helper decides at every start (src/midiports-win). -->
     <Property Id="TIREVIVE_WINBUILD">
       <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber"
                       Type="raw" Bitness="always64" />
@@ -44,11 +44,6 @@
     <Property Id="TIREVIVE_LEGACYMIDI">
       <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32" Name="UseLegacyMidi"
                       Type="raw" Bitness="always64" />
-    </Property>
-    <Property Id="TIREVIVE_MIDI2DLL">
-      <DirectorySearch Id="SystemMidi2Dir" Path="[System64Folder]" Depth="0">
-        <FileSearch Name="Windows.Devices.Midi2.dll" />
-      </DirectorySearch>
     </Property>
 
     <ComponentGroup Id="Native">
@@ -64,6 +59,10 @@
       </Component>
       <Component Directory="NATIVERES">
         <File Id="nativemoduleinfo" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\moduleinfo.json" />
+      </Component>
+      <!-- the CC chart of "Panel as MIDI controller" (#70), opened from the plug-in's "?" menu -->
+      <Component Directory="NATIVERES">
+        <File Id="nativechart" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\controller-cc.pdf" />
       </Component>
       <Component Directory="NATIVEBUNDLE">
         <File Id="nativeicon" Source="$(var.NativeBin)\TI Revive.vst3\PlugIn.ico" />
@@ -101,8 +100,12 @@
       <!-- the MIDI port helper, only where Windows supports it (the properties above); the broker starts it when it
            finds it next to itself (src/broker/vtikeyport_win.c) -->
       <Component Directory="INSTALLFOLDER"
-                 Condition="TIREVIVE_WINBUILD &gt;= 26200 AND TIREVIVE_MIDI2DLL AND NOT (TIREVIVE_LEGACYMIDI = &quot;#1&quot;)">
+                 Condition="TIREVIVE_WINBUILD &gt;= 26200 AND NOT (TIREVIVE_LEGACYMIDI = &quot;#1&quot;)">
         <File Id="tirevivemidiports" Source="$(var.NativeBin)\tirevive-midiports.exe" KeyPath="yes" />
+        <!-- #65: at every sign-in; it ends at once unless the option midi-signin is on (Control Center > Options), then
+             it keeps the ports without a broker and starts one at a program's first note -->
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="TI Revive MIDI ports"
+                       Type="string" Value="&quot;[INSTALLFOLDER]tirevive-midiports.exe&quot; -signin" />
       </Component>
       <!-- Control Center, command line (read-only: device info, backup of the RAM banks, library export) -->
       <Component Directory="INSTALLFOLDER">

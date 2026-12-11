@@ -9,7 +9,7 @@
 // and streams it on WinUSB (vtiusbaudio.c) into the shared input ring of vtiaudioshm.h, signalling every audio
 // client's event per block, like VirusUSB.sys filled each client's mapped AudioSM.
 //
-// usage: vtibroker.exe [-v] [-slot N]  (-v: log every message; log file %TEMP%\vtibroker.log; Virus N > 1 of several
+// usage: tirevive-broker.exe [-v] [-slot N]  (-v: log every message; log file %TEMP%\tirevive-broker.log; Virus N > 1 of several
 // (devslot.h, #45): pipe, mutex, audio memory and log with "-N")
 #include "vticore.h"
 #include "vtiproto.h"
@@ -27,9 +27,11 @@
 #include "ratesw.h"
 #include "linkrule.h"
 #include "keyport.h"
+#include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "vtikeyport.h"
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "winread.h" // a full client queue drops a device packet, not the client (R12-7)
+#include "idleexit.h"
 #include <windows.h>
 #include <sddl.h>
 #include <stdarg.h>
@@ -38,7 +40,7 @@
 #include <string.h>
 
 #define MAX_CLIENTS 16
-#define IDLE_EXIT_MS 30000 // exit when no client has been connected for this long (started on demand by its clients)
+#define IDLE_EXIT_MS 30000 // exit when no client has been connected and no port message passed for this long (started on demand by its clients)
 
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 static int g_verbose;
@@ -522,22 +524,39 @@ static void obs_status(int dev_open) // once a second (device thread)
 
 static volatile LONG g_rate_lever; // a recovery switch ran (E331): log the Virus' report of the rate's global (E257)
 
+// a port message went either way since the device thread last looked: it keeps the broker like a client (#65)
+static volatile LONG g_port_traffic;
+static DWORD g_started; // GetTickCount at the start
+
+// the port senders keep single-thread state (a frame's tail in the pipe), but two USB reader threads call them:
+// EP 0x85 (keys, DIN In) and, with ctrl-cc on, EP 0x86 (panel)
+static CRITICAL_SECTION g_cs_ports;
+
 static void keyport_out(void *user, const uint8_t *msg, int n)
 {
     (void)user;
+    g_port_traffic = 1;
+    EnterCriticalSection(&g_cs_ports);
     vti_keyport_send(msg, n);
+    LeaveCriticalSection(&g_cs_ports);
 }
+// option ctrl-cc (#70): set in main before any thread; then each path[] only by its endpoint's reader thread
+static vti_ctrlcc g_ctrlcc;
+static int g_din_sysex; // vti_dinport_filter: an F0 on cable 0 still waits for its F7 (only EP 0x85 data, read by one thread)
 static void dinport_out(void *user, const uint8_t *msg, int n)
 {
+    g_port_traffic = 1;
     (void)user;
+    EnterCriticalSection(&g_cs_ports);
     vti_dinport_send(msg, n);
+    LeaveCriticalSection(&g_cs_ports);
 }
 
 static void on_rx(void *user, uint8_t ep, const uint8_t *data, int len)
 {
     (void)user;
-    vti_keyport_filter(ep, data, len, keyport_out, NULL); // the Virus keys to the MIDI ports (vtikeyport_win.c)
-    vti_dinport_filter(ep, data, len, dinport_out, NULL); // its DIN MIDI In
+    vti_ctrlcc_filter(&g_ctrlcc, ep, data, len, keyport_out, NULL); // the Virus keys to the MIDI ports, panel CCs (#70)
+    vti_dinport_filter(ep, data, len, &g_din_sysex, dinport_out, NULL); // its DIN MIDI In
     if (g_verbose)
         blog("rx ep%02x %d bytes", ep, len);
     if (g_rate_lever && ep == VTI_EP_MI04_IN) {
@@ -560,6 +579,22 @@ static void on_vti_log(const char *fmt, ...)
 }
 
 // Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
+// the plug-in's settings file (native/src/cc/settings.h); empty when there is none
+static void read_settings(char *buf, size_t size)
+{
+    char path[MAX_PATH];
+    size_t n = 0;
+    const char *base = getenv("LOCALAPPDATA");
+    FILE *f = base && snprintf(path, sizeof path, "%s\\virus-ti-native\\settings", base) < (int)sizeof path
+                  ? fopen(path, "rb")
+                  : NULL;
+    if (f) {
+        n = fread(buf, 1, size - 1, f);
+        fclose(f);
+    }
+    buf[n] = 0;
+}
+
 static int g_stay; // -stay: never exit when idle (debugging, or started by hand)
 
 static int client_count_locked(void)
@@ -576,6 +611,22 @@ static int client_count(void)
     const int n = client_count_locked();
     LeaveCriticalSection(&g_cs_clients);
     return n;
+}
+
+// option free-midi-in (#64/#65): a Virus opened with no plug-in or Control Center connected (only the MIDI ports) is
+// unlinked again, so its own keys and MIDI In play it; the next user's first write links it (vti_link_on_now).
+// The device thread calls it with g_cs_tx and g_cs_dev held (order: g_cs_dev, then g_cs_clients).
+static void free_midi_in_at_open(void)
+{
+    char settings[8192];
+    read_settings(settings, sizeof settings);
+    int users = 0;
+    EnterCriticalSection(&g_cs_clients);
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        users += g_clients[i] && !g_clients[i]->observer;
+    LeaveCriticalSection(&g_cs_clients);
+    if (vti_link_off_at_open(users, vti_settings_flag_on(settings, "free-midi-in"), g_ctrlcc.on))
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
 }
 
 // the pipe's access: the user who runs the broker (all its clients run as that user: plug-in, ASIO driver, Control
@@ -609,18 +660,17 @@ static int g_exiting; // under g_cs_clients: the idle exit is decided, no client
 static DWORD WINAPI device_thread(LPVOID unused)
 {
     (void)unused;
-    DWORD last_busy = GetTickCount();
+    uint32_t last_busy = GetTickCount();
     for (;;) {
-        if (client_count())
-            last_busy = GetTickCount();
-        else if (!g_stay && GetTickCount() - last_busy > IDLE_EXIT_MS) {
+        if (vti_idle_exit(g_stay, client_count(), InterlockedExchange(&g_port_traffic, 0) != 0, GetTickCount(),
+                          &last_busy, IDLE_EXIT_MS)) {
             // decided under the client lock, and from then on no client is taken (as on POSIX, audit #27). The lock is
             // not held to the end: vti_close waits for the USB readers, and a reader in on_rx waits for it
             EnterCriticalSection(&g_cs_clients);
             g_exiting = !client_count_locked();
             LeaveCriticalSection(&g_cs_clients);
             if (g_exiting) {
-                blog("no clients for %d s: exiting", IDLE_EXIT_MS / 1000);
+                blog("no clients or port messages for %d s: exiting", IDLE_EXIT_MS / 1000);
                 vti_keyport_log_counts();
                 g_quit = 1;
                 EnterCriticalSection(&g_cs_tx);
@@ -649,6 +699,7 @@ static DWORD WINAPI device_thread(LPVOID unused)
             if (g_dev) {
                 g_dev_gen++;
                 blog("device open, handshake sent");
+                free_midi_in_at_open();
                 // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
                 static int ports_started;
                 if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
@@ -693,6 +744,46 @@ static void tx_lock(const client *c)
     }
     if (g_sxhold.who && g_sxhold.who != c && tx_ms() - g_sxhold.last < VTI_SX_HOLD_MS)
         blog("a write waited %d s for another client's SysEx to end: sent anyway", VTI_SX_HOLD_MS / 1000);
+}
+
+// The output ports (#65, vtikeyport.h): one whole message to EP 0x05 like a client's write - the same rule 2 check
+// (ctrlguard.h: Multi 72 00 00-03, F4), never inside a client's SysEx (tx_lock). The ports count as one writer; only
+// their reader thread calls this (vtikeyport_win.c). As on Linux (vtibroker_posix.c).
+static const char g_port_writer = 0; // its address is the writer's identity in g_sxhold
+static vti_sxwatch g_port_sx;        // g_cs_tx
+int vti_port_write(const uint8_t *packets, int len)
+{
+    static int refused, failed; // g_cs_tx
+    g_port_traffic = 1;
+    // a broker the port helper started for a program's first notes (#65) gets them before it has opened the Virus:
+    // they wait for it (about 0.1 s), only while the broker is new, so a Virus that is not there costs no wait later
+    for (int i = 0; i < 300 && GetTickCount() - g_started < 5000; i++) {
+        EnterCriticalSection(&g_cs_dev);
+        const int open = g_dev != NULL;
+        LeaveCriticalSection(&g_cs_dev);
+        if (open)
+            break;
+        Sleep(10);
+    }
+    tx_lock((const client *)(const void *)&g_port_writer); // compared as an address only, never read
+    if (vti_write_blocked(&g_port_sx, packets, len)) {
+        const int first = !refused++;
+        LeaveCriticalSection(&g_cs_tx);
+        if (first) // once: a program may repeat it
+            blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
+        return 1;
+    }
+    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    if (!r)
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, tx_ms());
+    else
+        vti_sx_gone(&g_sxhold, &g_port_writer);
+    // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
+    const int first_fail = r && !failed++, open = g_dev != NULL;
+    LeaveCriticalSection(&g_cs_tx);
+    if (first_fail)
+        blog("MIDI port: a message to the Virus was not sent (%s)", open ? "USB write failed" : "no Virus open");
+    return r ? -1 : 0;
 }
 
 // the device state for one client (2 for a waiting plug-in while the Virus is open)
@@ -934,7 +1025,7 @@ static DWORD WINAPI client_thread(LPVOID arg)
     LeaveCriticalSection(&g_cs_clients);
     if (!c->observer) {
         EnterCriticalSection(&g_cs_tx); // a write
-        if (g_dev && vti_link_off_now(vti_linked(g_dev), users))
+        if (g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on))
             vti_link(g_dev, 0);
         LeaveCriticalSection(&g_cs_tx);
     }
@@ -959,7 +1050,7 @@ int main(int argc, char **argv)
         g_verbose |= !strcmp(argv[i], "-v");
         g_stay |= !strcmp(argv[i], "-stay");
         if (!strcmp(argv[i], "-slot") && i + 1 < argc && !(vti_slot = vti_slot_parse(argv[++i]))) {
-            fprintf(stderr, "vtibroker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
+            fprintf(stderr, "tirevive-broker: -slot takes 1 to %d\n", VTI_SLOTS_MAX);
             return 2;
         }
     }
@@ -970,20 +1061,21 @@ int main(int argc, char **argv)
     InitializeCriticalSection(&g_cs_dev);
     InitializeCriticalSection(&g_cs_tx);
     InitializeCriticalSection(&g_cs_pre);
+    InitializeCriticalSection(&g_cs_ports);
     vti_set_tap(obs_traffic); // everything to the Virus, the broker's own writes and control requests included
     InitializeCriticalSection(&g_cs_clients);
     InitializeCriticalSection(&g_cs_audio);
     InitializeCriticalSection(&g_cs_audio_ctl);
     char path[MAX_PATH + 32], tmp[MAX_PATH];
     GetTempPathA(sizeof tmp, tmp);
-    snprintf(path, sizeof path, "%svtibroker%s.log", tmp, sfx);
+    snprintf(path, sizeof path, "%stirevive-broker%s.log", tmp, sfx);
     g_log = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
     setvbuf(stdout, NULL, _IONBF, 0);
     // Single instance per session.
     snprintf(name, sizeof name, "Local\\vtibroker%s", sfx); // single instance per session and Virus
     HANDLE mtx = CreateMutexA(NULL, TRUE, name);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        blog("another vtibroker is running, exiting");
+        blog("another tirevive-broker is running, exiting");
         return 0;
     }
     (void)mtx;
@@ -1002,9 +1094,20 @@ int main(int argc, char **argv)
     g_shm->out_ch = VTI_AUDIO_OUT_CH;
     g_shm->ring_frames = VTI_AUDIO_RING;
     if (vti_slot > 1)
-        blog("vtibroker starting (protocol %d, Virus %d)", VTI_PROTO_VERSION, vti_slot);
+        blog("tirevive-broker starting (protocol %d, Virus %d)", VTI_PROTO_VERSION, vti_slot);
     else
-        blog("vtibroker starting (protocol %d)", VTI_PROTO_VERSION);
+        blog("tirevive-broker starting (protocol %d)", VTI_PROTO_VERSION);
+    g_started = GetTickCount();
+    { // read once: ctrl-cc applies from the next broker start
+        char settings[8192];
+        read_settings(settings, sizeof settings);
+        vti_ctrlcc_config(&g_ctrlcc, settings);
+        if (g_ctrlcc.on)
+            blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port; the "
+                 "broker stays",
+                 g_ctrlcc.ch[0] + 1, g_ctrlcc.ch[1] + 1, g_ctrlcc.ch[2] + 1);
+        g_stay |= g_ctrlcc.on; // #70: a DAW that only listens keeps no broker, so with the option on it never idles out
+    }
     if (!getenv("VTI_NO_MIDI_PORT") && vti_slot == 1) // as on macOS and Linux: a test switch; Virus 2+: once it is there
         vti_keyport_start();
     CloseHandle(CreateThread(NULL, 0, device_thread, NULL, 0, NULL));

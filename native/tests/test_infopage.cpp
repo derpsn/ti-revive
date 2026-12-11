@@ -25,6 +25,11 @@ TEST(infopage_state_round_trip)
     CHECK(t.welcome_off && !t.news_off && t.last_version == "0.8.39");
     t = info_state_parse("garbage\nlast=0.8.38\n");
     CHECK(!t.welcome_off && !t.news_off && t.last_version == "0.8.38");
+    // the settings keys since 0.8.46: a round trip, and "" (not set) for what is at its default
+    s.log_notice_seen = true;
+    t = info_state_from(info_state_settings(s));
+    CHECK(t.welcome_off && !t.news_off && t.last_version == "0.8.39" && t.log_notice_seen);
+    CHECK(info_state_settings(InfoState{}).at("welcome").empty() && info_state_from({}).last_version.empty());
 }
 
 // a new install: the welcome page, as the original's; it comes back at each start until "Don't show again"
@@ -367,4 +372,21 @@ TEST(infopage_scroll_offset_and_thumb)
     s.offset = 600;
     s.set(400, 300); // the text got shorter (a new page): the offset follows
     CHECK(s.offset == 100);
+}
+
+// #71 (0.8.46): when the opt-in update check found a newer release, What's New (from the ? menu) starts with it and
+// its "New in" text; the LCD note has room for two short lines only
+TEST(infopage_whats_new_starts_with_a_found_update)
+{
+    InfoPage p = whats_new_page("", "0.8.41");
+    const size_t n = p.paras.size();
+    add_update_news(p, "", "x"); // nothing found: unchanged
+    CHECK(p.paras.size() == n);
+    add_update_news(p, "0.8.47-rc1", "New in 0.8.47: things.");
+    CHECK(p.paras.size() == n + 2 && p.paras[0].bold && p.paras[0].text.find("0.8.47-rc1") != std::string::npos);
+    CHECK(p.paras[1].text == "New in 0.8.47: things." && !p.paras[1].bold);
+    CHECK(p.paras[2].text == "Version 0.8.41");
+    InfoPage q = whats_new_page("", "0.8.41");
+    add_update_news(q, "0.8.47", ""); // no text in the release: the heading alone
+    CHECK(q.paras.size() == n + 1);
 }

@@ -1,5 +1,5 @@
 # build.ps1 - build "TI Revive.msi" with WiX 5.
-#   -Bin     folder with vtibroker.exe
+#   -Bin     folder with tirevive-broker.exe
 #   -Src     repository src\ folder (inf\, installer\)
 #   -Out     output folder
 #   -Version MSI ProductVersion (major.minor.build)

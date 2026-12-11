@@ -8,7 +8,7 @@ OUT = ../../work/build
 all: $(OUT)/linux-wine/VirusTI_TIRevive.vst3 $(OUT)/vtihost.exe
 
 # Linux (findings/design-linux.md, L2): the same wrapper for Wine/yabridge, device access through the NATIVE Linux
-# vtibroker over its Unix socket (vticore_sock.c) instead of the vtibroker.exe pipe
+# tirevive-broker over its Unix socket (vticore_sock.c) instead of the tirevive-broker.exe pipe
 $(OUT)/linux-wine/VirusTI_TIRevive.vst3: vtiwrap.c vtiemu.c vtiaudio.c ../broker/vtiusbaudio.c ../broker/vtiusbaudio.h replay_table.h ../broker/vticore_sock.c ../broker/vticore_midi.c ../broker/vticore.h ../broker/vtiproto.h ../broker/vtiaudioshm.h
 	mkdir -p $(OUT)/linux-wine
 	$(CC) $(CFLAGS) -DVTIEMU_NO_DLLMAIN -DVTIEMU_VIRTUAL_DEVICE -shared -o $@ vtiwrap.c vtiemu.c vtiaudio.c ../broker/vtiusbaudio.c ../broker/vticore_sock.c \

@@ -18,7 +18,7 @@ Requirements
 
 Install
 1. Quit your DAW and the TI Revive Control Center.
-2. Double-click "TI Revive.pkg" (not signed: if macOS refuses, right-click > Open, or System Settings > Security &
+2. Double-click "TI Revive <version>.pkg" (not signed: if macOS refuses, right-click > Open, or System Settings > Security &
    Privacy > "Open Anyway"). It installs TI Revive and its service; no Terminal commands are needed.
 3. Put your Access "Virus TI Software Suite ... .pkg" into this folder and double-click
    "Set up Access Virus TI files.command" (as in the normal package).
@@ -34,6 +34,6 @@ Double-click "Uninstall TI Revive.command" (also in /Library/Application Support
 USB cable and plug it in again.
 
 Logs (for bug reports): the Control Center's Nerd mode > "Save logs...", or ~/Library/Application Support/
-virus-ti-native/diag.log and /Library/Logs/TI Revive/vtibroker.log.
+virus-ti-native/diag.log and /Library/Logs/TI Revive/tirevive-broker.log.
 
 Not affiliated with Access Music or Kemper. https://github.com/derpsn/ti-revive

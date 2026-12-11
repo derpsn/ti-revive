@@ -97,13 +97,27 @@ TEST(setuptips_live_points)
     CHECK(!has_key(p, "live-plugin-buffer")); // Live 12.4 has no such setting (user, on the Mac)
 }
 
-TEST(setuptips_the_midi_input_is_only_named_where_it_exists)
+// the MIDI input exists on all three systems (#65; Windows with the preview option): before 0.8.46 the tip was Mac-only
+TEST(setuptips_the_midi_input_is_named_on_every_system)
 {
     TipsFacts f = facts(TipsHost::Live);
-    f.mac = false;
-    CHECK(!has_key(setup_tips(f), "live-keys"));
     f.mac = true;
     CHECK(contains(tip(setup_tips(f), "live-keys")->text, "TI Revive Synth"));
+    CHECK(!contains(tip(setup_tips(f), "live-keys")->text, "preview"));
+    f.mac = false;
+    f.on_linux = true;
+    CHECK(contains(tip(setup_tips(f), "live-keys")->text, "TI Revive Synth"));
+    CHECK(!contains(tip(setup_tips(f), "live-keys")->text, "preview"));
+    f.on_linux = false; // Windows: the ports need Microsoft's preview for now
+    CHECK(contains(tip(setup_tips(f), "live-keys")->text, "Windows MIDI ports (preview)"));
+}
+
+// the faster path for live keys exists since 0.8.39 (option Live notes, #30): the tip names it, not "being worked on"
+TEST(setuptips_the_delay_tip_names_live_notes)
+{
+    const Tip *t = tip(setup_tips(facts(TipsHost::Reaper)), "delay");
+    CHECK(contains(t->text, "Live notes"));
+    CHECK(!contains(t->text, "worked on"));
 }
 
 TEST(setuptips_reaper_says_where_the_buffer_is)
@@ -226,5 +240,6 @@ TEST(setuptips_seen_file_round_trip)
     const std::vector<std::string> seen = {"logic/intro", "logic/large-block"};
     CHECK(tips_seen_parse(tips_seen_text(seen)) == seen);
     CHECK(tips_seen_parse("").empty());
-    CHECK(tips_seen_parse("a\r\n\r\nb\n") == (std::vector<std::string>{"a", "b"}));
+    CHECK(tips_seen_parse("a\r\n\r\nb\n") == (std::vector<std::string>{"a", "b"})); // setup-tips.seen of 0.8.45
+    CHECK(tips_seen_text(seen) == "logic/intro,logic/large-block"); // one settings value since 0.8.46
 }
