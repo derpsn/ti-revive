@@ -31,16 +31,22 @@ public:
     // free resizing by the host window's handle, with the layout's proportions
     Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultTrue; }
     Steinberg::tresult PLUGIN_API checkSizeConstraint(Steinberg::ViewRect *rect) override;
-    // Wayland (Linux) only with the option "wayland" and a host that offers IWaylandHost; otherwise no, and a Wayland
-    // host (Bitwig 6.2) embeds the editor through X11 (XWayland) as before (#73: the SDK's unconditional yes left
-    // Bitwig without a window, E652)
+    // Wayland (Linux) only with the option "wayland" (and not when a plug frame is set and no IWaylandHost is
+    // offered); otherwise no, and a Wayland host (Bitwig 6.2) embeds the editor through X11 (XWayland) as before (#73:
+    // the SDK's unconditional yes left Bitwig without a window, E652)
     Steinberg::tresult PLUGIN_API isPlatformTypeSupported(Steinberg::FIDString type) override;
+    // Linux: the context the host gave the plug-in factory (entry.cpp), not referenced: the host keeps it while the
+    // module is loaded, and a release at process exit could reach a host object already gone
+    static Steinberg::FUnknown *factory_context;
     Steinberg::tresult PLUGIN_API onSize(Steinberg::ViewRect *newSize) override;
     bool beforeSizeChange(const VSTGUI::CRect &newSize, const VSTGUI::CRect &oldSize) override;
 
     double user_zoom() const { return user_zoom_; }
     void reset_zoom(); // back to 100 % (the right-click menu): asks the host; a refusal keeps the size
     bool resize_settling() const; // a host resize within the last 300 ms: the user is still dragging
+    // Wayland: full repaints left in the first second (the view's timer); a first draw before the compositor has
+    // set up the subsurface never reaches the screen, and later draws send only their own area
+    int wayland_repaints = 0;
     // the skin changed (CONFIG page): a new view for the plug-in's current layout (called by the old view's timers)
     void rebuild_view();
     double content_scale() const { return content_scale_; } // the host's display scale

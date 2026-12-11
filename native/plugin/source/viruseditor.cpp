@@ -1073,6 +1073,8 @@ public:
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
             if (retire(t, retired_tick_))
                 return;
+            if (editor_->wayland_repaints > 0 && editor_->wayland_repaints-- % 4 == 0) // ticks 20, 16, .., 4 of 50 ms
+                invalid();
             if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the static layers at the new scale
                 rescale_pending_ = false;
                 invalid();
@@ -3728,13 +3730,9 @@ private:
 };
 } // namespace
 
-// the host's IWaylandHost: the SDK documents IHostApplication::createInstance, its own VST3Editor asks the plug frame;
-// both are tried, and the host context directly
-static Steinberg::IPtr<Steinberg::IWaylandHost> wayland_host(Steinberg::IPlugFrame *plug_frame,
-                                                             Steinberg::FUnknown *context)
+// the host's IWaylandHost on one host object: the object itself, or IHostApplication::createInstance (the SDK's docs)
+static Steinberg::IPtr<Steinberg::IWaylandHost> wayland_host_of(Steinberg::FUnknown *context)
 {
-    if (Steinberg::FUnknownPtr<Steinberg::IWaylandHost> h{plug_frame})
-        return Steinberg::IPtr<Steinberg::IWaylandHost>(h.getInterface());
     if (Steinberg::FUnknownPtr<Steinberg::IWaylandHost> h{context})
         return Steinberg::IPtr<Steinberg::IWaylandHost>(h.getInterface());
     if (Steinberg::FUnknownPtr<Steinberg::Vst::IHostApplication> app{context}) {
@@ -3746,14 +3744,30 @@ static Steinberg::IPtr<Steinberg::IWaylandHost> wayland_host(Steinberg::IPlugFra
     }
     return nullptr;
 }
+
+// where hosts put it: the factory's host context (the SDK's EditorHost), the plug frame (the SDK's VST3Editor asks
+// there; not set yet when a host first asks isPlatformTypeSupported), the component's host context
+static Steinberg::IPtr<Steinberg::IWaylandHost> wayland_host(Steinberg::IPlugFrame *plug_frame,
+                                                             Steinberg::FUnknown *context)
+{
+    for (Steinberg::FUnknown *c : {VirusEditor::factory_context, (Steinberg::FUnknown *)plug_frame, context})
+        if (auto h = wayland_host_of(c))
+            return h;
+    return nullptr;
+}
 #endif
+
+Steinberg::FUnknown *VirusEditor::factory_context = nullptr;
 
 Steinberg::tresult PLUGIN_API VirusEditor::isPlatformTypeSupported(Steinberg::FIDString type)
 {
 #if SMTG_OS_LINUX
     if (std::strcmp(type, Steinberg::kPlatformTypeWaylandSurfaceID) == 0) {
 #if VTI_WAYLAND
-        if (vti::cc::wayland_editor() && wayland_host(plugFrame, getController() ? getController()->getHostContext() : nullptr))
+        // hosts may set the plug frame (where the SDK's EditorHost offers IWaylandHost) only after asking: then the
+        // option decides; with a frame set and no IWaylandHost anywhere, no
+        if (vti::cc::wayland_editor() &&
+            (!plugFrame || wayland_host(plugFrame, getController() ? getController()->getHostContext() : nullptr)))
             return Steinberg::kResultTrue;
 #endif
         return Steinberg::kInvalidArgument;
@@ -3800,14 +3814,19 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
         wl.waylandHost = makeOwned<WaylandHostLink>(host);
         wl.waylandFrame = makeOwned<WaylandFrameLink>(Steinberg::IPtr<Steinberg::IWaylandFrame>(wf.getInterface()));
         cfg = &wl;
+        // CFrame::open needs a parent, and hosts may pass none for Wayland (the SDK's EditorHost): any non-null value,
+        // as the SDK's VST3Editor does with its config
+        parent = cfg;
     }
 #endif
     if (!x11.runLoop || !frame->open(parent, platformType, cfg)) { // no run loop or no window: no editor
+        plugin_->editor_event(!x11.runLoop ? "not opened: no run loop from the host" : "not opened: no window");
         frame->forget();                                              // (server_bitmap needs the platform frame)
         frame = nullptr;
         return false;
     }
     open_frames++;
+    wayland_repaints = platformType == PlatformType::kWaylandSurfaceID ? 20 : 0;
 #else
     if (!frame->open(parent, platformType)) {
         frame->forget();

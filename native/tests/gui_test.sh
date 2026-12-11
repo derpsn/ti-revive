@@ -43,7 +43,8 @@ duplicate)
     ;;
 wayland)
     # #73 (E652): Bitwig 6.2 took a yes to Wayland and got no window. The editor may say yes only when the option is
-    # on AND the host offers IWaylandHost (nativehost --wayland-host, through IHostApplication::createInstance)
+    # on; the host's IWaylandHost may come with the plug frame, set only after the question (the SDK's EditorHost),
+    # so before it the option alone decides (nativehost asks before setFrame)
     plugin=$(cd "$2" && pwd)
     answer() { # $1 = VTI_NATIVE_WAYLAND, $2 = extra nativehost flag
         VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
@@ -57,7 +58,7 @@ wayland)
     }
     nativehost=$1
     [ "$(answer 0 --wayland-host)" = 0 ] || fail "option off: the editor must refuse Wayland even when the host offers it"
-    [ "$(answer 1 "")" = 0 ] || fail "option on but no IWaylandHost: the editor must refuse Wayland (#73)"
+    [ "$(answer 1 "")" = 1 ] || fail "option on, no frame yet: the option decides (the SDK's EditorHost)"
     [ "$(answer 1 --wayland-host)" = 1 ] || fail "option on and a Wayland host: the editor must offer Wayland"
     ;;
 reopen)
@@ -66,7 +67,8 @@ reopen)
     # tile limit lowered to 500 px (the 864 px strip of the "not connected" page must come as tiles, #62), the
     # reopened editor (a DAW's FX window closed and opened) must neither decode nor tile any picture a second time
     plugin=$(cd "$2" && pwd)
-    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
+    # the original look whatever the user chose (the Modern skin decodes no pictures)
+    VTI_SKIN_MODERN=0 VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
         "$plugin" --editor --reopen 4 --seconds 7 >"$out" 2>&1
     rc=$?
     if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
