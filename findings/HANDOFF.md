@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 12:00: v0.8.46-rc23 released (#37 original parameter list in every AU), #37 reply posted; nothing running, waiting on packman83. START HERE below. Details: log/2026-12.md.
+Last update: 2026-12-11 14:00: free-midi-in on all OS built (E650, after rc23, not in an rc yet); rc23 released, waiting on packman83. START HERE below. Details: log/2026-12.md.
 
 ## Where things stand
 
@@ -103,7 +103,8 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
   - **Open for #37:** Live AU Configure list with the TI attached (any "(free)"?), GarageBand, MainStage/REAPER-AU, a project made with the original AU (packman83 only), memory per instance (~10 MB est.). Branch test-37-name still on origin: delete with the user (`git push origin --delete test-37-name`, hook blocked it).
   - **Machines:** new Mac see above. Old Big Sur MacBook (Intel, Logic 10.7.4, SSH in work/HANDOFF-private.md, scripts/mac.sh with MAC=bigsur): bundle-id dev AU 8bbc0d3a over rc19, ~/Downloads/t37 has Install/Restore .command + backups + projects-rc19/Test-full.logicx. Linux + win11 VM: still rc19/rc21-era builds -> install rc23 (memory: test machines latest; Linux install.sh, win11 setup.exe /quiet, Mac command). Catalina VM deleted.
   - **WAITING ON FEEDBACK:** #37 packman83 (rc23), #69 ericsmith83 (direct cable, E644), #68 (paused, E641), #63, #61, #67 swestphal-noise. #65 (ours, open: Windows MIDI Services API).
-  - **NEXT:** (1) install rc23 on Linux, win11 VM, both Macs; (2) round 0.8.46 test run on rc23 (`python3 scripts/risk.py --round 0.8.46`, hil.sh on the Linux TI2 incl. review fix #9 helper queue, checklist artifact; Windows install item for #31; Live AU Configure check with the TI) when the user wants it; (3) release routine. THIS PC: #70 test state may still be on (ctrl-cc ON, snd-virmidi; back: `~/.local/bin/tirevive-cc option ctrl-cc off` + sign out/in); check `journalctl --user -u tirevive-broker` for "trying the sequencer again" after a sign-in (E643). Windows bare metal restart pending.
+  - **free-midi-in on all OS (user 2026-12-11, E650):** every broker unlinks right after the open when the option is on and no plug-in/CC is connected (ports-only sessions, #65/#67); CC text all OS, README. ctest 12/12, Linux + mingw broker build; macOS only via CI; not run on a Virus (keys need a keyed tester). Goes into rc24.
+  - **NEXT:** (0) rc24 with E650, then hil.sh + a ports-only check with the option on; (1) install rc23/rc24 on Linux, win11 VM, both Macs; (2) round 0.8.46 test run on rc23 (`python3 scripts/risk.py --round 0.8.46`, hil.sh on the Linux TI2 incl. review fix #9 helper queue, checklist artifact; Windows install item for #31; Live AU Configure check with the TI) when the user wants it; (3) release routine. THIS PC: #70 test state may still be on (ctrl-cc ON, snd-virmidi; back: `~/.local/bin/tirevive-cc option ctrl-cc off` + sign out/in); check `journalctl --user -u tirevive-broker` for "trying the sequencer again" after a sign-in (E643). Windows bare metal restart pending.
 - **Test rules (maintainer, 2026-12-09):** findings/testing.md "Writing tests that catch bugs", linked in AGENTS.md; every new test gets a red-green break by hand, named in the commit. Audit of all suites done the same night (22 breaks, all caught or reported honestly; log/2026-12.md "Test rules + audit"). Still open: Windows branch of cc_anonymize uses the real profile; nothing built on Windows/macOS locally. Pester runs on Linux with a portable pwsh in the session scratchpad (gone after reboot: re-download pwsh 7.7.1 tar.gz + Install-Module Pester 5.9.1 -Scope CurrentUser).
 - **Windows setup.exe (2026-12-08, details log/2026-12.md):** own window + taskbar button, TIR logo, MSIRESTARTMANAGERCONTROL=Disable, finish-page line: tested on bare metal; install/uninstall/quiet in the win11 VM done (E646). Not done: website favicon (bar+TI), Control Center/plug-in icons.
 - **#70 ctrl-cc keep (E642):** broker keeps the Virus linked while ctrl-cc is on; TI2 Linux test PASS (Bitwig via snd-virmidi). Not run: Windows broker with a person at the knobs, macOS.
@@ -127,7 +128,7 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
    per-block trace first); our own 6 ms process() stall at block 64 during the bank sync. Not heard in Logic yet.
 3. Release text (build.yml + infopage.h): written for marker, pre-shift, first Play, #51, library saves, xrun crossfade,
    Logic nudge, E581, keep-rest, #51 handover, E591/E592 (rc9); add anything later before the final tag. 0.8.46 RCs still
-   carry the 0.8.45 text: the 0.8.46 text must name #64 free-midi-in (+ auto exit 0), #65 preview ports kept until
+   carry the 0.8.45 text: the 0.8.46 text must name #64 free-midi-in (+ auto exit 0; on macOS/Windows for ports-only use, E650), #65 preview ports kept until
    sign-out, #66 CC HiDPI, besides the earlier 0.8.46 items in log/2026-12.md. Local build shows a stale hash in its version line
    (cmake configure-time; cosmetic).
 4. Website: rebuild (FAQ 'Every note sounds twice' is in build.py + README since 694a51e) after tirevive-site-check;

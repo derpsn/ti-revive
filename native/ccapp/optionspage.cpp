@@ -68,10 +68,17 @@ public:
         else if (update)
             message_->setText(on ? "Check for updates: on - checking now, then once a day when the Control Center opens."
                                  : "Check for updates: off - nothing is asked any more.");
-        else if (std::string(opts[(size_t)i].name) == "free-midi-in") // #64: the broker reads it when a session ends
-            message_->setText(on ? "MIDI In plays the Virus: on (Panel as MIDI controller off) - from the end of the next "
-                                   "TI Revive session (close the DAW); at plug-in and login too if install.sh set it up."
-                                 : "MIDI In plays the Virus: off - Linux takes the Virus back after the next session.");
+        else if (std::string(opts[(size_t)i].name) == "free-midi-in") // #64/#65: the broker reads it at open + session end
+#ifdef __linux__
+            message_->setText(on ? "Keys and MIDI In play the Virus: on (Panel as MIDI controller off) - from the end of "
+                                   "the next TI Revive session (close the DAW); at plug-in and login too if install.sh "
+                                   "set it up."
+                                 : "Keys and MIDI In play the Virus: off - Linux takes the Virus back after the next session.");
+#else
+            message_->setText(on ? "Keys and MIDI In play the Virus: on (Panel as MIDI controller off) - from the end of "
+                                   "the next TI Revive session, and while only the MIDI ports are used."
+                                 : "Keys and MIDI In play the Virus: off - from the next start of TI Revive's service.");
+#endif
         else if (std::string(opts[(size_t)i].name) == "midi-signin") // #65: the port helper reads it at sign-in
             message_->setText(on ? "MIDI ports from sign-in: on - from the next sign-in (sign out and in, or restart)."
                                  : "MIDI ports from sign-in: off - from the next sign-in.");

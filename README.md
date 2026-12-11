@@ -170,6 +170,10 @@ after every TI Revive session (one more udev rule, so sudo asks for your passwor
 Center's Options. The Virus is then no Linux sound card or ALSA MIDI port until TI Revive uses it again. Tested on
 Linux with our TI2 (after a session, after a USB re-connect, and the way back); that MIDI In plays again was
 confirmed by the reporter on a TI Desktop.
+On macOS and Windows (since 0.8.46) the same switch, "Keys and MIDI In play the Virus", matters while programs use
+only the MIDI ports, without the plug-in: TI Revive then leaves the Virus unlinked, so its own keys and its MIDI In
+keep playing it. In a plug-in session the Virus stays linked on every system (audio and knobs need it). Not tested
+on a Virus yet.
 Control Center in its plain look instead of the Access look: `install.sh` of 0.8.31 and older could miss
 `Virus Control Center.exe` in the `.msi` (issue #15); run `./install.sh` with the `.msi` again, it adds the file.
 TI Revive reads only the 64-bit `Virus Control.dll` (since 0.8.33); if the Control Center reports a 32-bit one, run

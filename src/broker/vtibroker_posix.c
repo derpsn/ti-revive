@@ -983,6 +983,22 @@ static int client_count(void)
     return n;
 }
 
+// option free-midi-in (#64/#65): a Virus opened with no plug-in or Control Center connected (only the MIDI ports) is
+// unlinked again, so its own keys and MIDI In play it; the next user's first write links it (vti_link_on_now).
+// The device thread calls it with g_cs_tx and g_cs_dev held (order: g_cs_dev, then g_cs_clients). On Linux the close
+// then keeps the Virus from snd-usb-audio as before (vticore.c).
+static void free_midi_in_at_open(void)
+{
+    const int on = vti_setting_on("free-midi-in");
+    int users = 0;
+    pthread_mutex_lock(&g_cs_clients);
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        users += g_clients[i] && !g_clients[i]->observer;
+    pthread_mutex_unlock(&g_cs_clients);
+    if (vti_link_off_at_open(users, on, g_ctrlcc.on))
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
+}
+
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more (audit #27)
 
 static void *device_thread(void *unused)
@@ -1031,6 +1047,7 @@ static void *device_thread(void *unused)
         if (swap && !g_dev && (g_dev = vti_open(on_rx, NULL))) {
             g_dev_gen++;
             blog("device open, handshake sent");
+            free_midi_in_at_open();
             // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
             static int ports_started;
             if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))

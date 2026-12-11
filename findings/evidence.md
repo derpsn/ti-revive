@@ -7514,3 +7514,25 @@ in both Logic versions.
 - **Method:** reporter's test (Logic 10.6.3), REA static analysis of the original AU and Virus Control (four read-only agents, one with REA), web search
 - **Confidence:** HIGH (the original's list, count, "(free)" flags and host switch, static; Logic 10.7.4 binds by position and the full list works: run above) / open (the AU-wide build in Logic 10.7.4 (in-process path unchanged), a project made with the original Access AU, GarageBand, other AU hosts, load time)
 - **Hardware:** yes - Logic 10.7.4 on the Intel MacBook (macOS 11.7.10) without a Virus; nothing with the Virus attached
+
+### E650
+
+Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67). Every broker links the Virus at its open (the raw
+`4E 73 52 01` handshake, vticore.c / vticore_winusb.c) and unlinked it only when its last plug-in or Control Center
+left (E524). A broker started only for the MIDI ports (#65: a program's notes through "TI Revive Synth", or the
+sign-in helper) never had such a user, so the Virus stayed linked until the broker quit, and while linked a Keyboard
+or Polar sends its keys and MIDI In only to USB (E392, E520): its own keys were silent (Funkmastabuzz #65,
+swestphal-noise #67 in a plug-in session). macOS and Windows have no kernel driver that links the Virus (Linux'
+snd-usb-audio does, E527/E614), so outside a broker its keys already play there. Change: right after the open's
+handshake every broker (vtibroker.c, vtibroker_posix.c) sends the known `4E 73 52 00` when the option is on, no
+non-observer client is connected and ctrl-cc is off (linkrule.h vti_link_off_at_open); a plug-in's first write links
+it again (vti_link_on_now, E526), its leave unlinks as before. The Windows broker now reads the settings file at each
+open too. Port notes play an unlinked Virus (E623 (3)). Inferred, not seen: that the keys of a Keyboard/Polar play
+during a ports-only session with the option on (no keyed Virus here). Limit: in a plug-in session the Virus stays
+linked (audio and knobs need it), so the keys stay silent there (Local On, #67).
+
+- **Date:** 2026-12-11
+- **Pointer:** src/broker/linkrule.h (vti_link_off_at_open), src/broker/vtibroker.c + vtibroker_posix.c (free_midi_in_at_open), native/src/cc/diag.cpp, native/ccapp/optionspage.cpp, native/tests/test_linkrule.cpp; E392, E520, E524, E526, E615, E623
+- **Method:** code reading; unit test link_goes_off_at_open_for_free_midi_in_without_a_user (red before the rule, green after; dropping `users == 0` by hand is caught); Linux + mingw broker builds, ctest 12/12
+- **Confidence:** HIGH (the link state in a ports-only session, from the code) / open: macOS build (CI only), a run on any Virus, keys of a keyed Virus
+- **Hardware:** no

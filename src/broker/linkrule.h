@@ -23,5 +23,12 @@ static inline int vti_link_off_now(int linked, int users_left, int keep)
     return linked && users_left == 0 && !keep;
 }
 
+// right after the open's handshake: option free-midi-in (#64/#65, all OS) with no user yet = a broker opened only for
+// the MIDI ports, which kept the Virus linked until it quit and so silenced its own keys and MIDI In (E392)
+static inline int vti_link_off_at_open(int users, int free_midi_in, int keep)
+{
+    return free_midi_in && users == 0 && !keep;
+}
+
 // before a user's message goes to the Virus: link again when the last user had unlinked it
 static inline int vti_link_on_now(int linked) { return !linked; }

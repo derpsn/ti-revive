@@ -35,3 +35,13 @@ TEST(link_comes_back_before_a_user_sends)
     CHECK(vti_link_on_now(0));  // unlinked since the last user left: link first, like the original's first stream
     CHECK(!vti_link_on_now(1)); // linked: nothing
 }
+
+TEST(link_goes_off_at_open_for_free_midi_in_without_a_user)
+{
+    // #64/#65 on all OS: a broker opened only for the MIDI ports (no plug-in, no Control Center) linked the Virus at
+    // its open and kept it linked until it quit, so a Keyboard or Polar was silent on its own keys and MIDI In
+    CHECK(vti_link_off_at_open(0, 1, 0));  // option on, ports only: unlink right after the open's handshake
+    CHECK(!vti_link_off_at_open(0, 0, 0)); // option off: linked like the original's driver
+    CHECK(!vti_link_off_at_open(1, 1, 0)); // a plug-in is there: it needs the link
+    CHECK(!vti_link_off_at_open(0, 1, 1)); // ctrl-cc keeps the link (E642)
+}

@@ -103,7 +103,7 @@ TEST(diag_plugin_options)
     CHECK(std::string(opts[12].name) == "midi-signin" && !opts[12].default_on && !plugin_option("midi-signin"));
     CHECK(std::string(opts[12].hint).find("sign-in") != std::string::npos);
     CHECK(!option_applies_at_once("midi-signin"));
-    // free-midi-in (0.8.46, #64, E614, user 2026-12-06): Linux only, OFF by default (the Virus is then no ALSA card),
+    // free-midi-in (0.8.46, #64, E614, user 2026-12-06; all OS since 2026-12-11, #65): OFF by default (the Virus is then no ALSA card),
     // read by the broker when a session ends, so no plug-in restart; the hint says the price
     CHECK(std::string(opts[11].name) == "free-midi-in" && !opts[11].default_on && !plugin_option("free-midi-in"));
     CHECK(std::string(opts[11].hint).find("sound card") != std::string::npos);

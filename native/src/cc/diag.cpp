@@ -138,12 +138,13 @@ const std::vector<PluginOption> &plugin_options()
          "Windows MIDI ports (preview)",
          "Windows 11 25H2+: MIDI ports through Microsoft's preview (install its MIDI Tools first, see #65). They "
          "stay until you sign out: closing them can hang Windows' MIDI service."},
-        // off by default (0.8.46, #64, E614, user 2026-12-06): read by the Linux broker when a session ends and by
+        // off by default (0.8.46, #64, E614, user 2026-12-06; all OS since 2026-12-11, #65): read by every broker when
+        // it opens the Virus (linkrule.h vti_link_off_at_open), by the Linux broker when a session ends and by
         // `tirevive-broker -free-midi-in-auto` (tirevive-free-midi-in.service at plug-in and login), not by the plug-in
-        {"free-midi-in", "free-midi-in.on", "Linux: the Virus plays its own MIDI In while TI Revive is closed (#64)",
-         false, "Linux: MIDI In plays the Virus",
-         "A keyboard on the Virus' MIDI In plays it while TI Revive is closed. The Virus is then no Linux sound card or "
-         "ALSA MIDI port."},
+        {"free-midi-in", "free-midi-in.on", "The Virus plays its own keys and MIDI In while no plug-in uses it (#64, #65)",
+         false, "Keys and MIDI In play the Virus",
+         "Its keys and a keyboard on its MIDI In play the Virus while no plug-in uses it, also while only the MIDI "
+         "ports are used. Linux: the Virus is then no sound card or ALSA MIDI port."},
         // off by default (0.8.46, #65, user 2026-12-07): read at sign-in by the port helper (Windows: tirevive-midiports
         // -signin from the Run key of native.wxs; Linux/macOS: tirevive-broker -ports-signin, porthelper.h), not by the
         // plug-in

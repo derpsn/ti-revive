@@ -579,6 +579,22 @@ static void on_vti_log(const char *fmt, ...)
 }
 
 // Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
+// the plug-in's settings file (native/src/cc/settings.h); empty when there is none
+static void read_settings(char *buf, size_t size)
+{
+    char path[MAX_PATH];
+    size_t n = 0;
+    const char *base = getenv("LOCALAPPDATA");
+    FILE *f = base && snprintf(path, sizeof path, "%s\\virus-ti-native\\settings", base) < (int)sizeof path
+                  ? fopen(path, "rb")
+                  : NULL;
+    if (f) {
+        n = fread(buf, 1, size - 1, f);
+        fclose(f);
+    }
+    buf[n] = 0;
+}
+
 static int g_stay; // -stay: never exit when idle (debugging, or started by hand)
 
 static int client_count_locked(void)
@@ -595,6 +611,22 @@ static int client_count(void)
     const int n = client_count_locked();
     LeaveCriticalSection(&g_cs_clients);
     return n;
+}
+
+// option free-midi-in (#64/#65): a Virus opened with no plug-in or Control Center connected (only the MIDI ports) is
+// unlinked again, so its own keys and MIDI In play it; the next user's first write links it (vti_link_on_now).
+// The device thread calls it with g_cs_tx and g_cs_dev held (order: g_cs_dev, then g_cs_clients).
+static void free_midi_in_at_open(void)
+{
+    char settings[8192];
+    read_settings(settings, sizeof settings);
+    int users = 0;
+    EnterCriticalSection(&g_cs_clients);
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        users += g_clients[i] && !g_clients[i]->observer;
+    LeaveCriticalSection(&g_cs_clients);
+    if (vti_link_off_at_open(users, vti_settings_flag_on(settings, "free-midi-in"), g_ctrlcc.on))
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
 }
 
 // the pipe's access: the user who runs the broker (all its clients run as that user: plug-in, ASIO driver, Control
@@ -667,6 +699,7 @@ static DWORD WINAPI device_thread(LPVOID unused)
             if (g_dev) {
                 g_dev_gen++;
                 blog("device open, handshake sent");
+                free_midi_in_at_open();
                 // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
                 static int ports_started;
                 if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
@@ -1065,18 +1098,9 @@ int main(int argc, char **argv)
     else
         blog("tirevive-broker starting (protocol %d)", VTI_PROTO_VERSION);
     g_started = GetTickCount();
-    { // the plug-in's settings file (native/src/cc/settings.h), read once: ctrl-cc applies from the next broker start
-        char settings[8192], path[MAX_PATH];
-        size_t n = 0;
-        const char *base = getenv("LOCALAPPDATA");
-        FILE *f = base && snprintf(path, sizeof path, "%s\\virus-ti-native\\settings", base) < (int)sizeof path
-                      ? fopen(path, "rb")
-                      : NULL;
-        if (f) {
-            n = fread(settings, 1, sizeof settings - 1, f);
-            fclose(f);
-        }
-        settings[n] = 0;
+    { // read once: ctrl-cc applies from the next broker start
+        char settings[8192];
+        read_settings(settings, sizeof settings);
         vti_ctrlcc_config(&g_ctrlcc, settings);
         if (g_ctrlcc.on)
             blog("panel as MIDI controller (ctrl-cc): pages A/B/C as CCs on channels %d/%d/%d of the Synth port; the "
