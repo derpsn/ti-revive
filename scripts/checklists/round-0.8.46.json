@@ -1,0 +1,68 @@
+{
+ "round": "0.8.46",
+ "core": "core.json",
+ "core_items": ["LC4", "LC5", "WC4", "MC4", "MC5"],
+ "lead": "Test of 0.8.46 with the pre-release v0.8.46-rc25 (CI 48778313791, tag on aeabd77e), installed on all three machines. New in the round among others: MIDI ports without the plug-in (#65, option midi-signin), the panel as MIDI controller (#70, ctrl-cc), keys and MIDI In play the Virus on all systems (#64, free-midi-in), the original parameter list in every Audio Unit (#37), the editor's pictures per instance, the Wayland fix for Bitwig (#73), the new Windows setup. Already done by Claude: unit tests and ctest 12/12; the automated core runs on rc25: Linux hil.sh ALL PASS, Mac hil-mac ALL PASS, Windows VM hil-win 3 of 5 pass, H1 and H2-1 failed on drift only (+193/+139 ppm, the VM clock); AU checks in GarageBand 10.4.15, Live 12 and Logic 13.0.1 (E651). risk.py: class C on all three; by hand: Virus off/on everywhere, sleep on Linux and the Mac. Mark each item and add a note where something looks different; Claude reads the marks from this page.",
+ "rules": [
+  "Order: the Mac first (the Virus is there now), then Linux, then the Windows VM. Close the DAW before the Virus moves.",
+  "Never power-cycle the Virus while it is attached to the VM without telling Claude first (Claude re-attaches it afterwards).",
+  "Use a disposable project. Nothing in this list stores to the Virus.",
+  "No game or other heavy program running during the timing items."
+ ],
+ "sections": [
+  {
+   "id": "mac",
+   "title": "macOS",
+   "where": "MacBook Air M3, macOS 27.2.1, Logic Pro 13.0.1 or Live 12, rc25 package (installed by you)",
+   "prep": ["The Virus is on the Mac. hil-mac (cold start, reopen, export, broker killed) already passed on rc25."],
+   "items": [
+    {
+     "id": "M1",
+     "title": "Plays in Logic 13 or Live 12",
+     "steps": [
+      "Open a disposable project with TI Revive (AU in Logic, VST3 or AU in Live).",
+      "Play some notes, move a knob in the editor, stop and start a few times."
+     ],
+     "expect": "Sound is clean, the knob changes the sound, no crackle after Play."
+    }
+   ]
+  },
+  {
+   "id": "linux",
+   "title": "Linux",
+   "where": "this PC, REAPER or Bitwig, rc25 (installed by Claude with install.sh)",
+   "prep": [
+    "Move the Virus back to this PC.",
+    "The option \"Keys and MIDI In play the Virus\" is ON here (set 12:16): the Virus is no Linux sound card between sessions. Leave it as it is, or switch it off in the Control Center and say so in a note."
+   ],
+   "items": [
+    {
+     "id": "L1",
+     "title": "Plays in REAPER or Bitwig, editor opens",
+     "steps": [
+      "Open a disposable project with TI Revive, open the editor.",
+      "Play some notes, move a knob in the editor."
+     ],
+     "expect": "Editor shows the Virus, sound is clean, the knob changes the sound."
+    }
+   ]
+  },
+  {
+   "id": "vm",
+   "title": "Windows (VM)",
+   "where": "win11 VM, Ableton Live, rc25 setup.exe (installed by Claude, /quiet)",
+   "prep": ["Claude passes the Virus through to the VM. hil-win ran on rc25: drift-only failures (VM clock)."],
+   "items": [
+    {
+     "id": "W1",
+     "title": "Plays in Live over ASIO",
+     "steps": [
+      "Open a disposable Live project with TI Revive, driver TI Revive Audio (ASIO).",
+      "Play, stop and start a few times."
+     ],
+     "expect": "Plays cleanly, no hang after stop/start."
+    }
+   ]
+  }
+ ]
+}
