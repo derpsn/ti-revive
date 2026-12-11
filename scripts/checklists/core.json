@@ -31,7 +31,7 @@
      "id": "LC3", "key": "export",
      "title": "Core: export",
      "steps": [
-      "Render the timing project with Full-speed offline to <code>work/timing/LC3.wav</code>. (After a wake, REAPER via PipeWire may need Preferences &gt; Audio &gt; Device re-applied, E211.)"
+      "Render the timing project with Full-speed offline to <code>~/virus-ti-re/work/timing/LC3.wav</code>. (After a wake, REAPER via PipeWire may need Preferences &gt; Audio &gt; Device re-applied, E211.)"
      ],
      "expect": "the export takes about as long as the clip; Claude measures the file (all notes on the grid)."
     },
@@ -50,7 +50,7 @@
      "steps": [
       "Run <code>systemctl suspend</code>.",
       "Wake it after about a minute, log in, press Play in REAPER.",
-      "Then copy the log: <code>cp ~/.local/share/virus-ti-native/diag.log work/timing/L-diag.log</code>."
+      "Then copy the log: <code>cp ~/.local/share/virus-ti-native/diag.log ~/virus-ti-re/work/timing/L-diag.log</code>."
      ],
      "expect": "the Virus is heard again (a short \"No Virus TI can be found\" page in between is fine)."
     }
