@@ -7490,7 +7490,7 @@ GUI, screenshots over SSH): Test.logicx saved 2026-12-10 under rc19 (no fillers)
 shows "(free)" 0.0000 where the rc19 parameters were, the old ramp still in the region = Logic binds by position
 (our own lists, now confirmed here). Automation menu: "1 TI Revive" > Part 01..16 only, no "(free)" anywhere. A new
 [1] Filter1 Cutoff ramp 0..127: the header followed during playback (47 at 2.2, 79 at 3.2, 1.2 s apart). Saved as
-Test-full, closed, reopened: the lane is still [1] Filter1 Cutoff, 78 at 3.2 (stopped). Logic's memory with the AU
+Test-full, closed, reopened: the lane is still [1] Filter1 Cutoff, 78 at 3.2 (stopped), and during playback the header followed (51 at 2.2, 81 at 3.2). Logic's memory with the AU
 loaded about 290-300 MB (no earlier reading to compare). "[1] Chorus Mix" is listed twice in Part 01 (two
 parameters with one short name, not from this change; not checked).
 
