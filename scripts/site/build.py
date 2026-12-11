@@ -916,71 +916,6 @@ def page_changelog_landing(releases):
 """
 
 
-def page_original():
-    """the problems of the original Access plug-in: its own page since 0.8.46 (user: no longer that interesting)"""
-    return f"""
-<section class="block" id="original">
-  <div class="wrap">
-    <h2>Problems in the original Access plug-in</h2>
-    <p class="intro">Did the original Access plug-in, <strong>Virus Control</strong>, the one that came with the Virus
-    TI, have problems for you? TI Revive rebuilds that plug-in, and we want to fix its problems instead of copying
-    them.</p>
-    <div class="original">
-      <div>
-        <h3>Already fixed</h3>
-        <ul>
-          <li>In our timing test the original plug-in played the first note late and dropped the second. TI Revive puts all 256
-          notes on the grid.</li>
-          <li>Owners reported drifting notes and sync errors over USB
-          (<a href="https://gearspace.com/threads/fixing-access-virus-sync-issues.839737/">Gearspace</a>,
-          <a href="https://forum.ableton.com/viewtopic.php?p=938076">Ableton forum</a>). TI Revive stamps every note
-          on the Virus' own clock and reports its latency to the DAW: in our tests every note lands on the grid, within
-          0.01 to 0.33 ms (standard deviation). The delay itself remains, as in the original: 3584 samples plus the buffer, at 48 kHz 76, 80 and 85 ms at buffers of 64, 256 and 512 samples, at 44.1 kHz 83, 87 and 93 ms (since 0.8.39, measured on Linux; before, it never went below the delay of a 256 buffer). The DAW lines up what it plays from the timeline. Notes you play live skip the delay in DAWs that mark played notes (Ableton Live), about 22 ms (since 0.8.39); Logic's Audio Unit marks none, so there they are heard with the delay. A played note that a clip note of the same key would cut waits for it.</li>
-          <li>The original cannot export or freeze a Virus track faster than real time and shows a warning that
-          offline rendering is not supported (<a href="https://www.kvraudio.com/forum/viewtopic.php?p=1599326">KVR</a>,
-          <a href="https://zynewave.com/topic/realtime-bounce/">Zynewave forum</a>). TI Revive notices an offline
-          render and runs it at the pace of the Virus, so the export sounds right; it takes as long as the song.</li>
-          <li>A reopened project could play a different patch than the one it showed
-          (<a href="https://gearspace.com/threads/virus-ti-patch-issue.485382/">Gearspace</a>). Since 0.8.18 TI
-          Revive's projects bring back every patch setting.</li>
-          <li>Delay compensation worked with the original only on a track insert, not on an aux bus
-          (<a href="https://sagantech.com/forums/viewtopic.php?p=5647">Sagan Metro forum</a>). In our test the
-          plug-in on a track fed by a send (REAPER) puts every note on the grid.</li>
-          <li>Access' software stopped working on new macOS from Sierra on
-          (<a href="https://www.synthtopia.com/content/2016/09/13/access-virus-ti-owners-may-want-to-wait-to-update-their-mac-os/">Synthtopia</a>),
-          and Windows 11 blocks its old USB driver. TI Revive runs natively on Windows 11, macOS (Apple Silicon and Intel; Intel since 0.8.39) and Linux.</li>
-          <li>Sleep: on the Mac, sleep cut the original's connection until Access fixed it in 2008
-          (<a href="https://www.kvraudio.com/news-print.php?id=10515">KVR</a>). Since 0.8.24 the plug-in sets the
-          Virus up again after the computer wakes, also after a short USB drop at wake (tested with a drop of under a
-          second on Linux). In our tests on Windows 11, macOS and Linux the Virus played again after waking. Once, on Linux, the Virus stayed silent after waking because it kept the wrong sample rate; since 0.8.26 the plug-in keeps it quiet then, and since 0.8.32 it switches the rate away and back, which the Virus cannot ignore. On the Mac, macOS can leave the Virus' audio with gaps after a sleep; since 0.8.39 the plug-in then reconnects the Virus by itself, like a replug, at most once a minute (two good wakes on our Virus). If dropouts remain after waking, unplug and replug the Virus.</li>
-        </ul>
-        <h3 class="next">The same as in the original</h3>
-        <ul>
-          <li>One plug-in instance per Virus (<a href="https://forum.ableton.com/viewtopic.php?p=823712">Ableton
-          forum</a>): it controls all 16 parts. A second instance shows &ldquo;Virus unavailable&rdquo; and takes over
-          when the first one is removed, or (since 0.8.44) when the DAW has not played the first one for 2 seconds.</li>
-          <li>The Virus follows the project's sample rate (44.1 or 48 kHz) and shows &ldquo;Audio clock changed&rdquo;
-          when it switches (since 0.8.32).</li>
-          <li>Owners advised a USB port directly on the computer instead of a hub
-          (<a href="https://gearspace.com/threads/fixing-access-virus-sync-issues.839737/">Gearspace</a>). 
-          We have not tested hubs. A user's Polar works through a USB-C hub; with two Viruses behind one hub the second stayed silent until both were in the computer's own ports (issue #50).</li>
-        </ul>
-      </div>
-      <div class="stick">
-        <h3>What to report</h3>
-        <p>Hanging notes, sync errors, crashes, projects that did not open, the preset browser, automation, timing.
-        If you only remember it roughly, say so. One we could not test: Cubase on Windows opening a project while the
-        Virus is switched on, where the original crashed
-        (<a href="https://forums.steinberg.net/t/virus-ti-plugin-crashes-cubase/159521">Steinberg forum</a>).</p>
-        <p class="actions"><a class="second" href="{GH}/issues/new?template=original_problem.yml">Report a problem in
-        the original plug-in</a> <a class="second" href="{GH}/issues?q=label%3Aoriginal">Reports so far</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-"""
-
-
 # the README's screenshots that the site shows too (copied at build time)
 SHARED_IMAGES = ["control-center.png", "control-center-nerd-mode.png", "plugin-help-mode.png", "plugin-help-inactive.png",
                  "plugin-menus.png", "plugin-library-drop.png",
@@ -1071,11 +1006,7 @@ PAGES = [("index", "TI Revive: the Access Virus TI on Windows 11, macOS and Linu
          ("changelog", "TI Revive changelog: every version",
           "Every version of TI Revive, the free driver and plug-in for the Access Virus TI on Windows 11, macOS and "
           "Linux, newest first.",
-          lambda latest, releases, sums: page_changelog_landing(releases)),
-         ("original", "TI Revive: problems in the original Access plug-in",
-          "Problems of Access' original Virus Control plug-in that TI Revive fixes, the ones it keeps on purpose, and "
-          "how to report one.",
-          lambda latest, releases, sums: page_original())]
+          lambda latest, releases, sums: page_changelog_landing(releases))]
 
 
 def page_url(slug):

@@ -904,57 +904,6 @@ mention, for example: "Protocol knowledge from TI Revive (https://github.com/der
 Corrections and new observations are welcome as issues, so everyone benefits. GitHub's "Cite this repository" button
 gives the same as a citation.
 
-## Problems in the original Access plug-in
-
-Did the original Access plug-in, **Virus Control**, the one that came with the Virus TI, have problems for you? TI
-Revive rebuilds that plug-in, and we want to fix its problems instead of copying them.
-
-**Already fixed**
-
-- In our timing test the original plug-in played the first note late and dropped the second. TI Revive puts all 256
-  notes on the grid.
-- Owners reported drifting notes and sync errors over USB
-  ([Gearspace](https://gearspace.com/threads/fixing-access-virus-sync-issues.839737/),
-  [Ableton forum](https://forum.ableton.com/viewtopic.php?p=938076)). TI Revive stamps every note on the Virus' own
-  clock and reports its latency to the DAW: in our tests every note lands on the grid, within 0.01 to 0.33 ms
-  (standard deviation). The delay itself remains, as in the original: 3584 samples plus the buffer, at 48 kHz 76, 80 and 85 ms at buffers of 64, 256 and 512 samples, at 44.1 kHz 83, 87 and 93 ms (since 0.8.39, measured on Linux; before, it never went below the delay of a 256 buffer). The DAW lines up what it plays from the timeline. Notes you play live skip the delay in DAWs that mark played notes (Ableton Live), about 22 ms (since 0.8.39); Logic's Audio Unit marks none, so there they are heard with the delay. A played note that a clip note of the same key would cut waits for it.
-- The original cannot export or freeze a Virus track faster than real time and shows a warning that offline rendering
-  is not supported ([KVR](https://www.kvraudio.com/forum/viewtopic.php?p=1599326),
-  [Zynewave forum](https://zynewave.com/topic/realtime-bounce/)). TI Revive notices an offline render and runs it at
-  the pace of the Virus, so the export sounds right; it takes as long as the song.
-- A reopened project could play a different patch than the one it showed
-  ([Gearspace](https://gearspace.com/threads/virus-ti-patch-issue.485382/)). Since 0.8.18 TI Revive's projects bring
-  back every patch setting.
-- Delay compensation worked with the original only on a track insert, not on an aux bus
-  ([Sagan Metro forum](https://sagantech.com/forums/viewtopic.php?p=5647)). In our test the plug-in on a track fed by
-  a send (REAPER) puts every note on the grid.
-- Access' software stopped working on new macOS from Sierra on
-  ([Synthtopia](https://www.synthtopia.com/content/2016/09/13/access-virus-ti-owners-may-want-to-wait-to-update-their-mac-os/)),
-  and Windows 11 blocks its old USB driver. TI Revive runs natively on Windows 11, macOS (Apple Silicon and Intel; Intel since 0.8.39) and Linux.
-- Sleep: on the Mac, sleep cut the original's connection until Access fixed it in 2008
-  ([KVR](https://www.kvraudio.com/news-print.php?id=10515)). Since 0.8.24 the plug-in sets the Virus up again after
-  the computer wakes, also after a short USB drop at wake (tested with a drop of under a second on Linux). In our tests
-  on Windows 11, macOS and Linux the Virus played again after waking. Once, on Linux, the Virus stayed silent after waking because it kept the wrong sample rate; since 0.8.26 the plug-in keeps it quiet then, and since 0.8.32 it switches the rate away and back, which the Virus cannot ignore. On the Mac, macOS can leave the Virus' audio with gaps after a sleep; since 0.8.39 the plug-in then reconnects the Virus by itself, like a replug, at most once a minute (two good wakes on our Virus). If dropouts remain after waking, unplug and replug the Virus.
-
-**The same as in the original**
-
-- One plug-in instance per Virus ([Ableton forum](https://forum.ableton.com/viewtopic.php?p=823712)): it controls all
-  16 parts. A second instance shows "Virus unavailable" and takes over when the first one is removed, or (since 0.8.44) when the DAW has not played the first one for 2 seconds.
-- The Virus follows the project's sample rate (44.1 or 48 kHz) and shows "Audio clock changed" when it switches
-  (since 0.8.32).
-- Owners advised a USB port directly on the computer instead of a hub
-  ([Gearspace](https://gearspace.com/threads/fixing-access-virus-sync-issues.839737/)). We have not tested hubs. A user's Polar works through a USB-C hub; with two Viruses behind one hub the second stayed silent until both were in the computer's own ports (issue #50).
-
-**What to report**
-
-Hanging notes, sync errors, crashes, projects that did not open, the preset browser, automation, timing. If you only
-remember it roughly, say so. One we could not test: Cubase on Windows opening a project while the Virus is switched
-on, where the original crashed
-([Steinberg forum](https://forums.steinberg.net/t/virus-ti-plugin-crashes-cubase/159521)).
-[Report a problem in the original plug-in](https://github.com/derpsn/ti-revive/issues/new?template=original_problem.yml)
-or see the [reports so far](https://github.com/derpsn/ti-revive/issues?q=label%3Aoriginal). The
-community reports and how we checked them are in [findings/claims.md](findings/claims.md) (C11-C18).
-
 ## License
 
 [MIT](LICENSE) © 2026 derpsn. Provided as is, without warranty: on Windows this installs a driver
