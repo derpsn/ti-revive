@@ -115,7 +115,8 @@ TEST(setuptips_the_midi_input_is_named_on_every_system)
 // the faster path for live keys exists since 0.8.39 (option Live notes, #30): the tip names it, not "being worked on"
 TEST(setuptips_the_delay_tip_names_live_notes)
 {
-    const Tip *t = tip(setup_tips(facts(TipsHost::Reaper)), "delay");
+    const TipsPage p = setup_tips(facts(TipsHost::Reaper)); // kept: tip() points into the page
+    const Tip *t = tip(p, "delay");
     CHECK(contains(t->text, "Live notes"));
     CHECK(!contains(t->text, "worked on"));
 }
