@@ -2,24 +2,40 @@
 // knob filmstrips at the current values, buttons by state, conditions evaluated. Text is not drawn yet.
 //   vtirender out.png [--state FILE] [--part N] [--set PATH=VALUE]... [--outline]
 // --state takes a plug-in state (formats.md, or vtihost's VTISTATE file) for the device values of the parts.
+// With the Modern skin ($VTI_SKIN_MODERN) every picture is drawn live, as in the plug-in (src/editor/modernskin.inc).
+// VTIRENDER_LIVE_CHECK=1: list every picture the layout and the plug-in name that the Modern skin cannot draw, exit 1
+// if there is one (ctest skin_live_complete).
 #include "access/accessfiles.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/editorrender.h"
+#include "cc/diag.h"
 #include "device/memsync.h"
 #include "model/remotedevice.h"
 #include "model/remotetemplates.h"
+#include <algorithm>
+#include <array>
 #include <cairo.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 using namespace vti;
+
+namespace {
+
+#include "editor/modernskin.inc"
+
+} // namespace
 
 struct PngCache {
     const AccessFiles &files;
@@ -60,15 +76,108 @@ struct PngCache {
     }
 };
 
+// the Modern skin's drawings by bitmap name, as the plug-in draws them (modernskin.inc, real cairo here): no PNG
+struct LiveSkin {
+    std::map<std::string, Drawing> drawings;
+    std::unique_ptr<Skin> skin; // the drawings draw through it
+    LiveSkin(const EditorLayout &layout, const Conditions &cond, const EditorRenderer &r)
+        : skin(std::make_unique<Skin>("", layout, cond, r))
+    {
+        g_drawing_sink = [this](Drawing d) {
+            const std::string n = d.name;
+            drawings[n] = std::move(d);
+        };
+        std::set<std::string> done;
+        skin->write_all(done);
+        g_drawing_sink = nullptr;
+        for (auto &kv : drawings)
+            handles.insert(&kv.second);
+    }
+    std::set<const void *> handles;
+    const Drawing *find(const std::string &name) const
+    {
+        auto it = drawings.find(name);
+        return it == drawings.end() ? nullptr : &it->second;
+    }
+};
+
 struct CairoCanvas : Canvas {
     cairo_t *cr;
     PngCache &png;
+    const LiveSkin *live = nullptr; // set: the Modern skin, every picture drawn live (none from PNG)
+    std::set<std::string> missing;  // names the Modern skin has no drawing for (reported once)
     CairoCanvas(cairo_t *c, PngCache &p) : cr(c), png(p) {}
-    void *image(const std::string &name) override { return png.get(name); }
-    int image_width(void *i) override { return cairo_image_surface_get_width((cairo_surface_t *)i); }
-    int image_height(void *i) override { return cairo_image_surface_get_height((cairo_surface_t *)i); }
+    bool is_live(void *i) const
+    {
+        return live && live->handles.count(i);
+    }
+    void *image(const std::string &name) override
+    {
+        if (!live)
+            return png.get(name);
+        if (name.empty())
+            return nullptr;
+        if (const Drawing *d = live->find(name))
+            return (void *)d;
+        if (missing.insert(name).second)
+            fprintf(stderr, "vtirender: no live drawing for %s\n", name.c_str());
+        return nullptr;
+    }
+    int image_width(void *i) override
+    {
+        return is_live(i) ? ((const Drawing *)i)->w : cairo_image_surface_get_width((cairo_surface_t *)i);
+    }
+    int image_height(void *i) override
+    {
+        if (is_live(i))
+            return ((const Drawing *)i)->h * ((const Drawing *)i)->frames;
+        return cairo_image_surface_get_height((cairo_surface_t *)i);
+    }
+    // a drawing at (ox, oy), clipped to the destination, faded like the PNG strips were
+    template <class F> void draw_live(const Drawing &d, int dx, int dy, int w, int h, double ox, double oy,
+                                      double alpha, F draw)
+    {
+        cairo_save(cr);
+        cairo_rectangle(cr, dx, dy, w, h);
+        cairo_clip(cr);
+        cairo_translate(cr, ox, oy);
+        alpha *= d.alpha;
+        if (alpha < 1)
+            cairo_push_group(cr);
+        draw();
+        if (alpha < 1) {
+            cairo_pop_group_to_source(cr);
+            cairo_paint_with_alpha(cr, alpha);
+        }
+        cairo_restore(cr);
+    }
+    bool draw_sized(void *img, int x, int y, int w, int h, double alpha) override
+    {
+        if (!is_live(img) || !((const Drawing *)img)->sized || w <= 0 || h <= 0)
+            return false;
+        const Drawing &d = *(const Drawing *)img;
+        draw_live(d, x, y, w, h, x, y, alpha, [&] { d.sized(cr, w, h); });
+        return true;
+    }
+    // the Modern skin's fonts draw a string whole; a 10 px line in the 9 px browser rows may reach 2 px lower
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double alpha) override
+    {
+        if (!is_live(font) || !((const Drawing *)font)->text)
+            return false;
+        const Drawing &d = *(const Drawing *)font;
+        const int o = (int)FIELD_OVERHANG;
+        draw_live(d, x - o, y, w + 2 * o, h + (h <= 10 ? 2 : 0), x, y, alpha, [&] { d.text(cr, text, w, h, align); });
+        return true;
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
+        if (is_live(img)) {
+            const Drawing &d = *(const Drawing *)img;
+            const int frame = std::clamp(sy / d.h, 0, d.frames - 1);
+            draw_live(d, dx, dy, w, h, dx - sx, dy - (sy - frame * d.h), alpha, [&] { d.draw(cr, frame); });
+            return;
+        }
         cairo_save(cr);
         cairo_rectangle(cr, dx, dy, w, h);
         cairo_clip(cr);
@@ -142,8 +251,10 @@ int main(int argc, char **argv)
     if (!files || !dev.load(files->get(df.remotedevice), err) || !ed.load(files->get(df.editordevice), err) ||
         !layout.load(files->get(df.editor), err)) {
         fprintf(stderr, "vtirender: %s\n", err.c_str());
-        return 1;
+        return !files && getenv("VTIRENDER_LIVE_CHECK") ? 77 : 1; // 77: ctest's skip (no Access files on CI)
     }
+    if (cc::skin_modern())
+        apply_modern(layout);
     Conditions cond(dev, ed);
     int part = 0;
     bool outline = false;
@@ -198,6 +309,8 @@ int main(int argc, char **argv)
     PngCache png{*files, {}};
     CairoCanvas canvas(cr, png);
     EditorRenderer r(layout, cond, dev, ed);
+    if (cc::skin_modern())
+        r.graph = EditorRenderer::modern_graph();
     r.osc_waves = files->osc_waves();
     r.values = values;
     r.part = part;
@@ -231,6 +344,58 @@ int main(int argc, char **argv)
         std::string n(b->second[prog].begin() + 249, b->second[prog].begin() + 259);
         return n;
     };
+    std::unique_ptr<LiveSkin> live;
+    EditorRenderer picture(layout, cond, dev, ed); // the diagnostics pages' picture: the Easy page at the defaults
+    if (cc::skin_modern()) {
+        live = std::make_unique<LiveSkin>(layout, cond, r);
+        canvas.live = live.get();
+        cairo_font_options_t *fo = cairo_font_options_create(); // grey edges: no coloured subpixel fringes
+        cairo_font_options_set_antialias(fo, CAIRO_ANTIALIAS_GRAY);
+        cairo_set_font_options(cr, fo);
+        cairo_font_options_destroy(fo);
+        picture.graph = r.graph;
+        picture.osc_waves = r.osc_waves;
+        picture.values = [&](const std::string &path, int) { return cond.default_value(path); };
+        g_live_editor = [&](cairo_t *c, double w, double h) {
+            static bool inside = false; // the defaults never show the diagnostics page; a guard in case they did
+            if (inside)
+                return;
+            inside = true;
+            cairo_save(c);
+            cairo_scale(c, w / layout.width, w / layout.width);
+            (void)h;
+            picture.render(canvas);
+            cairo_restore(c);
+            inside = false;
+        };
+    }
+    if (getenv("VTIRENDER_LIVE_CHECK")) { // every picture the layout and the plug-in name, drawn live?
+        if (!live) {
+            fprintf(stderr, "vtirender: VTIRENDER_LIVE_CHECK needs the Modern skin (VTI_SKIN_MODERN=1)\n");
+            return 2;
+        }
+        // the renderer's own pictures and the plug-in's (viruseditor.cpp: info pages, sync notes) beside the layout's
+        std::set<std::string> names = {"BG_Page_Browser.png", "BG_Page_Info.png", "BTN_Ok_Red.png",
+                                       "BTN_Dont_Show_Again.png", "FNT_LCD_5x7_Rot.png"};
+        std::map<std::string, std::string> where; // a layout picture -> the element naming it first
+        // the attributes the renderer draws (editorrender.cpp); others name pictures nothing draws
+        std::function<void(const Element &)> walk = [&](const Element &e) {
+            for (const char *a : {"NormalBack", "DisabledBack", "PressedBack", "NormalHandle", "ControlFont",
+                                  "DisabledFont", "SelectedFont"})
+                if (e.w > 0 && e.h > 0 && !e.get(a).empty() && names.insert(e.get(a)).second) // 0 x 0: never drawn
+                    where[e.get(a)] = e.type + " " + a + " " + e.get("Parameter") + " (" + std::to_string(e.w) + "x" +
+                                     std::to_string(e.h) + ")";
+            for (auto &c : e.children)
+                walk(c);
+        };
+        for (auto &e : layout.elements)
+            walk(e);
+        for (auto &n : names)
+            if (!canvas.image(n) && where.count(n))
+                fprintf(stderr, "vtirender:   %s is the %s\n", n.c_str(), where[n].c_str());
+        printf("%zu pictures, %zu without a live drawing\n", names.size(), canvas.missing.size());
+        return canvas.missing.empty() ? 0 : 1;
+    }
     if (getenv("VTIRENDER_LAYERS")) { // static layer, then the controls on top (checks the editor's cache order)
         r.layer = 1;
         r.render(canvas);

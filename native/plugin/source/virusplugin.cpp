@@ -1446,6 +1446,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     load_remote_templates();
     if (ed_.load(files->get(df.editordevice), err) && layout_.load(files->get(df.editor), err)) {
         cond_ = std::make_unique<Conditions>(dev_, ed_);
+        set_modern_skin(vti::cc::skin_modern());
         lock_sections_ = SectionLock::sections(ed_);
     }
     else
@@ -1627,7 +1628,11 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     });
     out_->on_status([this](bool present, bool elsewhere) { // worker thread
         // the original's status pages: "No Virus TI can be found" (3), "Virus unavailable" (2), none (0)
-        const DeviceStatus st = device_status(present, elsewhere);
+        DeviceStatus st = device_status(present, elsewhere);
+        // tests of the editor's look without the Virus (it is in a DAW, or not there): the pages as if connected
+        static const bool fake = getenv("VTI_NATIVE_FAKE_PRESENT") != nullptr;
+        if (fake)
+            st = device_status(true, false);
         bool changed = false;
         for (const char *p : {"SystemStatus/Error", "Internal System Info/USB Communication",
                               "Internal System Info/MIDI Communication", "Internal System Info/Audio Communication"})
@@ -2116,6 +2121,15 @@ void VirusPlugin::info_save_state(const vti::InfoState &s) const
 {
     std::string err; // not saved: the page shows again next time
     vti::cc::set_settings(vti::info_state_settings(s), err);
+}
+
+void VirusPlugin::set_modern_skin(bool on)
+{
+    if (on && modern_layout_.elements.empty()) {
+        modern_layout_ = layout_;
+        apply_modern(modern_layout_);
+    }
+    modern_skin_ = on;
 }
 
 bool VirusPlugin::has_history() const

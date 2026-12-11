@@ -41,7 +41,7 @@ FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml.git 
 FetchContent_MakeAvailable(pugixml)
 
 # core library: Access files + device model (no Access material in this repo; loaded at runtime)
-add_library(vticore STATIC src/access/accessfiles.cpp src/model/remotedevice.cpp src/model/state.cpp src/device/broker.cpp src/device/memsync.cpp src/device/audioin.cpp src/device/sidechain.cpp src/editor/editormodel.cpp src/editor/editorrender.cpp src/access/firmware.cpp src/access/library.cpp src/cc/controlcenter.cpp src/cc/diag.cpp src/cc/settings.cpp src/cc/updatecheck.cpp src/cc/decode.cpp src/cc/capture.cpp src/cc/ccskin.cpp src/model/panelfollow.cpp src/editor/helptext.cpp src/model/sysinfo.cpp src/model/remotetemplates.cpp src/editor/popupmenu.cpp src/model/utf8.cpp)
+add_library(vticore STATIC src/access/accessfiles.cpp src/model/remotedevice.cpp src/model/state.cpp src/device/broker.cpp src/device/memsync.cpp src/device/audioin.cpp src/device/sidechain.cpp src/editor/editormodel.cpp src/editor/editorrender.cpp src/access/firmware.cpp src/access/library.cpp src/cc/controlcenter.cpp src/cc/diag.cpp src/cc/settings.cpp src/cc/updatecheck.cpp src/cc/decode.cpp src/cc/capture.cpp src/cc/ccskin.cpp src/model/panelfollow.cpp src/editor/helptext.cpp src/model/sysinfo.cpp src/model/remotetemplates.cpp src/editor/popupmenu.cpp src/model/utf8.cpp src/editor/modernlayout.cpp src/editor/editorsize.cpp)
 # TI Revive's broker headers (vtiproto.h, vtiaudioshm.h) from the repository's src/broker
 target_include_directories(vticore PUBLIC src ${CMAKE_CURRENT_SOURCE_DIR}/../src/broker)
 find_package(Threads REQUIRED)
@@ -190,12 +190,12 @@ add_executable(vtitests tests/main.cpp tests/test_usbmidi.cpp tests/test_state.c
                tests/test_offlinepace.cpp tests/test_syncalert.cpp tests/test_patchhistory.cpp tests/test_stallwatch.cpp tests/test_noteprobe.cpp tests/test_liverule.cpp tests/test_directmon.cpp tests/test_setuptips.cpp
                tests/test_presencewatch.cpp tests/test_keepalive.cpp tests/test_sendbudget.cpp tests/test_writeretry.cpp
                tests/test_stamprule.cpp tests/test_hostclock.cpp tests/test_midiin.cpp tests/test_sendguard.cpp tests/test_cablerule.cpp tests/test_dumppacer.cpp tests/test_startprogress.cpp tests/test_userrom.cpp tests/test_transport.cpp
-               tests/test_gapfill.cpp tests/test_crossfade.cpp tests/test_audiogate.cpp tests/test_dragsend.cpp tests/test_hostmidi.cpp tests/test_textfield.cpp tests/test_logicfill.cpp
+               tests/test_gapfill.cpp tests/test_crossfade.cpp tests/test_audiogate.cpp tests/test_dragsend.cpp tests/test_ringdrag.cpp tests/test_hostmidi.cpp tests/test_textfield.cpp tests/test_logicfill.cpp
                tests/test_bankdrop.cpp tests/test_hostgestures.cpp tests/test_editgestures.cpp tests/test_gesturelog.cpp tests/test_ratesw.cpp tests/test_timelinefollow.cpp
                tests/test_blockevents.cpp tests/test_outputdelay.cpp tests/test_lcdhover.cpp
                tests/test_heldnotes.cpp tests/test_factoryorder.cpp tests/test_ratemeter.cpp tests/test_sectionlock.cpp tests/test_resync.cpp tests/test_slipwatch.cpp tests/test_freezewatch.cpp tests/test_outfill.cpp
-               tests/test_editormenus.cpp tests/test_infopage.cpp tests/test_rambackup.cpp tests/test_undohistory.cpp
-               tests/test_comparestate.cpp tests/test_randomizer.cpp tests/test_trafficring.cpp tests/test_capture.cpp tests/test_keyport.cpp tests/test_ctrlcc.cpp tests/test_portout.cpp tests/test_closeseq.cpp tests/test_answerwatch.cpp tests/test_bankcheck.cpp tests/test_utf8.cpp tests/test_winusb_errors.cpp tests/test_markerscan.cpp tests/test_rxqueue.cpp tests/test_linkrule.cpp tests/test_optionslayout.cpp tests/test_owneruid.cpp tests/test_macgiveback.cpp tests/test_seqevent.cpp tests/test_updatecheck.cpp tests/test_midiports.cpp tests/test_nerdview.cpp tests/test_keyporthelper.cpp tests/test_latencywatch.cpp tests/test_idlepace.cpp tests/test_devslot.cpp tests/test_slotpick.cpp tests/test_awayqueue.cpp tests/test_ramqueue.cpp tests/test_statehold.cpp tests/test_idleedits.cpp tests/test_framepace.cpp tests/test_textprobe.cpp tests/test_auprobe.cpp tests/test_auname.cpp tests/test_idleexit.cpp tests/test_portwait.cpp tests/test_porthelper.cpp $<$<NOT:$<PLATFORM_ID:Windows>>:tests/test_sendtimeout.cpp>)
+               tests/test_editormenus.cpp tests/test_infopage.cpp tests/test_settingspage.cpp tests/test_rambackup.cpp tests/test_undohistory.cpp
+               tests/test_comparestate.cpp tests/test_randomizer.cpp tests/test_trafficring.cpp tests/test_capture.cpp tests/test_keyport.cpp tests/test_ctrlcc.cpp tests/test_portout.cpp tests/test_closeseq.cpp tests/test_answerwatch.cpp tests/test_bankcheck.cpp tests/test_utf8.cpp tests/test_winusb_errors.cpp tests/test_markerscan.cpp tests/test_rxqueue.cpp tests/test_linkrule.cpp tests/test_optionslayout.cpp tests/test_owneruid.cpp tests/test_macgiveback.cpp tests/test_seqevent.cpp tests/test_updatecheck.cpp tests/test_midiports.cpp tests/test_nerdview.cpp tests/test_keyporthelper.cpp tests/test_latencywatch.cpp tests/test_idlepace.cpp tests/test_devslot.cpp tests/test_slotpick.cpp tests/test_awayqueue.cpp tests/test_ramqueue.cpp tests/test_statehold.cpp tests/test_idleedits.cpp tests/test_framepace.cpp tests/test_modernlayout.cpp tests/test_editorsize.cpp tests/test_textprobe.cpp tests/test_auprobe.cpp tests/test_auname.cpp tests/test_idleexit.cpp tests/test_portwait.cpp tests/test_porthelper.cpp $<$<NOT:$<PLATFORM_ID:Windows>>:tests/test_sendtimeout.cpp>)
 target_link_libraries(vtitests PRIVATE vticore)
 add_test(NAME vtitests COMMAND vtitests)
 # the libusb audio stream (src/broker/vtiusbaudio_libusb.c) against stub libusb functions: its own binary, built with
@@ -243,6 +243,17 @@ endif()
 if(CAIRO_FOUND)
     add_executable(vtirender tools/vtirender.cpp)
     target_link_libraries(vtirender PRIVATE vticore PkgConfig::CAIRO)
+    # the Modern skin draws every picture live: one without a drawing (TI or Snow layout, plug-in pages) fails
+    foreach(_m TI Snow)
+        set(_snow "")
+        if(_m STREQUAL "Snow")
+            set(_snow "VTIRENDER_SNOW=1")
+        endif()
+        add_test(NAME skin_live_complete_${_m}
+                 COMMAND ${CMAKE_COMMAND} -E env VTI_SKIN_MODERN=1 VTIRENDER_LIVE_CHECK=1 ${_snow}
+                         $<TARGET_FILE:vtirender> ${CMAKE_CURRENT_BINARY_DIR}/skin_live_check.png)
+        set_tests_properties(skin_live_complete_${_m} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
 endif()
 
 # the plug-in's VST3 classes: its own id and the original's (old projects in Live 11, E221)
@@ -265,6 +276,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_duplicate_editors
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh duplicate $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
+    add_test(NAME gui_pages_after_resize
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh pages $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
     add_test(NAME gui_controlcenter_close
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh ccclose $<TARGET_FILE:TIReviveControlCenter>
                      $<TARGET_FILE:xclose>)
@@ -281,7 +295,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 

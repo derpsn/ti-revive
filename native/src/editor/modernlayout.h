@@ -1,0 +1,53 @@
+// modernlayout.h - the Modern skin's own placement of some controls (skin-modern.md, review step 7): the original
+// layout says where each control sits; with the skin on, these patches move or resize a few of them and may give
+// them a bitmap name of their own, which tools/vtiskin draws at the new size. Applied once to a loaded layout.
+#pragma once
+#include "editor/editormodel.h"
+#include <map>
+#include <string>
+#include <vector>
+
+namespace vti {
+
+struct LayoutPatch {
+    std::string page;  // the root: a container's background (NormalBack), a page ("BG_Page_Easy.png") or a group
+    std::string type;  // the control's element name, e.g. "MaskedKnob"
+    std::string param; // its parameter path
+    int x, y, w, h;    // the new rectangle, relative to the element's own parent like the layout's own
+    std::string back;  // a new bitmap name ("" = keep); a disabled-state bitmap becomes <name>_Trs.png
+    std::string was = "";  // if set: only an element with this bitmap name (a group container has no parameter)
+    std::string cond = ""; // if set: only an element whose show condition contains this
+    int from_x = -1, from_y = -1; // if set: only the element standing there in the layout (texts without a name)
+};
+
+// applies every patch to the elements below its root that it names, at any depth; returns how many changed
+int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches);
+
+// the Modern skin's patches (TI and Snow share the pages they touch)
+const std::vector<LayoutPatch> &modern_patches();
+
+// every menu with up / down keys (same parameter, same parent; at its right edge, or the layout's own stepper keys
+// wherever a patch left them) becomes one control: the keys
+// flush with the menu and together as high as it; menu and keys get bitmap names of their own
+// (DSP_Menu_Keys_<h>.png with the menu's tiling, DSP_Key_Up_<h>.png, DSP_Key_Down_<h>.png). Returns the number joined.
+int join_menu_keys(EditorLayout &layout);
+
+// all of the Modern skin's layout changes, in their order: the patches, then the joined menus
+void apply_modern(EditorLayout &layout);
+
+// a card with its title, or (w == 0) a caption alone
+struct Card {
+    int x, y, w, h;
+    const char *title;
+    bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
+    int ty = 0;       // the title this much lower: on one line with the card's first control (reworked pages)
+};
+// cards and titles per page background, in frame coordinates, in the original's arrangement (concept 5); a page
+// without an entry gets one card
+const std::map<std::string, std::vector<Card>> &page_cards();
+
+// the titled card of `page` that a section header (Locks/..., E378) at x, y, w, h belongs to: the one it overlaps
+// most (nullptr: none)
+const Card *section_card(const std::string &page, int x, int y, int w, int h);
+
+} // namespace vti

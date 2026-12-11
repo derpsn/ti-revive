@@ -6,6 +6,7 @@
 #include "model/utf8.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <deque>
 #include <filesystem>
@@ -184,6 +185,13 @@ static const PluginOption *find_option(const std::string &name)
 }
 
 bool mac_usb_audio() { return flag("mac-usb-audio.on"); }
+bool skin_modern()
+{
+    const char *e = getenv("VTI_SKIN_MODERN"); // "0": off even when chosen (renders of the original look)
+    return e ? strcmp(e, "0") != 0 : setting("skin-modern") == "on";
+}
+
+bool set_skin_modern(bool on, std::string &error) { return set_settings({{"skin-modern", on ? "on" : ""}}, error); }
 
 bool plugin_option(const std::string &name)
 {

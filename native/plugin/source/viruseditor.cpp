@@ -26,15 +26,18 @@ extern char **environ;
 #include "access/library.h"
 #include "cc/diag.h"
 #include "cc/settings.h"
+#include "editor/settingspage.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
 #include "editor/editormenus.h"
 #include "editor/dragsend.h"
+#include "editor/ringdrag.h"
 #include "editor/framepace.h"
 #include "editor/textfield.h"
 #include "editor/popupmenu.h"
 #include "popupwindow.h"
+#include "modernvector.h"
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include <algorithm>
@@ -275,6 +278,10 @@ public:
     }
     CDrawContext *ctx = nullptr;
     CFrame *frame = nullptr; // set: drawing into the window - use the server-side copies (Linux)
+    bool modern = false;     // the Modern skin: every picture drawn live (vector), none from the Access files
+    // the Modern skin's drawings (modernvector.h); a handle it owns is a drawing, every other one a bitmap
+    vti::ModernVector *vector = nullptr;
+    std::set<std::string> missing_; // names the Modern skin has no drawing for (debug log, once each)
     std::map<std::string, SharedPointer<CBitmap>> server_; // X pixmap copies, per window
     const SkinPictures &pictures() const { return *pics_; }
 
@@ -282,6 +289,13 @@ public:
     {
         if (name.empty())
             return nullptr;
+        if (vector) { // the Modern skin: drawn live or not at all, never from a PNG (ctest skin_live_complete_*)
+            if (auto *v = vector->find(name))
+                return (void *)v;
+            if (env_debug() && missing_.insert(name).second)
+                fprintf(stderr, "editor: no live drawing for %s\n", name.c_str());
+            return nullptr;
+        }
         auto &cache = pics_->bitmaps;
         auto it = cache.find(name);
         if (it == cache.end()) {
@@ -319,10 +333,33 @@ public:
 #endif
         return it->second.get();
     }
-    int image_width(void *i) override { return (int)((CBitmap *)i)->getWidth(); }
-    int image_height(void *i) override { return (int)((CBitmap *)i)->getHeight(); }
+    int image_width(void *i) override
+    {
+        if (vector && vector->owns(i))
+            return vector->width((const vti::ModernVector::Image *)i);
+        return (int)((CBitmap *)i)->getWidth();
+    }
+    int image_height(void *i) override
+    {
+        if (vector && vector->owns(i))
+            return vector->height((const vti::ModernVector::Image *)i);
+        return (int)((CBitmap *)i)->getHeight();
+    }
+    bool draw_sized(void *img, int x, int y, int w, int h, double alpha) override
+    {
+        return vector && vector->owns(img) &&
+               vector->draw_sized((const vti::ModernVector::Image *)img, ctx, x, y, w, h, alpha);
+    }
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double alpha) override
+    {
+        return vector && vector->owns(font) &&
+               vector->draw_text((const vti::ModernVector::Image *)font, ctx, text, x, y, w, h, align, alpha);
+    }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
+        if (vector && vector->owns(img))
+            return vector->blit((const vti::ModernVector::Image *)img, ctx, sx, sy, dx, dy, w, h, alpha);
         auto t = pics_->tiles.find((CBitmap *)img);
         if (t == pics_->tiles.end()) {
             ((CBitmap *)img)->draw(ctx, CRect(dx, dy, dx + w, dy + h), CPoint(sx, sy), (float)alpha);
@@ -388,16 +425,22 @@ static void after_event(CFrame *frame, std::function<void()> fn)
 // draws one menu of a cascade with its top-left corner at (x0, y0) like the original's Windows 10 menus: with columns
 // in the older look (E194), a single column in the themed look (E219); of its rows only those inside `update` (a hover
 // repaints two rows, not 100 texts)
+static bool g_dark_menus = false; // the Modern skin: menus in its dark palette (set when an editor opens)
+
 static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &update, const vti::PopupMenu &menu,
                             double x0, double y0)
 {
     using vti::PopupMenu;
-    const bool themed = menu.themed();
-    const CColor back = themed ? CColor(242, 242, 242, 255) : CColor(240, 240, 240, 255),
-                 border = themed ? CColor(204, 204, 204, 255) : CColor(160, 160, 160, 255),
-                 gutter(240, 240, 240, 255), line(215, 215, 215, 255), light(255, 255, 255, 255),
-                 hot(145, 201, 247, 255), checkbox(144, 200, 246, 255), text(0, 0, 0, 255), grey(109, 109, 109, 255),
-                 mark(51, 51, 51, 255), chevron(62, 62, 62, 255);
+    const bool themed = menu.themed(), d = g_dark_menus;
+    const CColor back = d ? CColor(28, 31, 35, 255) : themed ? CColor(242, 242, 242, 255) : CColor(240, 240, 240, 255),
+                 border = d ? CColor(58, 63, 71, 255) : themed ? CColor(204, 204, 204, 255) : CColor(160, 160, 160, 255),
+                 gutter = d ? back : CColor(240, 240, 240, 255), line = d ? CColor(44, 48, 54, 255) : CColor(215, 215, 215, 255),
+                 light = d ? back : CColor(255, 255, 255, 255), hot = d ? CColor(255, 90, 54, 255) : CColor(145, 201, 247, 255),
+                 checkbox = d ? CColor(255, 90, 54, 255) : CColor(144, 200, 246, 255),
+                 text = d ? CColor(236, 238, 241, 255) : CColor(0, 0, 0, 255),
+                 grey = d ? CColor(108, 115, 126, 255) : CColor(109, 109, 109, 255),
+                 mark = d ? CColor(255, 255, 255, 255) : CColor(51, 51, 51, 255),
+                 chevron = d ? CColor(163, 169, 179, 255) : CColor(62, 62, 62, 255);
     if (!CRect(x0, y0, x0 + menu.width(), y0 + menu.height()).rectOverlap(update))
         return;
     ctx->setDrawMode(kAliasing);
@@ -568,9 +611,10 @@ struct PopupHost {
 // the menu without one.
 class PopupView : public CView {
 public:
-    static void open(CFrame *frame, const CRect &area, double content_scale, std::vector<vti::PopupItem> items,
-                     int checked, int per_column, CPoint at, std::function<void(const std::vector<int> &)> chosen,
-                     bool inline_only = false)
+    // `editor_zoom`: the user's editor size (1 = 100 %); the menus grow with it, as the editor's own controls
+    static void open(CFrame *frame, const CRect &area, double content_scale, double editor_zoom,
+                     std::vector<vti::PopupItem> items, int checked, int per_column, CPoint at,
+                     std::function<void(const std::vector<int> &)> chosen, bool inline_only = false)
     {
         if (!frame || items.empty())
             return;
@@ -585,6 +629,9 @@ public:
         const bool windowed = !inline_only && !env_inline && popup_screen(frame, at, content_scale, scr) &&
                               popup_screen(frame, area.getTopLeft(), content_scale, top_left) &&
                               popup_screen(frame, area.getBottomRight(), content_scale, bottom_right);
+        // menu pixels at the editor's size: a menu in a 200 % editor is twice as large (from 2026-11-29; before, menus
+        // kept the monitor's scale whatever the editor's size). Inside the editor they scale with it anyway.
+        scr.scale *= editor_zoom > 0 ? editor_zoom : 1.0;
         // the menus' area in menu pixels: the monitor's work area, or the editor
         int aw = (int)area.getWidth(), ah = (int)area.getHeight(), ax = (int)at.x, ay = (int)at.y;
         if (windowed) {
@@ -616,7 +663,8 @@ public:
         if (windowed && !v->start_windows()) { // no window for the root menu: inside the editor after all
             v->done_ = true;
             frame->endModalViewSession(v->session_);
-            open(frame, area, content_scale, std::move(saved), checked, per_column, at, std::move(chosen), true);
+            open(frame, area, content_scale, editor_zoom, std::move(saved), checked, per_column, at, std::move(chosen),
+                 true);
         }
     }
     // the editor closes: its menu windows and timer go (an open menu's view goes with the frame)
@@ -976,8 +1024,37 @@ class EditorCanvasView : public CView, public IControlListener, public TextEditL
 public:
     EditorCanvasView(VirusPlugin *plugin, const CRect &r, VirusEditor *editor)
         : CView(r), plugin_(plugin), editor_(editor), renderer_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
+          picture_(plugin->layout(), plugin->conditions(), plugin->device(), plugin->editor_device()),
           canvas_(plugin->files(), pictures_of(plugin))
     {
+        canvas_.modern = plugin->modern_skin();
+        if (canvas_.modern) {
+            vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
+            canvas_.vector = vector_.get();
+            // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
+            // picture whatever the Virus holds; live, so sharp at every size
+            picture_.graph = EditorRenderer::modern_graph();
+            picture_.osc_waves = plugin_->osc_waves();
+            picture_.values = [this](const std::string &path, int) { return plugin_->conditions().default_value(path); };
+            vector_->editor_picture = [this](CDrawContext *ctx, const CGraphicsTransform &tm, double w, double h) {
+                if (in_picture_) // the defaults never show the diagnostics page; a guard in case they did
+                    return;
+                in_picture_ = true;
+                CRect box(0, 0, w, h);
+                tm.transform(box);
+                ConcatClip clip(*ctx, box);
+                const double s = w / plugin_->layout().width;
+                CDrawContext::Transform t(*ctx, tm * CGraphicsTransform().scale(s, s));
+                CDrawContext *was = canvas_.ctx;
+                canvas_.ctx = ctx;
+                picture_.render(canvas_);
+                canvas_.ctx = was;
+                in_picture_ = false;
+            };
+        }
+        g_dark_menus = canvas_.modern;
+        if (canvas_.modern)
+            renderer_.graph = EditorRenderer::modern_graph();
         renderer_.values = [this](const std::string &path, int part) { return plugin_->ui_value(path, part); };
         renderer_.patch_name = [this](int part) { return plugin_->patch_name(part); };
         renderer_.bank_patch = [this](int bank, int prog) { return plugin_->bank_patch(bank, prog); };
@@ -987,7 +1064,13 @@ public:
         renderer_.meter = [this](int ch) { return plugin_->meter(ch); };
         renderer_.osc_waves = plugin_->osc_waves();
         // device changes (knobs on the Virus, automation) repaint the view
-        timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) {
+        timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
+            if (retire(t, retired_tick_))
+                return;
+            if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the static layers at the new scale
+                rescale_pending_ = false;
+                invalid();
+            }
             if (!remove_later_.empty()) // text edits that ended outside event handling (remove_edit)
                 if (auto *f = getFrame()) {
                     for (auto *te : remove_later_)
@@ -1059,13 +1142,18 @@ public:
             }
         }, 50);
         // paced redraws (framepace.h, #37 E607): the areas waiting for the next frame go out once the pacer allows
-        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *) { flush_dirty(); }, 16);
+        frame_timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
+            if (!retire(t, retired_frame_))
+                flush_dirty();
+        }, 16);
     }
 
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
     // page does not load its bitmaps while drawing
     void preload_step()
     {
+        if (canvas_.vector) // the Modern skin draws live: no bitmaps to decode
+            return;
         if (preload_pos_ == 0 && preload_.empty()) {
             std::set<std::string> names;
             std::function<void(const Element &)> walk = [&](const Element &e) {
@@ -1133,6 +1221,8 @@ public:
         CPoint p = static_cast<MousePositionEvent &>(event).mousePosition; // already through the frame's zoom
         p.offset(-getViewSize().left, -getViewSize().top);
         lcd_hover(p);
+        if (!help_ && settings_fresh_) // the CONFIG page is showing (config_shown, last draw)
+            settings_hover(p);
         if (!help_)
             return;
         if (env_debug())
@@ -1234,6 +1324,10 @@ public:
         double scale = ctx->getScaleFactor() * (tm.m11 == tm.m22 && tm.m12 == 0 && tm.m21 == 0 ? tm.m11 : 1.0);
         if (scale < 1.01)
             scale = 1;
+        // while the user drags the window's edge the size changes with every step: keep the static layers of the
+        // last settled scale (drawn stretched) and rebuild them once the drag has ended (the view's timer)
+        if (scale != scale_ && editor_->resize_settling())
+            rescale_pending_ = true, scale = scale_;
         if (scale != scale_) { // the static layers are kept at device resolution
             scale_ = scale;
             statics_.clear();
@@ -1321,6 +1415,8 @@ public:
             for (size_t i = 0; i < lines.size(); i++) // the page's container is at 520/62, its last line at 250
                 renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], 529, 332 + 10 * (int)i, 351, 12);
         }
+        if (config_shown())
+            draw_settings(ctx);
         if (help_)
             draw_help(ctx);
         if (tips_)
@@ -1379,6 +1475,15 @@ public:
             close_tips();
             event.consumed = true;
             return;
+        }
+        if (!help_ && event.buttonState.isLeft() && config_shown()) { // our settings' dropdowns on the CONFIG page
+            const vti::SettingsHit sh = vti::settings_hit(settings_page_, (int)event.mousePosition.x, (int)event.mousePosition.y);
+            if (sh.card >= 0) {
+                if (sh.on_box)
+                    settings_click(event.mousePosition);
+                event.consumed = true;
+                return;
+            }
         }
         Hit h = renderer_.hit_test((int)event.mousePosition.x, (int)event.mousePosition.y);
         // a handle of a filter / envelope display wins over the control drawn above it (the cutoff knob, #19)
@@ -1490,6 +1595,14 @@ public:
         drag_x_ = event.mousePosition.x;
         dnd_ = false, dnd_prog_ = -1;
         drag_value_ = plugin_->ui_value(param, h.part);
+        ring_grab_ = false;
+        if (canvas_.modern && e.type == "MaskedKnob") { // the Modern skin's ring: its dot can be led around
+            const std::string target = plugin_->softknob_target(param, h.part);
+            const Parameter *p = plugin_->conditions().find(target.empty() ? param : target);
+            const int lo = p ? p->min : 0, hi = p ? p->max : 127;
+            ring_grab_ = hi > lo && vti::ring_on_dot(e.w, (drag_value_ - lo) / (double)(hi - lo),
+                                                     event.mousePosition.x - h.x, event.mousePosition.y - h.y);
+        }
         if (e.type == "NameEdit" && event.clickCount >= 2) { // rename the part's patch
             edit_name(h);
             event.consumed = true;
@@ -1720,6 +1833,11 @@ public:
             delta = (drag_y_ - event.mousePosition.y) * (hi - lo) / std::max(1.0, (double)(e.h - hh));
         }
         int v = (int)std::lround(drag_value_ + delta);
+        if (ring_grab_) { // the dot follows the mouse around the ring (ringdrag.h)
+            const double prev = (plugin_->ui_value(param, drag_.part) - lo) / (double)(hi - lo);
+            v = lo + (int)std::lround(vti::ring_value(prev, e.w, event.mousePosition.x - drag_.x,
+                                                      event.mousePosition.y - drag_.y) * (hi - lo));
+        }
         drag_set(param, drag_.part, std::max(lo, std::min(hi, v)));
         // repaint only the control and the LCD (bottom info panel); value-dependent layouts change on release
         if (drag_rects_.empty())
@@ -1854,6 +1972,8 @@ public:
             remove_later_.push_back(te);
     }
     std::vector<CTextEdit *> remove_later_;
+    std::unique_ptr<vti::ModernVector> vector_; // the Modern skin's live drawings (canvas_.vector)
+    bool rescale_pending_ = false; // the window was resized: the static layers are rebuilt when the drag has ended
 
     // a library file dropped on the browser becomes a personal library (TI Revive's own addition, E357)
     SharedPointer<IDropTarget> getDropTarget() override
@@ -1995,6 +2115,227 @@ private:
         plugin_->tips_save_seen(tips_seen_);
         invalid();
     }
+    // TI Revive's settings on the CONFIG page (settingspage.h): in its free space, no control of the layout; the
+    // values are read from the settings file each time the page shows
+    vti::SettingsPage settings_page_;
+    vti::SettingsHit settings_hover_;
+    bool settings_fresh_ = false;
+    bool config_shown()
+    {
+        bool shown = plugin_->ui_value("VirusControl/Selected Section", -1) == 1 &&
+                     plugin_->ui_value("VirusControl/SelectedUtilityPage", -1) == 1;
+        if (shown) { // not under the start or "no Virus" pages: the page's own USB menu is visible
+            shown = false;
+            for (const Hit &c : renderer_.visible_controls(false))
+                if (c.element->get("Parameter") == "Global USB/Virus Control USB IO Configuration") {
+                    shown = true;
+                    break;
+                }
+        }
+        if (shown && !settings_fresh_) {
+            settings_page_ = vti::settings_page(plugin_->modern_skin(), [](const std::string &n) { return vti::cc::plugin_option(n); });
+            settings_hover_ = {};
+        }
+        settings_fresh_ = shown;
+        return shown;
+    }
+    void settings_hover(const CPoint &p)
+    {
+        const vti::SettingsHit h = vti::settings_hit(settings_page_, (int)p.x, (int)p.y);
+        if (h.card != settings_hover_.card || h.row != settings_hover_.row) {
+            settings_hover_ = h;
+            invalid();
+        }
+    }
+    void settings_click(const CPoint &where)
+    {
+        const vti::SettingsHit h = vti::settings_hit(settings_page_, (int)where.x, (int)where.y);
+        if (h.card < 0)
+            return;
+        const vti::SettingRow &r = settings_page_.cards[(size_t)h.card].rows[(size_t)h.row];
+        std::vector<vti::PopupItem> items;
+        for (const auto &c : r.choices)
+            items.push_back({c, true});
+        const std::string key = r.key;
+        const CPoint at(r.box.x, r.box.y + r.box.h);
+        show_list(std::move(items), r.value, 0, at, [this, key](int i) { settings_choose(key, i); });
+    }
+    // The skin changed: this view goes and a new one comes (VirusEditor::rebuild_view). Never from inside another
+    // handler's callback that would unregister a timer (REAPER called a freed handler, round 0.8.22; nativehost aborts
+    // on it): each of the two timers stops itself in its own tick, and the second to stop replaces the view, whose
+    // timers are then stopped already. True when `t` is done; nothing may touch the view after a rebuild.
+    bool rebuild_pending_ = false, retired_tick_ = false, retired_frame_ = false;
+    bool retire(CVSTGUITimer *t, bool &done)
+    {
+        if (!rebuild_pending_)
+            return false;
+        t->stop(); // its own: allowed
+        done = true;
+        if (retired_tick_ && retired_frame_) {
+            rebuild_pending_ = false;
+            editor_->rebuild_view(); // deletes this view; its timer objects live on until their fire() returns
+        }
+        return true;
+    }
+    void settings_choose(const std::string &key, int i)
+    {
+        std::string err;
+        if (key == "skin") {
+            const bool modern = i == 1;
+            if (modern == plugin_->modern_skin())
+                return;
+            if (!vti::cc::set_skin_modern(modern, err))
+                plugin_->lcd_message("Skin", "not saved: " + err); // this editor still switches
+            plugin_->set_modern_skin(modern);
+            // never from inside this view's own event: the frame replaces the view once the event is done
+            rebuild_pending_ = true; // the view's two timers retire it (retire)
+            invalid();
+            return;
+        }
+        const bool on = i == 1;
+        const bool ok = key == "plugin-log" ? vti::cc::set_plugin_log(on, err) : vti::cc::set_plugin_option(key, on, err);
+        if (!ok)
+            plugin_->lcd_message("Setting not saved", err);
+        settings_fresh_ = false; // the values as the file has them now, at the next draw
+        invalid();
+    }
+    // the original's Config page look: grey title bar, a dark frame around a light blue panel; the Modern skin's cards
+    void settings_card(CDrawContext *ctx, const vti::SetRect &r, const std::string &title, bool m)
+    {
+        const CRect box(r.x, r.y, r.x + r.w, r.y + r.h);
+        SharedPointer<CFontDesc> f = makeOwned<CFontDesc>(*kNormalFont);
+        f->setStyle(kBoldFace);
+        f->setSize(m ? 12 : 11);
+        ctx->setFont(f);
+        if (m) {
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) {
+                ctx->setFillColor(CColor(0x1c, 0x1f, 0x24, 255));
+                ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                ctx->setFrameColor(CColor(0x2b, 0x30, 0x37, 255));
+                ctx->setLineWidth(1);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            }
+            // the skin's card title (AUDIO, INFO): an accent mark, then spaced capitals in the dim text colour
+            ctx->setFillColor(CColor(0xff, 0x5a, 0x36, 255));
+            ctx->drawRect(CRect(box.left + 12, box.top + 9, box.left + 14, box.top + 19), kDrawFilled);
+            f->setSize(9);
+            ctx->setFont(f);
+            ctx->setFontColor(CColor(0xa3, 0xa9, 0xb3, 255));
+            double x = box.left + 21;
+            for (char ch : title) {
+                const char c[2] = {(char)toupper((unsigned char)ch), 0};
+                ctx->drawString(c, CPoint(x, box.top + 17.5));
+                x += ctx->getStringWidth(c) + 2.2;
+            }
+            return;
+        }
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 4))) {
+            ctx->setFillColor(CColor(162, 163, 162, 255));
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+        }
+        ctx->setFillColor(CColor(138, 139, 136, 255));
+        ctx->drawRect(CRect(box.left + 2, box.top + 2, box.right - 2, box.top + vti::kSettingsTitle), kDrawFilled);
+        std::string caps = title;
+        for (auto &c : caps)
+            c = (char)toupper((unsigned char)c);
+        ctx->setFontColor(CColor(232, 234, 236, 255));
+        ctx->drawString(caps.c_str(), CRect(box.left, box.top + 2, box.right, box.top + vti::kSettingsTitle), kCenterText);
+        const CRect panel(box.left + 5, box.top + vti::kSettingsTitle + 3, box.right - 5, box.bottom - 5);
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(panel, 0.1)))
+            if (auto g = owned(CGradient::create(0, 1, CColor(244, 247, 252, 255), CColor(229, 236, 247, 255))))
+                ctx->fillLinearGradient(path, *g, CPoint(panel.left, panel.top), CPoint(panel.left, panel.bottom));
+        ctx->setFrameColor(CColor(53, 54, 53, 255));
+        ctx->setLineWidth(2);
+        ctx->drawRect(panel, kDrawStroked);
+    }
+    void draw_settings(CDrawContext *ctx)
+    {
+        const bool m = canvas_.modern;
+        ctx->setDrawMode(kAntiAliasing | kNonIntegralMode); // on the page's own background
+        SharedPointer<CFontDesc> font = makeOwned<CFontDesc>(*kNormalFont), bold = makeOwned<CFontDesc>(*kNormalFont);
+        font->setSize(11);
+        bold->setSize(11);
+        bold->setStyle(kBoldFace);
+        const CColor ink = m ? CColor(0xec, 0xee, 0xf1, 255) : CColor(28, 32, 40, 255);
+        const CColor dim = m ? CColor(0xa3, 0xa9, 0xb3, 255) : CColor(70, 74, 82, 255);
+        for (size_t c = 0; c < settings_page_.cards.size(); c++) {
+            const vti::SettingCard &card = settings_page_.cards[c];
+            settings_card(ctx, card.r, card.title, m);
+            for (size_t i = 0; i < card.rows.size(); i++) {
+                const vti::SettingRow &r = card.rows[i];
+                const CRect row(r.row.x, r.row.y, r.row.x + r.row.w, r.row.y + r.row.h);
+                if (settings_hover_.card == (int)c && settings_hover_.row == (int)i) {
+                    ctx->setFillColor(m ? CColor(0x25, 0x29, 0x2f, 255) : CColor(210, 220, 238, 255));
+                    ctx->drawRect(row, kDrawFilled);
+                }
+                ctx->setFont(font);
+                ctx->setFontColor(ink);
+                ctx->drawString(r.title.c_str(), CRect(row.left + 6, row.top, r.box.x - 6, row.bottom), kLeftText);
+                // the dropdown: a field with the value and an arrow key, like the Config page's menus
+                const CRect box(r.box.x, r.box.y, r.box.x + r.box.w, r.box.y + r.box.h);
+                if (auto path = owned(ctx->createRoundRectGraphicsPath(box, m ? 4 : 3))) {
+                    ctx->setFillColor(m ? CColor(0x2c, 0x30, 0x36, 255) : CColor(216, 221, 229, 255));
+                    ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                    ctx->setFrameColor(m ? CColor(0x3a, 0x3f, 0x47, 255) : CColor(36, 57, 92, 255));
+                    ctx->setLineWidth(1);
+                    ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+                }
+                const double kx = box.right - 16;
+                ctx->drawLine(CPoint(kx, box.top + 1), CPoint(kx, box.bottom - 1));
+                if (auto arrow = owned(ctx->createGraphicsPath())) {
+                    const double cx = kx + 8, cy = box.top + box.getHeight() / 2;
+                    arrow->beginSubpath(CPoint(cx - 4, cy - 2));
+                    arrow->addLine(CPoint(cx + 4, cy - 2));
+                    arrow->addLine(CPoint(cx, cy + 3));
+                    arrow->closeSubpath();
+                    ctx->setFillColor(m ? dim : CColor(20, 30, 50, 255));
+                    ctx->drawGraphicsPath(arrow, CDrawContext::kPathFilled);
+                }
+                ctx->setFontColor(m ? ink : CColor(20, 30, 50, 255));
+                ctx->drawString(r.choices[(size_t)r.value].c_str(), CRect(box.left + 6, box.top, kx - 2, box.bottom),
+                                kLeftText);
+            }
+        }
+        // what the setting under the mouse does, and when it applies
+        const vti::SetRect &n = settings_page_.note;
+        std::vector<std::pair<std::string, bool>> paras; // text, bold
+        std::string title = "TI Revive";
+        if (settings_hover_.card >= 0) { // the row is marked: its name is the card's title
+            const vti::SettingRow &r = settings_page_.cards[(size_t)settings_hover_.card].rows[(size_t)settings_hover_.row];
+            title = r.title;
+            paras = {{r.hint, false}, {vti::applies_text(vti::setting_applies(r.key)), true}};
+        } else
+            paras = {{"TI Revive's settings. Point at one to read what it does. The Control Center's Options page has "
+                      "the same; each reads them when its page shows.", false}};
+        settings_card(ctx, n, title, m);
+        // the largest size whose text fits the card (as the welcome page's fit_info_page)
+        const double tx = n.x + 12, tw = n.w - 24, top = n.y + vti::kSettingsTitle + 5, bottom = n.y + n.h - 5;
+        double size = 11;
+        std::vector<std::vector<std::string>> lines;
+        for (; size >= 8; size -= 0.5) {
+            font->setSize(size), bold->setSize(size);
+            lines.clear();
+            double h = 0;
+            for (const auto &p : paras) {
+                ctx->setFont(p.second ? bold : font);
+                lines.push_back(wrap(ctx, p.first, tw));
+                h += lines.back().size() * (size + 2) + 2;
+            }
+            if (top + h <= bottom)
+                break;
+        }
+        double y = top;
+        for (size_t i = 0; i < paras.size(); i++) {
+            ctx->setFont(paras[i].second ? bold : font);
+            ctx->setFontColor(ink);
+            for (const std::string &l : lines[i]) {
+                if (y + size + 2 <= bottom + 1)
+                    ctx->drawString(l.c_str(), CRect(tx, y, tx + tw, y + size + 2), kLeftText);
+                y += size + 2;
+            }
+            y += 2;
+        }
+    }
     // Once a second. The page follows this setup: a DAW may tell its block size and rate only after the editor opened, and
     // Logic's Process Buffer Range can change them later. It opens the first time for this DAW and for a new warning.
     std::vector<std::string> tips_seen_;
@@ -2124,7 +2465,8 @@ private:
         ctx->setDrawMode(kAntiAliasing);
         double y = a.y;
         ctx->setFont(title);
-        ctx->setFontColor(CColor(20, 20, 20, 255));
+        const bool m = canvas_.modern; // the Modern skin: light text on its dark page
+        ctx->setFontColor(m ? CColor(236, 238, 241, 255) : CColor(20, 20, 20, 255));
         ctx->drawString(page.title.c_str(), CRect(a.x, y, a.x + a.w, y + 22), kLeftText);
         y += 22 + gap * 2;
         const double top = y, bottom = vti::kInfoOk.y - 8; // the text's room under the title, above the buttons
@@ -2139,7 +2481,8 @@ private:
         for (size_t i = 0; i < fit.page.paras.size(); i++) {
             const vti::InfoPara &p = fit.page.paras[i];
             ctx->setFont(p.bold || p.warn ? bold : body);
-            ctx->setFontColor(p.warn ? CColor(150, 25, 15, 255) : CColor(25, 25, 25, 255));
+            ctx->setFontColor(p.warn ? (m ? CColor(255, 120, 90, 255) : CColor(150, 25, 15, 255))
+                                     : (m ? CColor(214, 219, 226, 255) : CColor(25, 25, 25, 255)));
             for (const std::string &l : lines[i]) {
                 if (y + lh > top && y < bottom)
                     ctx->drawString(l.c_str(), CRect(a.x, y, a.x + text_w, y + lh), kLeftText);
@@ -2152,15 +2495,15 @@ private:
             const vti::InfoRect &t = info_track_;
             double ty, th;
             info_scroll_.thumb(ty, th);
-            ctx->setFillColor(CColor(140, 142, 146, 255));
+            ctx->setFillColor(m ? CColor(48, 53, 60, 255) : CColor(140, 142, 146, 255));
             ctx->drawRect(CRect(t.x, t.y, t.x + t.w, t.y + t.h), kDrawFilled);
-            ctx->setFillColor(CColor(70, 72, 76, 255));
+            ctx->setFillColor(m ? CColor(108, 115, 126, 255) : CColor(70, 72, 76, 255));
             ctx->drawRect(CRect(t.x + 1, t.y + ty, t.x + t.w - 1, t.y + ty + th), kDrawFilled);
         }
         SharedPointer<CFontDesc> foot = makeOwned<CFontDesc>(*kNormalFont); // its own size on every page
         foot->setSize(11);
         ctx->setFont(foot);
-        ctx->setFontColor(CColor(60, 60, 60, 255));
+        ctx->setFontColor(m ? CColor(163, 169, 179, 255) : CColor(60, 60, 60, 255));
         const vti::InfoRect &f = vti::kInfoFooter;
         ctx->drawString(vti::kInfoNotice, CRect(f.x, f.y, f.x + f.w, f.y + f.h), kLeftText);
         if (void *ok = canvas_.image("BTN_Ok_Red.png"))
@@ -2233,17 +2576,43 @@ private:
             lines.push_back(line);
         return lines;
     }
+    CRect help_hint_r_; // where draw_help put the hint (draw_note keeps clear of it)
+    // the help mode's colours: the original look's blue, or the Modern skin's accent on its dark cards
+    struct HelpLook {
+        CColor frame, hot, box, box_edge, hint_text, title, text;
+        double radius; // of the controls' frames (0: square, the original look)
+    };
+    HelpLook help_look() const
+    {
+        if (canvas_.modern)
+            return {CColor(255, 90, 54, 110), CColor(255, 90, 54, 255), CColor(28, 31, 36, 245),
+                    CColor(58, 63, 71, 255),  CColor(236, 238, 241, 255), CColor(255, 255, 255, 255),
+                    CColor(200, 205, 212, 255), 3};
+        return {CColor(120, 190, 255, 150), CColor(120, 190, 255, 255), CColor(24, 26, 32, 240),
+                CColor(20, 22, 28, 230),    CColor(220, 230, 240, 255), CColor(255, 255, 255, 255),
+                CColor(215, 222, 232, 255), 0};
+    }
+    // a control's frame in the help mode: square in the original look, rounded with the Modern skin
+    void help_frame(CDrawContext *ctx, const CRect &r, double radius)
+    {
+        if (radius > 0)
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(r, radius))) {
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+                return;
+            }
+        ctx->drawRect(r, kDrawStroked);
+    }
     void draw_help(CDrawContext *ctx)
     {
-        const CColor frame_col(120, 190, 255, 150), hot_col(120, 190, 255, 255);
+        const HelpLook look = help_look();
         ctx->setLineWidth(1);
-        ctx->setDrawMode(kAntiAliasing);
+        ctx->setDrawMode(look.radius > 0 ? CDrawMode(kAntiAliasing | kNonIntegralMode) : CDrawMode(kAntiAliasing));
         HelpText t;
         for (auto &c : renderer_.visible_controls(true))
             if (help_for(help_key(*c.element), t)) {
-                ctx->setFrameColor(frame_col);
-                ctx->drawRect(CRect(c.x + 0.5, c.y + 0.5, c.x + c.element->w - 0.5, c.y + c.element->h - 0.5),
-                              kDrawStroked);
+                ctx->setFrameColor(look.frame);
+                help_frame(ctx, CRect(c.x + 0.5, c.y + 0.5, c.x + c.element->w - 0.5, c.y + c.element->h - 0.5),
+                           look.radius);
             }
         const CRect view(0, 0, getViewSize().getWidth(), getViewSize().getHeight());
         // the hint, above the "?" button
@@ -2256,15 +2625,52 @@ private:
         double hw = ctx->getStringWidth(hint) + 12;
         double hx = q.empty() ? view.right - hw - 4 : std::min<double>(view.right - hw - 4, q[0][0] + q[0][2] - hw);
         double hy = q.empty() ? view.bottom - 40 : q[0][1] - 20;
-        CRect hint_r(hx, hy, hx + hw, hy + 16);
-        ctx->setFillColor(CColor(20, 22, 28, 230));
-        ctx->drawRect(hint_r, kDrawFilled);
-        ctx->setFontColor(CColor(220, 230, 240, 255));
-        ctx->drawString(hint, hint_r, kCenterText);
+        // the Modern skin: in the bottom bar's free space, between its last control (the display) and the padlock
+        // beside "?", on two lines if one does not fit (it covered the display's controls); without room above "?"
+        // as in the original look
+        std::vector<std::string> lines{hint};
+        double lh = 16;
+        if (canvas_.modern && !q.empty()) {
+            auto lock = renderer_.param_rects(kGlobalLock);
+            const double right = (lock.empty() ? q[0][0] : lock[0][0]) - 8, top = q[0][1], bottom = q[0][1] + q[0][3];
+            double left = 0;
+            for (const Hit &c : renderer_.visible_controls(true)) {
+                const double cr = c.x + c.element->w;
+                if (c.y < bottom && c.y + c.element->h > top && cr <= right && cr > left)
+                    left = cr;
+            }
+            left += 8;
+            const std::string one = "Help: point at a control,", two = "click to keep the note. Esc or ? to leave.";
+            const double w2 = std::max(ctx->getStringWidth(one.c_str()), ctx->getStringWidth(two.c_str())) + 16;
+            if (hw <= right - left)
+                hx = right - hw, hy = top + (q[0][3] - 18) / 2.0, lh = 18;
+            else if (w2 <= right - left) // 30 px high, centred on "?": inside the 34 px bar
+                lines = {one, two}, hw = w2, hx = right - hw, lh = 13, hy = top + (q[0][3] - 2 * lh - 4) / 2.0;
+        }
+        CRect hint_r(hx, hy, hx + hw, hy + lh * lines.size() + (lines.size() > 1 ? 4 : 0));
+        help_hint_r_ = hint_r; // the notes keep clear of it
+        if (canvas_.modern) {
+            if (auto path = owned(ctx->createRoundRectGraphicsPath(hint_r, lines.size() > 1 ? 7 : lh / 2))) {
+                ctx->setFillColor(look.box);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+                ctx->setFrameColor(look.box_edge);
+                ctx->setLineWidth(1);
+                ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            }
+        } else {
+            ctx->setFillColor(look.box_edge);
+            ctx->drawRect(hint_r, kDrawFilled);
+        }
+        ctx->setFontColor(look.hint_text);
+        for (size_t i = 0; i < lines.size(); i++) {
+            const double ly = hint_r.top + (lines.size() > 1 ? 2 : 0) + lh * i;
+            ctx->drawString(lines[i].c_str(), CRect(hint_r.left, ly, hint_r.right, ly + lh), kCenterText);
+        }
         if (!q.empty()) {
-            ctx->setFrameColor(hot_col);
+            ctx->setFrameColor(look.hot);
             ctx->setLineWidth(2);
-            ctx->drawRect(CRect(q[0][0], q[0][1], q[0][0] + q[0][2], q[0][1] + q[0][3]), kDrawStroked);
+            help_frame(ctx, CRect(q[0][0], q[0][1], q[0][0] + q[0][2], q[0][1] + q[0][3]),
+                       look.radius ? q[0][2] / 2.0 : 0); // the Modern "?" key is round
         }
         draw_note(ctx, help_pin_, font, bold);
         if (help_hit_.element != help_pin_.element || help_hit_.part != help_pin_.part)
@@ -2276,13 +2682,13 @@ private:
         HelpText t;
         if (!n.element || !help_for(help_key(*n.element), t))
             return;
-        const CColor hot_col(120, 190, 255, 255);
+        const HelpLook look = help_look();
         const CRect view(0, 0, getViewSize().getWidth(), getViewSize().getHeight());
         const Element &e = *n.element;
         CRect cr(n.x, n.y, n.x + e.w, n.y + e.h);
-        ctx->setFrameColor(hot_col);
+        ctx->setFrameColor(look.hot);
         ctx->setLineWidth(2);
-        ctx->drawRect(cr, kDrawStroked);
+        help_frame(ctx, cr, look.radius);
         // kept inside the editor
         const double w = 260, pad = 8, lh = 14;
         ctx->setFont(font);
@@ -2298,18 +2704,20 @@ private:
         double x = std::max(4.0, std::min(view.right - w - 4, cr.left));
         double y = cr.bottom + 6 + h <= view.bottom - 4 ? cr.bottom + 6 : std::max(4.0, cr.top - 6 - h);
         CRect box(x, y, x + w, y + h);
+        if (box.rectOverlap(help_hint_r_)) // above the hint in the bottom bar, not over it
+            box.offset(0, std::max(4.0, help_hint_r_.top - 4 - h) - y), y = box.top;
         if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) {
-            ctx->setFillColor(CColor(24, 26, 32, 240));
+            ctx->setFillColor(look.box);
             ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
-            ctx->setFrameColor(hot_col);
+            ctx->setFrameColor(look.hot);
             ctx->setLineWidth(1);
             ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
         }
         ctx->setFont(bold);
-        ctx->setFontColor(CColor(255, 255, 255, 255));
+        ctx->setFontColor(look.title);
         ctx->drawString(t.title.c_str(), CRect(x + pad, y + pad, x + w - pad, y + pad + lh), kLeftText);
         ctx->setFont(font);
-        ctx->setFontColor(CColor(215, 222, 232, 255));
+        ctx->setFontColor(look.text);
         for (size_t i = 0; i < lines.size(); i++) {
             double ly = y + pad + lh * (i + 1) + 2;
             ctx->drawString(lines[i].c_str(), CRect(x + pad, ly, x + w - pad, ly + lh), kLeftText);
@@ -2326,6 +2734,7 @@ private:
     {
         graph_hx_ = gh.x, graph_hy_ = gh.y, graph_mx_ = m.x, graph_my_ = m.y, graph_fine_ = fine;
     }
+    bool ring_grab_ = false;   // this drag holds a ring knob's dot (ringdrag.h)
     DragSend drag_sent_;       // a drag sends a value once, not on every mouse move (dragsend.h)
     void drag_set(const std::string &path, int part, int value)
     {
@@ -2591,8 +3000,8 @@ private:
                     std::function<void(const std::vector<int> &)> chosen)
     {
         CRect area = getViewSize();
-        PopupView::open(getFrame(), area, editor_->content_scale(), std::move(items), checked, per_column, where,
-                        std::move(chosen));
+        PopupView::open(getFrame(), area, editor_->content_scale(), editor_->user_zoom(), std::move(items), checked,
+                        per_column, where, std::move(chosen));
     }
     void show_list(std::vector<vti::PopupItem> items, int checked, int per_column, const CPoint &where,
                    std::function<void(int)> chosen)
@@ -3007,7 +3416,7 @@ private:
     std::vector<std::string> manual_paths_; // the manuals found when the "?" menu last opened, by kManual*
     std::string chart_path_;                 // the CC chart PDF in the plug-in bundle (enabled only when it is there)
 
-    // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Size: index in kEditorSizes)
+    // what a TI Revive menu entry does (editormenus.h); `arg`: the entry's argument (Randomize: its amount)
     void menu_action(vti::MenuAction a, int arg)
     {
         std::string err;
@@ -3067,10 +3476,8 @@ private:
         case vti::MenuAction::Randomize:
             plugin_->randomize(plugin_->selected_part(), arg);
             break;
-        case vti::MenuAction::Size: // the zoom changes the frame: after the menu's session has ended
-            if (arg >= 0 && arg < (int)(sizeof vti::kEditorSizes / sizeof vti::kEditorSizes[0]))
-                if (auto *f = getFrame())
-                    after_event(f, [this, arg]() { editor_->set_user_zoom(vti::kEditorSizes[arg].zoom); });
+        case vti::MenuAction::ResetSize:
+            editor_->reset_zoom();
             break;
         case vti::MenuAction::None:
             break;
@@ -3115,9 +3522,9 @@ private:
         st.undo = plugin_->undo_label();
         st.redo = plugin_->redo_label();
         st.connected = plugin_->virus_connected();
-        st.zoom = editor_->user_zoom();
         st.part = plugin_->selected_part();
         st.comparing = st.part >= 0 && plugin_->comparing(st.part);
+        st.zoomed = std::abs(editor_->user_zoom() - 1.0) > 1e-3;
         vti::BuiltMenu m = vti::edit_menu(st);
         const int checked = m.checked;
         auto items = std::move(m.items); // before m moves into the callback (argument order is unspecified)
@@ -3126,6 +3533,8 @@ private:
     }
     EditorRenderer renderer_;
     double scale_ = 1; // device pixels per editor pixel of the static layers in statics_
+    EditorRenderer picture_; // the diagnostics pages' picture of the editor: the Easy page at the defaults
+    bool in_picture_ = false;
     VstguiCanvas canvas_;
     SharedPointer<CVSTGUITimer> timer_;
     SharedPointer<CVSTGUITimer> frame_timer_; // 16 ms: draws what waits for the pacer (flush_dirty)
@@ -3173,11 +3582,12 @@ static double load_zoom()
     const char *e = getenv("VTI_NATIVE_ZOOM");
     const std::string s = e ? e : vti::cc::setting("ui-zoom");
     const double z = s.empty() ? 1.0 : atof(s.c_str());
-    return z >= 0.5 && z <= 4.0 ? z : 1.0;
+    return z >= vti::kMinEditorZoom && z <= vti::kMaxEditorZoom ? z : 1.0;
 }
 
 VirusEditor::VirusEditor(VirusPlugin *plugin) : VSTGUIEditor(plugin), plugin_(plugin), user_zoom_(load_zoom())
 {
+    saved_zoom_ = user_zoom_;
     apply_zoom(); // no frame yet: only the size the host asks for before open()
 }
 
@@ -3206,16 +3616,48 @@ Steinberg::tresult PLUGIN_API VirusEditor::setContentScaleFactor(ScaleFactor fac
     return Steinberg::kResultTrue;
 }
 
-void VirusEditor::set_user_zoom(double z)
+void VirusEditor::reset_zoom()
 {
-    if (z == user_zoom_)
+    const double was = user_zoom_;
+    user_zoom_ = 1.0;
+    if (!frame)
+        return apply_zoom();
+    // the new size goes to the host through beforeSizeChange (resizeView); a host that refuses keeps the old one
+    if (!frame->setZoom(zoom()))
+        user_zoom_ = was;
+}
+
+// the size the user left the window at, for the next editor (written when the editor closes, not per drag step)
+void VirusEditor::save_zoom()
+{
+    if (user_zoom_ == saved_zoom_ || getenv("VTI_NATIVE_ZOOM")) // a test's size is never the user's
         return;
-    user_zoom_ = z;
-    apply_zoom();
     char v[32];
-    snprintf(v, sizeof v, "%g", z);
+    snprintf(v, sizeof v, "%g", user_zoom_);
     std::string err; // not saved: the next editor opens at the old size
-    vti::cc::set_settings({{"ui-zoom", v}}, err);
+    if (vti::cc::set_settings({{"ui-zoom", v}}, err))
+        saved_zoom_ = user_zoom_;
+}
+
+vti::EditorFit VirusEditor::fit(const Steinberg::ViewRect &r) const
+{
+    return vti::fit_editor(r.getWidth(), r.getHeight(), rect.getWidth(), rect.getHeight(), plugin_->layout().width,
+                           plugin_->layout().height, content_scale_);
+}
+
+// the host asks while the user drags the window: the nearest size with the layout's proportions
+Steinberg::tresult PLUGIN_API VirusEditor::checkSizeConstraint(Steinberg::ViewRect *r)
+{
+    if (!r)
+        return Steinberg::kInvalidArgument;
+    const vti::EditorFit f = fit(*r);
+    r->right = r->left + f.w, r->bottom = r->top + f.h;
+    return Steinberg::kResultTrue;
+}
+
+bool VirusEditor::resize_settling() const
+{
+    return std::chrono::steady_clock::now() - last_resize_ < std::chrono::milliseconds(300);
 }
 
 bool VirusEditor::beforeSizeChange(const CRect &newSize, const CRect &)
@@ -3233,6 +3675,14 @@ Steinberg::tresult PLUGIN_API VirusEditor::onSize(Steinberg::ViewRect *newSize)
 {
     bool was = resizing_;
     resizing_ = true;
+    if (!was && newSize && frame) { // the host's own resize (the window's handle): the editor fills the new size
+        const vti::EditorFit f = fit(*newSize);
+        if (f.zoom != user_zoom_) {
+            user_zoom_ = f.zoom;
+            last_resize_ = std::chrono::steady_clock::now();
+            frame->setZoom(zoom());
+        }
+    }
     auto r = VSTGUIEditor::onSize(newSize);
     resizing_ = was;
     return r;
@@ -3290,6 +3740,18 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
     return true;
 }
 
+void VirusEditor::rebuild_view()
+{
+    if (!frame)
+        return;
+    // not PopupView::close_windows: it stops the frame's menu timer, from inside the old view's timer (REAPER); a
+    // menu view still open goes with removeAll and hides its windows. The old view unregisters its hooks in removed().
+    frame->removeAll();
+    CRect size(0, 0, plugin_->layout().width, plugin_->layout().height);
+    frame->addView(new EditorCanvasView(plugin_, size, this)); // the CONFIG page again: the page is a plug-in value
+    frame->invalid();
+}
+
 VirusEditor::~VirusEditor()
 {
     close(); // a host that releases the view without removed(): the frame, its 50 ms timer and open_frames go too
@@ -3306,6 +3768,7 @@ Steinberg::tresult PLUGIN_API VirusEditor::removed()
 void PLUGIN_API VirusEditor::close()
 {
     if (frame) {
+        save_zoom();
         plugin_->editor_closed(); // open host edits end now (no more timer ticks)
 #if SMTG_OS_LINUX
         keep_runloop(); // first: the menu frames and the frame unregister their handlers through the adapter that

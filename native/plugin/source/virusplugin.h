@@ -9,6 +9,7 @@
 #include "access/library.h"
 #include "device/audioin.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/lcdhover.h"
 #include "editor/infopage.h"
 #include "editor/setuptips.h"
@@ -465,7 +466,10 @@ public:
 
     // editor support (viruseditor.cpp)
     const AccessFiles &files() const { return *files_; }
-    const EditorLayout &layout() const { return layout_; }
+    const EditorLayout &layout() const { return modern_skin_ ? modern_layout_ : layout_; }
+    bool modern_skin() const { return modern_skin_; } // the editor's look; the UI thread switches it (Settings page)
+    // the Settings page: the other skin for the next editor view (the caller rebuilds its view); not saved here
+    void set_modern_skin(bool on);
     // the skin's decoded pictures, kept for the instance's life like the original's KBitmapManager (E638): a
     // reopened editor draws at once instead of decoding them again (#37). UI thread only; let go in terminate()
     std::shared_ptr<SkinPictures> skin_pictures;
@@ -780,7 +784,9 @@ private:
     RemoteDevice dev_, ed_;
     std::unique_ptr<AccessFiles> files_;
     const DeviceType type_; // TI or Snow plug-in (E361)
-    EditorLayout layout_;
+    EditorLayout layout_;        // the original's, never changed after load (the worker reads its frame_parameter)
+    EditorLayout modern_layout_; // layout_ with the Modern skin's patches, built when first shown
+    bool modern_skin_ = false;   // load and the UI thread only
     std::vector<float> osc_waves_;
     bool osc_waves_read_ = false;
     std::unique_ptr<Conditions> cond_;

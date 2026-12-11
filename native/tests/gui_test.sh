@@ -4,6 +4,7 @@
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
 #   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
+#   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -66,6 +67,29 @@ reopen)
     twice=$(sed -n 's/^editor: decoded //p' "$out" | sort | uniq -d)
     [ -z "$twice" ] || fail "pictures decoded again: $twice"
     ! grep "image enlarged" "$out" || fail "pictures were enlarged (the system scales them, E638)"
+    ;;
+pages)
+    # The Modern skin's live drawing after a window resize: every page tab must still switch the page. A slider at
+    # value 0 drew an arc of radius 0, which put VSTGUI's cairo surface into its error state: nothing was drawn
+    # until the next resize (the editor "hung" on the Osc page, user 2026-11-29). $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+        VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 \
+            "$1" "$2" --editor --resize 1360 769 --seconds 24 >"$4" 2>&1 &
+        sleep 9
+        python3 -I "$3" 1.4995 >>"$4.py" 2>&1
+        rc=$?
+        wait
+        cat "$4.py" >>"$4"; rm -f "$4.py"
+        exit $rc' sh "$1" "$plugin" "$3" "$out"
+    rc=$?
+    if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+    [ $rc -eq 0 ] || fail "a page tab did not switch the page after a resize"
     ;;
 ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was

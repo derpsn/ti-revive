@@ -77,6 +77,8 @@ void EditorRenderer::text(Canvas &c, const std::string &font, const std::string 
     void *f = c.image(font);
     if (!f || utf8.empty())
         return;
+    if (c.draw_text(f, utf8, x, y, w, h, align, alpha)) // the Modern skin: the whole string in a real typeface
+        return;
     const std::string str = ascii_fold(utf8);
     const int gw = 6, gh = c.image_height(f) / 96;
     int tw = (int)str.size() * gw;
@@ -107,6 +109,8 @@ void EditorRenderer::image(Canvas &c, const std::string &name, void *img, int sy
         c.blit(img, 0, sy, x, y, std::min(w, iw), std::min(h, fh), alpha);
         return;
     }
+    if (c.draw_sized(img, x, y, w, h, alpha))
+        return;
     const auto &in = t->second;
     // source columns/rows: [0,l) [l, iw-r) [iw-r, iw); destination middle filled by repeating the source middle
     int sx[3] = {0, in.left, iw - in.right}, sw[3] = {in.left, iw - in.left - in.right, in.right};
@@ -159,18 +163,18 @@ void EditorRenderer::patch_browser(Canvas &c, const Element &e, int x, int y, in
         bool match = !browser_match || browser_match(bank, p);
         if (hl != highlighted.end() && hl->second.count(p) && !hfont.empty()) {
             // a drag's source and target (E298 (L7)): filled in the selection blue, the name in the white font
-            c.fill(nx - 2, ny, 63, 11, Rgba{66, 111, 204, 255});
+            c.fill(nx - 2, ny, 63, 11, graph.drag);
             text(c, hfont, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", 1.0);
             continue;
         }
         if (on && pane == focused_pane) { // the list has the focus: filled, like a drag's entries
-            c.fill(nx - 2, ny, 63, 11, Rgba{65, 111, 204, 255});
+            c.fill(nx - 2, ny, 63, 11, graph.select);
             text(c, hfont.empty() ? font : hfont, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", 1.0);
             continue;
         }
         text(c, font, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", match ? 1.0 : 0.3);
         if (on) { // without the focus the original frames each selected entry (1 px, measured colour)
-            const Rgba fc{65, 111, 204, 255};
+            const Rgba fc = graph.select;
             double l = nx - 2.5, t = ny - 0.5, r = nx + 60.5, b = ny + 10.5;
             c.line(l, t, r, t, fc), c.line(r, t, r, b, fc), c.line(r, b, l, b, fc), c.line(l, b, l, t, fc);
         }
@@ -245,11 +249,12 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         if (a < 0)
             continue;
         double f = (row - top) / h;
-        Rgba col{(uint8_t)(133 + (38 - 133) * f), (uint8_t)(147 + (42 - 147) * f), (uint8_t)(167 + (48 - 167) * f),
-                 (uint8_t)(255 * alpha)};
+        const Rgba &t = graph.fill_top, &bo = graph.fill_bottom;
+        auto mix = [f](uint8_t p, uint8_t q) { return (uint8_t)std::lround(p + (q - p) * f); };
+        Rgba col{mix(t.r, bo.r), mix(t.g, bo.g), mix(t.b, bo.b), (uint8_t)(mix(t.a, bo.a) * alpha)};
         c.fill(a, row, b - a + 1, 1, col);
     }
-    Rgba fc = e.fore;
+    Rgba fc = graph.env_line.a ? graph.env_line : e.fore;
     fc.a = (uint8_t)(255 * alpha);
     double py = bottom;
     for (int px = cx0; px <= cx1; px++) {
@@ -404,7 +409,7 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
 void EditorRenderer::filter_response(Canvas &c, const Element &e, int x, int y, int part)
 {
     const FilterGeom q = filter_geom(e, x, y, part);
-    const Rgba col{0, 25, 65, 255};
+    const Rgba col = graph.filter_line;
     double left = x + 3, right = x + e.w - 3, bottom = y + e.h - 1;
     double base = q.base, hx = q.hx - q.x_off, hy = q.hy;
     double drop = (bottom - base) / 3;
@@ -477,7 +482,7 @@ void EditorRenderer::osc_hypersaw(Canvas &c, const Element &e, int x, int y, int
         double h = i == lines - 1 ? e.h * last : e.h;
         int top = (int)(bottom - h);
         if (bottom > top)
-            c.fill(hypersaw_x(i, s, e.w, x), top, 1, bottom - top, e.fore);
+            c.fill(hypersaw_x(i, s, e.w, x), top, 1, bottom - top, graph.display_fore.a ? graph.display_fore : e.fore);
     }
 }
 
@@ -534,7 +539,7 @@ EditorRenderer::ArpGrab EditorRenderer::arp_grab(const Element &e, int x, int y,
 
 void EditorRenderer::arp_edit(Canvas &c, const Element &e, int x, int y, int part)
 {
-    const Rgba border{192, 192, 192, 255};
+    const Rgba border = graph.arp_border, fore = graph.display_fore.a ? graph.display_fore : e.fore;
     const double a = 0.38;
     const int cell = std::max(1, e.w / 32); // as arp_grab and arp_step_geometry (review B20: was a fixed 20)
     for (int i = 0; i < 32; i++) {
@@ -552,7 +557,7 @@ void EditorRenderer::arp_edit(Canvas &c, const Element &e, int x, int y, int par
         arp_step_geometry(e, x, y, i, cx, bottom);
         int top = bottom - vel;
         if (r > 0 && vel > 1) // translucent fill inside the frame
-            c.fill(cx, top + 1, r, vel - 1, Rgba{e.fore.r, e.fore.g, e.fore.b, (uint8_t)std::lround(a * 255)});
+            c.fill(cx, top + 1, r, vel - 1, Rgba{fore.r, fore.g, fore.b, (uint8_t)std::lround(a * 255)});
         c.fill(cx - 1, top, r + 2, 1, border);    // top
         c.fill(cx - 1, bottom, r + 2, 1, border); // bottom
         c.fill(cx - 1, top, 1, vel + 1, border);  // left
@@ -591,7 +596,7 @@ void EditorRenderer::osc_classic(Canvas &c, const Element &e, int x, int y, int 
         int k0 = std::min(63, (int)k), k1 = std::min(63, k0 + 1);
         return sv[k0] + (sv[k1] - sv[k0]) * (k - k0 > 1 ? 1 : k - k0);
     };
-    Rgba fillc{182, 200, 228, 255}, linec{91, 100, 114, 255};
+    const Rgba fillc = graph.osc_fill, linec = graph.osc_line;
     // one curve pixel per column at floor(y) (the original's 2:1 saw shows pixel pairs), fill between curve and centre
     int midrow = (int)std::lround(mid), r = midrow, prev_ry = midrow;
     for (int i = 0; i <= w; i++) { // the curve runs one column past the closing edge
@@ -733,7 +738,7 @@ void EditorRenderer::draw(Canvas &c, const Element &e, int ox, int oy, int inher
     if (is_midi_indicator(param)) // the Snow skin's part meter (E509): the part's MIDI activity, 0..127 like the VUSlider
         v = meter ? meter(pt) : 0;
 
-    if (e.type == "PatchBrowser")
+    if (e.type == "PatchBrowser" && graph.skin_numbers)
         browser_numbers(c, e, x, y);
     // the picture, chosen once (review B19: the bitmap and the name for its tiling were chosen apart and disagreed
     // for a pressed inactive control): inactive controls with a DisabledBack strip use it at full opacity (the
