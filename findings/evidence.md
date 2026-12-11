@@ -7536,3 +7536,25 @@ linked (audio and knobs need it), so the keys stay silent there (Local On, #67).
 - **Method:** code reading; unit test link_goes_off_at_open_for_free_midi_in_without_a_user (red before the rule, green after; dropping `users == 0` by hand is caught); Linux + mingw broker builds, ctest 12/12
 - **Confidence:** HIGH (the link state in a ports-only session, from the code) / open: macOS build (CI only), a run on any Virus, keys of a keyed Virus
 - **Hardware:** no
+
+### E651
+
+#37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU hosts on
+our Mac (Apple Silicon, macOS 27.2.1, TI2 Desktop attached), run by the maintainer 2026-12-11, readings over SSH with
+`footprint`. (1) GarageBand 10.4.12 did not start at all on macOS 27.2.1 (dyld: `_BNNSGraphGetSize` missing from
+Accelerate, referenced by its own MAMachineLearning.framework; crash reports 12:21), not related to TI Revive; after
+the App Store update to 10.4.15 it starts. (2) GarageBand 10.4.15: TI Revive loads out of process
+(AUHostingServiceXPC_arrow), the editor shows the Virus, notes sound; the automation lane's parameter menu shows names
+like "[1] Filter1 Cutoff" and no "(free)" entry. (3) Memory of the AU host process: 1 instance 300 MB; 2 instances
+311 MB (+11 MB, its editor not yet opened); 3 instances after opening the editors of instances 2 and 3 and closing them
+393 MB (+82 MB). GarageBand itself 312 -> 474 -> 480 MB (the tracks and editor windows on its side). So one instance
+with the full list costs about 11 MB (the estimate was ~10 MB), and an instance keeps about 35 MB more once its editor
+was opened (its own skin pictures for its lifetime, E638; inferred from the difference, not measured per editor).
+(4) Live 12 AU with the TI attached: editor showed the Virus, knobs moved, Configure list: names fit ("[1] ..."), no
+"(free)" anywhere. MainStage and REAPER as AU hosts are not tested (not installed on the Mac, user decision).
+
+- **Date:** 2026-12-11
+- **Pointer:** E649, E638; native/src/device/logicfill.h; Mac crash reports GarageBand-2026-12-11-1221*.ips (not kept)
+- **Method:** hardware test by the maintainer, footprint over SSH
+- **Confidence:** HIGH (2), (4) / MED (3) the editor share (one run, from differences)
+- **Hardware:** yes (TI2 Desktop on the Mac, macOS 27.2.1)
