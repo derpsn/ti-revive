@@ -84,8 +84,9 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    Open: Browser names clip with Plex; Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; gui_wayland_answer + gui_editor_reopen run without
    VTI_NATIVE_FAKE_PRESENT (may reach the Virus); Windows font path fix untested; Snow shots. skin-modern.md.
-5. **Wayland:** tested only in the SDK's EditorHost; open: a real Wayland DAW, resize, CI on 22.04
-   (wayland-protocols may lack stable linux-dmabuf).
+5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
+   1.20 < 1.22, protocols 1.25 < 1.33). DECIDED (user 2026-12-12): keep it so; maybe move the Linux build to 24.04
+   later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
 7. Small: src/broker/vticore.h VTI_EP_MI03_IN comment says 'hardware CCs' (true only outside a session; fix with the
