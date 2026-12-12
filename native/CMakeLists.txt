@@ -246,11 +246,13 @@ endif()
 # offscreen render of the original editor layout (R4 checks)
 find_package(PkgConfig)
 if(PkgConfig_FOUND)
-    pkg_check_modules(CAIRO IMPORTED_TARGET cairo)
+    pkg_check_modules(CAIRO IMPORTED_TARGET cairo fontconfig)
 endif()
 if(CAIRO_FOUND)
     add_executable(vtirender tools/vtirender.cpp)
     target_link_libraries(vtirender PRIVATE vticore PkgConfig::CAIRO)
+    # the Modern skin's typeface, from the files the plug-in's bundle carries: the tool measures the real font
+    target_compile_definitions(vtirender PRIVATE VTI_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts")
     # the Modern skin draws every picture live: one without a drawing (TI or Snow layout, plug-in pages) fails
     foreach(_m TI Snow)
         set(_snow "")
@@ -275,6 +277,14 @@ add_test(NAME factory_classes
                  -DOUT=${CMAKE_CURRENT_BINARY_DIR}/factory_classes.json -DOWN=${VTI_CID_OWN}
                  -DORIGINAL=D9909FB45F730543AC5397BE8958CD31 -DSNOW=8A5A112538534D61B902C28802DBCE2C
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/factory_classes.cmake)
+
+# the bundle carries the Modern skin's typeface where VSTGUI looks for fonts (plugin/CMakeLists.txt): without the
+# files every system would draw the skin with a fallback of its own, which the layout checks never measured
+foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
+    add_test(NAME bundle_font_${_f}
+             COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/${_f}
+                     $<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f})
+endforeach()
 
 # end-to-end checks in a virtual X display (Linux; skipped without xvfb-run): two editors of a duplicated track (E183),
 # the Control Center's window size and close button (E185)

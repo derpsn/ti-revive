@@ -34,13 +34,20 @@ are gone).
     box, tab words off centre, short menus; test_modernlayout.cpp checks the shared columns; gui_pages.py clicks tab
     edges. ctest 15/15 (-E gui_duplicate_editors) on Linux after round 4. Not seen: Snow in a shot, Windows/macOS,
     a DAW, hardware.
-  - NEXT (open, user to decide or review): 12 names too far below their control (Arp MODE/PATTERN/OCT RANGE/
-    RESOLUTION, FX1 TYPE/INPUT/chorus TYPE, FX2 CLOCK, LFO CONTOUR, Osc SYNC 1>2) and 11 names off centre in
-    unreviewed modes (tape delay, wavetable rows, filter bank) - listed as known in vtirender; SATURATION shown twice
-    on Filter; Osc 3 / Unison menus sit on the knob row (exact centring conflicts with the baseline rule: user to
-    confirm); Matrix / Arp / Common / Utility / Browser pages had few notes yet; bundle IBM Plex; tab face 1 px off
-    centre (bar 30 / face 21 px); "Virus unavailable" line spacing; status display shows a box glyph after
-    "by another plug-in"; help overlay texts and README/site not updated for the new look.
+  - Done 2026-12-12 (user's decisions; NOT committed, not installed, seen only in vtirender renders and one Xvfb
+    run on Linux): IBM Plex Sans bundled (native/resources/fonts, Regular + Bold from IBM's release
+    @ibm/plex-sans@1.3.6, OFL; the bundle's Contents/Resources/Fonts on every system, the MSI lists them; vtirender
+    loads the same files and fails when fontconfig gives another file; the skin's drawings and the editor's own
+    pages use it, menus and text fields keep the system font); Osc 3 / Unison menus centred on their knobs was
+    tried and REVERTED by the user the same day (round 4 place kept, one baseline per row stays without exception); the 12 far-below names and the 11 off-centre ones put right in the layout patches and taken off
+    vtirender's known lists (both lists are gone); the saturation type's menu is named SAT TYPE; tab faces 22 px
+    (centred in the 30 px bar); the diagnostics pages' lines 14 px apart (space_lines); no "[]" in the status
+    display after a message without an old value (lcd_before). ctest 17/17 (-E gui_duplicate_editors).
+  - NEXT (open): Windows and macOS not built or seen with the bundled font (Windows needs the font folder path
+    fix in VirusEditor::open to work: untested); Browser names clip with Plex (wider than the old font); the two
+    ctest tests gui_wayland_answer + gui_editor_reopen start the plug-in without VTI_NATIVE_FAKE_PRESENT (may reach
+    the real Virus); user 2026-12-12: settings out of the CONFIG page into an Options modal from the "?" menu; help overlay texts and
+    README/site not updated for the new look.
 - **TEXT ROUND 2 (2026-12-11, merged into round-0.8.47, user side by side with the original):** small texts one
   step larger (labels 10.5 px, Easy 12, lighter LABEL colour; buttons, displays, fields shrink less), then on the
   user's word "all CAPS look and texts 1:1 like the original": every control label in the original's words and

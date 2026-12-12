@@ -25,8 +25,8 @@ rc of 0.8.47 with the Modern skin as alpha.
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = round-0.8.47 dev build (skin overhaul, .so hash d84f3331); the 0.8.46
-  release is kept as ~/.vst3/TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
+- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = skin round 5 dev build (UNCOMMITTED work tree, .so 9db6fe5d, IBM
+  Plex bundled); round 4 build in TI Revive.vst3.bak-round4; the 0.8.46 release in TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
@@ -72,7 +72,11 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    check DeviceOut::log() too. Test first.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin canvas review:** state and NEXT in skin-modern.md "CANVAS REVIEW" (canvas
+4. **Modern skin canvas review:** ROUND 5 (2026-12-12, Fable agent, NOT committed, waits on the user's look): Osc 3 /
+   Unison centring REVERTED by the user (round 4 place kept), 12 names closer, IBM Plex Sans bundled (native/resources/fonts, OFL), SAT TYPE, 11 names
+   centred, tab face 22 px, diagnostics line pitch, "[]" in the status display gone; ctest 15/15 (without the two
+   tests that may open the Virus). NEW: Browser names clip with Plex (wider). Shots on the canvas After boards.
+   State and NEXT in skin-modern.md "CANVAS REVIEW" (canvas
    claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p). Not done: font bundling (IBM Plex Sans), Snow shots, Windows/macOS,
    a DAW, hardware; Modern "Virus unavailable" lines 2-3 too close.
 5. **Wayland:** tested only in the SDK's EditorHost; open: a real Wayland DAW, resize, CI on 22.04

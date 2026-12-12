@@ -19,7 +19,9 @@ const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SU
           INSET = hex(0x14161a), LINE = hex(0x252930), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
           TITLE = hex(0xf5f6f8), VALUE = hex(0xf2f4f6), LABEL = hex(0xd0d4da), SECONDARY = hex(0xb4bac3),
           DISABLED = hex(0x7d848f), ACCENT = hex(0xff5a36), ACCENT_TEXT = hex(0xff8a66), WHITE = hex(0xffffff);
-const char *SANS = "Sans", *MONO = "DejaVu Sans Mono";
+// SANS: IBM Plex Sans, carried by the plug-in's bundle (Contents/Resources/Fonts, native/resources/fonts; OFL) so
+// every system draws and measures the same letters (digits of one width, I l 1 told apart). Regular and bold only.
+const char *SANS = "IBM Plex Sans", *MONO = "DejaVu Sans Mono";
 
 bool g_off = false; // drawing a control that cannot be used now: no accent, or it would show as a dimmed orange
 void set(cairo_t *cr, Col c, double a = 1)
@@ -620,7 +622,10 @@ const std::string *original_label(const std::string &holder, const std::string &
         {"Vocoder/Carrier Frequency Spread", "SPREAD"}, {"Vocoder/Carrier Q Factor", "Q"}, {"Vocoder/Mode", "MODE"},
         {"Vocoder/Modulator Frequency Offset", "OFFSET"}, {"Vocoder/Modulator Frequency Spread", "SPREAD"},
         {"Vocoder/Modulator Q Factor", "Q"}, {"Vocoder/Release", ""},
-        {"Vocoder/Spectral Balance", "SPECTRAL BALANCE"}, {"Voice Saturation/Type", "SATURATION"}};
+        {"Vocoder/Spectral Balance", "SPECTRAL BALANCE"},
+        // (SAT TYPE, not the original's SATURATION: the slider's right half above it says that already, user
+        // 2026-12-12; the routing display between them calls the stage SAT)
+        {"Voice Saturation/Type", "SAT TYPE"}};
     auto find = [&](const std::string &p) {
         auto it = m.find(holder + "|" + p);
         return it != m.end() ? &it->second : m.count(p) ? &m.at(p) : nullptr;
@@ -1682,11 +1687,12 @@ private:
             } else if (!label.empty())
             {
                 // A header key's word (user 2026-12-11 round 4: the tabs' words stood 1 px high in the bar): the
-                // 21 px face cannot stand in the middle of the 30 px bar, the two middles are half a pixel apart.
-                // The capitals' middle goes between them, the baseline on a whole pixel: the bar's middle then.
-                const double base = header ? std::round(((face.y + h / 2.0) + u.h / 2.0) / 2 - face.y + size * 0.36)
-                                           : std::round(h / 2.0 + size * 0.36);
-                // (at 100 %: within half a pixel of the bar's middle, and so within one of the face's)
+                // capitals' middle on the face's, which is the bar's (a 22 px face in the 30 px bar, place_tabs),
+                // the baseline on a whole pixel.
+                const double base = std::round(h / 2.0 + size * 0.36);
+                if (g_layout_sink && header && u.y + face.y + h / 2.0 != TAB_BAR_Y + TAB_BAR_H / 2.0)
+                    g_layout_sink("header: the key " + label + " is not in the middle of the tab bar's height");
+                // (at 100 %: within half a pixel of the bar's middle)
                 if (g_layout_sink && header &&
                     std::abs(u.y + face.y + base - size * 0.36 - (TAB_BAR_Y + TAB_BAR_H / 2.0)) > 0.5)
                     g_layout_sink("header: the word " + label + " is not vertically centred in the tab bar");
@@ -2137,8 +2143,6 @@ private:
             for (auto &[o, t] : names)
                 if (o != u && card_of(*o) == card_of(*u) && same_row(*u, *o) && together(u->chain, o->chain))
                     top = std::min<double>(top, o->y), bottom = std::max<double>(bottom, o->y + o->h);
-            if (u->param == "Filter Bank/Type") // its row's knobs stand in backgrounds of their own, 9 px lower
-                bottom += 9;
             rows[u] = {top, bottom};
         }
         std::map<int, int> step; // card -> step of label_steps

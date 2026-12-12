@@ -297,7 +297,8 @@ void place_headers(std::vector<Element> &in, int ox, int oy, const std::string &
 void place_tabs(std::vector<Element> &in)
 {
     auto face = [](Element &e, int fx, int fw) {
-        e.attr["Face"] = std::to_string(fx) + ",4," + std::to_string(fw) + ",21";
+        // (22 px high in the 30 px bar, 4 px above and below: 21 stood half a pixel off its middle, user 2026-12-12)
+        e.attr["Face"] = std::to_string(fx) + ",4," + std::to_string(fw) + ",22";
         e.h = 30;
     };
     for (auto &e : in) {
@@ -419,11 +420,29 @@ void panel_menus(std::vector<Element> &in, int ox, int oy, const std::string &pa
     }
 }
 
+// The diagnostics pages' texts ("Virus unavailable", "No Virus TI can be found", ...) stand 10 px apart in the
+// layout, closer than the skin's 11 px text is high (user 2026-12-11: lines 2 and 3 stood in each other): each line
+// at least LINE_PITCH under the one above it, the lines below move down with it; wider gaps stay as they are.
+// (viruseditor.cpp puts its own lines under the "No Virus" page's last one: DIAG_NOTE_Y.)
+void space_lines(std::vector<Element> &in, bool diagnostics)
+{
+    int moved = 0, last = -1000; // how far the lines so far moved down; the line above, where the layout has it
+    for (auto &e : in) {
+        if (diagnostics && e.type == "StaticText") {
+            if (e.y > last && e.y - last < LINE_PITCH)
+                moved += LINE_PITCH - (e.y - last);
+            last = e.y, e.y += moved;
+        }
+        space_lines(e.children, diagnostics || e.get("NormalBack") == "BG_Diagnostics.png");
+    }
+}
+
 } // namespace
 
 void apply_modern(EditorLayout &layout)
 {
     apply_patches(layout, modern_patches());
+    space_lines(layout.elements, false);
     place_parts(layout);
     join_menu_keys(layout);
     panel_menus(layout.elements, 0, 0, "", layout);
@@ -514,7 +533,9 @@ const std::vector<LayoutPatch> &modern_patches()
         // name is centred below it (user 2026-12-11 round 3: VEL▸PW stood 8 px right of its knob): PHASE INIT
         // begins at the card's edge, so the middle knob stands 62 px from the first and 50 from the last (with
         // 6 px to spare for a wider typeface)
-        {O, "Button", "Oscillator 1/Sync", 284, 34, 29, 29, ""},
+        // (the sync key ends where the envelope knob beside it ends: its name 4 px under it on the knob name's line,
+        // user 2026-12-12; so do the menus, keys and sliders below that stand in a row of knobs)
+        {O, "Button", "Oscillator 1/Sync", 284, 41, 29, 29, ""},
         {O, "Knob", "Oscillator 2/FilterEnv > Pitch", 390, 27, 43, 43, ""},
         {O, "Knob", "Oscillator 2 HyperSaw/FilterEnv > Pitch", 390, 27, 43, 43, ""},
         {O, "Knob", "Oscillator 2 Wavetable/FilterEnv > Pitch", 390, 27, 43, 43, ""},
@@ -726,7 +747,7 @@ const std::vector<LayoutPatch> &modern_patches()
         // (user 2026-12-11) the contour slider 14 px high: its name on the trigger phase's line inside the card;
         // Mono and Env mode above each other: MONO below its key, then ENV / MODE on two lines above its own
         // (round 4, the original's order), NAME_ROOM between the two names
-        {L, "HorizontalSlider", "LFO 1/Contour", 181, 111, 133, 14, ""},
+        {L, "HorizontalSlider", "LFO 1/Contour", 181, 113, 133, 14, ""},
         {L, "Button", "LFO 1/Poly Mode", 334, 15, 29, 29, ""},
         {L, "Button", "LFO 1/Envelope Mode", 334, 95, 29, 29, ""},
         {L, "Knob", "LFO 1/Dest Osc1", 395, 29, 43, 43, ""},
@@ -743,7 +764,7 @@ const std::vector<LayoutPatch> &modern_patches()
         {L, "TextSlider", "LFO 2 Clock/Divider", 50, 227, 48, 18, ""},
         {L, "Knob", "LFO 2/Keyfollow", 134, 174, 43, 43, ""},
         {L, "Knob", "LFO 2/Trigger Phase", 134, 236, 43, 43, ""},
-        {L, "HorizontalSlider", "LFO 2/Contour", 181, 263, 133, 14, ""},
+        {L, "HorizontalSlider", "LFO 2/Contour", 181, 265, 133, 14, ""},
         {L, "Button", "LFO 2/Poly Mode", 334, 167, 29, 29, ""},
         {L, "Button", "LFO 2/Envelope Mode", 334, 247, 29, 29, ""},
         {L, "Knob", "LFO 2/Dest Cutoff1", 395, 181, 43, 43, ""},
@@ -817,7 +838,13 @@ const std::vector<LayoutPatch> &modern_patches()
         {A, "KickButton", "VirusControl/ExecuteARPRandomNote", 522, 396, 51, 19, ""},
         {A, "KickButton", "VirusControl/ExecuteARPRandomVelo", 574, 396, 51, 19, ""},
         {A, "KickButton", "VirusControl/ExecuteARPRandomLength", 626, 396, 51, 19, ""},
-        {A, "Button", "Arpeggiator/HoldEnable", 640, 41, 44, 23, ""},
+        // (user 2026-12-12: the four menus end where the row's knobs end, their names 4 px under them; the hold key
+        // stays on the menus' line)
+        {A, "Menu", "Arpeggiator/Mode", 28, 46, 102, 23, ""},
+        {A, "Menu", "Arpeggiator/Pattern", 159, 46, 102, 23, ""},
+        {A, "Menu", "Arpeggiator/OctaveRange", 291, 46, 51, 23, ""},
+        {A, "Menu", "Arpeggiator/Clock", 370, 46, 102, 23, ""},
+        {A, "Button", "Arpeggiator/HoldEnable", 640, 46, 44, 23, ""},
         // (72 px apart: SWING stands centred under its knob beside NOTE LENGTH, round 3's check)
         {A, "Knob", "Arpeggiator/NoteLength", 514, 26, 43, 43, ""},
         {A, "Knob", "Arpeggiator/Swing", 586, 26, 43, 43, ""},
@@ -942,13 +969,15 @@ const std::vector<LayoutPatch> &modern_patches()
         {"BG_Page_FX_DistortionStomps.png", "Knob", "Patch Distortion/High Cut", 73, 22, 43, 43, ""},
         {"BG_Page_FX_DistortionQuality.png", "Knob", "Patch Distortion/Quality", 18, 22, 43, 43, ""},
         // Env follower: the knobs as far apart as ATTACK and RELEASE are wide, both names below
-        {X, "Menu", "Input Follower/Select", 78, 367, 76, 23, ""},
+        {X, "Menu", "Input Follower/Select", 78, 377, 76, 23, ""}, // ends with the knobs, as all menus of this page
+        {X, "Menu", "Analog Boost/Type", 78, 59, 144, 23, ""},
+        {X, "Menu", "Filter Bank/Type", 342, 270, 118, 23, ""}, // (its knobs stand in a background of their own)
         {X, "Knob", "Input Follower/Attack", 160, 357, 43, 43, ""},
         {X, "Knob", "Input Follower/Release", 222, 357, 43, 43, ""},
         // the chorus' type menu 96 px wide: the rotary speaker's switch and three knobs follow it as far apart as
         // LOW/HIGH, ANGLE and DISTANCE are wide, all three names below
-        {X, "Menu", "Chorus/Type", 59, 32, 96, 22, ""},
-        {X, "Button", "Chorus/Speed", 159, 31, 68, 24, ""},
+        {X, "Menu", "Chorus/Type", 59, 43, 96, 22, ""},
+        {X, "Button", "Chorus/Speed", 159, 41, 68, 24, ""},
         {"BG_Page_FX_Chorus_Rotary.png", "Knob", "Chorus/LowHigh Bal", 241, 22, 43, 43, ""},
         {"BG_Page_FX_Chorus_Rotary.png", "Knob", "Chorus/Mic Angle", 297, 22, 43, 43, ""},
         {"BG_Page_FX_Chorus_Rotary.png", "Knob", "Chorus/Distance", 350, 22, 43, 43, ""},
@@ -960,6 +989,7 @@ const std::vector<LayoutPatch> &modern_patches()
         {Y, "Button", "FX/Delay Switch", 84, 7, 20, 20, "BTN_FX_Switch_LED.png"},
         {Y, "Button", "FX/Reverb Switch", 94, 149, 20, 20, "BTN_FX_Switch_LED.png"},
         {Y, "Button", "VirusControl Links/Vocoder Link", 509, 399, 24, 16, "BTN_LFO_Link.png"},
+        {Y, "Menu", "Reverb/Clock", 584, 216, 98, 23, ""}, // ends with the reverb's knobs: its name 4 px under it
         {Y, "TextSlider", "Vocoder/Bands", 62, 357, 52, 24, ""}, // wide enough for a field box with its marks
         // (user 2026-12-11) the vocoder's left part: the mode menu under its name clear of the card's title, the
         // bands field and the lower slider ending with the knob row (one line of names), 14 px sliders
@@ -1026,7 +1056,36 @@ const std::vector<LayoutPatch> &modern_patches()
         {Y, "Menu", "Delay/Clock", 115, 21, 42, 20, ""},
         // a clocked tape delay's two menus as far apart as CLOCK LEFT and CLOCK RIGHT above them are wide
         {"DSP_BG_Delay_Tape_Clocked.png", "Menu", "Delay/Tape Delay Left Clock", 4, 21, 66, 20, ""},
-        {"DSP_BG_Delay_Tape_Clocked.png", "Menu", "Delay/Tape Delay Right Clock", 92, 21, 66, 20, ""},
+        // (user 2026-12-12: the right one 4 px further left, CLOCK RIGHT centred above it inside the box)
+        {"DSP_BG_Delay_Tape_Clocked.png", "Menu", "Delay/Tape Delay Right Clock", 88, 21, 66, 20, ""},
+        // Names that stood 6 to 16 px beside their knobs (user 2026-12-12; the centre check of round 3 had listed
+        // them as known): the knobs as far apart as their names are wide, like the Osc page's common row.
+        // The tape delay's filter panel: CENTER FREQ, BANDWIDTH and MODULATION each centred, inside the panel
+        {"BG_Delay_Tape.png", "Knob", "Delay/Tape Delay Center Frequency", 144, 38, 43, 43, ""},
+        {"BG_Delay_Tape.png", "Knob", "Delay/Tape Delay Bandwidth", 232, 38, 43, 43, ""},
+        {"BG_Delay_Tape.png", "Knob", "Delay/Tape Delay Modulation", 319, 38, 43, 43, ""},
+        // the wavetable oscillators' knob rows: FORMANT-SHIFT and INTERPOLATION 102 px apart, PWM, DETUNE and
+        // INTERPOL 57, both rows about their box's middle
+        {"BG_Osc_Simple.png", "Knob", "Oscillator 1 Wavetable/FormantShift", 53, 5, 43, 43, ""},
+        {"BG_Osc_Simple.png", "Knob", "Oscillator 2 Wavetable/FormantShift", 53, 5, 43, 43, ""},
+        {"BG_Osc_Simple.png", "Knob", "Oscillator 1 Wavetable/Interpolation", 155, 5, 43, 43, ""},
+        {"BG_Osc_Simple.png", "Knob", "Oscillator 2 Wavetable/Interpolation", 155, 5, 43, 43, ""},
+        {"BG_Osc_Wave_PWM.png", "Knob", "Oscillator 1/Pulsewidth", 47, 5, 43, 43, ""},
+        {"BG_Osc_Wave_PWM.png", "Knob", "Oscillator 2/Pulsewidth", 47, 5, 43, 43, ""},
+        {"BG_Osc_Wave_PWM.png", "Knob", "Oscillator 1 Wavetable/Interpolation", 161, 5, 43, 43, ""},
+        {"BG_Osc_Wave_PWM.png", "Knob", "Oscillator 2 Wavetable/Interpolation", 161, 5, 43, 43, ""},
+        // the filter bank's second knob (RESONANCE, STEREO PHASE) 15 px further right in every type: its name
+        // centred between FREQ and the third knob's; a third knob alone (STEREO PHASE, FILTER TYPE) 2 px with it,
+        // where its name still ends inside the card with a wider typeface
+        {"BG_Page_FX_FreqShifters_Vowel.png", "Knob", "Filter Bank/Stereo Phase", 153, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_Comb.png", "Knob", "Filter Bank/Stereo Phase", 153, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_XFade.png", "Knob", "Filter Bank/Filter Type", 153, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_Ringmod.png", "Knob", "Filter Bank/Stereo Phase", 68, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_FreqShifter.png", "Knob", "Filter Bank/Stereo Phase", 68, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_Vowel.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_Comb.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_XFade.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
+        {"BG_Page_FX_FreqShifters_Varislope.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
     };
     return p;
 }

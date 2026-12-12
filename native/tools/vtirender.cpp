@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fontconfig/fontconfig.h>
 #include <functional>
 #include <map>
 #include <memory>
@@ -36,6 +37,25 @@ namespace {
 #include "editor/modernskin.inc"
 
 } // namespace
+
+// The file fontconfig gives cairo for the skin's typeface at a weight ("" = none): the live check wants the
+// repository's own files (VTI_FONT_DIR, the ones the plug-in's bundle carries), not a system face that only
+// answers to the name, or the checks would measure a typeface the plug-in does not draw with.
+static std::string font_file(const char *family, bool bold)
+{
+    FcPattern *want = FcPatternBuild(nullptr, FC_FAMILY, FcTypeString, family, FC_WEIGHT, FcTypeInteger,
+                                     bold ? FC_WEIGHT_BOLD : FC_WEIGHT_REGULAR, nullptr);
+    FcConfigSubstitute(nullptr, want, FcMatchPattern);
+    FcDefaultSubstitute(want);
+    FcResult res;
+    FcPattern *got = FcFontMatch(nullptr, want, &res);
+    FcChar8 *file = nullptr;
+    std::string path = got && FcPatternGetString(got, FC_FILE, 0, &file) == FcResultMatch ? (const char *)file : "";
+    if (got)
+        FcPatternDestroy(got);
+    FcPatternDestroy(want);
+    return path;
+}
 
 struct PngCache {
     const AccessFiles &files;
@@ -253,8 +273,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "vtirender: %s\n", err.c_str());
         return !files && getenv("VTIRENDER_LIVE_CHECK") ? 77 : 1; // 77: ctest's skip (no Access files on CI)
     }
-    if (cc::skin_modern())
+    if (cc::skin_modern()) {
         apply_modern(layout);
+        // the skin's typeface from the repository, as the plug-in gets it from its bundle (installed here or not)
+        for (const char *f : {"IBMPlexSans-Regular.ttf", "IBMPlexSans-Bold.ttf"})
+            FcConfigAppFontAddFile(nullptr, (const FcChar8 *)(std::string(VTI_FONT_DIR "/") + f).c_str());
+    }
     Conditions cond(dev, ed);
     int part = 0;
     bool outline = false;
@@ -396,11 +420,19 @@ int main(int argc, char **argv)
         printf("%zu pictures, %zu without a live drawing\n", names.size(), canvas.missing.size());
         // the controls' names as the original prints them: upper case, its words (user 2026-12-11). Every
         // background drawn once collects them; a few samples guard the per-page words.
-        // Once per typeface a system may give the plug-in for "Sans" (its toolkit picked an Arial-like one on our
-        // Linux where this tool gets Noto Sans): a name has to find its place with each. A name not installed
-        // falls back to the default, which only repeats the first run.
+        // Once with the skin's own typeface (IBM Plex Sans from the bundle, loaded above from the same files), then
+        // with three a system may give the plug-in instead should the bundle's fonts not load (Noto as "Sans", an
+        // Arial-like one, DejaVu): a name has to find its place with each. A name not installed falls back to the
+        // default, which only repeats the "Sans" run.
         int bad = 0;
         size_t count = 0;
+        // the skin's typeface is the bundled one, in both weights the skin draws with
+        for (const bool bold : {false, true})
+            if (const std::string f = font_file(SANS, bold),
+                want = std::string(VTI_FONT_DIR "/IBMPlexSans-") + (bold ? "Bold.ttf" : "Regular.ttf");
+                f != want)
+                bad++, fprintf(stderr, "vtirender: the skin's typeface %s%s comes from %s, not from %s\n", SANS,
+                               bold ? " bold" : "", f.c_str(), want.c_str());
         // Every field's text in its box (user 2026-12-11: a part's name sat low in its field, a 13 px menu's
         // descenders hung out of it): drawn once per text element as the renderer does, inside the picture's
         // tile insets; the line from the capitals' top to the descenders' end has to stay in the element's box,
@@ -477,6 +509,31 @@ int main(int argc, char **argv)
             for (auto &e : layout.elements)
                 boxes(e);
         }
+        // Text lines below each other (user 2026-12-11: lines 2 and 3 of "Virus unavailable" stood in each other,
+        // 11 px text on the layout's 10 px line pitch): two texts of one container that share a column stand at
+        // least a line's height apart (LINE_HEIGHT times SIZE_TEXT).
+        {
+            const int pitch = (int)std::round(SIZE_TEXT * LINE_HEIGHT);
+            std::set<std::string> said;
+            std::function<void(const Element &, const std::string &)> lines = [&](const Element &e,
+                                                                                 const std::string &page) {
+                const std::string &bg = e.get("NormalBack");
+                const std::string here = bg.rfind("BG_", 0) == 0 ? bg : page;
+                for (auto &a : e.children)
+                    for (auto &b : e.children)
+                        if (a.type == "StaticText" && b.type == "StaticText" && a.h <= 14 && b.h <= 14 &&
+                            b.y > a.y && b.y - a.y < pitch && a.x < b.x + b.w && b.x < a.x + a.w &&
+                            a.get("Condition") == b.get("Condition") &&
+                            said.insert(here + std::to_string(a.x) + "," + std::to_string(a.y)).second)
+                            bad++, fprintf(stderr, "vtirender: layout: %s: the text lines at %d,%d and %d,%d stand %d px "
+                                                   "apart, under a line's %d\n",
+                                           here.c_str(), a.x, a.y, b.x, b.y, b.y - a.y, pitch);
+                for (auto &ch : e.children)
+                    lines(ch, here);
+            };
+            for (auto &e : layout.elements)
+                lines(e, "");
+        }
         // A menu with up / down keys is at least 20 px high (user 2026-12-11 round 4: the saturation type's was
         // 13, its keys 7 and 6). And what an oscillator's display holds keeps LABEL_GAP below the title's
         // baseline (round 4: the HyperSaw's bars reached up to the word HYPERSAW).
@@ -496,7 +553,7 @@ int main(int argc, char **argv)
             for (auto &e : layout.elements)
                 sizes(e);
         }
-        for (const char *face : {"Sans", "Liberation Sans", "DejaVu Sans"}) {
+        for (const char *face : {"IBM Plex Sans", "Sans", "Liberation Sans", "DejaVu Sans"}) {
             SANS = face;
             std::map<std::string, std::string> labels; // "page|parameter" -> text
             std::set<std::string> shown;                // "page|text" of the labels drawn
@@ -509,7 +566,7 @@ int main(int argc, char **argv)
                     shown.insert(page + "|" + text);
                 else
                     dropped[page + "|" + param] = text;
-                if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "Sans") &&
+                if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "IBM Plex Sans") &&
                     (lines > 1 || size == SIZE_LAST) && text.find('\n') == std::string::npos)
                     printf("label %s|%s: %d lines, %g px\n", page.c_str(), param.c_str(), lines, size);
             };
@@ -529,40 +586,18 @@ int main(int argc, char **argv)
                 {"2 POLE", 8}, {"4 POLE", 8}, {"SAT", 8}, {"OSC 1 + SUB", 8}, {"OSC 2 + NSE", 8}, // routing diagram
                 {"OSC 1 + 2", 8}, {"NOISE", 8}, {"SUB", 8}, {"OSC", 8}};
             auto is = [](Col c, uint32_t v) { return c.r == hex(v).r && c.g == hex(v).g && c.b == hex(v).b; };
-            // Names the centre check (round 3) found 6 to 16 px beside their controls, in modes the user has not
-            // reviewed yet: the original's knob places there are closer than the names are wide at the type scale
-            // (the filter bank's types, the tape delay, two wavetable rows). Each needs its knobs re-spaced like
-            // the Osc page's common row; a new one fails here.
-            static const std::set<std::string> off_centre = {
-                "BG_Delay_Tape.png: CENTER FREQ", "BG_Delay_Tape.png: MODULATION",
-                "DSP_BG_Delay_Tape_Clocked.png: CLOCK RIGHT", "BG_Osc_Simple.png: INTERPOLATION",
-                "BG_Osc_Wave_PWM.png: INTERPOL", "BG_Page_FX_FreqShifters_Comb.png: RESONANCE",
-                "BG_Page_FX_FreqShifters_Varislope.png: RESONANCE", "BG_Page_FX_FreqShifters_Vowel.png: RESONANCE",
-                "BG_Page_FX_FreqShifters_XFade.png: RESONANCE", "BG_Page_FX_FreqShifters_FreqShifter.png: STEREO PHASE",
-                "BG_Page_FX_FreqShifters_Ringmod.png: STEREO PHASE"};
-            // Names further than LABEL_GAP below their controls (round 4: found with LFO 3's MONO and the Osc
-            // page's two menus, which are put right): a menu, key or slider lower than its row's knobs, on pages
-            // whose rows the user has not asked to change. Each needs its control at the row's lower end; a new
-            // one fails here.
-            static const std::set<std::string> far_below = {
-                "BG_Page_Arp.png: MODE", "BG_Page_Arp.png: PATTERN", "BG_Page_Arp.png: OCT RANGE",
-                "BG_Page_Arp.png: RESOLUTION", "BG_Page_FX_2.png: CLOCK", "BG_Page_FX_Chorus_Air.png: TYPE",
-                "BG_Page_FX_Chorus_Classic.png: TYPE", "BG_Page_FX_Chorus_Hyper.png: TYPE",
-                "BG_Page_FX_Chorus_Rotary.png: TYPE", "BG_Page_FX_Chorus_Vibrato.png: TYPE",
-                "BG_Page_FX_Chorus_Vintage.png: TYPE", "BG_Page_FX.png: INPUT", "BG_Page_FX.png: TYPE",
-                "BG_Page_LFO.png: CONTOUR", "BG_Page_Osc.png: SYNC 1▸2"};
             g_layout_sink = [&](const std::string &fault) { // once per fault: the faces repeat most of them
                 static std::set<std::string> said;
-                if (const size_t at = fault.find(" is "); fault.find("px below its control") != std::string::npos &&
-                                                          far_below.count(fault.substr(0, at)))
-                    return;
-                if (const size_t at = fault.find(" is "); fault.find("off its control's centre") != std::string::npos &&
-                                                          off_centre.count(fault.substr(0, at)))
-                    return;
                 if (said.insert(fault).second)
                     bad++, fprintf(stderr, "vtirender: layout (%s): %s\n", face, fault.c_str());
             };
+            // (user 2026-12-11: the Filter page said SATURATION twice, under the slider's right half and under the
+            // saturation type's menu)
+            const std::string *drawing = nullptr; // the picture being drawn
+            int saturation = 0;
             g_text_sink = [&](const std::string &t, double size, Col c, bool bold) {
+                if (drawing && *drawing == "BG_Page_Filter.png" && t == "SATURATION")
+                    saturation++;
                 const bool scale = size == SIZE_TEXT || size == SIZE_VALUE || size >= SIZE_RING;
                 const auto pic = pictures.find(t);
                 const bool octave = size == 6 && t.size() <= 3 && t[0] >= 'A' && t[0] <= 'G'; // key base marks
@@ -583,14 +618,18 @@ int main(int argc, char **argv)
                 if (kv.second.draw && kv.second.w > 0 && kv.second.h > 0) {
                     cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, kv.second.w, kv.second.h);
                     cairo_t *c = cairo_create(sf);
+                    drawing = &kv.first;
                     for (int f = 0; f < kv.second.frames; f++)
                         kv.second.draw(c, f);
                     cairo_destroy(c);
                     cairo_surface_destroy(sf);
                 }
             g_text_sink = nullptr;
+            if (saturation != 1)
+                bad++, fprintf(stderr, "vtirender: the Filter page says SATURATION %d times (%s), not once\n",
+                               saturation, face);
             g_layout_sink = nullptr;
-            if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "Sans"))
+            if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "IBM Plex Sans"))
                 for (auto &t : small)
                     printf("10 px: \"%s\"\n", t.c_str());
             g_label_sink = nullptr;
@@ -623,7 +662,7 @@ int main(int argc, char **argv)
                     bad++, fprintf(stderr, "vtirender: label without a place (%s): %s = %s\n", face, k.c_str(),
                                    t.c_str());
         }
-        SANS = "Sans";
+        SANS = "IBM Plex Sans";
         printf("%zu labels, %d wrong\n", count, bad);
         return canvas.missing.empty() && !bad ? 0 : 1;
     }

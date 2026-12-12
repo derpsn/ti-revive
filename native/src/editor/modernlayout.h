@@ -42,6 +42,12 @@ void apply_modern(EditorLayout &layout);
 // bottom bar span PAGE_X0..PAGE_X1, one card gap right of it. The pages stand PAGE_DX right of the original's.
 constexpr int PARTS_W = 208, CARD_GAP = 8, PAGE_X0 = PARTS_W + CARD_GAP, PAGE_X1 = 901, PAGE_DX = PAGE_X0 - 204;
 
+// The least distance between two text lines below each other (the skin's 11 px text times its line height): the
+// diagnostics pages' lines, 10 px apart in the layout, are moved to it. DIAG_NOTE_Y: where the editor's own lines
+// under the "No Virus TI can be found" page begin (page coordinates): 20 px under that page's last line, which
+// the spacing moves from 250 to 282 in its container at y 62.
+constexpr int LINE_PITCH = 14, DIAG_NOTE_Y = 62 + 282 + 20;
+
 // a card with its title, or (w == 0) a caption alone
 struct Card {
     int x, y, w, h;

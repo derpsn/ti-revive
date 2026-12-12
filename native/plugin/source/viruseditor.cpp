@@ -45,6 +45,9 @@ extern char **environ;
 #endif
 #include "vstgui/lib/cfont.h"
 #include "vstgui/lib/cgraphicspath.h"
+#if SMTG_OS_WINDOWS
+#include "vstgui/lib/platform/win32/win32factory.h"
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -94,6 +97,17 @@ static void open_url(const char *url)
     if (posix_spawnp(&pid, tool, nullptr, nullptr, argv, environ) == 0)
         children.push_back(pid);
 #endif
+}
+
+// A font for the editor's own pages (Settings, the info pages, the help overlay): the Modern skin's typeface, which
+// its drawings use too (IBM Plex Sans from the bundle's Resources/Fonts, skincairo.h); the system's with the
+// original look, as before. Menus and text fields keep the system's font in both.
+static VSTGUI::SharedPointer<VSTGUI::CFontDesc> page_font(VSTGUI::CFontRef base, bool modern)
+{
+    auto f = VSTGUI::makeOwned<VSTGUI::CFontDesc>(*base);
+    if (modern)
+        f->setName("IBM Plex Sans");
+    return f;
 }
 
 // the path of this plug-in binary (inside its bundle), "" if unknown: the bundle's Resources hold the CC chart
@@ -1418,8 +1432,11 @@ public:
         // "No Virus TI can be found": name another installed Virus driver under the page's text (our own, E366)
         if (plugin_->ui_value("SystemStatus/Error", -1) == 3) {
             const auto &lines = plugin_->other_driver_lines();
-            for (size_t i = 0; i < lines.size(); i++) // the page's container is at 520/62, its last line at 250
-                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], 529, 332 + 10 * (int)i, 351, 12);
+            // the page's container is at 520/62, its last line at 250; the Modern skin spaces the page's lines
+            // for its larger text (modernlayout.h), ours follow
+            const int y = canvas_.modern ? vti::DIAG_NOTE_Y : 332, pitch = canvas_.modern ? vti::LINE_PITCH : 10;
+            for (size_t i = 0; i < lines.size(); i++)
+                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], 529, y + pitch * (int)i, 351, 12);
         }
         if (config_shown())
             draw_settings(ctx);
@@ -2210,7 +2227,7 @@ private:
     void settings_card(CDrawContext *ctx, const vti::SetRect &r, const std::string &title, bool m)
     {
         const CRect box(r.x, r.y, r.x + r.w, r.y + r.h);
-        SharedPointer<CFontDesc> f = makeOwned<CFontDesc>(*kNormalFont);
+        SharedPointer<CFontDesc> f = page_font(kNormalFont, m);
         f->setStyle(kBoldFace);
         f->setSize(m ? 12 : 11);
         ctx->setFont(f);
@@ -2261,7 +2278,7 @@ private:
     {
         const bool m = canvas_.modern;
         ctx->setDrawMode(kAntiAliasing | kNonIntegralMode); // on the page's own background
-        SharedPointer<CFontDesc> font = makeOwned<CFontDesc>(*kNormalFont), bold = makeOwned<CFontDesc>(*kNormalFont);
+        SharedPointer<CFontDesc> font = page_font(kNormalFont, m), bold = page_font(kNormalFont, m);
         font->setSize(11);
         bold->setSize(11);
         bold->setStyle(kBoldFace);
@@ -2444,8 +2461,9 @@ private:
             canvas_.fill(vti::kInfoPage.x, vti::kInfoPage.y, vti::kInfoPage.w, vti::kInfoPage.h, {170, 172, 176, 255});
         CDrawContext *ctx = canvas_.ctx;
         const vti::InfoRect &a = vti::kInfoText;
-        SharedPointer<CFontDesc> title = makeOwned<CFontDesc>(*kNormalFont), body = makeOwned<CFontDesc>(*kNormalFont),
-                                 bold = makeOwned<CFontDesc>(*kNormalFont);
+        SharedPointer<CFontDesc> title = page_font(kNormalFont, canvas_.modern),
+                                 body = page_font(kNormalFont, canvas_.modern),
+                                 bold = page_font(kNormalFont, canvas_.modern);
         title->setStyle(kBoldFace);
         bold->setStyle(kBoldFace);
         title->setSize(18);
@@ -2509,7 +2527,7 @@ private:
             ctx->setFillColor(m ? CColor(125, 132, 143, 255) : CColor(70, 72, 76, 255));
             ctx->drawRect(CRect(t.x + 1, t.y + ty, t.x + t.w - 1, t.y + ty + th), kDrawFilled);
         }
-        SharedPointer<CFontDesc> foot = makeOwned<CFontDesc>(*kNormalFont); // its own size on every page
+        SharedPointer<CFontDesc> foot = page_font(kNormalFont, canvas_.modern); // its own size on every page
         foot->setSize(11);
         ctx->setFont(foot);
         ctx->setFontColor(m ? CColor(180, 186, 195, 255) : CColor(60, 60, 60, 255));
@@ -2626,8 +2644,8 @@ private:
         const CRect view(0, 0, getViewSize().getWidth(), getViewSize().getHeight());
         // the hint, above the "?" button
         auto q = renderer_.param_rects("VirusControl/Help Menu");
-        SharedPointer<CFontDesc> font = makeOwned<CFontDesc>(*kNormalFontSmall);
-        SharedPointer<CFontDesc> bold = makeOwned<CFontDesc>(*kNormalFontSmall);
+        SharedPointer<CFontDesc> font = page_font(kNormalFontSmall, canvas_.modern);
+        SharedPointer<CFontDesc> bold = page_font(kNormalFontSmall, canvas_.modern);
         bold->setStyle(kBoldFace);
         ctx->setFont(font);
         const char *hint = "Help: point at a control, click to keep the note. Esc or ? to leave.";
@@ -3793,6 +3811,19 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
     // VSTGUI's own text field (Linux) marks selected text in the frame's focus colour, red by default: a light blue
     // like the system selection on Windows and macOS (the black name stays readable); focus frames are not drawn
     frame->setFocusColor(CColor(179, 215, 255, 255));
+#if SMTG_OS_WINDOWS
+    // The Modern skin's typeface (the bundle's Resources\Fonts): VSTGUI looks for fonts in "<resource path>Fonts\",
+    // and the SDK hands it "...\Resources" without the last backslash (vstgui_win32_bundle_support.cpp), so it
+    // would look in "...\ResourcesFonts". VSTGUI keeps the path with the backslash added: set that once more,
+    // before the first font is made. Once per process.
+    static bool fonts = false;
+    if (!fonts)
+        if (const auto *factory = getPlatformFactory().asWin32Factory())
+            if (auto path = factory->getResourceBasePath()) {
+                factory->setResourceBasePath(*path);
+                fonts = true;
+            }
+#endif
 #if SMTG_OS_LINUX
     // VSTGUI on X11 needs the host's run loop (IRunLoop from the plug frame or the host context)
     if (open_frames == 0) {

@@ -5442,7 +5442,7 @@ void VirusPlugin::set_lcd(const std::string &param, const std::string &value, co
 {
     std::lock_guard<std::mutex> lk(values_mu_);
     if (param != lcd_param_ || part != lcd_part_)
-        lcd_orig_ = "[" + before + "]";
+        lcd_orig_ = lcd_before(before);
     lcd_param_ = param, lcd_value_ = value, lcd_part_ = part;
     lcd_dirty_ = true; // only the LCD (value changes set ui_dirty_ themselves)
 }

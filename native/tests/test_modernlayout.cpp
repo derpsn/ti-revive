@@ -291,8 +291,43 @@ TEST(modernlayout_frame_parts_share_the_columns)
     for (const Element *k : {&easy, &common})
         CHECK(tabs.y + k->y == 10 && k->h == 30);
     CHECK(utility.y == 10 && utility.h == 30);
-    CHECK(easy.get("Face") == "5,4,62,21");   // the first tab's face 5 px inside the bar
+    // (user 2026-12-12: a 21 px face stood half a pixel off the 30 px bar's middle, 4 px above it and 5 below;
+    // 22 px leave 4 on both sides)
+    CHECK(easy.get("Face") == "5,4,62,22");   // the first tab's face 5 px inside the bar
     CHECK(easy.w == 5 + 62 + 1); // ... and the column of the divider to its right neighbour (round 4, idea A3)
-    CHECK(common.get("Face") == "0,4,62,21");
-    CHECK(utility.get("Face") == "3,4,51,21"); // ends 6 px before the tab bar's end
+    CHECK(common.get("Face") == "0,4,62,22");
+    CHECK(utility.get("Face") == "3,4,51,22"); // ends 6 px before the tab bar's end
+}
+
+// The diagnostics pages ("Virus unavailable" and its siblings) have their text lines 10 px apart, closer than the
+// skin's 11 px text is high (user 2026-12-11: lines 2 and 3 stood in each other). Each line keeps 14 px from the
+// one above; lines further apart keep their distance.
+TEST(modernlayout_diagnostics_lines_keep_a_line_height)
+{
+    std::string xml = R"(<Editor><Frame width="907" height="513">
+        <Container NormalBack="BG_Diagnostics.png"><Size left="0" top="45" width="907" height="426"/>
+            <Container><Size left="508" top="62" width="386" height="302"/>
+                <StaticText Text="title"><Size left="9" top="15" width="351" height="14"/></StaticText>
+                <StaticText Text="one"><Size left="9" top="45" width="351" height="12"/></StaticText>
+                <StaticText Text="two"><Size left="9" top="55" width="351" height="12"/></StaticText>
+                <StaticText Text="three"><Size left="9" top="65" width="351" height="12"/></StaticText>
+            </Container>
+            <Container><Size left="508" top="62" width="386" height="302"/>
+                <StaticText Text="title"><Size left="9" top="55" width="351" height="14"/></StaticText>
+                <StaticText Text="one"><Size left="9" top="95" width="351" height="12"/></StaticText>
+                <StaticText Text="two"><Size left="9" top="115" width="351" height="12"/></StaticText>
+                <StaticText Text="three"><Size left="9" top="130" width="351" height="12"/></StaticText>
+            </Container>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    if (l.elements.size() != 1 || l.elements[0].children.size() != 2)
+        return;
+    apply_modern(l);
+    const auto &close = l.elements[0].children[0].children, &apart = l.elements[0].children[1].children;
+    CHECK(close.at(0).y == 15 && close.at(1).y == 45); // 30 px apart: kept
+    CHECK(close.at(2).y == 59 && close.at(3).y == 73); // 10 px apart: 14 now, the later line moves along
+    CHECK(apart.at(0).y == 55 && apart.at(1).y == 95 && apart.at(2).y == 115 && apart.at(3).y == 130);
 }

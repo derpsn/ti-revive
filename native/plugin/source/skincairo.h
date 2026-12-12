@@ -80,11 +80,12 @@ inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
     const std::string key = s.face + (s.bold ? "/b/" : "/n/") + std::to_string((int)std::lround(s.font_size * 4));
     auto it = fonts.find(key);
     if (it == fonts.end()) {
+        // the skin's own typeface comes with the bundle (Contents/Resources/Fonts, which VSTGUI adds to the
+        // system's on every platform); the mono face is a fontconfig name, Linux only
 #if SMTG_OS_LINUX
-        const std::string family = s.face; // fontconfig names, as the skin was designed with
+        const std::string family = s.face;
 #else
-        const std::string family =
-            s.face.find("Mono") != std::string::npos ? "Courier New" : VSTGUI::kSystemFont->getName().getString();
+        const std::string family = s.face.find("Mono") != std::string::npos ? "Courier New" : s.face;
 #endif
         const int style = s.bold ? VSTGUI::kBoldFace : VSTGUI::kNormalFace;
         it = fonts.emplace(key, VSTGUI::makeOwned<VSTGUI::CFontDesc>(family.c_str(), s.font_size, style)).first;

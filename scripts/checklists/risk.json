@@ -86,8 +86,8 @@
    "class": "C", "platforms": ["linux"], "core": ["cold", "reopen"]},
   {"why": "Windows diagnostics script shipped with the release",
    "paths": ["scripts/tirevive-usbinfo.ps1"], "class": "B", "platforms": ["windows"], "core": []},
-  {"why": "build files, release CI, the VST3 SDK and our patches to it: every package",
-   "paths": ["native/external/*", "native/patches/*", "native/CMakeLists.txt", "native/plugin/CMakeLists.txt", ".github/workflows/build.yml", "scripts/libusb.sh",
+  {"why": "build files, release CI, the VST3 SDK and our patches to it, files the bundle carries (fonts): every package",
+   "paths": ["native/external/*", "native/patches/*", "native/resources/*", "native/CMakeLists.txt", "native/plugin/CMakeLists.txt", ".github/workflows/build.yml", "scripts/libusb.sh",
              ".github/actions/*", ".github/apt/*"],
    "class": "C", "platforms": ["linux", "windows", "mac"], "core": ["cold"]}
  ]
