@@ -53,7 +53,7 @@ const char *option_excludes(const std::string &name);
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// the Modern skin: skin-modern=on in the settings file (the plug-in's Settings page; skin-modern.on until 0.8.45) or
+// the Modern skin: skin-modern=on in the settings file (the plug-in's Options window; skin-modern.on until 0.8.45) or
 // $VTI_SKIN_MODERN ("0" = off). It has no files: every picture is drawn live (src/editor/modernskin.inc).
 bool skin_modern();
 bool set_skin_modern(bool on, std::string &error);

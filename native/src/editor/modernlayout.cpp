@@ -215,7 +215,7 @@ const std::map<std::string, std::vector<Card>> &page_cards()
           {372, 151, 0, 0, "MIDI string"}, {696, 54, 0, 0, "Template name"}, {696, 100, 0, 0, "MIDI channel"},
           {696, 68, 118, 18, "#"}}},
         // Config: the audio settings in one card, the versions in another right below it
-        {"BG_Page_Preferences.png", {{216, 48, 685, 104, "Audio"}, {216, 160, 685, 92, "Info"}}}}; // TI Revive's settings below (settingspage.h)
+        {"BG_Page_Preferences.png", {{216, 48, 685, 104, "Audio"}, {216, 160, 685, 92, "Info"}}}};
     return m;
 }
 

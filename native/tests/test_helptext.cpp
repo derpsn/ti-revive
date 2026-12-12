@@ -81,3 +81,11 @@ TEST(helptext_live_mode_own_keys)
     CHECK(t.text.find("monitor") != std::string::npos);
     CHECK(t.text.find("twice") != std::string::npos);
 }
+
+// the "?" button's note names the menu's entries: the Options window too (where the skin is chosen)
+TEST(help_menu_note_names_the_options_window)
+{
+    HelpText t;
+    CHECK(help_for("VirusControl/Help Menu", t) && t.text.find("TI Revive Options") != std::string::npos &&
+          t.text.find("skin") != std::string::npos);
+}

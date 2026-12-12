@@ -20,8 +20,9 @@ const Entry ENTRIES[] = {
     {"VirusControl/Help Menu", "Help menu",
      "Opens TI Revive's menu: Explain the Controls (this help mode: point at a control to read about it, click to "
      "keep the note on screen, click ? again or press Esc to leave; clicks change no value meanwhile), Setup Tips "
-     "for Your DAW, the Access manuals (Reference, Quickstart, Atomizer, tutorials; your own copies, listed only "
-     "when TI Revive's setup found them in your Access installer), Download (only when the Control Center's opt-in "
+     "for Your DAW, TI Revive Options (a window with the skin, original or Modern, and the plug-in's options; "
+     "point at one to read what it does), the Access manuals (Reference, Quickstart, Atomizer, tutorials; your own "
+     "copies, listed only when TI Revive's setup found them in your Access installer), Download (only when the Control Center's opt-in "
      "update check found a newer release, a test build too with its option \"Include test builds\"; What's New "
      "then starts with that release and what is new in it), the MIDI Controller Chart (a PDF: which CC and channel "
      "each Virus parameter sends with the option \"Panel as MIDI controller\"), the website, Report a Problem, "

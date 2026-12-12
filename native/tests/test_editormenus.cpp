@@ -40,6 +40,20 @@ TEST(editormenus_help_menu_entries_in_order)
     CHECK(lines == 2);
 }
 
+// TI Revive's own settings open from the "?" menu (user 2026-12-12: nothing of ours on the CONFIG page): with the
+// pages about TI Revive, before the links
+TEST(editormenus_help_menu_has_the_options_window)
+{
+    HelpMenuState s;
+    s.manuals = {0};
+    const BuiltMenu m = help_menu(s);
+    const int i = index_of(m, MenuAction::Options);
+    CHECK(i >= 0);
+    CHECK(m.items[(size_t)i].text == "TI Revive Options..." && m.items[(size_t)i].enabled);
+    CHECK(i == index_of(m, MenuAction::WhatsNew) + 1 && m.items[(size_t)i + 1].separator);
+    CHECK(m.action_at(i) == MenuAction::Options);
+}
+
 TEST(editormenus_help_menu_panic_needs_the_virus)
 {
     HelpMenuState s;

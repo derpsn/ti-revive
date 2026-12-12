@@ -7,7 +7,7 @@ Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this fi
 
 Last update: 2026-12-12: HANDOFF cleaned up (the rc8-rc25 history of round 0.8.46 is in log/2026-12.md and in git:
 `git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47).
-ORDER (user 2026-12-12): (1) finish the Modern skin (canvas review), (2) fix #74 + #75 (shared code, all OS), (3) first
+ORDER (user 2026-12-12): (1) Modern skin alpha DONE, (2) NOW: fix #74 + #75 (shared code, all OS), (3) first
 rc of 0.8.47 with the Modern skin as alpha.
 
 ## Where things stand
@@ -25,7 +25,7 @@ rc of 0.8.47 with the Modern skin as alpha.
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = skin round 5 dev build (UNCOMMITTED work tree, .so 9db6fe5d, IBM
+- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = skin alpha + Options window dev build (.so 21d01100, IBM
   Plex bundled); round 4 build in TI Revive.vst3.bak-round4; the 0.8.46 release in TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
@@ -72,14 +72,13 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    check DeviceOut::log() too. Test first.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin:** ROUND 5 COMMITTED 5ac81a27 = first alpha state (user 2026-12-12): IBM Plex Sans bundled
-   (native/resources/fonts, OFL), 12 names closer, 11 centred, SAT TYPE, tab face 22 px, diagnostics line pitch, no
-   "[]" in the display; Osc 3 / Unison centring tried and REVERTED by the user. ctest 15/15 Linux. RUNNING NOW: Fable
-   agent moves our settings off the CONFIG page into an Options modal from the "?" menu (both skins; user: the UI
-   shows only the original's options). Then: rebuild, ctest, install, both windows side by side for the user.
-   Open: Browser names clip with Plex; gui_wayland_answer + gui_editor_reopen run without VTI_NATIVE_FAKE_PRESENT
-   (may reach the Virus: add it); Windows font path fix untested; Snow shots; help/README/site for the new look.
-   Details: skin-modern.md "CANVAS REVIEW" (canvas claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p).
+4. **Modern skin = FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
+   bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
+   window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
+   (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux.
+   Open: Browser names clip with Plex; Modern CONFIG page lower half empty now; Esc not exercised; keys other than
+   Esc reach the editor under the window; gui_wayland_answer + gui_editor_reopen run without
+   VTI_NATIVE_FAKE_PRESENT (may reach the Virus); Windows font path fix untested; Snow shots. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; open: a real Wayland DAW, resize, CI on 22.04
    (wayland-protocols may lack stable linux-dmabuf).
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in

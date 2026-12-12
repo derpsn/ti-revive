@@ -1,9 +1,9 @@
-// settingspage.h - TI Revive's settings on the Patch Utility section's CONFIG page (user 2026-12-01: in the empty
-// space of that page, no button of our own, so the original's controls stay 1:1). Cards in the page's look (framed,
-// with a title bar): the skin and the Control Center's options (cc/diag.h plugin_options), and what the setting under
-// the mouse does. All of them are lines of the settings file (cc/settings.h). The plug-in and the Control Center do
-// not tell each other about a change: each reads the file when it shows its page (a known gap the user accepted,
-// 2026-12-01: no polling of the file).
+// settingspage.h - TI Revive's settings in the Options window, opened from the "?" menu (user 2026-12-12: the
+// editor's pages show only the original's own controls; 2026-12-01 to 12-11 the cards stood in the CONFIG page's
+// free space). Cards (framed, with a title bar): the skin and the Control Center's options (cc/diag.h
+// plugin_options), and what the setting under the mouse does. All of them are lines of the settings file
+// (cc/settings.h). The plug-in and the Control Center do not tell each other about a change: each reads the file when
+// it shows its page (a known gap the user accepted, 2026-12-01: no polling of the file).
 #pragma once
 #include "cc/diag.h"
 #include <algorithm>
@@ -54,28 +54,22 @@ struct SettingCard {
 struct SettingsPage {
     std::vector<SettingCard> cards;
     SetRect note; // what the setting under the mouse does and when it applies
+    SetRect window, close; // the Options window in the editor and its close button
 };
 
-// the CONFIG page's own cards (frame coordinates), which ours keep clear of: the original's I/O configuration and
-// INFO (BG_Page_Preferences), the Modern skin's Audio and Info cards one under the other (modernlayout page_cards)
-inline const std::vector<SetRect> &config_taken(bool modern)
-{
-    static const std::vector<SetRect> orig = {{211, 48, 332, 84}, {211, 369, 671, 97}};
-    static const std::vector<SetRect> mod = {{216, 48, 685, 204}};
-    return modern ? mod : orig;
-}
-inline constexpr SetRect kSettingsArea{204, 48, 697, 419}; // the page area (the Modern skin's pages stand 12 px further right)
+inline constexpr int kEditorW = 907, kEditorH = 513; // the layout the window is centred in (both skins)
 inline constexpr int kSettingsTitle = 18, kSettingsPad = 8;
+inline constexpr int kOptionsTitle = 28; // the window's title bar, with its close button
 
 // the service's and the Control Center's own options (MIDI ports without the plug-in, test-build updates, the Wayland
-// experiment): they stay on the Control Center's Options page, the CONFIG page has room for the plug-in's
+// experiment): they stay on the Control Center's Options page, the plug-in's window has the plug-in's
 inline bool service_option(const std::string &name)
 {
     return name == "midi-preview" || name == "free-midi-in" || name == "midi-signin" || name == "ctrl-cc" ||
            name == "update-check-rc" || name == "wayland";
 }
 
-// `on(name)`: an option's current value; `modern`: the skin now shown (its free space differs)
+// `on(name)`: an option's current value; `modern`: the skin now shown (the Skin row's value; the places are the same)
 inline SettingsPage settings_page(bool modern, const std::function<bool(const std::string &)> &on)
 {
     SettingsPage p;
@@ -91,17 +85,18 @@ inline SettingsPage settings_page(bool modern, const std::function<bool(const st
         const bool general = name == "plugin-log" || name == "update-check" || name == "snow-idle-slow";
         (general ? look : timing).rows.push_back(std::move(r));
     }
-    const int row = modern ? 20 : 24, pad = modern ? 6 : kSettingsPad;
+    // Plug-in and Timing side by side, the note under both; the window as large as they need, in the middle
+    const int row = 24, pad = kSettingsPad, edge = 12, gap = 8, card_w = 332, note_h = 84;
     auto height = [&](const SettingCard &c) { return kSettingsTitle + 2 * pad + (int)c.rows.size() * row; };
-    if (modern) { // below Audio and Info: Plug-in with the note under it, Timing beside them
-        look.r = {216, 260, 338, height(look)};
-        p.note = {216, look.r.y + look.r.h + 8, 338, 467 - (look.r.y + look.r.h + 8)};
-        timing.r = {562, 260, 339, height(timing)};
-    } else { // the note right of I/O configuration; Plug-in and Timing between it and INFO, as wide as INFO
-        p.note = {550, 48, 332, 84};
-        look.r = {211, 139, 331, std::max(height(look), height(timing))};
-        timing.r = {550, 139, 332, look.r.h};
-    }
+    const int card_h = std::max(height(look), height(timing));
+    p.window.w = 2 * edge + 2 * card_w + gap;
+    p.window.h = kOptionsTitle + gap + card_h + gap + note_h + edge;
+    p.window.x = (kEditorW - p.window.w) / 2;
+    p.window.y = (kEditorH - p.window.h) / 2;
+    p.close = {p.window.x + p.window.w - 26, p.window.y + 4, 20, 20};
+    look.r = {p.window.x + edge, p.window.y + kOptionsTitle + gap, card_w, card_h};
+    timing.r = {look.r.x + card_w + gap, look.r.y, card_w, card_h};
+    p.note = {look.r.x, look.r.y + card_h + gap, 2 * card_w + gap, note_h};
     for (SettingCard *c : {&look, &timing})
         for (size_t i = 0; i < c->rows.size(); i++) {
             const int y = c->r.y + kSettingsTitle + pad + (int)i * row;
@@ -111,6 +106,9 @@ inline SettingsPage settings_page(bool modern, const std::function<bool(const st
     p.cards = {std::move(look), std::move(timing)};
     return p;
 }
+
+// a click that closes the window: on its close button or beside the window
+inline bool options_closes(const SettingsPage &p, int x, int y) { return p.close.has(x, y) || !p.window.has(x, y); }
 
 // the row under a point: card and row index, or {-1, -1}
 struct SettingsHit {
