@@ -5,13 +5,13 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-12: HANDOFF cleaned up (the rc8-rc25 history of round 0.8.46 is in log/2026-12.md and in git:
-`git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47).
-ORDER (user 2026-12-12): (1) Modern skin alpha DONE, (2) #74 + #75 DONE, (3) v0.8.47-rc2 OUT 2026-12-12 (tag on d478e0f0, CI
-49025094583 10/10 green, pre-release 8 assets; rc1 = tag without a release: M_PI on MSVC, Wayland too new for 22.04).
-Posted #74 (-7659829224) + #75 (-7659829508), wait on joelcarlo (Maschine). Installed: Linux (install.sh), win11 VM
-(setup.exe /quiet exit 0, Plex fonts in the bundle, VM off). Mac: folder TI-Revive-0.8.47-mac with INSTALL-COMMAND.txt
-+ "Install test build.command" goes to ~/Downloads on the Mac by a waiting job (Mac asleep); user installs.
+Last update: 2026-12-12 night, end of the day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
+
+START HERE next session: `git pull` on round-0.8.47; then (1) did the Mac get rc2 (job below) and did the user
+install it; (2) GitHub with the user: joelcarlo's answers on #74/#75; (3) pick the next round tasks below
+(Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
+(risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
 ## Where things stand
 
@@ -19,10 +19,19 @@ Posted #74 (-7659829224) + #75 (-7659829508), wait on joelcarlo (Maschine). Inst
   It contains everything of rc8-rc25: #37 full AU parameter list 0..10371 like the original (E647-E649, E651),
   free-midi-in on all OS (E650), ports without the plug-in + midi-signin (#65, E628), Wayland answer fix (#73, E652),
   editor pictures per instance (E638), Linux sequencer retry (E643), review 2026-12-10 fixes.
-- **Round 0.8.47** (user 2026-12-11): (1) Modern skin as alpha, (2) native Wayland on Linux. Both merged/built on
-  round-0.8.47, Linux only so far (ctest 16/16). Skin overhaul committed 0dce1fd3 (user: "good first version").
-- Mac install of 0.8.46: folder ~/Downloads/TI-Revive-0.8.46-mac (pkg + "Install test build.command") pushed
-  2026-12-11; the user runs it (not confirmed yet).
+- **0.8.47-rc2** (2026-12-12, CI 49025094583 10/10 green, pre-release 8 assets): Modern skin FIRST ALPHA (IBM Plex
+  Sans bundled; choose it in the new Options window; original look stays the default), "TI Revive Options..." window
+  from the "?" menu (CONFIG page shows only the original's controls again), #74 (E653), #75 (E654). Release text
+  "New in 0.8.47" in build.yml and What's New 0.8.47 in infopage.h written. rc1 (d7bbc374) = tag without a release
+  (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
+  flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
+  wayland-protocols >= 1.33; decided by the user to keep it so).
+- Posted with the user's go: #74 (-7659829224) + #75 (-7659829508), both ask joelcarlo to test rc2 in Maschine.
+- Installed rc2: Linux (install.sh), win11 VM (setup.exe /quiet exit 0, Plex fonts in the bundle, VM off). Mac: asleep
+  at 22:10; a background job of the session copies ~/Downloads/TI-Revive-0.8.47-rc2-mac/TI-Revive-0.8.47-mac (with
+  INSTALL-COMMAND.txt + "Install test build.command") to the Mac's ~/Downloads once it answers. If the folder is not
+  on the Mac next session: `scripts/mac.sh push <that folder> Downloads/`. User installs (sudo). The 0.8.46 Mac
+  install of 2026-12-11 was never confirmed either.
 
 ## Machines
 
@@ -70,20 +79,21 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 1. **#74 Out 1 without Out 2 (E653): FIXED in code** (out2route.h: USB 2 into a spare buffer when the host gives no
    usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15. Own TI2 PASS 2026-12-12
-   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). NEXT: the reporter (joelcarlo) tests the rc in Maschine.
+   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). In rc2; waits on joelcarlo (Maschine).
 2. **#75 stderr in a plug-in scan (E654): FIXED in code** (hostlog.h vti::errf: plug-in writes stderr only with
    VTI_NATIVE_STDERR=1, which nativehost sets for itself; diag.log unchanged; no_access_files runs once with =0).
    Note: VTI_NATIVE_DEBUG/_STATS etc. in a DAW now also need VTI_NATIVE_STDERR=1 (native/README.md). Windows
-   _putenv_s branch not compiled here. Release text build.yml still "New in 0.8.46": rewrite for the rc.
+   build green in rc2 CI; not run in Maschine by us. Waits on joelcarlo.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
 4. **Modern skin = FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
-   (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux.
+   (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
    Open: Browser names clip with Plex; Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; gui_wayland_answer + gui_editor_reopen run without
-   VTI_NATIVE_FAKE_PRESENT (may reach the Virus); Windows font path fix untested; Snow shots. skin-modern.md.
+   VTI_NATIVE_FAKE_PRESENT (may reach the Virus); Windows/macOS look not seen (Windows font path fix compiled in
+   rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
    1.20 < 1.22, protocols 1.25 < 1.33). DECIDED (user 2026-12-12): keep it so; maybe move the Linux build to 24.04
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
