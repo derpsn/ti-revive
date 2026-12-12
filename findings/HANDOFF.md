@@ -6,7 +6,9 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-12: HANDOFF cleaned up (the rc8-rc25 history of round 0.8.46 is in log/2026-12.md and in git:
-`git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47). NEXT: #74 + #75.
+`git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47).
+ORDER (user 2026-12-12): (1) finish the Modern skin (canvas review), (2) fix #74 + #75 (shared code, all OS), (3) first
+rc of 0.8.47 with the Modern skin as alpha.
 
 ## Where things stand
 
