@@ -8,7 +8,10 @@ Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this fi
 Last update: 2026-12-12: HANDOFF cleaned up (the rc8-rc25 history of round 0.8.46 is in log/2026-12.md and in git:
 `git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47).
 ORDER (user 2026-12-12): (1) Modern skin alpha DONE, (2) #74 + #75 DONE, (3) NOW: first
-rc of 0.8.47 with the Modern skin as alpha.
+rc of 0.8.47 with the Modern skin as alpha. v0.8.47-rc1 (d7bbc374) = tag WITHOUT a release (CI 49023509409:
+M_PI in ringdrag.h on MSVC, VSTGUI Wayland needs wayland-client 1.22 / protocols 1.33 > Ubuntu 22.04 (now off there,
+release builds have no Wayland frame), mac-libusb clone flake) -> rc2. Replies to #74/#75 drafted in the scratchpad,
+post when the rc is out.
 
 ## Where things stand
 

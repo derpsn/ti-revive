@@ -432,7 +432,6 @@ jobs:
           - **TI Revive Options window:** TI Revive's own plug-in settings (skin, log, update check, timing options) now open from the ? menu as a window of their own, in both looks. The original's CONFIG page shows only the original's controls again.
           - **Sound in Maschine and similar hosts (#74):** a host that passes only the first output (or the second without buffers) got silence, because the plug-in wrote audio only when both outputs were there. Out 1 now plays in that case. Found and first patched by the reporter; tested on our TI2 with both host cases (Out 1 plays); not yet tested in Maschine itself.
           - **Plug-in scans no longer hang on messages (#75):** the plug-in wrote its log lines to the host's error output, and a scanner that never reads it (Maschine's) could hang once many lines came, for example one per patch library with damaged patches. The plug-in now writes nothing there in a host; the detailed log (? menu) keeps everything as before. Unit-tested; not yet tested in Maschine.
-          - **Linux: native Wayland window (experimental, off):** with the option *wayland* (Control Center > Options) the plug-in window opens as a native Wayland window where the DAW offers one. Tested only in the VST3 SDK's own test host; X11 stays the default.
 
           Earlier versions: their own release pages, and every version's changes on one page in the
           [changelog](https://derpsn.github.io/ti-revive/changelog.html).

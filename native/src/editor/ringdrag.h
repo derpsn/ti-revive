@@ -8,7 +8,8 @@
 
 namespace vti {
 
-const double RING_A0 = 0.75 * M_PI, RING_SWEEP = 1.5 * M_PI; // 7:30 clockwise to 4:30, open at the bottom
+constexpr double RING_PI = 3.14159265358979323846; // M_PI is not standard (MSVC: rc1 failed on it)
+const double RING_A0 = 0.75 * RING_PI, RING_SWEEP = 1.5 * RING_PI; // 7:30 clockwise to 4:30, open at the bottom
 
 // is (x, y) on the dot of a ring knob that stands at v? 5 px around the dot count, it is small
 inline bool ring_on_dot(double s, double v, double x, double y)
@@ -23,8 +24,8 @@ inline double ring_value(double prev, double s, double x, double y)
     const double dx = x - s / 2, dy = y - s / 2;
     if (std::hypot(dx, dy) < 1)
         return prev; // the centre has no angle
-    const double rel = std::fmod(std::atan2(dy, dx) - RING_A0 + 4 * M_PI, 2 * M_PI);
-    double v = rel <= RING_SWEEP ? rel / RING_SWEEP : rel - RING_SWEEP < (2 * M_PI - RING_SWEEP) / 2 ? 1 : 0;
+    const double rel = std::fmod(std::atan2(dy, dx) - RING_A0 + 4 * RING_PI, 2 * RING_PI);
+    double v = rel <= RING_SWEEP ? rel / RING_SWEEP : rel - RING_SWEEP < (2 * RING_PI - RING_SWEEP) / 2 ? 1 : 0;
     if (std::fabs(v - prev) > 0.5) // across the open bottom: stay at the end it came from, no jump to the other
         v = prev > 0.5 ? 1 : 0;
     return v;

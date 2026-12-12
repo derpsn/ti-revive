@@ -17,8 +17,20 @@ set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
 set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
 # Linux: VSTGUI's Wayland frame for hosts that embed plug-ins natively on Wayland (Bitwig 6.2); used only with the
 # option "wayland" (viruseditor.h), X11/XWayland stays the default (#73, E652)
+# VSTGUI's Wayland code needs wayland-client 1.22 (preferred_buffer_scale) and the stable linux-dmabuf protocol
+# (wayland-protocols 1.33); Ubuntu 22.04, which the release build uses, has older ones (rc1 failed there): without
+# them the plug-in is built without its Wayland frame and always answers X11
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(SMTG_ENABLE_WAYLAND_SUPPORT ON CACHE BOOL "" FORCE)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(VTI_WL QUIET "wayland-client>=1.22" "wayland-protocols>=1.33")
+    endif()
+    if(VTI_WL_FOUND)
+        set(SMTG_ENABLE_WAYLAND_SUPPORT ON CACHE BOOL "" FORCE)
+    else()
+        set(SMTG_ENABLE_WAYLAND_SUPPORT OFF CACHE BOOL "" FORCE)
+        message(STATUS "Wayland frame off: wayland-client >= 1.22 and wayland-protocols >= 1.33 not found")
+    endif()
 endif()
 set(vst3sdk_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/vst3sdk)
 # Linux: VSTGUI's drop code ignores REAPER's forwarded drags and keeps the position the drag came in at (E358);
@@ -310,13 +322,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
                      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/no_access_home -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_access_files.cmake)
     set_tests_properties(no_access_files PROPERTIES TIMEOUT 60)
-    add_test(NAME gui_wayland_answer
-             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh wayland $<TARGET_FILE:nativehost>
-                     $<TARGET_FILE_DIR:VirusTINative>/../..)
+    if(SMTG_ENABLE_WAYLAND_SUPPORT) # only where the Wayland frame is built (see above)
+        add_test(NAME gui_wayland_answer
+                 COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh wayland $<TARGET_FILE:nativehost>
+                         $<TARGET_FILE_DIR:VirusTINative>/../..)
+        set_tests_properties(gui_wayland_answer PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endif()
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_wayland_answer PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 
