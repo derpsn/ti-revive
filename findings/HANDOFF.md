@@ -7,11 +7,11 @@ Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this fi
 
 Last update: 2026-12-12: HANDOFF cleaned up (the rc8-rc25 history of round 0.8.46 is in log/2026-12.md and in git:
 `git show 0dce1fd3:findings/HANDOFF.md`). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47).
-ORDER (user 2026-12-12): (1) Modern skin alpha DONE, (2) #74 + #75 DONE, (3) NOW: first
-rc of 0.8.47 with the Modern skin as alpha. v0.8.47-rc1 (d7bbc374) = tag WITHOUT a release (CI 49023509409:
-M_PI in ringdrag.h on MSVC, VSTGUI Wayland needs wayland-client 1.22 / protocols 1.33 > Ubuntu 22.04 (now off there,
-release builds have no Wayland frame), mac-libusb clone flake) -> rc2. Replies to #74/#75 drafted in the scratchpad,
-post when the rc is out.
+ORDER (user 2026-12-12): (1) Modern skin alpha DONE, (2) #74 + #75 DONE, (3) v0.8.47-rc2 OUT 2026-12-12 (tag on d478e0f0, CI
+49025094583 10/10 green, pre-release 8 assets; rc1 = tag without a release: M_PI on MSVC, Wayland too new for 22.04).
+Posted #74 (-7659829224) + #75 (-7659829508), wait on joelcarlo (Maschine). Installed: Linux (install.sh), win11 VM
+(setup.exe /quiet exit 0, Plex fonts in the bundle, VM off). Mac: folder TI-Revive-0.8.47-mac with INSTALL-COMMAND.txt
++ "Install test build.command" goes to ~/Downloads on the Mac by a waiting job (Mac asleep); user installs.
 
 ## Where things stand
 
@@ -28,12 +28,12 @@ post when the rc is out.
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = skin alpha + Options window dev build (.so 21d01100, IBM
+- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = 0.8.47-rc2 (install.sh 2026-12-12; IBM
   Plex bundled); round 4 build in TI Revive.vst3.bak-round4; the 0.8.46 release in TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** 0.8.46 installed (setup.exe /quiet, VST3 6f234876), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** 0.8.47-rc2 installed (setup.exe /quiet exit 0, 2026-12-12), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
