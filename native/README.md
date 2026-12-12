@@ -58,6 +58,7 @@ ctest --test-dir build-native -C Release        # unit tests, no Virus needed
 Environment settings for testing:
 - **Timing:** `VTI_NATIVE_S` (stamp offset, default 5000), `VTI_NATIVE_M` (FE/F2 lead, default 1024),
   `VTI_NATIVE_PING`, `VTI_NATIVE_K`. See docs/status.md, R5.
+- **Log lines on stderr:** only with `VTI_NATIVE_STDERR=1` (nativehost sets it for itself; a DAW gets none, #75).
 - **Repaint log:** `VTI_NATIVE_DRAWTIME`. **Full repaints only** (fallback): `VTI_NATIVE_NO_PARTIAL`.
 
 ## Source layout

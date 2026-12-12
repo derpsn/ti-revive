@@ -65,11 +65,14 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Round 0.8.47: open tasks
 
-1. **#74 Out 1 without Out 2:** fix in process() (USB 2 into a spare buffer sized in setupProcessing when the host
-   gives no usable Out 2; no allocation on the audio thread). Test first (nativehost bus options). Read his patch,
-   write our own.
-2. **#75 stderr in a plug-in scan:** stop the per-library stderr lines (diag.log has them; one summary line at most),
-   check DeviceOut::log() too. Test first.
+1. **#74 Out 1 without Out 2 (E653): FIXED in code** (out2route.h: USB 2 into a spare buffer when the host gives no
+   usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15; fake-present runs
+   only (no audio). NEXT: real-Virus check with nativehost --outs 1 and --null-out2 (needs the user's go), then the
+   reporter (joelcarlo) tests the rc in Maschine.
+2. **#75 stderr in a plug-in scan (E654): FIXED in code** (hostlog.h vti::errf: plug-in writes stderr only with
+   VTI_NATIVE_STDERR=1, which nativehost sets for itself; diag.log unchanged; no_access_files runs once with =0).
+   Note: VTI_NATIVE_DEBUG/_STATS etc. in a DAW now also need VTI_NATIVE_STDERR=1 (native/README.md). Windows
+   _putenv_s branch not compiled here. Release text build.yml still "New in 0.8.46": rewrite for the rc.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
 4. **Modern skin = FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans

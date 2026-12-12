@@ -7588,3 +7588,49 @@ offers and in X11.
 - **Method:** code reading of the VST3 SDK and VSTGUI in our submodule; GUI test in Xvfb
 - **Confidence:** HIGH (cause from the code; the fix confirmed by the reporter in Bitwig 6.2 beta 1, both Wayland modes and X11)
 - **Hardware:** yes (reporter: TI Desktop, Ubuntu 26.10, rc25)
+
+### E653
+
+#74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent
+(his diag.log: aligned blocks 0). Cause from the code: process() wrote audio only when the host passed two output
+buses with two channels each, and its "stereo" check also wanted Out 2's channel pointers
+(native/plugin/source/virusplugin.cpp). Out 2 and Out 3 are added as inactive buses, so a host may pass Out 1 only, or
+Out 2 without buffers; the whole block was skipped then, Out 1 and the sidechain included. That Maschine does one of
+these is the reporter's finding (his patch made Out 1 play on his Virus); which of the two it is we have not seen
+ourselves. Change, after the reporter's patch idea: where USB 2 goes is decided by native/src/device/out2route.h -
+the host's Out 2 when it has two channels with buffers, else a spare buffer of one block (sized in setupProcessing,
+never read), so the ring reads, the resampler and the crossfade always get two valid pointers; a block larger than
+the spare without Out 2 stays silent as before (no allocation on the audio thread). nativehost got `--outs N` (only
+the first N output buses reach process()) and `--null-out2` (Out 2 without channel buffers). Test: vtitests
+out2route_* (red against the old rule: all five host cases without a usable Out 2 got no target); nativehost with
+`--outs 1` and with `--null-out2` at block 32 and 48 kHz (`--outs 1` at 44.1 kHz too) ran without a crash on Linux with no Virus attached
+(VTI_NATIVE_FAKE_PRESENT, so no audio: that Out 1 carries the notes there is not tested by us).
+
+- **Date:** 2026-12-12
+- **Pointer:** #74; native/src/device/out2route.h, native/plugin/source/virusplugin.cpp (process, setupProcessing), native/tools/nativehost.cpp, native/tests/test_out2route.cpp
+- **Method:** the reporter's report, log and patch; code reading; unit test; nativehost without the Virus
+- **Confidence:** MEDIUM (cause from the code; the reporter's own patch with the same idea played on his Virus in Maschine; our version not run on hardware or in Maschine)
+- **Hardware:** no (not tested on hardware by us; the reporter tested his patch on his Virus)
+
+### E654
+
+#75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI
+Revive. Reporter's analysis: the scan runs in a helper process (ni-plugin-info.exe) whose stderr is a pipe that is not
+read; the plug-in wrote one stderr line per library with skipped patches when it loads the libraries (load_banks),
+about 10 kB with his 42 such libraries, the pipe filled and the write blocked. Our code reading confirms the writes:
+that line, every DeviceOut::log() line, 40 stderr writes in all in the plug-in and the vticore parts
+in it (remotedevice.cpp, audioin.cpp); the pipe behaviour of the helper is the reporter's observation, not checked by
+us. Change: every one of these goes through vti::errf() (native/src/model/hostlog.h), which writes only when
+VTI_NATIVE_STDERR is set and not "0"; nativehost sets it for itself before the plug-in loads (hil.sh, hil_check.py
+and the ctest checks read the lines from its stderr). A DAW gets nothing on stderr; the diag.log copies are unchanged.
+The debug variables (VTI_NATIVE_DEBUG, _STATS, _PANELLOG, _DRAWTIME) now need VTI_NATIVE_STDERR=1 next to them in a
+host other than nativehost. Test: vtitests hostlog_stderr_is_closed_unless_a_tool_asks (red against "always
+write"); ctest no_access_files runs nativehost a second time with VTI_NATIVE_STDERR=0 and fails on any "Virus TI
+native" line on stderr (red against the old plug-in: the gesture timer and the missing-files lines). Linux only; not
+run in Maschine by us.
+
+- **Date:** 2026-12-12
+- **Pointer:** #75; native/src/model/hostlog.h, native/plugin/source/virusplugin.cpp, native/plugin/source/viruseditor.cpp, native/src/model/remotedevice.cpp, native/src/device/audioin.cpp, native/tools/nativehost.cpp, native/tests/no_access_files.cmake
+- **Method:** the reporter's report (scan with ni-plugin-info.exe); code reading; unit test and nativehost run on Linux
+- **Confidence:** MEDIUM (the stderr writes are in the code and are gone for hosts; that the full pipe was the hang is the reporter's analysis and his test with ni-plugin-info.exe, not repeated by us)
+- **Hardware:** no (not tested on hardware by us; no Virus needed for the scan)

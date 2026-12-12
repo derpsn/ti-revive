@@ -30,6 +30,7 @@ extern char **environ;
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
+#include "model/hostlog.h"
 #include "editor/editormenus.h"
 #include "editor/dragsend.h"
 #include "editor/ringdrag.h"
@@ -313,7 +314,7 @@ public:
             if (auto *v = vector->find(name))
                 return (void *)v;
             if (env_debug() && missing_.insert(name).second)
-                fprintf(stderr, "editor: no live drawing for %s\n", name.c_str());
+                vti::errf("editor: no live drawing for %s\n", name.c_str());
             return nullptr;
         }
         auto &cache = pics_->bitmaps;
@@ -325,7 +326,7 @@ public:
                 if (auto pb = getPlatformFactory().createBitmapFromMemory(d.data(), (uint32_t)d.size()))
                     bmp = makeOwned<CBitmap>(pb);
             if (env_drawtime())
-                fprintf(stderr, "editor: decoded %s\n", name.c_str());
+                vti::errf("editor: decoded %s\n", name.c_str());
             const int lim = tile_limit();
             if (bmp && bmp->getHeight() > lim) {
                 std::vector<SharedPointer<CBitmap>> t;
@@ -335,7 +336,7 @@ public:
                 for (auto &b : t)
                     ok = ok && b;
                 if (env_debug())
-                    fprintf(stderr, "editor: %s %dx%d split into %zu tiles%s\n", name.c_str(), (int)bmp->getWidth(),
+                    vti::errf("editor: %s %dx%d split into %zu tiles%s\n", name.c_str(), (int)bmp->getWidth(),
                             (int)bmp->getHeight(), t.size(), ok ? "" : " - FAILED, drawn whole");
                 if (ok)
                     pics_->tiles[bmp.get()] = {lim, std::move(t)};
@@ -1251,7 +1252,7 @@ public:
         if (!help_)
             return;
         if (env_debug())
-            fprintf(stderr, "help hover %.0f,%.0f\n", p.x, p.y);
+            vti::errf("help hover %.0f,%.0f\n", p.x, p.y);
         help_hover(p);
     }
     void onKeyboardEvent(KeyboardEvent &event, CFrame *frame) override
@@ -1410,7 +1411,7 @@ public:
                     statics_.pop_back();
                 canvas_.ctx = ctx;
                 if (env_drawtime())
-                    fprintf(stderr, "static layer rebuilt\n");
+                    vti::errf("static layer rebuilt\n");
             }
         }
         canvas_.frame = getFrame(); // into the window: server-side bitmaps (Linux)
@@ -1470,13 +1471,13 @@ public:
             (r.getWidth() >= getViewSize().getWidth() - 1 ? plugin_->diag.full_draws : plugin_->diag.part_draws)++;
         }
         if (env_drawtime())
-            fprintf(stderr, "editor draw %dx%d: %.2f ms\n", (int)r.getWidth(), (int)r.getHeight(),
+            vti::errf("editor draw %dx%d: %.2f ms\n", (int)r.getWidth(), (int)r.getHeight(),
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         if (env_debug()) {
             int ok = 0, missing = 0;
             for (auto &b : canvas_.pictures().bitmaps)
                 (b.second ? ok : missing)++;
-            fprintf(stderr, "editor draw: %d bitmaps, %d missing\n", ok, missing);
+            vti::errf("editor draw: %d bitmaps, %d missing\n", ok, missing);
         }
         setDirty(false);
     }
@@ -1525,7 +1526,7 @@ public:
         if (Hit g = renderer_.graph_hit_test((int)event.mousePosition.x, (int)event.mousePosition.y); g.element && !help_)
             h = g;
         if (env_debug())
-            fprintf(stderr, "mouse down %.0f,%.0f -> %s %s\n", event.mousePosition.x, event.mousePosition.y,
+            vti::errf("mouse down %.0f,%.0f -> %s %s\n", event.mousePosition.x, event.mousePosition.y,
                     h.element ? h.element->type.c_str() : "-", h.element ? h.element->get("Parameter").c_str() : "");
         // the browser list clicked last has the focus: its selection filled, the other's framed; any other click takes
         // the focus away, like the original's focus view (E318)

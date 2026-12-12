@@ -5,6 +5,7 @@ extern "C" {
 #include "devslot.h"
 }
 #include "slotpick.h"
+#include "model/hostlog.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -153,7 +154,7 @@ static void switch_rate(MacAudio *m, uint32_t want)
 {
     AudioDeviceStop(m->dev, m->proc);
     if (!set_nominal_rate(m, want))
-        fprintf(stderr, "audioin: the Virus did not take %u Hz (now %.0f)\n", want, nominal_rate(m->dev));
+        vti::errf("audioin: the Virus did not take %u Hz (now %.0f)\n", want, nominal_rate(m->dev));
     {
         std::lock_guard<std::mutex> g(g_mac_mx);
         ring_rate(m);
@@ -170,7 +171,7 @@ static void settle_clock(MacAudio *m, Float64 want)
 {
     const Float64 other = want == 48000 ? 44100 : 48000;
     if (!set_nominal_rate(m, other) || !set_nominal_rate(m, want))
-        fprintf(stderr, "audioin: clock settle: the Virus is at %.0f Hz (wanted %.0f)\n", nominal_rate(m->dev), want);
+        vti::errf("audioin: clock settle: the Virus is at %.0f Hz (wanted %.0f)\n", nominal_rate(m->dev), want);
 }
 
 static std::string cf_string(AudioObjectID id, AudioObjectPropertySelector sel)
@@ -379,7 +380,7 @@ bool AudioIn::open(const char *linux_name, int rate)
     // the Virus at the wanted rate (44.1 or 48 kHz; the clock master is the synth) - set only when it differs
     const Float64 want = vti_rate_valid((uint32_t)rate);
     if (nominal_rate(m->dev) != want && !set_nominal_rate(m.get(), want))
-        fprintf(stderr, "audioin: the Virus did not take %.0f Hz (now %.0f)\n", want, nominal_rate(m->dev));
+        vti::errf("audioin: the Virus did not take %.0f Hz (now %.0f)\n", want, nominal_rate(m->dev));
     m->ring = new vti_audio_shm();
     m->ring->magic = VTI_AUDIO_MAGIC, m->ring->version = VTI_AUDIO_VERSION;
     m->ring->rate = nominal_rate(m->dev) == 48000 ? 48000 : 44100;

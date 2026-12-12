@@ -13,6 +13,10 @@
 // --midi-in FIFO [--midi-in-delay MS] (Linux/macOS): notes from outside ("ns status data1 data2" lines, CLOCK_MONOTONIC
 // ns, e.g. the simulator's key tap), each given to the plug-in as played (kIsLive) in the first block that starts at
 // least MS after its ns: Ableton Live's Monitor In passing a Keyboard's key back to the plug-in (#39 doubled notes).
+// --outs N: only the first N output buses reach process(), as from a host that leaves out the inactive ones;
+// --null-out2: Out 2 without channel buffers. Both: Out 1 must still play (Maschine 3, #74, E653).
+// The plug-in's log lines reach stderr because nativehost sets VTI_NATIVE_STDERR=1 for itself (a DAW gets none, #75,
+// E654); VTI_NATIVE_STDERR=0 from outside keeps them away, as in a DAW.
 // --cid HEX: load that class (e.g. the original Access id D9909FB45F730543AC5397BE8958CD31, E221), else the first.
 // --duplicate T: a second instance runs next to the first from the start (a DAW's duplicated track, issue #6) with
 // the same notes; at T s the first is removed and the second takes over the Virus. --editor2 with it: the
@@ -263,6 +267,10 @@ int main(int argc, char **argv)
 {
 #ifndef _WIN32
     setenv("VTI_NO_SETUP_TIPS", "1", 0); // scripted clicks must reach the editor; --tips turns this off
+    setenv("VTI_NATIVE_STDERR", "1", 0); // the plug-in's log lines on stderr: only for our tools (hostlog.h, #75)
+#else
+    if (!getenv("VTI_NATIVE_STDERR")) // before the plug-in loads: it reads the variable once
+        _putenv_s("VTI_NATIVE_STDERR", "1");
 #endif
     if (argc < 2) {
         fprintf(stderr, "usage: nativehost <plugin.vst3> [--state FILE] [--param ID=NORM]... [--save FILE] [--seconds N]\n");
@@ -274,6 +282,8 @@ int main(int argc, char **argv)
     const char *state = nullptr, *save = nullptr, *wav = nullptr;
     std::string cid; // --cid: the class to load, else the first audio class
     int wav_bus = 0; // the output bus that is measured and written (0 = Out 1)
+    int outs = 0;           // --outs N (0 = all)
+    bool null_out2 = false; // --null-out2
     int live_notes = 0; // --live: Event::kIsLive on the --notes
     int resize_w = 0, resize_h = 0;
     bool notes = false, editor = false, editor2 = false, stress = false, stress_notes = true, stress_params = true, scan = false;
@@ -325,6 +335,10 @@ int main(int argc, char **argv)
             state = argv[++i];
         else if (!strcmp(argv[i], "--save") && i + 1 < argc)
             save = argv[++i];
+        else if (!strcmp(argv[i], "--outs") && i + 1 < argc)
+            outs = std::max(0, atoi(argv[++i]));
+        else if (!strcmp(argv[i], "--null-out2"))
+            null_out2 = true;
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc)
             wav = argv[++i];
         else if (!strcmp(argv[i], "--wav-bus") && i + 1 < argc)
@@ -900,8 +914,19 @@ int main(int argc, char **argv)
                 if (float *s = data.inputs[1].channelBuffers32 ? data.inputs[1].channelBuffers32[c] : nullptr)
                     for (int i = 0; i < block; i++)
                         s[i] = 0.5f * (float)std::sin(2 * 3.14159265358979323846 * sc_sine * ((double)clk.frame(b) + i) / clk.rate);
-        if (proc && !(idle_first && proc2))
+        if (proc && !(idle_first && proc2)) {
+            // --outs / --null-out2 for this call only: HostProcessData frees its buses by these fields
+            const int32 all = data.numOutputs;
+            Sample32 **out2 = all > 1 ? data.outputs[1].channelBuffers32 : nullptr;
+            if (outs > 0)
+                data.numOutputs = std::min<int32>(outs, all);
+            if (null_out2 && all > 1)
+                data.outputs[1].channelBuffers32 = nullptr;
             proc->process(data);
+            data.numOutputs = all;
+            if (all > 1)
+                data.outputs[1].channelBuffers32 = out2;
+        }
         if (proc2) { // the duplicate plays the same notes (same clip on the duplicated track)
             data2.inputEvents = &ev;
             pc2.clearQueue();

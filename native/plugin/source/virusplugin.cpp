@@ -546,7 +546,7 @@ void DeviceOut::log(const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
-    fputs(line, stderr);
+    vti::errf("%s", line);
     if (diag_on_.load(std::memory_order_acquire))
         if (FILE *f = vti::u8fopen(diag_path_, "a")) {
             fprintf(f, "%ld %s", (long)std::time(nullptr), line);
@@ -763,11 +763,11 @@ void DeviceOut::run()
             if (!rx_set_) {
                 auto parser = std::make_shared<UsbMidiParser>([this](uint8_t ep, int cable, const std::vector<uint8_t> &m) {
                     if (klog_ && cable != 2 && cable != 3) { // R5: what else does the Virus send (time stamps?)
-                        fprintf(stderr, "klog rx ep %02x cable %d:", ep, cable);
+                        vti::errf("klog rx ep %02x cable %d:", ep, cable);
                         for (auto x : m)
-                            fprintf(stderr, " %02x", x);
+                            vti::errf(" %02x", x);
                         AudioGate::Use ring(audio_gate_); // the reader thread: the worker may unmap meanwhile
-                        fprintf(stderr, " (newest %lld)\n", (long long)(ring ? audio_.newest_frame() : -1));
+                        vti::errf(" (newest %lld)\n", (long long)(ring ? audio_.newest_frame() : -1));
                     }
                     if (ep == 0x86 && cable == 2 && panel_)
                         panel_(m);
@@ -829,10 +829,10 @@ void DeviceOut::run()
             open_ = broker_.open(err);
             if (open_ && !audio_ok()) { // the owner starts the Virus audio stream (Linux: shm ring)
                 const int r = start_audio();
-                fprintf(stderr, "Virus TI native: audio %s (%d)\n", audio_ok() ? "streaming" : "not available", r);
+                vti::errf("Virus TI native: audio %s (%d)\n", audio_ok() ? "streaming" : "not available", r);
             }
             if (!open_) {
-                fprintf(stderr, "Virus TI native: %s\n", err.c_str());
+                vti::errf("Virus TI native: %s\n", err.c_str());
                 if (present_seen_ < 0) { // no broker at all (its socket stopped, E179 handover): the "No Virus TI can
                     present_seen_ = 0;   // be found" page instead of none (user, REAPER, round 0.8.20)
                     report_status();
@@ -1185,7 +1185,7 @@ void DeviceOut::run()
             audio_retry_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
             start_audio();
             if (audio_ok())
-                fprintf(stderr, "Virus TI native: audio streaming (retry)\n");
+                vti::errf("Virus TI native: audio streaming (retry)\n");
         }
         if (int b = blocked_.load(std::memory_order_relaxed); b != blocked_logged_) {
             log("Virus TI native: dropped %d message(s) rule 2 forbids (multi header 72 xx 00-03 or F4; sendguard.h)\n",
@@ -1289,11 +1289,11 @@ void DeviceOut::run()
                 }
             }
             if (env_debug()) {
-                fprintf(stderr, "send %02x stamp %lld newest %lld", m[0], (long long)st,
+                vti::errf("send %02x stamp %lld newest %lld", m[0], (long long)st,
                         (long long)(audio_ok() ? audio_.newest_frame() : -1));
                 for (size_t i = 1; i < m.size() && i < 12; i++) // which SysEx (parameter, dump) or controller value
-                    fprintf(stderr, " %02x", m[i]);
-                fprintf(stderr, "\n");
+                    vti::errf(" %02x", m[i]);
+                vti::errf("\n");
             }
             // a live stamp may lie below 0 right after the marker: it wraps in the F5's 14 bits like any stamp
             if ((st >= 0 || live_stamped) && !inherits && needs_stamp(m.data(), m.size(), from_process) && (ping || stamps.fresh(st))) {
@@ -1401,7 +1401,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
             gesture_loop_ = nullptr;
         }
     }
-    fprintf(stderr, "Virus TI native: gesture timer %s\n", gesture_tick_ ? "on the host's run loop" : "off (no run loop)");
+    vti::errf("Virus TI native: gesture timer %s\n", gesture_tick_ ? "on the host's run loop" : "off (no run loop)");
 #else
     gesture_timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([tick](VSTGUI::CVSTGUITimer *) { tick(); }, 50, true);
 #endif
@@ -1426,10 +1426,10 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     // the device type's files: the Snow plug-in the Snow's editor (4 parts), description and automation list (E361)
     const DeviceFiles df = files ? files->files_for(type_) : device_files(type_);
     if (type_ == DeviceType::Snow)
-        fprintf(stderr, "Virus TI native: Snow plug-in, %s (%d parts)\n", df.editor, df.parts);
+        vti::errf("Virus TI native: Snow plug-in, %s (%d parts)\n", df.editor, df.parts);
     if (!files || !dev_.load(files->get(df.remotedevice), err) || !load_automation(files->get(df.automation), autom, err)) {
         // without the user's Access installation there is nothing to show; the host still gets a valid instance
-        fprintf(stderr, "Virus TI native: %s\n", err.c_str());
+        vti::errf("Virus TI native: %s\n", err.c_str());
         if (diag_enabled()) // no device worker (and so no log) without the files: the reason, e.g. a 32-bit DLL (E345)
             if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
                 fprintf(f, "%ld Virus TI native: no Access files: %s\n", (long)std::time(nullptr), err.c_str());
@@ -1450,7 +1450,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         lock_sections_ = SectionLock::sections(ed_);
     }
     else
-        fprintf(stderr, "Virus TI native: no editor (%s)\n", err.c_str());
+        vti::errf("Virus TI native: no editor (%s)\n", err.c_str());
     // a new instance's state like the original's: empty record, the fixed multi, 16 parts = the init patch,
     // Output Control 2/3 globals, 14 controllers x 16 channels (formats.md); a Snow 4 parts and 4 channels (R8-3)
     auto multi = files->init_multi();
@@ -1932,6 +1932,8 @@ tresult PLUGIN_API VirusPlugin::setupProcessing(ProcessSetup &setup)
     }
     for (auto &b : rs_src_)
         b.assign(src, 0.0f);
+    for (auto &b : spare_out2_)
+        b.assign((size_t)std::max(block_.load(), 1), 0.0f);
     rs_valid_ = false;
     vrate_seen_ = 0; // the first block sets the active ones up
     fe_.set_rate(virus_rate());
@@ -2591,9 +2593,16 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // the ring stays mapped while this block reads it and feeds the sidechain (audiogate.h); never waits for the worker
     static AudioGate no_device;
     AudioGate::Use ring(out_ ? out_->audio_gate() : no_device);
-    if (ring && data.numOutputs >= 2 && data.outputs[0].numChannels >= 2 &&
-        data.outputs[1].numChannels >= 2 && data.numSamples > 0) {
-        float **o1 = data.outputs[0].channelBuffers32, **o2 = data.outputs[1].channelBuffers32;
+    if (ring && data.numOutputs >= 1 && data.outputs[0].numChannels >= 2 && data.numSamples > 0) {
+        float **o1 = data.outputs[0].channelBuffers32;
+        // Out 2 is inactive by default: a host may leave it out or pass it without buffers (Maschine 3, #74); USB 2
+        // goes to the spare then and Out 1 plays. `o2` is always two valid pointers below, or the block stays silent
+        const bool has2 = data.numOutputs >= 2;
+        float *usb2[2] = {nullptr, nullptr};
+        const bool o2_ok =
+            vti::usb2_target(has2 ? data.outputs[1].channelBuffers32 : nullptr, has2 ? data.outputs[1].numChannels : 0,
+                             spare_out2_[0].data(), spare_out2_[1].data(), spare_out2_[0].size(), data.numSamples, usb2);
+        float **o2 = usb2;
         float **o3 = usb_io_.load(std::memory_order_relaxed) >= 1 && data.numOutputs >= 3 &&
                              data.outputs[2].numChannels >= 2 && data.outputs[2].channelBuffers32 &&
                              data.outputs[2].channelBuffers32[0] && data.outputs[2].channelBuffers32[1]
@@ -2601,7 +2610,7 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                          : nullptr;
         float *l3 = o3 ? o3[0] : nullptr, *r3 = o3 ? o3[1] : nullptr;
         // a host may pass a bus with null channel pointers (an inactive output): every one is checked (review M8)
-        const bool stereo = o1 && o2 && o1[0] && o1[1] && o2[0] && o2[1];
+        const bool stereo = o1 && o1[0] && o1[1] && o2_ok;
         if (stereo && resampling())
             read_resampled(o1, o2, o3, data.numSamples, ratio, avail,
                            tl_valid_ && out_->marker.load() >= 0
@@ -3435,7 +3444,7 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
     }
     set_part_value(part, path, value);
     if (env_debug())
-        fprintf(stderr, "ui_set %s part %d = %d -> parts 0..2: %d %d %d\n", path.c_str(), part, value,
+        vti::errf("ui_set %s part %d = %d -> parts 0..2: %d %d %d\n", path.c_str(), part, value,
                 ui_value(path, 0), ui_value(path, 1), ui_value(path, 2));
     if (part >= 0) { // linked parameters (filter link, FX switches, LFO clocks)
         std::lock_guard<std::recursive_mutex> mk(meta_mu_);
@@ -3640,7 +3649,7 @@ void VirusPlugin::save_remote_templates()
     std::error_code ec;
     std::filesystem::create_directories(vti::u8path(remote_path_).parent_path(), ec);
     if (!remote_.save_file(remote_path_))
-        fprintf(stderr, "Virus TI native: cannot write %s\n", remote_path_.c_str());
+        vti::errf("Virus TI native: cannot write %s\n", remote_path_.c_str());
 }
 
 bool VirusPlugin::set_remote_text(const std::string &param, const std::string &text)
@@ -3786,7 +3795,7 @@ void VirusPlugin::load_banks()
         for (auto &lib : load_libraries(root.dir, files_ ? files_->default_page_b() : std::vector<uint8_t>())) {
             if (lib.skipped > 0) { // the original skips them silently (E356); the name only, no path (rule 5)
                 const std::string why = skip_summary(lib); // sizes / versions (#36)
-                fprintf(stderr, "Virus TI native: library %s/%s: %d patch(es) skipped (damaged or unknown format: %s)\n",
+                vti::errf("Virus TI native: library %s/%s: %d patch(es) skipped (damaged or unknown format: %s)\n",
                         root.menu.c_str(), lib.name.c_str(), lib.skipped, why.c_str());
                 if (diag_enabled())
                     if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
@@ -3822,12 +3831,12 @@ int VirusPlugin::load_rom_banks()
             product += (char)sd[i];
         model = bcd >= 0x300 ? VirusModel::TI2 : product.find("Snow") != std::string::npos ? VirusModel::Snow : VirusModel::TI;
         model_ = model == VirusModel::TI2 ? 0 : model == VirusModel::TI ? 1 : 2;
-        fprintf(stderr, "Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
+        vti::errf("Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
     }
     std::string err;
     auto roms = vti::load_rom_banks(firmware_path(files_ ? files_->source() : std::string()), model, err);
     if (roms.empty())
-        fprintf(stderr, "Virus TI native: no ROM banks (%s)\n", err.c_str());
+        vti::errf("Virus TI native: no ROM banks (%s)\n", err.c_str());
     if (!out_ || stop_warm_)
         return 0;
 
@@ -5222,7 +5231,7 @@ LibraryImport VirusPlugin::import_library_file(const std::string &src, int &libr
         if (r.error.empty())
             r.error = "Cannot read file";
         // the file name only, no path (rule 5); the LCD has only room for the reason
-        fprintf(stderr, "Virus TI native: dropped file %s not added: %s\n",
+        vti::errf("Virus TI native: dropped file %s not added: %s\n",
                 vti::u8str(vti::u8path(src).filename()).c_str(), r.error.c_str());
         return r;
     }
@@ -5255,7 +5264,7 @@ LibraryImport VirusPlugin::import_library_file(const std::string &src, int &libr
         banks_[LIB_BASE + library] = lib.dumps;
     }
     // the name only, no path (rule 5)
-    fprintf(stderr, "Virus TI native: library %s %s: %d patch(es), %d skipped\n", r.name.c_str(),
+    vti::errf("Virus TI native: library %s %s: %d patch(es), %d skipped\n", r.name.c_str(),
             r.existed ? "already there" : "added from a dropped file", r.patches, r.skipped);
     ui_dirty_ = true;
     return r;
@@ -5557,7 +5566,7 @@ void VirusPlugin::warm_categories()
         for (int p = 0; p < 128 && !stop_warm_; p++)
             patch_matches(b, p, 1, std::string());
     if (env_debug())
-        fprintf(stderr, "Virus TI native: categories of %zu banks decoded in %.0f ms\n", ids.size(),
+        vti::errf("Virus TI native: categories of %zu banks decoded in %.0f ms\n", ids.size(),
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 
@@ -5645,10 +5654,10 @@ void VirusPlugin::panel_message(const std::vector<uint8_t> &msg)
     if (env_panellog()) {
         static int n;
         if (n++ < 40) {
-            fprintf(stderr, "panel:");
+            vti::errf("panel:");
             for (auto b : msg)
-                fprintf(stderr, " %02x", b);
-            fprintf(stderr, "\n");
+                vti::errf(" %02x", b);
+            vti::errf("\n");
         }
     }
     // one controller can stand for several parameters (CC 40: Filter 1 Cutoff / Vocoder Carrier Center Frequency):
@@ -5690,7 +5699,7 @@ void VirusPlugin::panel_message(const std::vector<uint8_t> &msg)
                 sync_alert_.event();
             }
             if (env_debug() && out_) // when it arrives, next to the 'send' lines (which message was late)
-                fprintf(stderr, "sync report %d from the Virus, newest %lld\n", c.value,
+                vti::errf("sync report %d from the Virus, newest %lld\n", c.value,
                         (long long)ring_newest());
             continue;
         }

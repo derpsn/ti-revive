@@ -18,6 +18,8 @@
 #include "device/broker.h"
 #include "device/keepalive.h"
 #include "device/markerscan.h"
+#include "device/out2route.h"
+#include "model/hostlog.h"
 #include "device/memsync.h"
 #include "device/answerwatch.h"
 #include "device/bankcheck.h"
@@ -1090,6 +1092,9 @@ private:
     vti::LatencyWatch latency_watch_;           // UI timer: the host's latency right? (#37, E544)
     void check_latency();
     std::vector<float> rs_src_[6]; // USB 1 L/R, USB 2 L/R, USB 3 L/R
+    // takes USB 2 while the host passes no usable Out 2, so Out 1 still plays (out2route.h, #74); one block each,
+    // sized in setupProcessing, never read
+    std::vector<float> spare_out2_[2];
     // the Virus' USB IO configuration ("Global USB/Virus Control USB IO Configuration": 0 = 2 Outs / No Input,
     // 1 = 3 Outs / No Input, 2 = 3 Outs / 1 Input), kept per computer like the original's "IO Configuration"
     // setting (0x18007ec30, E158), not per project; Out 3 carries USB 3 while it is 1 or 2 (E164)

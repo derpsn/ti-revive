@@ -1,6 +1,7 @@
 // remotedevice.cpp - see remotedevice.h. Format notes: docs/formats.md.
 #include "remotedevice.h"
 #include "bankdrop.h"
+#include "hostlog.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -560,7 +561,7 @@ std::vector<std::vector<uint8_t>> RemoteDevice::init_messages(int device_id, con
         if (!m.empty())
             out.push_back(m);
         else
-            fprintf(stderr, "remotedevice: GlobalInit %s = %s not encodable\n", g.first.c_str(), g.second.c_str());
+            vti::errf("remotedevice: GlobalInit %s = %s not encodable\n", g.first.c_str(), g.second.c_str());
     }
     // like the original (E321): "Configuring Virus TI" on the Virus' display (Rise Message 7) with the message timer
     // at 100 while the parts are set up, the timer back at 1 after them
@@ -580,7 +581,7 @@ std::vector<std::vector<uint8_t>> RemoteDevice::init_messages(int device_id, con
         if (!m.empty())
             out.push_back(m);
         else
-            fprintf(stderr, "remotedevice: ParamInit %s = %s not encodable\n", pi.param.c_str(), pi.value.c_str());
+            vti::errf("remotedevice: ParamInit %s = %s not encodable\n", pi.param.c_str(), pi.value.c_str());
     }
     push("Intern Display/Messagetimer", 1);
     return out;
