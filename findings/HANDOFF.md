@@ -72,13 +72,14 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    check DeviceOut::log() too. Test first.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin canvas review:** ROUND 5 (2026-12-12, Fable agent, NOT committed, waits on the user's look): Osc 3 /
-   Unison centring REVERTED by the user (round 4 place kept), 12 names closer, IBM Plex Sans bundled (native/resources/fonts, OFL), SAT TYPE, 11 names
-   centred, tab face 22 px, diagnostics line pitch, "[]" in the status display gone; ctest 15/15 (without the two
-   tests that may open the Virus). NEW: Browser names clip with Plex (wider). Shots on the canvas After boards.
-   State and NEXT in skin-modern.md "CANVAS REVIEW" (canvas
-   claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p). Not done: font bundling (IBM Plex Sans), Snow shots, Windows/macOS,
-   a DAW, hardware; Modern "Virus unavailable" lines 2-3 too close.
+4. **Modern skin:** ROUND 5 COMMITTED 5ac81a27 = first alpha state (user 2026-12-12): IBM Plex Sans bundled
+   (native/resources/fonts, OFL), 12 names closer, 11 centred, SAT TYPE, tab face 22 px, diagnostics line pitch, no
+   "[]" in the display; Osc 3 / Unison centring tried and REVERTED by the user. ctest 15/15 Linux. RUNNING NOW: Fable
+   agent moves our settings off the CONFIG page into an Options modal from the "?" menu (both skins; user: the UI
+   shows only the original's options). Then: rebuild, ctest, install, both windows side by side for the user.
+   Open: Browser names clip with Plex; gui_wayland_answer + gui_editor_reopen run without VTI_NATIVE_FAKE_PRESENT
+   (may reach the Virus: add it); Windows font path fix untested; Snow shots; help/README/site for the new look.
+   Details: skin-modern.md "CANVAS REVIEW" (canvas claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p).
 5. **Wayland:** tested only in the SDK's EditorHost; open: a real Wayland DAW, resize, CI on 22.04
    (wayland-protocols may lack stable linux-dmabuf).
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
