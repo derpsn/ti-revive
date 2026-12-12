@@ -540,7 +540,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E643](evidence.md#e643) #70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 ... (LOW)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 
-## Patch banks and start-up sync (187)
+## Patch banks and start-up sync (188)
 
 - [E002](evidence.md#e002) VM SSH works as desktop-tu4lpnq\<vm user>; device 133e:0815 is passed to VM `win10` (hostdev, guest usb port ...
 - [E014](evidence.md#e014) Global bank F (0x73) idx 9 = "Virus Control USB IO Configuration", valuelist 0 "2 Outs / No Input", 1 "3 Outs ...
@@ -729,6 +729,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E634](evidence.md#e634) #70, rc12 on the reporter's Linux (Bitwig, option ctrl-cc on, no plug-in open; 2026-12-07 19:57/20:16 UTC): ...
 - [E641](evidence.md#e641) #68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 ... (open)
 - [E642](evidence.md#e642) #70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the ... (open)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 
 ## Timing, stamps, latency, host blocks (257)
 
@@ -1204,7 +1205,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E641](evidence.md#e641) #68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 ... (open)
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
-- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED; not on hardware)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 
 ## Access software (Virus Control, Control Center, installer) (259)
 
@@ -1681,7 +1682,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E642](evidence.md#e642) #70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the ... (open)
 - [E646](evidence.md#e646) win11 VM, 2026-12-09 20:00-20:11 local, TI Revive 0.8.46-rc19 setup.exe (CI 48374241563, sha256 4d4ffe68...; ... (open)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
-- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED; not on hardware)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 
 ## macOS and Audio Unit (267)
@@ -2220,10 +2221,10 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E644](evidence.md#e644) #69 (ericsmith83, macOS 26.6.2, Logic 11.2.2, TI Desktop OS 5.1.7, TI Revive 0.8.45, Behringer UCA202 as the ... (LOW)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ...
-- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED; not on hardware)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 
-## Models: Snow, Polar, Keyboard, TI2 (314)
+## Models: Snow, Polar, Keyboard, TI2 (315)
 
 - [E013](evidence.md#e013) Remotedevice XML (3 blobs) embedded in Virus Control.dll at file offsets 0xc248a4, 0xcbee00 (TI ...
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
@@ -2539,6 +2540,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E649](evidence.md#e649) #37 follow-up: Logic binds AU automation lanes to the position in the parameter list, and the original Access ... (open)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 
 ## DAWs (287)
 
@@ -3037,7 +3039,7 @@ Entries: 651. Marks after an entry: its lowest confidence level when below HIGH,
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
 - [E652](evidence.md#e652) #73 (icaria36, 2026-12-11): Linux (Ubuntu 26.10), Bitwig 6.2 beta 1 with its new Wayland support, TI Desktop, ...
-- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED; not on hardware)
+- [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 
 ## Safety (rule 2): sends that can hurt the Virus (74)

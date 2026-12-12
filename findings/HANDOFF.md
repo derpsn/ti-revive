@@ -66,9 +66,8 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 ## Round 0.8.47: open tasks
 
 1. **#74 Out 1 without Out 2 (E653): FIXED in code** (out2route.h: USB 2 into a spare buffer when the host gives no
-   usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15; fake-present runs
-   only (no audio). NEXT: real-Virus check with nativehost --outs 1 and --null-out2 (needs the user's go), then the
-   reporter (joelcarlo) tests the rc in Maschine.
+   usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15. Own TI2 PASS 2026-12-12
+   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). NEXT: the reporter (joelcarlo) tests the rc in Maschine.
 2. **#75 stderr in a plug-in scan (E654): FIXED in code** (hostlog.h vti::errf: plug-in writes stderr only with
    VTI_NATIVE_STDERR=1, which nativehost sets for itself; diag.log unchanged; no_access_files runs once with =0).
    Note: VTI_NATIVE_DEBUG/_STATS etc. in a DAW now also need VTI_NATIVE_STDERR=1 (native/README.md). Windows

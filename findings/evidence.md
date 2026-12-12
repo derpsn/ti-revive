@@ -7605,12 +7605,16 @@ the first N output buses reach process()) and `--null-out2` (Out 2 without chann
 out2route_* (red against the old rule: all five host cases without a usable Out 2 got no target); nativehost with
 `--outs 1` and with `--null-out2` at block 32 and 48 kHz (`--outs 1` at 44.1 kHz too) ran without a crash on Linux with no Virus attached
 (VTI_NATIVE_FAKE_PRESENT, so no audio: that Out 1 carries the notes there is not tested by us).
+Our TI2 Desktop on Linux (2026-12-12, user's go; nativehost --notes --seconds 16 --block 32 --rate 48000, build of
+d7901c91): `--outs 1`: aligned blocks 8187, Out 1 peaks 0.080-0.098 per second from t=13 s (after the bank sync,
+silent before like the reporter's); `--null-out2`: aligned blocks 8261, Out 1 peaks 0.077-0.107 from t=11 s. The old
+rule gave aligned blocks 0 in the reporter's log; we did not run the 0.8.46 build with these options.
 
 - **Date:** 2026-12-12
 - **Pointer:** #74; native/src/device/out2route.h, native/plugin/source/virusplugin.cpp (process, setupProcessing), native/tools/nativehost.cpp, native/tests/test_out2route.cpp
 - **Method:** the reporter's report, log and patch; code reading; unit test; nativehost without the Virus
-- **Confidence:** MEDIUM (cause from the code; the reporter's own patch with the same idea played on his Virus in Maschine; our version not run on hardware or in Maschine)
-- **Hardware:** no (not tested on hardware by us; the reporter tested his patch on his Virus)
+- **Confidence:** HIGH for the fix on our Virus (both host cases play Out 1); MEDIUM for Maschine (which case it passes not seen; the reporter's own patch with the same idea played there)
+- **Hardware:** yes (TI2 Desktop, Linux, nativehost --outs 1 / --null-out2; not in Maschine)
 
 ### E654
 
