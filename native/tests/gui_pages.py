@@ -2,6 +2,7 @@
 # (gui_test.sh pages). The editor fills the root window's top left corner at `zoom`; tab centres in layout pixels.
 #   gui_pages.py ZOOM
 #   gui_pages.py skin   the skin switched live in the Options window and back (gui_test.sh skin; editor at 100 %)
+#   gui_pages.py look original|modern   the look the editor shows now
 # Exit 0: every click switched the page; 1: a click did not; 77: no Pillow (skipped).
 import ctypes, sys, time
 from ctypes import c_int, c_long, c_uint, c_ulong, c_void_p, byref, POINTER, Structure, Union
@@ -86,6 +87,10 @@ def skin_switch():
 if sys.argv[1] == "skin":
     skin_switch()
     sys.exit(0)
+if sys.argv[1] == "look":  # look original|modern: which skin the editor shows (the bottom bar's left end)
+    bar = ImageGrab.grab(xdisplay=None).convert("RGB").getpixel((50, 480))
+    print("look: bottom bar", bar, "wanted", sys.argv[2])
+    sys.exit(0 if (max(bar) < 70) == (sys.argv[2] == "modern") else 1)
 zoom = float(sys.argv[1])
 tabs = [376, 438, 500, 562, 624, 252, 376, 438]  # Osc, Filter, LFO, Matrix, Arp, Easy, Osc, Filter (62 px apart)
 # ... and a tab answers in its whole column of the tab bar, not only on its face (user 2026-12-11 round 4: a click

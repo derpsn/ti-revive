@@ -455,13 +455,12 @@ static void after_event(CFrame *frame, std::function<void()> fn)
 // draws one menu of a cascade with its top-left corner at (x0, y0) like the original's Windows 10 menus: with columns
 // in the older look (E194), a single column in the themed look (E219); of its rows only those inside `update` (a hover
 // repaints two rows, not 100 texts)
-static bool g_dark_menus = false; // the Modern skin: menus in its dark palette (set when an editor opens)
-
+// `d`: the Modern skin's dark palette (the look of the editor that opened the menu)
 static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &update, const vti::PopupMenu &menu,
-                            double x0, double y0)
+                            double x0, double y0, bool d)
 {
     using vti::PopupMenu;
-    const bool themed = menu.themed(), d = g_dark_menus;
+    const bool themed = menu.themed();
     const CColor back = d ? CColor(28, 31, 35, 255) : themed ? CColor(242, 242, 242, 255) : CColor(240, 240, 240, 255),
                  border = d ? CColor(58, 63, 71, 255) : themed ? CColor(204, 204, 204, 255) : CColor(160, 160, 160, 255),
                  gutter = d ? back : CColor(240, 240, 240, 255), line = d ? CColor(44, 48, 54, 255) : CColor(215, 215, 215, 255),
@@ -641,8 +640,9 @@ struct PopupHost {
 // the menu without one.
 class PopupView : public CView {
 public:
-    // `editor_zoom`: the user's editor size (1 = 100 %); the menus grow with it, as the editor's own controls
-    static void open(CFrame *frame, const CRect &area, double content_scale, double editor_zoom,
+    // `editor_zoom`: the user's editor size (1 = 100 %); the menus grow with it, as the editor's own controls;
+    // `dark`: that editor shows the Modern skin (per editor: two instances may show different looks)
+    static void open(CFrame *frame, const CRect &area, double content_scale, double editor_zoom, bool dark,
                      std::vector<vti::PopupItem> items, int checked, int per_column, CPoint at,
                      std::function<void(const std::vector<int> &)> chosen, bool inline_only = false)
     {
@@ -676,6 +676,7 @@ public:
             menus.set_submenu_delay(vti::popup_submenu_delay());
         menus.open_at(ax, ay);
         auto *v = new PopupView(area, std::move(menus), chosen, font);
+        v->dark_ = dark;
         if (windowed) {
             v->host_ = PopupHost::of(frame);
             v->screen_ = scr;
@@ -693,8 +694,8 @@ public:
         if (windowed && !v->start_windows()) { // no window for the root menu: inside the editor after all
             v->done_ = true;
             frame->endModalViewSession(v->session_);
-            open(frame, area, content_scale, editor_zoom, std::move(saved), checked, per_column, at, std::move(chosen),
-                 true);
+            open(frame, area, content_scale, editor_zoom, dark, std::move(saved), checked, per_column, at,
+                 std::move(chosen), true);
         }
     }
     // the editor closes: its menu windows and timer go (an open menu's view goes with the frame)
@@ -709,7 +710,7 @@ public:
         if (!windowed())
             for (int l = 0; l < menus_.levels(); l++)
                 draw_popup_menu(ctx, font_, update, menus_.level(l), getViewSize().left + menus_.level(l).x,
-                                getViewSize().top + menus_.level(l).y);
+                                getViewSize().top + menus_.level(l).y, dark_);
         setDirty(false);
     }
 
@@ -735,7 +736,7 @@ public:
     void draw_level(CDrawContext *ctx, const CRect &update, int level)
     {
         if (level < menus_.levels())
-            draw_popup_menu(ctx, font_, update, menus_.level(level), 0, 0);
+            draw_popup_menu(ctx, font_, update, menus_.level(level), 0, 0, dark_);
     }
     void level_move(int level, const CPoint &p)
     {
@@ -999,6 +1000,7 @@ private:
     SharedPointer<CFontDesc> font_;
     ModalViewSessionID session_ = 0;
     bool in_session_ = false, done_ = false, armed_ = false;
+    bool dark_ = false; // drawn in the Modern skin's palette
     std::weak_ptr<PopupHost> host_; // set: the menus are windows of their own
     vti::PopupScreen screen_;
     vti::NativeRect editor_rect_;
@@ -1086,7 +1088,6 @@ public:
                 in_picture_ = false;
             };
         }
-        g_dark_menus = canvas_.modern;
         if (canvas_.modern)
             renderer_.graph = EditorRenderer::modern_graph();
         renderer_.values = [this](const std::string &path, int part) { return plugin_->ui_value(path, part); };
@@ -3114,8 +3115,8 @@ private:
                     std::function<void(const std::vector<int> &)> chosen)
     {
         CRect area = getViewSize();
-        PopupView::open(getFrame(), area, editor_->content_scale(), editor_->user_zoom(), std::move(items), checked,
-                        per_column, where, std::move(chosen));
+        PopupView::open(getFrame(), area, editor_->content_scale(), editor_->user_zoom(), canvas_.modern,
+                        std::move(items), checked, per_column, where, std::move(chosen));
     }
     void show_list(std::vector<vti::PopupItem> items, int checked, int per_column, const CPoint &where,
                    std::function<void(int)> chosen)
@@ -3896,6 +3897,9 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
 {
     if (frame)
         return false;
+    // the skin as saved now: another instance's Options window may have changed it since this one loaded, and
+    // its window would keep the old look until the project is reopened (UI thread; the layout is built once)
+    plugin_->set_modern_skin(vti::cc::skin_modern());
     CRect size(0, 0, plugin_->layout().width, plugin_->layout().height);
     frame = new CFrame(size, this);
     // VSTGUI's own text field (Linux) marks selected text in the frame's focus colour, red by default: a light blue

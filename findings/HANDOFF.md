@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 late (review of the round: 11 findings, a fix agent works through them one commit each; 1-5 done (d1f2989c 8160ec52 2a03ec9d 51a71a1b, 5 = the commit of this line), 6-11 in work, not pushed yet; open: the user's Bitwig hover test, patch or poll, E656). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+Last update: 2026-12-13 late (review of the round: 11 findings, a fix agent works through them one commit each; 1-6 done (d1f2989c 8160ec52 2a03ec9d 51a71a1b 61b34d4e, 6 = the commit of this line), 7-11 in work, not pushed yet; open: the user's Bitwig hover test, patch or poll, E656). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
 
 START HERE next session: `git pull` on round-0.8.47; then (0) Modern skin: install the current build (~/.vst3 = this

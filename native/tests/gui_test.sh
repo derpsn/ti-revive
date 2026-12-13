@@ -132,7 +132,7 @@ skin)
     trap 'rm -rf "$home"; rm -f "$out"' EXIT
     mkdir -p "$home/.local/share/virus-ti-native" "$home/run"
     ln -s "$cache" "$home/.local/share/virus-ti-native/cache"
-    timeout 90 xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+    timeout 110 xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
         unset VTI_SKIN_MODERN
         HOME="$5" XDG_RUNTIME_DIR="$5/run" VTI_ACCESS_DIR="$6" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
             VTI_NO_SETUP_TIPS=1 "$1" "$2" --editor --seconds 16 >"$4" 2>&1 &
@@ -144,10 +144,25 @@ skin)
         cat "$4.py" >>"$4"; rm -f "$4.py"
         echo "nativehost exit $host" >>"$4"
         [ $rc -ne 0 ] && exit $rc
-        [ $host -eq 0 ] || exit 3' sh "$1" "$plugin" "$3" "$out" "$home" "$acc"
+        [ $host -eq 0 ] || exit 3
+        # A loaded instance whose window opens after another instance changed the skin shows the saved skin, not
+        # the one it loaded with (it kept the old look until the project was reopened): the setting is written
+        # as that other instance would, then the editor is closed and opened again (--reopen)
+        HOME="$5" XDG_RUNTIME_DIR="$5/run" VTI_ACCESS_DIR="$6" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
+            VTI_NO_SETUP_TIPS=1 "$1" "$2" --editor --reopen 6 --seconds 12 >>"$4" 2>&1 &
+        sleep 4
+        python3 -I "$3" look original >>"$4" 2>&1 || exit 4
+        echo "skin-modern=on" >"$5/.local/share/virus-ti-native/settings"
+        sleep 5
+        python3 -I "$3" look modern >>"$4" 2>&1
+        rc=$?
+        wait $! || exit 3
+        [ $rc -eq 0 ] || exit 5' sh "$1" "$plugin" "$3" "$out" "$home" "$acc"
     rc=$?
     [ $rc -eq 77 ] && { cat "$out"; exit 77; }
     [ $rc -eq 3 ] && fail "nativehost did not end cleanly after the skin switches"
+    [ $rc -eq 4 ] && fail "the second run did not start in the original look"
+    [ $rc -eq 5 ] && fail "a reopened editor did not take the skin saved meanwhile"
     [ $rc -eq 0 ] || fail "the skin did not switch in the Options window"
     ;;
 ccclose | cchidpi)
