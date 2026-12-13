@@ -5,11 +5,11 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 night (Modern skin 6-6r committed 2a828ef5 + skin-watch 540ddd35, pushed; performance task running). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+Last update: 2026-12-13 night (Modern skin first version + performance committed 4572ddd8, pushed; user: "works great"). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
 
-START HERE next session: `git pull` on round-0.8.47; then (1) did the Mac get rc2 (job below) and did the user
-install it; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
+START HERE next session: `git pull` on round-0.8.47; then (0) Modern skin: install the current build (~/.vst3 = this
+morning's) + REAPER/Bitwig, CI dev build Win/mac; (1) did the Mac get rc2, did the user install it; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
 (Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
 (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
@@ -37,8 +37,8 @@ install it; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = 0.8.47-rc2 (install.sh 2026-12-12; IBM
-  Plex bundled); round 4 build in TI Revive.vst3.bak-round4; the 0.8.46 release in TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
+- **Linux (this PC):** ~/.vst3/TI Revive.vst3 = round 6 build of 2026-12-13 morning (0e6da6f0 + hover fix), rc2 in
+  .bak-rc2; round 4 build in TI Revive.vst3.bak-round4; the 0.8.46 release in TI Revive.vst3.bak-0.8.46. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
