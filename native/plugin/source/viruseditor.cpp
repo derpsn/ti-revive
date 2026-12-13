@@ -1196,6 +1196,9 @@ public:
         CPoint p;
         if (!f || drag_.element || !f->getCurrentMouseLocation(p))
             return;
+        // the system answers in window pixels; mouse events come through the frame's zoom, so this must too (at
+        // 200 % the hover jumped to the control at twice the pointer's place once the mouse rested)
+        f->getTransform().inverse().transform(p);
         p.offset(-getViewSize().left, -getViewSize().top);
         if (hover_poll_.moved(p.x, p.y, getViewSize().getWidth(), getViewSize().getHeight()))
             hover_at(p);
