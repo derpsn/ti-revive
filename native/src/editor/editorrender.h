@@ -215,6 +215,7 @@ private:
     void remote_browser(Canvas &c, const Element &e, int x, int y, int selected);
     struct EnvGeom { // the ADSTR display's stage points (envelope())
         double x0, x1, x2, x3, x4, x5, top, bottom, h, ys, yt;
+        double s; // the stages' scale across: 1 at the original's 209 px, with the display's width
     };
     EnvGeom env_geom(const Element &e, int x, int y, int part) const;
     struct FilterGeom { // the filter display's handle and levels (filter_response())

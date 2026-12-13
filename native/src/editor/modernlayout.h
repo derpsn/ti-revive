@@ -3,6 +3,7 @@
 // them a bitmap name of their own, which tools/vtiskin draws at the new size. Applied once to a loaded layout.
 #pragma once
 #include "editor/editormodel.h"
+#include <cmath>
 #include <map>
 #include <string>
 #include <vector>
@@ -47,13 +48,31 @@ constexpr int PARTS_W = 208, CARD_GAP = 8, PAGE_X0 = PARTS_W + CARD_GAP, PAGE_X1
 // under the "No Virus TI can be found" page begin (page coordinates): 20 px under that page's last line, which
 // the spacing moves from 250 to 282 in its container at y 62.
 constexpr int LINE_PITCH = 14, DIAG_NOTE_Y = 62 + 282 + 20;
+// The start pages (user 2026-12-13): "TI Revive" in the middle of the start page's ring (the layout's, 191 px at
+// 358,158: its baseline), and above the sync page's bar, which stands in the middle of the window's width - the
+// editor's own notes under it (viruseditor) follow: SYNC_X instead of the original's 480, SYNC_NOTE_DY further down.
+constexpr int FRAME_W = 907, START_TITLE_Y = 262, SYNC_TITLE_Y = 150, SYNC_X = (FRAME_W - 381) / 2, SYNC_NOTE_DY = 10;
+// A filter wheel's display: its outer horizontal grid lines stand this share of the window's radius (the wheel's
+// half width less 10) above and below the middle; the response curve's level and its peak at full resonance stand
+// on them (modernlayout scope_curves, skin scope_row).
+constexpr double SCOPE_ROWS = 0.4;
+// the pixel row of the upper (-1), middle (0) or lower (1) of these lines: cy the wheel's middle, r that radius
+inline int scope_row(double cy, double r, int which) { return (int)std::round(cy + which * SCOPE_ROWS * r - 0.5); }
+// a diagnostics page's text block (386 px wide, the layout has it at 520) in the middle of the window's width
+constexpr int DIAG_X = (FRAME_W - 386) / 2;
 
-// a card with its title, or (w == 0) a caption alone
+// A card's header line: this far under the card's top and this high, the same in every card (user 2026-12-13,
+// round 6k: OSC 1/2 and FILTER 1/2 had their titles 17 px lower, beside a menu or keys of the full height). A
+// OSC 1/2's model menu beside the title begins at HEADER_TOP, where the title's bar and capitals begin, and hangs
+// down from there (user, same day: not centred on the title); keys beside a title stand inside the header on its
+// middle line (the filters' mode keys: "Filter was correct"). FX 1's Distortion menu stays as it was (user: only
+// what was asked for).
+const int HEADER_Y = 5, HEADER_H = 20, HEADER_TOP = 10;
+// a card with its title, or (w == 0) a caption alone (with sub: right-aligned, it ends at x)
 struct Card {
     int x, y, w, h;
     const char *title;
     bool sub = false; // a group inside a card (the original's inner panels): lighter, small title
-    int ty = 0;       // the title this much lower: on one line with the card's first control (reworked pages)
 };
 // cards and titles per page background, in frame coordinates, in the original's arrangement (concept 5); a page
 // without an entry gets one card

@@ -613,6 +613,21 @@ int main(int argc, char **argv)
                 bool none = wheels.count(kv.first) || kv.first.rfind("KNB_LFO_Rate", 0) == 0;
                 for (const char *plain : {"KNB_Standard", "KNB_Klein", "KNB_Semi", "KNB_Easy_Env", "KNB_Osc_Small"})
                     none = none || base == plain || base == std::string(plain) + "_Trs";
+                // Rule 0 (round 6j): a name's gap counts from the knob's visible lower edge, knob_inset above its
+                // element's. Bug caught: a recipe whose body ends elsewhere than the gap assumes.
+                if (base.size() < 4 || base.compare(base.size() - 4, 4, "_Trs") != 0) {
+                    const Shot shot(d, d.frames / 2);
+                    int low = -1;
+                    for (int y = 0; y < d.h; y++)
+                        for (int x = 0; x < d.w; x++)
+                            if ((shot.at(x, y) >> 24) >= 128)
+                                low = y;
+                    const bool wheel = wheels.count(kv.first) || kv.first.rfind("KNB_LFO_Rate", 0) == 0;
+                    const double inset = knob_inset(d.w, wheel);
+                    if (std::abs(d.h - (low + 1) - inset) > 1.5) // (a plain face: up to 1.4 px lower)
+                        bad++, fprintf(stderr, "vtirender: the knob %s (%d px) ends %d px above its lower edge, the name gap counts with %.1f\n",
+                                       kv.first.c_str(), d.w, d.h - (low + 1), inset);
+                }
                 // shortcut: the faded pictures ("_Trs", the same recipe at 37 %) are not read: their accent blends
                 // with the track under it and is no longer told by colour; check them when they get a recipe of
                 // their own
@@ -753,6 +768,34 @@ int main(int argc, char **argv)
                             break;
                         }
                     }
+                    // a disabled slider's thumb covers its track: nothing else is drawn where the thumb is. The plug-in
+                    // draws a disabled picture shape by shape at 37 %, so the track's line showed through the thumb
+                    // (user 2026-12-13, a Matrix slot without a source). Drawn here with every shape added to what
+                    // is under it: the thumb's middle, on the track, must be as bright as the thumb 4 px above it.
+                    // (the same day, the vocoder's balance sliders while the vocoder is off: a control that cannot
+                    // be used now is its normal picture at 37 %, so that one too)
+                    for (const Drawing *dd : {canvas.live->find(e.get("DisabledBack")), d}) {
+                        if (!dd || dd->frames != d->frames)
+                            continue;
+                        cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dd->w, dd->h);
+                        cairo_t *c = cairo_create(sf);
+                        cairo_set_operator(c, CAIRO_OPERATOR_ADD);
+                        const int fr = dd->frames / 4, tx = (int)(7 + (double)fr / (dd->frames - 1) * (dd->w - 14));
+                        dd->draw(c, fr);
+                        cairo_destroy(c);
+                        cairo_surface_flush(sf);
+                        auto px = [&](int y) {
+                            uint32_t v;
+                            memcpy(&v, cairo_image_surface_get_data(sf) + y * cairo_image_surface_get_stride(sf) + tx * 4, 4);
+                            return v;
+                        };
+                        if (px(dd->h / 2) != px(dd->h / 2 - 4))
+                            bad++, fprintf(stderr, "vtirender: the dimmed slider %s (%s on %s): its track shows through "
+                                                   "the thumb (%08x on the track, %08x above it)\n",
+                                           dd->name.c_str(), par.c_str(), here.c_str(), px(dd->h / 2),
+                                           px(dd->h / 2 - 4));
+                        cairo_surface_destroy(sf);
+                    }
                     const auto low = span(0), mid = span(d->frames / 2), high = span(d->frames - 1);
                     const int m = d->w / 2;
                     const char *f = nullptr;
@@ -824,7 +867,9 @@ int main(int argc, char **argv)
                 // the filter routing diagram's boxes (user 2026-12-13, round 6e: 8 px was too small to read)
                 "2 POLE", "4 POLE", "SAT", "OSC 1 + SUB", "OSC 2 + NSE"};
             static const std::map<std::string, double> pictures = {
-                {"OSC 1 + 2", 8}, {"NOISE", 8}, {"SUB", 8}, {"OSC", 8}};
+                {"OSC 1 + 2", 8}, {"NOISE", 8}, {"SUB", 8}, {"OSC", 8},
+                // FILTER COMMON's three titles in its routing panel (user 2026-12-13: 2 px smaller than a name)
+                {"ROUTING", 9}, {"SATURATION", 9}, {"KEYBASE", 9}};
             auto is = [](Col c, uint32_t v) { return c.r == hex(v).r && c.g == hex(v).g && c.b == hex(v).b; };
             g_layout_sink = [&](const std::string &fault) { // once per fault: the faces repeat most of them
                 static std::set<std::string> said;
@@ -865,8 +910,10 @@ int main(int argc, char **argv)
                     cairo_surface_destroy(sf);
                 }
             g_text_sink = nullptr;
-            if (saturation != 1)
-                bad++, fprintf(stderr, "vtirender: the Filter page says SATURATION %d times (%s), not once\n",
+            // (user 2026-12-13: twice, like the original - the OSC VOL / SATURATION slider's half and the title of the
+            // saturation type's menu; no third one)
+            if (saturation != 2)
+                bad++, fprintf(stderr, "vtirender: the Filter page says SATURATION %d times (%s), not twice\n",
                                saturation, face);
             g_layout_sink = nullptr;
             if (getenv("VTIRENDER_LABEL_REPORT") && !strcmp(face, "IBM Plex Sans"))
@@ -902,6 +949,31 @@ int main(int argc, char **argv)
                     bad++, fprintf(stderr, "vtirender: label without a place (%s): %s = %s\n", face, k.c_str(),
                                    t.c_str());
         }
+        // K4 keys are small (17 x 13): a click up to 6 px beside or 8 px above or below one still counts for it
+        // (29 x 29, the old round light's area), except where another control stands (round 6f). Bugs caught: a
+        // key one has to aim at; its larger area taking a neighbour's clicks.
+        for (int p = 0; p <= 11; p++) {
+            set["VirusControl/SelectedPage"] = p;
+            const std::vector<Hit> all = r.visible_controls();
+            for (const Hit &k : all) {
+                const Element &e = *k.element;
+                if ((e.type != "Button" && e.type != "RadioButton") || e.w != 17 || e.h != 13 ||
+                    (e.get("NormalBack").find("LED") == std::string::npos && e.get("Parameter") != "Arpeggiator/HoldEnable"))
+                    continue;
+                for (int dy = -12; dy <= 12; dy += 12)
+                    for (int dx = -12; dx <= 12; dx += 12) {
+                        const int x = k.x + 8 + dx, y = k.y + 6 + dy;
+                        bool taken = false; // another control's own area
+                        for (const Hit &o : all)
+                            taken |= o.element != &e && x >= o.x && x < o.x + o.element->w && y >= o.y && y < o.y + o.element->h;
+                        const Hit h = r.hit_test(x, y);
+                        if (taken ? h.element == &e || !h.element : h.element != &e)
+                            bad++, fprintf(stderr, "vtirender: page %d: a click at %d,%d (%+d,%+d from the middle of the key %s) %s\n",
+                                           p, x, y, dx, dy, e.get("Parameter").c_str(),
+                                           taken ? "does not reach the control standing there" : "does not reach the key");
+                    }
+            }
+        }
         SANS = "IBM Plex Sans";
         printf("%zu labels, %d wrong\n", count, bad);
         return canvas.missing.empty() && !bad ? 0 : 1;
@@ -914,6 +986,14 @@ int main(int argc, char **argv)
         r.layer = 0;
     } else
         r.render(canvas);
+    // the sync page's two notes as the plug-in draws them there (viruseditor: time left, the patch just read):
+    // VTIRENDER_SYNC_NOTES="first|second"
+    if (const char *sn = getenv("VTIRENDER_SYNC_NOTES")) {
+        const std::string n = sn, first = n.substr(0, n.find('|')), second = n.find('|') == std::string::npos ? "" : n.substr(n.find('|') + 1);
+        const int x = live ? vti::SYNC_X : 480, dy = live ? vti::SYNC_NOTE_DY : 0;
+        r.status_text(canvas, "FNT_LCD_5x7_Rot.png", first, x, 290 + dy, 381, 12);
+        r.status_text(canvas, "FNT_LCD_5x7_Rot.png", second, x, 304 + dy, 381, 12);
+    }
     if (const char *bn = getenv("VTIRENDER_BENCH")) { // average render time over N repaints
         int n = atoi(bn);
         auto t0 = std::chrono::steady_clock::now();

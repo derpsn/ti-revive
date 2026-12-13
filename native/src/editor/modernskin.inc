@@ -16,7 +16,7 @@ constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 2
 // text), DISABLED what cannot be used now. ACCENT fills and indicators; text in the accent takes ACCENT_TEXT (the
 // pure accent is too dark for small letters).
 const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SUB = hex(0x2b3036), EDGE = hex(0x2b3037),
-          INSET = hex(0x14161a), LINE = hex(0x252930), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
+          INSET = hex(0x14161a), LINE = hex(0x252930), SCOPE = hex(0x2d3239), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
           TITLE = hex(0xf5f6f8), VALUE = hex(0xf2f4f6), LABEL = hex(0xd0d4da), SECONDARY = hex(0xb4bac3),
           DISABLED = hex(0x7d848f), ACCENT = hex(0xff5a36), ACCENT_TEXT = hex(0xff8a66), WHITE = hex(0xffffff),
           KEY_EDGE = hex(0x3d434b); // the 1 px edge of an on/off key at rest (its face is SUB)
@@ -235,11 +235,28 @@ std::function<void(const std::string &, const std::string &, const std::string &
 std::function<void(const std::string &)> g_layout_sink;
 // The room around a control's name (user 2026-12-11: names sat too close, the pages looked compressed): between
 // the name and its control or any other, and to the edge of the card or panel it stands in.
-const double LABEL_GAP = 4, LABEL_EDGE = 6;
+// Rule 0 (user 2026-12-13, round 6j): "the controls should be reusable controls, so changing one should affect all
+// of its kind" - the room from a control to its name is one value per kind, used by placement and checks alike:
+// NAME_GAP for a knob, a value wheel and an on/off key, from the control's visible edge (a knob's body ends above
+// its element's edge: knob_inset); LABEL_GAP for a menu, a field, a slider and a word key, from its element's edge.
+// LABEL_GAP is also the room a name keeps from other controls beside and beyond it.
+// FIELD_GAP: an Easy soft knob's parameter field, as far under the knob's visible edge as above the knob's name
+// (user 2026-12-13, round 6k: the three evenly spread)
+const double NAME_GAP = 8, LABEL_GAP = 4, FIELD_GAP = 7, LABEL_EDGE = 6;
+// The Common page's names stand 3 px further from their menus, fields and slider (user 2026-12-13: too close at
+// LABEL_GAP; for this page only for now - whether it becomes LABEL_GAP is the user's to decide)
+const double COMMON_LABEL_GAP = 7;
+// the delay LFO's SHAPE card: its title's baseline under the card's top (capitals 7 px high)
+const double SHAPE_TITLE_Y = 14;
+// at least, between a card's title and what stands under it, where the card's content is centred (check_layout)
+const double TITLE_GAP = 5;
 const double NAME_ROOM = 6; // more between two names above each other than between a name's own lines
 const double KEY_PAD = 3; // at least, beside the word of a header key (the page tabs, Utility)
 const double FIELD_PAD = 3; // an Easy soft knob's parameter field: its box (page_cards "#") beyond its text's element
 const int TAB_BAR_Y = 10, TAB_BAR_H = 30; // the tab bar's card in the frame (its columns: PAGE_X0..PAGE_X1)
+// a filter wheel's type word: its size, and its baseline in its element of height h (value_display)
+const double WORD_SIZE = SIZE_TEXT;
+inline double WORD_BASE(double h) { return h / 2.0 + WORD_SIZE * 0.36; }
 const int OSC_VIEW_TITLE = 18; // an oscillator display's title (CLASSIC, HYPERSAW, WAVETABLE): its baseline
 
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
@@ -278,6 +295,19 @@ void cairo_live_editor(cairo_t *cr, double x, double y, double w, double h)
     cairo_restore(cr);
 }
 #endif
+
+// The start, sync and diagnostics pages' background: the editor itself (its Easy page with the parameters' defaults,
+// live: always this skin's current look), dimmed
+template <class U> void dim_editor(cairo_t *cr, const U &u)
+{
+    cairo_save(cr);
+    cairo_rectangle(cr, u.x, u.y, u.w, u.h);
+    cairo_clip(cr);
+    cairo_live_editor(cr, 0, 0, FRAME_W, FRAME_W * 513.0 / 907.0);
+    set(cr, BG, 0.86);
+    cairo_paint(cr);
+    cairo_restore(cr);
+}
 
 // a padlock of size s (its height) centred on cx, cy: the section lock's mark
 void padlock(cairo_t *cr, double cx, double cy, double s, Col c)
@@ -338,6 +368,22 @@ bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, dou
 //   pointer and two end marks, no track and no value arc.
 // otherwise: track and value arc (a bipolar one from the middle), flat face, pointer. Taking the arc from these was
 //   tried in round 6 and taken back the same day: only a knob that shows its value inside is a wheel.
+// how far a knob's lowest drawn edge (wheel: the ridged rim, else the body) stands above its element's lower edge:
+// its name's gap counts from there (vtirender measures the pictures against this). One value for a knob with and
+// without a value arc: a plain face ends up to 1.4 px lower, and two kinds in one row share one name line (two
+// pictures that name one place, the delay's TIME, stood 1 px apart with a value each).
+double knob_inset(double s, bool wheel)
+{
+    return wheel ? 1 : std::max(2.0, s * 0.07) + std::max(1.5, s * 0.06); // (see knob())
+}
+// the original's knobs without a value ring, and ours that replace such ones (modernlayout)
+bool plain_knob(std::string name)
+{
+    if (const size_t sub = name.find("_Sub"); sub != std::string::npos)
+        name.erase(sub, 4);
+    return name == "KNB_Standard.png" || name == "KNB_Klein.png" || name == "KNB_Semi.png" || name == "KNB_Easy_Env.png" ||
+           name == "KNB_Osc_Small.png";
+}
 double wheel_rim(double s) { return s >= 80 ? 9 : 5; } // the rim's width; the window's radius is s / 2 - 1 - this
 void knob(cairo_t *cr, double s, double v, bool bipolar, bool wheel, bool plain)
 {
@@ -675,9 +721,9 @@ const std::string *original_label(const std::string &holder, const std::string &
         {"Vocoder/Modulator Frequency Offset", "OFFSET"}, {"Vocoder/Modulator Frequency Spread", "SPREAD"},
         {"Vocoder/Modulator Q Factor", "Q"}, {"Vocoder/Release", ""},
         {"Vocoder/Spectral Balance", "SPECTRAL BALANCE"},
-        // (SAT TYPE, not the original's SATURATION: the slider's right half above it says that already, user
-        // 2026-12-12; the routing display between them calls the stage SAT)
-        {"Voice Saturation/Type", "SAT TYPE"}};
+        // (SATURATION like the original; 2026-12-12 it was SAT TYPE, the user switched back 2026-12-13)
+        {"Voice Saturation/Type", "SATURATION"},
+        {"BG_Page_Filter.png|Voice Saturation/Type", ""}}; // (a title above the menu there: the container draws it)
     auto find = [&](const std::string &p) {
         auto it = m.find(holder + "|" + p);
         return it != m.end() ? &it->second : m.count(p) ? &m.at(p) : nullptr;
@@ -938,33 +984,36 @@ const std::map<std::string, std::vector<Line>> &page_lines()
     static const std::map<std::string, std::vector<Line>> m = [] {
         std::map<std::string, std::vector<Line>> l;
         // mixer: balance, osc 3 and sub osc feed the oscillator volume (with saturation)
-        l["BG_Page_Osc.png"] = {{{{729, 341}, {741, 341}}, false},
-                                {{{729, 386}, {741, 386}}, false},
-                                {{{729, 431}, {741, 431}, {741, 341}, {758, 341}}}};
+        l["BG_Page_Osc.png"] = {{{{729, 339}, {741, 339}}, false},
+                                {{{729, 384}, {741, 384}}, false},
+                                {{{729, 429}, {741, 429}, {741, 339}, {758, 339}}}};
         // velocity amounts point at what they modulate (envelope amount, resonance)
         // from the vel knob up to the label; on the envelope amount's side beside the +/- key, as the original
         for (int x : {428, 688})
-            l["BG_Page_Filter.png"].push_back({{{x, 193}, {x, 161}}});
+            l["BG_Page_Filter.png"].push_back({{{x, 189}, {x, 157}}});
         for (int x : {261, 856})
-            l["BG_Page_Filter.png"].push_back({{{x, 193}, {x, 173}}});
+            l["BG_Page_Filter.png"].push_back({{{x, 189}, {x, 169}}});
         // Easy: the signal flows from card to card
         for (int x : {498, 810})
             l["BG_Page_Easy.png"].push_back({{{x - 2, 161}, {x + 3, 166}, {x - 2, 171}}, false});
+        // LFO: from each LFO's card to its modulation card, like the Easy page's
+        for (auto [x, y] : {std::pair{588, 120}, {588, 272}, {668, 409}})
+            l["BG_Page_LFO.png"].push_back({{{x - 2, y - 5}, {x + 3, y}, {x - 2, y + 5}}, false});
         // LFO 1 and 2: a bracket from the two linked knobs' labels down to the link key between them
         for (int y : {0, 152}) {
-            l["BG_Page_LFO.png"].push_back({{{620, 134 + y}, {620, 143 + y}, {638, 143 + y}}, false});
-            l["BG_Page_LFO.png"].push_back({{{680, 134 + y}, {680, 143 + y}, {664, 143 + y}}, false});
+            l["BG_Page_LFO.png"].push_back({{{627, 132 + y}, {627, 141 + y}, {643, 141 + y}}, false});
+            l["BG_Page_LFO.png"].push_back({{{684, 132 + y}, {684, 141 + y}, {669, 141 + y}}, false});
         }
         // vocoder: the same bracket and key between the carrier's and the modulator's Q
-        l["BG_Page_FX_2.png"].push_back({{{695, 443}, {695, 452}, {712, 452}}, false});
-        l["BG_Page_FX_2.png"].push_back({{{755, 443}, {755, 452}, {738, 452}}, false});
-        // matrix: a trunk from each slot's title down its card, an arrow into each destination row
+        l["BG_Page_FX_2.png"].push_back({{{695, 437}, {695, 446}, {712, 446}}, false});
+        l["BG_Page_FX_2.png"].push_back({{{755, 437}, {755, 446}, {738, 446}}, false});
+        // matrix: a trunk from each slot's source row down its card, an arrow into each destination row
         for (int dx : {0, 346})
             for (int dy : {0, 142, 284}) {
                 auto &v = l["BG_Page_Matrix.png"];
-                v.push_back({{{236 + dx, 86 + dy}, {236 + dx, 158 + dy}, {249 + dx, 158 + dy}}});
-                v.push_back({{{236 + dx, 106 + dy}, {249 + dx, 106 + dy}}});
-                v.push_back({{{236 + dx, 132 + dy}, {249 + dx, 132 + dy}}});
+                v.push_back({{{249 + dx, 84 + dy}, {236 + dx, 84 + dy}, {236 + dx, 161 + dy}, {249 + dx, 161 + dy}}});
+                v.push_back({{{236 + dx, 109 + dy}, {249 + dx, 109 + dy}}});
+                v.push_back({{{236 + dx, 135 + dy}, {249 + dx, 135 + dy}}});
             }
         return l;
     }();
@@ -1191,10 +1240,7 @@ private:
         const Parameter *p = param(u.param);
         const bool bip = name.find("Bip") != std::string::npos || name.find("Semi") != std::string::npos ||
                          (p && p->min < 0 && p->max > 0);
-        // the original's knobs without a value ring, and ours that replace such ones (modernlayout)
-        static const std::set<std::string> plain_names = {"KNB_Standard.png", "KNB_Klein.png", "KNB_Semi.png",
-                                                          "KNB_Easy_Env.png", "KNB_Osc_Small.png"};
-        const bool plain = plain_names.count(name) > 0;
+        const bool plain = plain_knob(name);
         const bool wheel = is_wheel(u.type, name);
         const int n = 128;
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
@@ -1223,11 +1269,26 @@ private:
                 else
                     fill_rrect(cr, lo, mid - 2, hi - lo, 4, 2, c);
             };
-            bar(0, 1, TRACK);
-            if (!bip || std::abs(v - 0.5) > 0.005) // (frame 64 of 128 is the middle: 0.504)
-                bar(bip ? 0.5 : 0, v, ACCENT);
-            if (bip && !vert) // (as high as the thumb)
-                fill_rrect(cr, at(0.5) - 1, std::max(0.0, mid - 6), 2, std::min<double>(12, u.h), 1, DISABLED);
+            auto track = [&] {
+                bar(0, 1, TRACK);
+                if (!bip || std::abs(v - 0.5) > 0.005) // (frame 64 of 128 is the middle: 0.504)
+                    bar(bip ? 0.5 : 0, v, ACCENT);
+                if (bip && !vert) // (as high as the thumb)
+                    fill_rrect(cr, at(0.5) - 1, std::max(0.0, mid - 6), 2, std::min<double>(12, u.h), 1, DISABLED);
+            };
+            // Nothing under the thumb. The plug-in draws a dimmed picture shape by shape at 37 %, so the track's
+            // line showed through the thumb (user 2026-12-13: a Matrix slot without a source - its disabled
+            // picture -, then the vocoder's balance sliders while it is off - the normal picture, dimmed): the
+            // track on both sides of the thumb only, up to where the thumb's circle crosses the track's edges
+            const double cut = std::sqrt(6 * 6 - 2 * 2);
+            for (const double from : {-1e4, at(v) + cut}) {
+                const double part = from < 0 ? at(v) - cut - from : 2e4;
+                cairo_save(cr);
+                cairo_rectangle(cr, vert ? -1e4 : from, vert ? from : -1e4, vert ? 2e4 : part, vert ? part : 2e4);
+                cairo_clip(cr);
+                track();
+                cairo_restore(cr);
+            }
             set(cr, VALUE);
             cairo_arc(cr, vert ? mid : at(v), vert ? at(v) : mid, 6, 0, 2 * M_PI);
             cairo_fill(cr);
@@ -1241,7 +1302,9 @@ private:
         const int lo = p ? p->min : 0, hi = p ? p->max : 127, n = std::max(1, std::min(256, hi - lo + 1));
         auto fit = std::make_shared<double>(0); // the text size all its values fit at
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
-            fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
+            // (a filter wheel's type word has no ground of its own: the display's grid shows behind it, user 2026-12-13)
+            if (u.param != "Filter 1/Mode" && u.param != "Filter 2/Mode")
+                fill_rrect(cr, 0, 0, u.w, u.h, 4, INSET);
             std::string s = r_.value_text(u.param, lo + f);
             if (name == "DSP_Filter_Routing.png") // the signal's way through the filters, as a diagram
                 return routing(cr, u.w, u.h, f);
@@ -1253,6 +1316,11 @@ private:
             if (name.find("Waves") != std::string::npos &&
                 wave_glyph(cr, s, u.w * 0.15, u.h * 0.2, u.w * 0.7, u.h * 0.6, ACCENT))
                 return;
+            // a filter wheel's type: a word like the oscillator wheel's CLASSIC (user 2026-12-13)
+            if (u.param == "Filter 1/Mode" || u.param == "Filter 2/Mode") {
+                label_line(cr, upper(s), u.w / 2.0 - label_width(cr, upper(s), WORD_SIZE) / 2, WORD_BASE(u.h), WORD_SIZE);
+                return;
+            }
             // one size for all its values: the widest decides, or the text would change size with the value
             // (measured once: this runs at every repaint)
             if (*fit == 0) {
@@ -1406,14 +1474,14 @@ private:
             flow(cr, 2 * g + pole + sat + 1, 3 * g + pole + sat - 1, cy);
             block(cr, 3 * g + pole + sat, my, pole, bh, "2 pole");
         } else if (mode == 2) {
-            const double r = 15, x0 = (w - pole - 16 - sat) / 2, x1 = x0 + pole + 16;
+            const double r = 12, x0 = (w - pole - 16 - sat) / 2, x1 = x0 + pole + 16; // (two rows in 28 px)
             block(cr, x0, cy - r - 1, pole, r, "2 pole");
             block(cr, x0, cy + 1, pole, r, "2 pole");
             flow(cr, x0 + pole + 1, x1 - 1, cy - r / 2 - 1);
             flow(cr, x0 + pole + 1, x1 - 1, cy + r / 2 + 1);
             block(cr, x1, cy - r - 1, sat, 2 * r + 2, "Sat");
         } else {
-            const double r = 15, sw = std::max(wide("Osc 1 + Sub"), wide("Osc 2 + Nse")), x0 = 3;
+            const double r = 12, sw = std::max(wide("Osc 1 + Sub"), wide("Osc 2 + Nse")), x0 = 3;
             const double g = (w - 2 * x0 - sw - pole - sat) / 2, x1 = x0 + sw + g, x2 = x1 + pole + g;
             block(cr, x0, cy - r - 1, sw, r, "Osc 1 + Sub", true);
             block(cr, x0, cy + 1, sw, r, "Osc 2 + Nse", true);
@@ -1707,7 +1775,7 @@ private:
                 return;
             }
             if (led) // (a reversed bitmap's resting frame is the lit one)
-                return key_face(cr, w, h, name.find("_REV") != std::string::npos ? !on : on, 3.5);
+                return key_face(cr, w, h, rev && !analog ? !on : on, 3.5); // (analog mode: `on` has it already)
             if (u.param.find("Polarity") != std::string::npos) { // the envelope's +/- : a round key, as the original
                 // the "on" frame is the default, positive amount: "+"; inverted: "-" in the accent
                 const double r = std::min(w, h) / 2.0 - 1;
@@ -2024,10 +2092,12 @@ private:
                     for (auto &c : pc->second) {
                         if (c.w == 0) { // a caption inside a card
                             const std::string t = upper(c.title);
-                            const double tw = label_line(cr, t, c.x, c.y + 9, SIZE_TEXT); // like a control's name
-                            titles_.push_back({c.x - 2.0, c.y - 1.0, tw + 4, 12});
+                            // (with sub: right-aligned, the Matrix slots' SOURCE ends where their sliders end)
+                            const double cx = c.sub ? c.x - label_line(cr, t, 0, 0, SIZE_TEXT, false) : c.x;
+                            const double tw = label_line(cr, t, cx, c.y + 9, SIZE_TEXT); // like a control's name
+                            titles_.push_back({cx - 2.0, c.y - 1.0, tw + 4, 12});
                             // (user 2026-12-13: RANDOMIZE ran under its first key and was cut off there)
-                            const Rect room{c.x - LABEL_GAP + 0.01, c.y + 0.01, tw + 2 * LABEL_GAP - 0.02, 9 - 0.02};
+                            const Rect room{cx - LABEL_GAP + 0.01, c.y + 0.01, tw + 2 * LABEL_GAP - 0.02, 9 - 0.02};
                             for (const Placed &k : controls_)
                                 if (g_layout_sink && !k.box && k.page == name && k.hits(room)) {
                                     g_layout_sink(name + ": the caption " + t + " reaches into the control at " +
@@ -2064,13 +2134,13 @@ private:
                         // quiet small caps behind a short accent mark: the accent stays with the values
                         if (re && *c.title) {
                             const int in = c.w < 80 ? 7 : 12; // a narrow card (Noise, Punch): less inset
-                            fill_rrect(cr, c.x + in, c.y + 10 + c.ty, 3, 10, 1.5, ACCENT);
+                            fill_rrect(cr, c.x + in, c.y + HEADER_TOP, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
                             const double tw = spaced_width(cr, t, SIZE_TEXT, TITLE_TRACK);
                             if (g_layout_sink && in + 9 + tw > c.w - LABEL_EDGE)
                                 g_layout_sink(name + ": the title " + t + " is wider than its card");
-                            spaced(cr, t, c.x + in + 9 + tw / 2, c.y + 19 + c.ty, SIZE_TEXT, TITLE, TITLE_TRACK);
-                            titles_.push_back({c.x + in - 2.0, c.y + 8.0 + c.ty, tw + 15, 14}); // names keep off it
+                            spaced(cr, t, c.x + in + 9 + tw / 2, c.y + HEADER_TOP + 9, SIZE_TEXT, TITLE, TITLE_TRACK);
+                            titles_.push_back({c.x + in - 2.0, c.y + 8.0, tw + 15, 14}); // names keep off it
                         } else if (!re)
                             text(cr, upper(c.title), c.x + 11, c.y + 14, SIZE_TEXT, TITLE, -1, true);
                     }
@@ -2090,8 +2160,38 @@ private:
                     label_line(cr, "SATURATION", x1 - sw, y, SIZE_TEXT);
                     titles_.push_back({x0, y - 9, x1 - x0, 10});
                 }
+                // FILTER COMMON's routing panel (user 2026-12-13, like the original's): ROUTING above the routing
+                // diagram (under the keys), SATURATION above its menu, KEYBASE above the keyboard - their
+                // baseline LABEL_GAP above the control, clear of what stands above them
+                if (name == "BG_Page_Filter.png") {
+                    const std::tuple<const char *, const char *, const char *> titled[] = {
+                        {"ROUTING", "Filters/Routing", "VerticalSlider"}, // (the diagram, under the keys)
+                        {"SATURATION", "Voice Saturation/Type", "Menu"},
+                        {"KEYBASE", "Filters/Keyfollow Base", "InverseHorizontalKnob"}};
+                    for (auto &[word, param, type] : titled) {
+                        const Use *of = nullptr;
+                        for (const Use &o : uses_)
+                            if (o.attr == "NormalBack" && o.page == name && o.param == param && o.type == type && !of)
+                                of = &o;
+                        if (!of)
+                            continue;
+                        // (same day: not bold, in the middle of the panel's width - a control's name style)
+                        // (and 2 px smaller than a name, user: off the type scale, the live check lists the three)
+                        const double size = SIZE_TEXT - 2, tw = label_width(cr, word, size), x = 474 + 169 / 2.0 - tw / 2,
+                                     y = of->y - LABEL_GAP;
+                        label_line(cr, word, x, y, size);
+                        titles_.push_back({x - 2, y - 10, tw + 4, 12});
+                        for (const Use &o : uses_)
+                            if (g_layout_sink && o.attr == "NormalBack" && o.page == name && !o.param.empty() && &o != of &&
+                                o.x < x + tw && o.x + o.w > x && o.y < y && o.y + o.h > y - 7 - LABEL_GAP + 1) // (its capitals are 7 px high)
+                                g_layout_sink(name + ": the title " + word + " stands in or right under " + o.param);
+                        for (const Card &c : pc->second)
+                            if (g_layout_sink && c.sub && c.w > 0 && of->x >= c.x && of->x < c.x + c.w && y - 7 < c.y + 3)
+                                g_layout_sink(name + ": the title " + word + " begins above its panel");
+                    }
+                }
                 if (name == "BG_Page_FX_2.png") { // the vocoder's panel: BANDS, its second title (the first: MODE)
-                    const double y = 423; // 5 px above its field, as MODE stands above its menu
+                    const double y = 419; // 5 px above its field, as MODE stands above its menu
                     panel_title(cr, "BANDS", 236, y);
                     // it belongs to the field under it, not to the menu above (user 2026-12-13: too near the menu)
                     for (const Use &m : uses_)
@@ -2110,46 +2210,96 @@ private:
                     cairo_restore(cr);
                 }
                 auto pl = page_lines().find(name);
-                if (pl != page_lines().end())
-                    for (auto &l : pl->second)
-                        line(cr, l);
-                if (name == "BG_Diagnostics.png") { // the original's title; in its picture's place our own editor
-                    fill_rrect(cr, u.x + 20, u.y + 13, 3, 10, 1.5, ACCENT);
-                    spaced(cr, "DIAGNOSTICS", u.x + 29 + spaced_width(cr, "DIAGNOSTICS", SIZE_TEXT, TITLE_TRACK) / 2,
-                           u.y + 22, SIZE_TEXT, TITLE, TITLE_TRACK);
-                    const double mx = u.x + 40, my = u.y + 84, mw = 430, mh = mw * 513.0 / 907.0;
-                    // a real picture of this skin's editor, as the original shows its own: the editor draws its
-                    // Easy page live there (cairo_live_editor)
-                    {
-                        fill_rrect(cr, mx + 3, my + 5, mw, mh, 7, hex(0x08090b));
-                        cairo_save(cr);
-                        rrect(cr, mx, my, mw, mh, 7);
-                        cairo_clip(cr);
-                        cairo_live_editor(cr, mx, my, mw, mh);
-                        cairo_restore(cr);
-                        rrect(cr, mx + 0.5, my + 0.5, mw - 1, mh - 1, 7);
-                        set(cr, RIM);
-                        cairo_set_line_width(cr, 1);
-                        cairo_stroke(cr);
-                    }
-                    unplugged(cr, mx + mw - 10, my + mh - 8, 24);
+                // a right-aligned caption (the Matrix slots' SOURCE): a line comes from it - it begins LABEL_GAP
+                // before the word, at the middle of its height (user 2026-12-13: the tree began 77 px left of it).
+                // The word's width follows the typeface: a line that begins at its height left of it begins there.
+                std::vector<Line> lines = pl != page_lines().end() ? pl->second : std::vector<Line>{};
+                if (pc != page_cards().end())
+                    for (auto &c : pc->second)
+                        if (c.w == 0 && c.sub) {
+                            const double cx = c.x - label_line(cr, upper(c.title), 0, 0, SIZE_TEXT, false);
+                            bool from = false;
+                            for (auto &l : lines)
+                                if (l.pts[0].second >= c.y && l.pts[0].second <= c.y + 9 && l.pts[0].first < cx &&
+                                    l.pts[0].first > cx - 150) // (in its own card)
+                                    l.pts[0].first = (int)std::lround(cx - LABEL_GAP), from = true;
+                            if (!from && g_layout_sink)
+                                g_layout_sink(name + ": no line begins at the caption " + upper(c.title) + " at " +
+                                              std::to_string((int)cx) + "," + std::to_string(c.y));
+                        }
+                for (auto &l : lines)
+                    line(cr, l);
+                // the start, sync and diagnostics pages lie over the whole window, the editor dimmed behind them
+                // (user 2026-12-13: the sync page left the tab bar, the bottom bar and the part list as they were)
+                if (g_layout_sink && (name == "BG_Diagnostics.png" || name.find("Startup") != std::string::npos) &&
+                    (u.x != 0 || u.y != 0 || u.w != FRAME_W || u.h != 513))
+                    g_layout_sink(name + ": covers " + std::to_string(u.w) + "x" + std::to_string(u.h) + " at " +
+                                  std::to_string(u.x) + "," + std::to_string(u.y) + ", not the whole window");
+                if (name == "BG_Diagnostics.png") { // the original's title; its picture's place: our editor behind
+                    dim_editor(cr, u);
+                    // a card under the page's texts (modernlayout cover_window: DIAG_X, 386 px wide), which would
+                    // be hard to read on the editor's own; no DIAGNOSTICS title: it stood on the part list
+                    fill_rrect(cr, DIAG_X - 24, u.y + 36, 386 + 24, 400, 10, CARD, 0.94);
+                    unplugged(cr, u.x + u.w / 2.0, u.y + 78, 24); // above the texts
                 }
                 if (name.find("Startup") != std::string::npos) {
-                    text(cr, "TI", u.x + u.w / 2.0 - 40, u.y + 60, 24, ACCENT, -1, true);
-                    text(cr, "Revive", u.x + u.w / 2.0 - 40 + text_width(cr, "TI ", 24, true), u.y + 60, 24, VALUE, -1,
-                         true);
+                    // the title: in the middle of the start page's ring, above the sync page's bar - both in the
+                    // middle of the window's width (user 2026-12-13: it stood above the ring, 13 px off its middle)
+                    // Behind it the editor itself, dimmed, as the diagnostics page shows it small (same day: the
+                    // page looked empty). Live (cairo_live_editor): always this skin's current look, no picture file.
+                    const bool sync = name.find("syncing") != std::string::npos;
+                    dim_editor(cr, u);
+                    const double tw = text_width(cr, "TI Revive", 24, true), tx = u.x + u.w / 2.0 - tw / 2;
+                    const double ty = u.y + (sync ? SYNC_TITLE_Y : START_TITLE_Y);
+                    if (sync) // (the original's picture says so beside its bar)
+                        text(cr, "Syncing memory with Virus", u.x + u.w / 2.0, ty + 40, 13, VALUE);
+                    text(cr, "TI", tx, ty, 24, ACCENT, -1, true);
+                    text(cr, "Revive", tx + text_width(cr, "TI ", 24, true), ty, 24, VALUE, -1, true);
+                    for (const Use &o : uses_)
+                        if (g_layout_sink && o.attr == "NormalBack" && o.page == name && !o.param.empty()) {
+                            const double mx = tx + tw / 2 - (o.x + o.w / 2.0), my = ty - 8.5 - (o.y + o.h / 2.0); // (capitals 17 px)
+                            char f[200];
+                            snprintf(f, sizeof f, "%s: the title's middle stands %.1f, %.1f px from the middle of %s at %d,%d",
+                                     name.c_str(), mx, my, o.param.c_str(), o.x, o.y);
+                            if (std::abs(mx) > 1 || std::abs(o.x + o.w / 2.0 - (u.x + u.w / 2.0)) > 1 ||
+                                (o.w == o.h ? std::abs(my) > 1 : my > -20))
+                                g_layout_sink(f);
+                        }
                 }
             } else if (name == "BG_Delay_Classic.png" || name == "BG_Delay_Tape.png") {
                 // the delay's second group: the classic delay's LFO, a tape delay's filter - a titled panel
                 sub_panel(cr, u.x + 120, u.y + 10, u.w - 122, 100, name == "BG_Delay_Classic.png" ? "LFO" : "FILTER");
                 // R2 (user 2026-12-13): the LFO's shape keys in a card of their own inside it, in the card's
                 // colour (a panel inside a panel; modernlayout puts the keys there)
-                if (name == "BG_Delay_Classic.png")
-                    sub_panel(cr, u.x + 275, u.y + 34, 105, 54, "SHAPE", CARD);
+                if (name == "BG_Delay_Classic.png") {
+                    // its title in the middle over the keys, not bold (user 2026-12-13: it began at the card's left)
+                    sub_panel(cr, u.x + 275, u.y + 34, 105, 54, "SHAPE", CARD, true);
+                    const double mid = u.x + 275 + 105 / 2.0;
+                    double k0 = 1e9, k1 = 0, top = 1e9, foot = 0;
+                    for (const Use &k : uses_)
+                        if (k.attr == "NormalBack" && k.param == "Delay/LFO Shape" && k.page == "BG_Page_FX_2.png")
+                            k0 = std::min<double>(k0, k.x), k1 = std::max<double>(k1, k.x + k.w),
+                            top = std::min<double>(top, k.y), foot = std::max<double>(foot, k.y + k.h);
+                    // the title and the block of keys share the card's height evenly (same day: all stood near its top)
+                    const double cy = u.y + 34, a = SHAPE_TITLE_Y - 7 - 0, b = top - (cy + SHAPE_TITLE_Y), c = cy + 54 - foot;
+                    if (g_layout_sink && k1 > 0 && std::max({a, b, c}) - std::min({a, b, c}) > 1)
+                        g_layout_sink(name + ": SHAPE has " + std::to_string((int)a) + " px above its title, " +
+                                      std::to_string((int)b) + " between title and keys, " + std::to_string((int)c) + " below");
+                    if (g_layout_sink && k1 > 0 && std::abs(mid - (k0 + k1) / 2) > 1)
+                        g_layout_sink(name + ": the title SHAPE has its middle at " + std::to_string(mid) +
+                                      ", its keys theirs at " + std::to_string((k0 + k1) / 2));
+                }
             } else if (name == "BG_Page_FX_DistortionFilter.png" || name == "BG_Page_FX_DistortionStomps.png") {
                 // a distortion with a filter after it (treble boost or tone, and high cut): a titled panel; the
                 // other types' second parameter stands alone, as in the original
                 sub_panel(cr, u.x + 4, u.y, u.w - 4, u.h, "FILTER");
+                // (user 2026-12-13: the type menu in the header is as wide as this panel, edge on edge with it)
+                for (const Use &m : uses_)
+                    if (g_layout_sink && m.attr == "NormalBack" && m.type == "Menu" && m.param == "Patch Distortion/Type" &&
+                        (m.x != u.x + 4 || m.w != u.w - 4))
+                        g_layout_sink(name + ": the type menu stands at x " + std::to_string(m.x) + ", " + std::to_string(m.w) +
+                                      " px wide, the FILTER panel under it at " + std::to_string(u.x + 4) + ", " +
+                                      std::to_string(u.w - 4));
             } else if (name == "BG_Osc_FM.png" || name == "BG_Osc_HSaw_Sync.png") {
                 // oscillator 2's modulation group: FM, or sync with a HyperSaw - a titled panel either way
                 sub_panel(cr, u.x, u.y, u.w, u.h, name == "BG_Osc_FM.png" ? "FM" : "SYNC");
@@ -2240,6 +2390,7 @@ private:
     void decorate(cairo_t *cr, const std::string &holder)
     {
         std::vector<Rect> placed; // this background's sub-panel titles, also when it holds no controls: the next
+        title_rects_ = titles_; // (for the centring check)
         placed.swap(titles_);     // background drawn (in any order in the plug-in) starts without them
         now_panels_.clear();
         now_panels_.swap(panels_);
@@ -2266,12 +2417,27 @@ private:
                     continue;
                 if (holder == "BG_Page_Osc.png") // an oscillator's display draws its own axis (DSP_BG_Osc_View)
                     continue;
-                set(cr, LINE);
+                // A filter's display has a scope's grid (user 2026-12-13, their drawing: three vertical and three
+                // horizontal lines across the dark disc). The outer vertical ones 0.6 of the window's radius from
+                // the middle, the outer horizontal ones 0.4: between the type's word above and the value below,
+                // which a line at 0.6 would run through. In this background picture: drawn once, nothing per
+                // frame. Each line a chord of the disc, 1 px inside its edge - no clip: the plug-in clips to a
+                // path's bounds only (skincairo.h), a round clip is a square there. SCOPE: about 27 levels
+                // over the disc - LINE's 19 did not show on the user's screen, 33 still stood out. The
+                // horizontal lines carry the curve (scope_row, modernlayout scope_curves).
+                const double in = r - 1;
+                set(cr, SCOPE);
                 cairo_set_line_width(cr, 1);
-                cairo_move_to(cr, cx - r + 6, cy);
-                cairo_line_to(cr, cx + r - 6, cy);
-                cairo_move_to(cr, cx, cy - r + 6);
-                cairo_line_to(cr, cx, cy + r - 6);
+                for (const double at : {0.0, -0.6, 0.6}) {
+                    const double x = std::round(cx + at * r - 0.5) + 0.5, half = std::sqrt(in * in - (x - cx) * (x - cx));
+                    cairo_move_to(cr, x, cy - half);
+                    cairo_line_to(cr, x, cy + half);
+                }
+                for (const int which : {0, -1, 1}) {
+                    const double y = scope_row(cy, r, which) + 0.5, half = std::sqrt(in * in - (y - cy) * (y - cy));
+                    cairo_move_to(cr, cx - half, y);
+                    cairo_line_to(cr, cx + half, y);
+                }
                 cairo_stroke(cr);
                 continue;
             }
@@ -2310,12 +2476,12 @@ private:
         // the names of one row stand on one line: each is placed from its row's top and bottom
         std::map<const Use *, std::pair<double, double>> rows;
         for (auto &[u, s] : names) {
-            // (R1: also the named knobs, menus and keys of its mixed row, and a soft knob's field: row_bottom)
-            double top = u->y, bottom = row_bottom(*u);
+            // (R1: also the knobs, menus and keys of its mixed row, and a soft knob's field: row_line)
+            double top = u->y, line = row_line(*u);
             for (auto &[o, t] : names)
                 if (o != u && card_of(*o) == card_of(*u) && same_row(*u, *o) && together(u->chain, o->chain))
-                    top = std::min<double>(top, o->y), bottom = std::max<double>(bottom, o->y + o->h);
-            rows[u] = {top, bottom};
+                    top = std::min<double>(top, o->y), line = std::max(line, name_line(*o));
+            rows[u] = {top, line};
         }
         std::map<int, int> step; // card -> step of label_steps
         for (bool again = true; again;) {
@@ -2366,8 +2532,7 @@ private:
     {
         std::vector<LabelStep> v = {{SIZE_TEXT, LABEL_TRACK}, {SIZE_LAST, LABEL_TRACK}, {SIZE_LAST, 0},
                                     {SIZE_LAST, 0, true}};
-        if (holder == "BG_Page_Easy.png") // its few large controls
-            v.insert(v.begin(), {SIZE_VALUE, LABEL_TRACK});
+        (void)holder; // (the Easy page had a larger first size; user 2026-12-13: its names as the other pages')
         return v;
     }
 
@@ -2392,6 +2557,7 @@ private:
     };
     std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
     std::vector<Rect> titles_;     // the sub-panel titles of the background being drawn
+    std::vector<Rect> title_rects_; // the same, kept for check_layout
     struct Panel : Rect {
         std::string title;
     };
@@ -2418,10 +2584,21 @@ private:
     // named above itself, like a header: the delay's display box names its menus so (the original's place for
     // them), the Common page's controls stand each under its name, and an LFO's ENV MODE stands above its key
     // while MONO stands below its own (the original; user 2026-12-11 round 4)
+    // (the vocoder's two balance names: 2 px more from their sliders, towards each other - user 2026-12-13)
+    static double label_gap(const Use &u)
+    {
+        return u.holder == "BG_Page_Common.png" ? COMMON_LABEL_GAP
+               : u.param == "Vocoder/Balance" || u.param == "Vocoder/Spectral Balance" ? LABEL_GAP + 2 : LABEL_GAP;
+    }
     static bool named_above(const Use &u)
     {
+        // (user 2026-12-13: the reverb's MODE above its menu, clear of TYPE, which stands under the menu above)
         return u.holder.rfind("DSP_BG_Delay", 0) == 0 || u.param.find("/Envelope Mode") != std::string::npos ||
-               u.holder == "BG_Page_Common.png" || u.holder == "BG_Page_Preferences.png";
+               (u.holder == "BG_Page_FX_2.png" && u.param == "Reverb/Type") ||
+               u.param == "Vocoder/Spectral Balance" || // (user 2026-12-13: it mirrors SOURCE BALANCE above it)
+               // (user 2026-12-13: a soft knob's NAME n under its menu, DESTINATION n above the one over it)
+               (u.holder == "BG_Page_Common.png" && u.param.rfind("Soft Knobs/Name ", 0) != 0) ||
+               u.holder == "BG_Page_Preferences.png";
     }
 
     // two named controls stand in one row: their heights overlap by half and they end within 16 px (one named
@@ -2442,8 +2619,17 @@ private:
     {
         return u.attr == "NormalBack" && u.type == "Knob" && u.w <= 52 && !u.page.empty();
     }
-    // a key that keeps its name right under itself, whatever row it stands in (an LFO's MONO)
-    static bool own_line(const Use &u) { return u.param.find("/Poly Mode") != std::string::npos; }
+    static bool is_knob(const Use &u) { return u.type == "Knob" || u.type == "MaskedKnob"; }
+    // a control that keeps its name right under itself, whatever row it stands in: an on/off key (user 2026-12-13,
+    // round 6k: on its knob row's middle line with its name NAME_GAP under it - "the text must not be on the same
+    // line" as the knobs' names), and an LFO's ASSIGN menu beside the unnamed amount knob (round 6g)
+    static bool own_line(const Use &u)
+    {
+        // (the vocoder's SOURCE BALANCE: right under its slider, mirrored by SPECTRAL BALANCE - not on the name
+        // line of the A/R knob beside it)
+        return (on_off(u) && !named_above(u)) || u.param.find("/Dest Assign Target") != std::string::npos ||
+               u.param == "Vocoder/Balance";
+    }
     // K4: an on/off key (SYNC, MONO, ENV MODE, the effects' switches, HOLD): the original's round lights
     static bool on_off(const Use &u) { return led(u) || u.param == "Arpeggiator/HoldEnable"; }
     bool row_key(const Use &u) const
@@ -2453,7 +2639,7 @@ private:
         const std::string &bg = u.e->get("NormalBack");
         if (u.type == "Menu" || u.type == "HierarchicMenu")
             return layout_.tiles.count(bg) > 0 && u.w > 20;
-        // (not the Filter page's ANALOG MODE word key: on its knob's middle line it would stand on VEL's name)
+        // (the Filter page's ANALOG MODE is one of them since round 6k, right of KEY FLW)
         return on_off(u) || u.param == "Chorus/Speed";
     }
     // the card of its page a control stands in, whatever background holds it (-1: none)
@@ -2490,22 +2676,36 @@ private:
         return 2 * over >= std::min(a.h, b.h) && together(a.chain, b.chain) && card_in(a) == card_in(b) &&
                sub_in(a) == sub_in(b);
     }
-    // The lower edge of the row a control's name stands under: its own, that of the named knobs, menus and keys
-    // it shares a mixed row with (a partner without a name sets no name line: the LFO page's ASSIGN stays right
-    // under its menu beside the unnamed amount knob), and on the Easy page that of a soft knob's parameter field,
-    // which stands right under the knob with the name below it.
-    double row_bottom(const Use &u) const
+    // Where a control's name starts below it, by its kind (rule 0), and how far above it a name ends
+    double name_line(const Use &u) const
     {
-        double bottom = u.y + u.h;
+        if (is_knob(u)) {
+            const std::string &bg = u.e->get("NormalBack");
+            // (the vocoder's A/R stands between its two knobs, in the middle of the rows nothing is drawn in:
+            // 3 px further down than a name under a knob, user 2026-12-13)
+            return std::max<double>(u.y + u.h, std::round(u.y + u.h - knob_inset(u.h, is_wheel(u.type, bg)) + NAME_GAP)) +
+                   (u.param == "Vocoder/Attack" ? 3 : 0);
+        }
+        return u.y + u.h + (on_off(u) ? NAME_GAP : label_gap(u));
+    }
+    // (a knob's value arc and a wheel's rim begin 1 px inside the element's top)
+    static double gap_above(const Use &u) { return on_off(u) ? NAME_GAP : is_knob(u) ? NAME_GAP - 1 : label_gap(u); }
+    // The name line of the row a control stands in: its own, that of the knobs, menus and keys it shares a mixed
+    // row with, and on the Easy page FIELD_GAP under a soft knob's parameter field.
+    double row_line(const Use &u) const
+    {
+        double line = name_line(u);
+        if (own_line(u))
+            return line;
         for (const Use &o : uses_)
-            if (o.attr == "NormalBack" && mixed_row(u, o) && !label_of(o).empty() && !own_line(u) && !own_line(o))
-                bottom = std::max<double>(bottom, o.y + o.h);
+            if (o.attr == "NormalBack" && mixed_row(u, o) && !own_line(o))
+                line = std::max(line, name_line(o));
         if (u.param.rfind("Softknobs/Softknob ", 0) == 0)
             for (const Use &o : uses_)
-                if (o.type == "TextSlider" && o.page == u.page && o.y >= u.y + u.h &&
+                if (o.type == "TextSlider" && o.page == u.page && o.y >= u.y + u.h / 2 && // (under the knob's body)
                     o.param == "Soft Knobs/Name " + u.param.substr(19))
-                    bottom = std::max<double>(bottom, o.y + o.h + FIELD_PAD);
-        return bottom;
+                    line = std::max<double>(line, o.y + o.h + FIELD_PAD + FIELD_GAP);
+        return line;
     }
 
     // The faults of a page's rows and key groups (vtirender's live check, round 6).
@@ -2514,7 +2714,9 @@ private:
         // R1: a menu or key off its row's middle line (until round 6 they ended where the knobs ended)
         for (const Use &k : uses_)
             if (k.page == page && row_key(k))
-                for (const Use &o : uses_)
+                for (const Use &o : uses_) {
+                    // (round 6k: an on/off key too - 6j had it 9 px lower, for its name on the row's line; its
+                    // name stands NAME_GAP under the key instead, off the row's name line: own_line)
                     if (mixed_row(k, o) && std::abs(k.y + k.h / 2.0 - (o.y + o.h / 2.0)) > 0.5) {
                         char f[300];
                         snprintf(f, sizeof f, "%s: the %s %s at %d,%d stands %.1f px off the middle line of the knob %s",
@@ -2523,6 +2725,420 @@ private:
                         g_layout_sink(f);
                         break;
                     }
+                }
+        // FX 2 (user 2026-12-13): in DELAY and REVERB the knobs of the card and those in its inner card (LFO, FILTER,
+        // PREDELAY) stand on one middle line, their names on one line, the predelay's clock menu on the knobs' line
+        if (page == "BG_Page_FX_2.png")
+            for (const Card &c : page_cards().at(page)) {
+                if (c.sub || (std::string(c.title) != "Delay" && std::string(c.title) != "Reverb"))
+                    continue;
+                auto in = [&](const Use &u) {
+                    return u.page == page && u.attr == "NormalBack" && u.y + u.h / 2 >= c.y && u.y + u.h / 2 < c.y + c.h;
+                };
+                std::string knobs, names;
+                double k0 = -1, k1 = -1, n0 = -1, n1 = -1;
+                for (const Use &u : uses_)
+                    if (in(u) && ((is_knob(u) && u.h < 60) || u.param == "Reverb/Clock")) {
+                        const double m = u.y + u.h / 2.0;
+                        k0 = k0 < 0 ? m : std::min(k0, m), k1 = std::max(k1, m);
+                        knobs += " " + u.param + " " + std::to_string(m).substr(0, 5);
+                    }
+                for (const Drawn &d : drawn_)
+                    if (in(*d.u) && is_knob(*d.u) && d.u->h < 60) {
+                        n0 = n0 < 0 ? d.last : std::min(n0, d.last), n1 = std::max(n1, d.last);
+                        names += " " + d.s + " " + std::to_string(d.last).substr(0, 5);
+                    }
+                // (user 2026-12-13: REVERB looked low - its inner card stood in the middle and the centring check
+                // counted it, the wheel, menus and knobs beside it stood 7 px lower: what stands beside the inner
+                // card is in the middle of the card's height on its own)
+                double top = 1e9, bottom = 0;
+                auto beside = [&](double x, double y, double w, double h) {
+                    for (const Card &p : page_cards().at(page))
+                        if (p.sub && p.w > 0 && x + w / 2 >= p.x && x + w / 2 < p.x + p.w && y + h / 2 >= p.y && y + h / 2 < p.y + p.h)
+                            return;
+                    if (y >= c.y + HEADER_TOP + 9)
+                        top = std::min(top, y), bottom = std::max(bottom, y + h);
+                };
+                for (const Use &u : uses_)
+                    if (in(u) && !u.param.empty() && u.w > 0 && u.w < c.w / 2)
+                        beside(u.x, u.y, u.w, u.h);
+                for (const Drawn &d : drawn_)
+                    if (in(*d.u))
+                        beside(d.r.x, d.r.y, d.r.w, d.r.h);
+                if (std::abs((top - c.y) - (c.y + c.h - bottom)) > 2)
+                    g_layout_sink(page + ": beside its inner card " + c.title + " has " + std::to_string((int)(top - c.y)) +
+                                  " px above its content and " + std::to_string((int)(c.y + c.h - bottom)) + " below");
+                if (k1 - k0 > 0.5)
+                    g_layout_sink(page + ": the knobs of " + c.title + " are not on one middle line:" + knobs);
+                if (n1 - n0 > 0.5)
+                    g_layout_sink(page + ": the knob names of " + c.title + " are not on one line:" + names);
+            }
+        // FX 2 VOCODER (user 2026-12-13): the two balance sliders mirror each other - source slider, SOURCE BALANCE,
+        // SPECTRAL BALANCE, spectral slider: the lower name above its slider, both names as far from their sliders
+        // and from the pair's middle
+        if (page == "BG_Page_FX_2.png") {
+            const Drawn *src = nullptr, *spec = nullptr;
+            for (const Drawn &d : drawn_)
+                if (d.u->page == page && d.u->param == "Vocoder/Balance")
+                    src = &d;
+                else if (d.u->page == page && d.u->param == "Vocoder/Spectral Balance")
+                    spec = &d;
+            if (src && spec) {
+                const double mid = (src->u->y + spec->u->y + spec->u->h) / 2.0;
+                char f[300];
+                snprintf(f, sizeof f, "%s: the vocoder's balance sliders at %d and %d, their names %.1f..%.1f and %.1f..%.1f (middle %.1f)",
+                         page.c_str(), src->u->y, spec->u->y, src->r.y, src->r.y + src->r.h, spec->r.y, spec->r.y + spec->r.h, mid);
+                if (spec->where != 1 || src->where != 0)
+                    g_layout_sink(std::string(f) + ": SPECTRAL BALANCE stands above its slider, SOURCE BALANCE under its own");
+                else if (std::abs((src->r.y - (src->u->y + src->u->h)) - (spec->u->y - (spec->r.y + spec->r.h))) > 1 ||
+                         std::abs((mid - (src->r.y + src->r.h)) - (spec->r.y - mid)) > 1)
+                    g_layout_sink(std::string(f) + ": the two do not mirror each other");
+                // the group stands on the middle of the A/R knob pair beside it (user, same day: it looked off the
+                // card's middle)
+                const Use *at = nullptr, *re = nullptr;
+                for (const Use &u : uses_)
+                    if (u.page == page && u.attr == "NormalBack" && (u.param == "Vocoder/Attack" || u.param == "Vocoder/Release"))
+                        (u.param == "Vocoder/Attack" ? at : re) = &u;
+                if (at && re)
+                    if (const double knobs = (at->y + re->y + re->h) / 2.0; std::abs(mid - knobs) > 1)
+                        g_layout_sink(std::string(f) + ": the A/R knobs' middle is at " + std::to_string(knobs));
+            }
+        }
+        // FX 2 VOCODER (user 2026-12-13, like the original): A/R stands between its two knobs - attack above,
+        // release below - as far from the one's visible edge as from the other's
+        if (page == "BG_Page_FX_2.png")
+            for (const Drawn &d : drawn_)
+                for (const Use &r : uses_)
+                    if (d.u->page == page && d.u->param == "Vocoder/Attack" && r.page == page && r.attr == "NormalBack" &&
+                        r.param == "Vocoder/Release") {
+                        // (the rows nothing is drawn in: from under the upper knob's body to the capitals' top, from
+                        // their foot to the lower knob's body, which begins knob_inset inside its element like the
+                        // upper one ends - user, same day: the name stood 7 rows under the one and 12 above the other)
+                        const double inset = std::floor(knob_inset(r.h, false));
+                        // (a name's box begins one row above its capitals)
+                        const double up = d.r.y + 1 - (d.u->y + d.u->h - inset + 1), down = r.y + inset - (d.r.y + d.r.h);
+                        char f[300];
+                        snprintf(f, sizeof f, "%s: A/R %.1f..%.1f, its knobs at %d and %d (%d high): %.1f px under the upper one, %.1f above the lower",
+                                 page.c_str(), d.r.y, d.r.y + d.r.h, d.u->y, r.y, r.h, up, down);
+                        if (d.where != 0 || up < LABEL_GAP || std::abs(up - down) > 0.5)
+                            g_layout_sink(f);
+                    }
+        // Common (user 2026-12-13): OUTPUT's and CATEGORY's menus and slider use the card's width, as far from its
+        // right edge as from its left; a SOFT KNOB card reads DESTINATION n, its menu, the name's menu, NAME n (the
+        // lower name under its menu, as the original has it); the content of these five cards in the middle of the
+        // card's height
+        // (the slider's two ends, MAIN OUT and SECOND OUT: as far under its thumb as the page's names from their
+        // controls - user, same day: they stood 3 px under it)
+        if (page == "BG_Page_Common.png")
+            for (const Card &c : page_cards().at(page))
+                for (const Use &u : uses_)
+                    if (c.w == 0 && u.page == page && u.attr == "NormalBack" && u.param == "Surround/Balance")
+                        if (const double gap = c.y - (u.y + u.h / 2.0 + 6); std::abs(gap - COMMON_LABEL_GAP) > 1)
+                            g_layout_sink(page + ": " + upper(c.title) + " stands " + std::to_string((int)std::round(gap)) +
+                                          " px under the slider's thumb, not " + std::to_string((int)COMMON_LABEL_GAP));
+        if (page == "BG_Page_Common.png")
+            for (const Drawn &d : drawn_)
+                // (a menu beside a higher field has its name on the row's line: the field's 2 px more)
+                if (const double gap = d.where == 1 ? d.u->y - (d.r.y + d.r.h) : d.r.y - (d.u->y + d.u->h);
+                    d.u->page == page && d.where != 2 && (gap < COMMON_LABEL_GAP - 1 || gap > COMMON_LABEL_GAP + 2))
+                    g_layout_sink(page + ": " + d.s + " stands " + std::to_string((int)std::round(gap)) +
+                                  " px from its control, the page's names stand " + std::to_string((int)COMMON_LABEL_GAP));
+        if (page == "BG_Page_Common.png")
+            for (const Card &c : page_cards().at(page)) {
+                const std::string t = c.title;
+                if (c.w <= 0 || (t != "Output" && t != "Category" && t.rfind("Soft knob", 0) != 0))
+                    continue;
+                double x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0;
+                auto in = [&](const Use &u) {
+                    return u.page == page && u.x + u.w / 2 >= c.x && u.x + u.w / 2 < c.x + c.w && u.y + u.h / 2 >= c.y &&
+                           u.y + u.h / 2 < c.y + c.h;
+                };
+                for (const Use &u : uses_)
+                    if (in(u) && u.attr == "NormalBack" && u.w > 0 && u.w < c.w && u.h < c.h / 2)
+                        x0 = std::min<double>(x0, u.x), x1 = std::max<double>(x1, u.x + u.w), y0 = std::min<double>(y0, u.y),
+                        y1 = std::max<double>(y1, u.y + u.h);
+                for (const Drawn &d : drawn_)
+                    if (in(*d.u)) {
+                        y0 = std::min(y0, d.r.y), y1 = std::max(y1, d.r.y + d.r.h);
+                        const bool lower = d.u->param.rfind("Soft Knobs/Name ", 0) == 0;
+                        if (t.rfind("Soft knob", 0) == 0 && (d.where != (lower ? 0 : 1) ||
+                                                              (lower && std::abs(d.r.y - (d.u->y + d.u->h) - COMMON_LABEL_GAP) > 1)))
+                            g_layout_sink(page + ": " + d.s + (lower ? " stands COMMON_LABEL_GAP under its menu" : " stands above its menu"));
+                    }
+                char f[300];
+                snprintf(f, sizeof f, "%s: the card %s has its controls from %.0f to %.0f px of its %d px width, its content from %.0f to %.0f of its %d px height",
+                         page.c_str(), c.title, x0 - c.x, x1 - c.x, c.w, y0 - c.y, y1 - c.y, c.h);
+                if (t.rfind("Soft knob", 0) != 0 && std::abs((x0 - c.x) - (c.x + c.w - x1)) > 1)
+                    g_layout_sink(std::string(f) + ": not as far from the right edge as from the left");
+                // (a SOFT KNOB card's four stand 7 px under the middle: DESTINATION n looked pressed against the
+                // title, user 2026-12-13)
+                else if (const double low = ((y0 - c.y) - (c.y + c.h - y1)) / 2; t.rfind("Soft knob", 0) == 0) {
+                    if (low < 6 || low > 8)
+                        g_layout_sink(std::string(f) + ": not 6 to 8 px under the middle of the card's height");
+                } else if (std::abs(low) > 0.75)
+                    g_layout_sink(std::string(f) + ": not in the middle of the card's height");
+            }
+        // A filter wheel's curve stands on its display's grid (user 2026-12-13): the flat level on the middle
+        // horizontal line, the peak at full resonance on the upper one, the curve's end on the lower one
+        // (modernlayout scope_curves gives the renderer the rows; the lines are drawn here, scope_row); so the
+        // type's word above the upper line and the value below the lower one stay clear of it
+        if (page == "BG_Page_Easy.png" || page == "BG_Page_Filter.png")
+            for (const Use &w : uses_)
+                for (const Use &e : uses_) {
+                    if (w.page != page || e.page != page || w.type != "MaskedKnob" || w.attr != "NormalBack" ||
+                        e.type.find("4Response") == std::string::npos || e.param != w.param || w.w < 100)
+                        continue;
+                    const double cy = w.y + w.h / 2.0, r = w.w / 2.0 - 10;
+                    const int up = scope_row(cy, r, -1), mid = scope_row(cy, r, 0), low = scope_row(cy, r, 1);
+                    const std::string &top = e.e->get("CurveTop"), &base = e.e->get("CurveBase");
+                    const int off = e.type == "BP4Response" ? 0 : 1; // (the renderer draws that one half a pixel lower)
+                    char m[300];
+                    snprintf(m, sizeof m, "%s: %s of %s: the grid's lines in rows %d, %d and %d, the curve's peak, level and end in %d, %d and %d",
+                             page.c_str(), e.type.c_str(), e.param.c_str(), up, mid, low, top.empty() ? -1 : e.y + atoi(top.c_str()) - off,
+                             base.empty() ? -1 : e.y + atoi(base.c_str()) - off, e.y + e.h - 1 - off);
+                    bool bad = top.empty() || base.empty() || e.y + atoi(top.c_str()) - off != up || e.y + atoi(base.c_str()) - off != mid ||
+                               e.y + e.h - 1 - off != low;
+                    for (const Use &t : uses_)
+                        if (t.page == page && t.x >= w.x && t.x + t.w <= w.x + w.w && t.y >= w.y && t.y + t.h <= w.y + w.h &&
+                            ((t.type == "TextSlider" && t.param == w.param && t.y <= low) ||
+                             (t.type == "VerticalKnob" && t.attr == "NormalBack" && t.y + t.h > up)))
+                            bad = true, snprintf(m + strlen(m), sizeof m - strlen(m), "; %s at %d..%d in its way", t.type.c_str(), t.y, t.y + t.h);
+                    if (bad)
+                        g_layout_sink(m);
+                }
+        // The Easy page's names in the size of every other page's (user 2026-12-13: they were larger than the Osc
+        // page's): a line's capitals are as high as SIZE_TEXT's
+        if (page == "BG_Page_Easy.png")
+            for (const Drawn &d : drawn_)
+                if (d.u->page == page && d.first == d.last && d.r.h != std::ceil(SIZE_TEXT * 0.73))
+                    g_layout_sink(page + ": the name " + d.s + " has capitals " + std::to_string((int)d.r.h) +
+                                  " px high, the other pages' names " + std::to_string((int)std::ceil(SIZE_TEXT * 0.73)));
+        // A filter wheel names its type as an oscillator's wheel names its kind (same day: "Low Pass" in the value
+        // text's style, CLASSIC as a name): the same word style (value_display), as far under the wheel's top
+        if (page == "BG_Page_Filter.png") {
+            const Use *ow = nullptr, *ov = nullptr;
+            for (const Use &u : uses_)
+                if (u.page == "BG_Page_Osc.png" && u.attr == "NormalBack") {
+                    if (u.type == "MaskedKnob" && u.param == "Oscillator 1/Shape")
+                        ow = &u;
+                    else if (u.e->get("NormalBack") == "DSP_BG_Osc_View_Classic.png" && !ov)
+                        ov = &u;
+                }
+            for (const Use &m : uses_)
+                for (const Use &w : uses_)
+                    if (ow && ov && m.page == page && w.page == page && m.type == "VerticalKnob" && w.type == "MaskedKnob" &&
+                        m.attr == "NormalBack" && w.attr == "NormalBack" && m.param.rfind("Filter ", 0) == 0 &&
+                        m.param.size() == 13 && w.param == m.param.substr(0, 9) + "Cutoff") {
+                        const double mine = m.y + WORD_BASE(m.h) - w.y, theirs = ov->y + OSC_VIEW_TITLE - ow->y;
+                        if (std::abs(mine - theirs) > 1 || WORD_SIZE != SIZE_TEXT)
+                            g_layout_sink(page + ": " + m.param + "'s word stands " + std::to_string(mine) +
+                                          " px under its wheel's top, an oscillator's " + std::to_string(theirs) +
+                                          "; its size " + std::to_string(WORD_SIZE));
+                    }
+        }
+        // The Easy page's filter wheel shows the Filter page's display at its own size (user 2026-12-13: the two
+        // looked different): what stands in the wheel - response, type, value - has the same place and size there,
+        // times the wheels' ratio. (Face, crosshair and curve are one drawing for both.)
+        if (page == "BG_Page_Easy.png") {
+            auto find = [&](const std::string &pg, const std::string &type, const std::string &param) -> const Use * {
+                for (const Use &u : uses_)
+                    if (u.page == pg && u.type == type && u.param == param && (u.attr == "NormalBack" || u.attr == "ControlFont" || u.attr.empty()))
+                        return &u;
+                return nullptr;
+            };
+            const std::string F = "BG_Page_Filter.png", cut = "Filter 1/Cutoff";
+            const Use *we = find(page, "MaskedKnob", cut), *wf = find(F, "MaskedKnob", cut);
+            for (const auto &[type, param] : std::vector<std::pair<std::string, std::string>>{
+                     {"LP4Response", cut}, {"HP4Response", cut}, {"BP4Response", cut}, {"BS4Response", cut},
+                     {"VerticalKnob", "Filter 1/Mode"}, {"TextSlider", cut}}) {
+                const Use *e = find(page, type, param), *f = find(F, type, param);
+                if (!we || !wf || !e || !f) {
+                    g_layout_sink(page + ": no " + type + " to compare with the Filter page's");
+                    continue;
+                }
+                const double k = (double)we->w / wf->w;
+                const double dy = (e->y + e->h / 2.0 - we->y) - (f->y + f->h / 2.0 - wf->y) * k;
+                const double dx = (e->x + e->w / 2.0 - we->x) - (f->x + f->w / 2.0 - wf->x) * k;
+                const bool graph = type.find("Response") != std::string::npos;
+                char m[300];
+                snprintf(m, sizeof m, "%s: the filter wheel's %s is %dx%d, %.1f, %.1f px off the Filter page's place (%dx%d there, times %.2f)",
+                         page.c_str(), type.c_str(), e->w, e->h, dx, dy, f->w, f->h, k);
+                // (a response's height and with it its middle follow the display's grid: the check above this one)
+                if (std::abs(dx) > 1 || (!graph && (std::abs(dy) > 1 || std::abs(e->h - f->h * k) > 1)) ||
+                    (graph && std::abs(e->w - f->w * k) > 1))
+                    g_layout_sink(m);
+            }
+        }
+        // OSCILLATOR 3's mode menu begins where UNISON's below it begins (user 2026-12-13, an exception to "each
+        // card on its own" for this pair: it began 6 px further right)
+        if (page == "BG_Page_Osc.png")
+            for (const Use &a : uses_)
+                for (const Use &b : uses_)
+                    if (a.page == page && b.page == page && a.attr == "NormalBack" && b.attr == a.attr && a.type == "Menu" &&
+                        b.type == "Menu" && a.param == "Oscillator 3/Mode" && b.param == "Unison/Mode" && a.x != b.x)
+                        g_layout_sink(page + ": OSCILLATOR 3's mode menu begins at " + std::to_string(a.x) + ", UNISON's at " +
+                                      std::to_string(b.x));
+        // OSCILLATOR COMMON's first row (user 2026-12-13: the sync key and the envelope knob stood at the card's
+        // far left and far right): their middles at one and two thirds of the card's width
+        if (page == "BG_Page_Osc.png")
+            for (const Use &u : uses_)
+                if (u.page == page && u.attr == "NormalBack" && card_of(u) >= 0 &&
+                    (u.param == "Oscillator 1/Sync" || u.param.find("/FilterEnv > Pitch") != std::string::npos)) {
+                    const Card &c = page_cards().at(page)[(size_t)card_of(u)];
+                    const double want = c.x + c.w * (u.type == "Button" ? 1 : 2) / 3.0;
+                    if (std::abs(u.x + u.w / 2.0 - want) > 1)
+                        g_layout_sink(page + ": " + u.param + " has its middle at " + std::to_string(u.x + u.w / 2.0) +
+                                      ", a third of its card is at " + std::to_string(want));
+                }
+        // the big ring of OSC 1 / FILTER 1 and of OSC 2 / FILTER 2 in one place and size (user 2026-12-13: going
+        // from one page to the other the ring must not jump; it stood 27 px lower on the Osc page, 2 px further left
+        // on its right side)
+        if (page == "BG_Page_Osc.png")
+            for (const Use &a : uses_)
+                for (const Use &b : uses_)
+                    if (a.page == page && b.page == "BG_Page_Filter.png" && a.attr == "NormalBack" && b.attr == a.attr &&
+                        a.type == "MaskedKnob" && b.type == a.type && a.w >= 100 && b.w >= 100 && card_of(a) == card_of(b) &&
+                        (a.x != b.x || a.y != b.y || a.w != b.w || a.h != b.h)) {
+                        char f[300];
+                        snprintf(f, sizeof f, "%s: the ring %s at %d,%d %dx%d, the Filter page's %s at %d,%d %dx%d", page.c_str(),
+                                 a.param.c_str(), a.x, a.y, a.w, a.h, b.param.c_str(), b.x, b.y, b.w, b.h);
+                        g_layout_sink(f);
+                    }
+        // LFO page (user 2026-12-13): LFO 1's and LFO 2's rate wheels are one size (LFO 3's is the one that fits its
+        // lower card: check_layout); a chevron like the Easy page's stands between each LFO's card and its
+        // modulation card, at the middle of their height, in a gap as wide as the Easy page's; FADE IN stands in an
+        // inner card of its own, as the original has it
+        if (page == "BG_Page_LFO.png") {
+            const Use *w1 = nullptr, *w2 = nullptr, *fade = nullptr;
+            for (const Use &u : uses_)
+                if (u.page == page && u.attr == "NormalBack") {
+                    if (u.type == "MaskedKnob" && u.param == "LFO 1/Rate")
+                        w1 = &u;
+                    if (u.type == "MaskedKnob" && u.param == "LFO 2/Rate")
+                        w2 = &u;
+                    if (u.param == "LFO 3/Fade In")
+                        fade = &u;
+                }
+            if (w1 && w2 && (w1->w != w2->w || w1->h != w2->h))
+                g_layout_sink(page + ": the wheel of LFO 1 is " + std::to_string(w1->w) + " px, LFO 2's " + std::to_string(w2->w));
+            const auto &cards = page_cards().at(page);
+            for (size_t i = 0; i + 1 < cards.size(); i++) {
+                const Card &a = cards[i], &b = cards[i + 1];
+                if (a.sub || b.sub || a.w == 0 || b.w == 0 || a.y != b.y || std::string(b.title).find("modulation") == std::string::npos)
+                    continue;
+                bool chevron = false;
+                for (const Line &l : page_lines().at(page))
+                    chevron = chevron || (l.pts.size() == 3 && !l.arrow && l.pts[0].first > a.x + a.w && l.pts[1].first < b.x &&
+                                          std::abs(l.pts[1].second - (a.y + a.h / 2.0)) <= 1);
+                if (!chevron)
+                    g_layout_sink(page + ": no chevron between " + a.title + " and " + b.title);
+                if (b.x - a.x - a.w != 16) // (user: the chevron needs the room it has on the Easy page)
+                    g_layout_sink(page + ": " + std::to_string(b.x - a.x - a.w) + " px between " + a.title + " and " + b.title +
+                                  ", the Easy page's chevrons have 16");
+            }
+            bool inner = false;
+            for (const Card &c : cards)
+                inner = inner || (fade && c.sub && c.w > 0 && fade->x >= c.x && fade->y >= c.y && fade->x + fade->w <= c.x + c.w &&
+                                  fade->y + fade->h <= c.y + c.h);
+            if (fade && !inner)
+                g_layout_sink(page + ": FADE IN stands in no inner card");
+        }
+        // a Matrix slot: the source menu on top of the three destination menus, as wide as they, one pitch from row to
+        // row, and the tree line begins at the source's row (user 2026-12-13: the source stood in the header line,
+        // wider than the destinations, the line began under the title)
+        if (page == "BG_Page_Matrix.png")
+            for (int slot = 1; slot <= 6; slot++) {
+                const Use *m[4] = {};
+                for (const Use &u : uses_)
+                    if (u.page == page && u.attr == "NormalBack" && u.type == "Menu")
+                        for (int i = 0; i < 4; i++)
+                            if (u.param == "Assign Slot " + std::to_string(slot) + (i ? "/Destination " + std::to_string(i) : "/Source"))
+                                m[i] = &u;
+                if (!m[0] || !m[1] || !m[2] || !m[3])
+                    continue;
+                bool line = false; // one that begins beside the source menu, inside its card
+                const Card &c = page_cards().at(page)[(size_t)card_of(*m[0])];
+                for (const Line &l : page_lines().at(page))
+                    line = line || (l.pts[0].second >= m[0]->y && l.pts[0].second < m[0]->y + m[0]->h &&
+                                    l.pts[0].first >= c.x && l.pts[0].first < m[0]->x);
+                const int pitch = m[1]->y - m[0]->y;
+                if (m[0]->x != m[1]->x || m[0]->w != m[1]->w || pitch <= 0 || m[2]->y - m[1]->y != pitch ||
+                    m[3]->y - m[2]->y != pitch || !line)
+                    g_layout_sink(page + ": slot " + std::to_string(slot) + ": the source menu at " + std::to_string(m[0]->x) +
+                                  "," + std::to_string(m[0]->y) + " " + std::to_string(m[0]->w) + " px wide, the first " +
+                                  "destination at " + std::to_string(m[1]->x) + "," + std::to_string(m[1]->y) + " " +
+                                  std::to_string(m[1]->w) + " px wide, " + (line ? "a" : "no") +
+                                  " tree line from the source's row");
+            }
+        // KEY FLW off the middle like the original's: FILTER 1's left of its card's middle, FILTER 2's as far right
+        // of its card's; ANALOG MODE an on/off key (K4) right of FILTER 1's, on its middle line (user 2026-12-13:
+        // both stood in the middle under the ring, ANALOG MODE a word key beside it)
+        if (page == "BG_Page_Filter.png") {
+            const Use *k1 = nullptr, *k2 = nullptr;
+            for (const Use &u : uses_)
+                if (u.page == page && u.attr == "NormalBack" && u.type == "Knob" && card_of(u) >= 0) {
+                    if (u.param == "Filter 1/Keyfollow")
+                        k1 = &u;
+                    if (u.param == "Filter 2/Keyfollow")
+                        k2 = &u;
+                }
+            if (k1 && k2) {
+                const Card &c1 = page_cards().at(page)[(size_t)card_of(*k1)], &c2 = page_cards().at(page)[(size_t)card_of(*k2)];
+                const int left = k1->x - c1.x, right = c2.x + c2.w - (k2->x + k2->w);
+                if (left != right || k1->y - c1.y != k2->y - c2.y || k1->x + k1->w / 2.0 >= c1.x + c1.w / 2.0 - 20)
+                    g_layout_sink(page + ": KEY FLW stands " + std::to_string(left) + " px from FILTER 1's left edge and " +
+                                  std::to_string(right) + " px from FILTER 2's right edge: not mirrored, left and right " +
+                                  "of the cards' middles");
+                for (const Use &u : uses_)
+                    if (u.page == page && u.attr == "NormalBack" && u.type == "RadioButton" && u.param == "Filter 1/Mode" &&
+                        u.y > k1->y - 40 && // (not the mode keys in the header)
+                        (!on_off(u) || u.w != 17 || u.h != 13 || u.x < k1->x + k1->w ||
+                         u.y + u.h / 2.0 != k1->y + k1->h / 2.0))
+                        g_layout_sink(page + ": ANALOG MODE at " + std::to_string(u.x) + "," + std::to_string(u.y) + " " +
+                                      std::to_string(u.w) + "x" + std::to_string(u.h) +
+                                      " is no on/off key right of KEY FLW on its middle line");
+            }
+        }
+        // both envelope displays of the Filter page end as far from their card's right edge (user 2026-12-13: the
+        // amplifier envelope's ended 44 px before it, the filter envelopes' 7)
+        if (page == "BG_Page_Filter.png") {
+            int pad = -1;
+            for (const Use &u : uses_)
+                if (u.page == page && u.attr == "NormalBack" && u.type == "ADSTREnvelope" && card_of(u) >= 0) {
+                    const Card &c = page_cards().at(u.holder)[(size_t)card_of(u)];
+                    const int p = c.x + c.w - (u.x + u.w);
+                    if (pad >= 0 && p != pad)
+                        g_layout_sink(page + ": the display " + u.param + " ends " + std::to_string(p) +
+                                      " px before its card's right edge, another " + std::to_string(pad));
+                    pad = pad < 0 ? p : pad;
+                }
+        }
+        // every card's header line alike (round 6k): the title HEADER_Y under its card's top and HEADER_H high,
+        // a menu beside it with its top edge on the top of the title's capitals, a key in the header's middle (bug: OSC 1/2 and FILTER 1/2 had the title 17 px
+        // lower than the card beside them, for a 23 px menu or the keys on its line)
+        for (const Use &u : uses_) {
+            const int ci = u.page == page && u.attr == "NormalBack" && u.w > 0 && u.h > 0 ? card_of(u) : -1;
+            if (ci < 0)
+                continue;
+            const Card &c = page_cards().at(u.holder)[(size_t)ci];
+            const bool title = !u.e->get("Title").empty();
+            char f[300] = "";
+            if (title && (u.y - c.y != HEADER_Y || u.h != HEADER_H))
+                snprintf(f, sizeof f, "%s: the title %s stands %d px under its card's top and is %d px high", page.c_str(),
+                         c.title, u.y - c.y, u.h);
+            else if (title || !*c.title || u.param.empty() || is_knob(u) || u.y >= c.y + HEADER_TOP + 9)
+                continue; // (no menu or key beginning above the title's baseline: none on the title's line)
+            else if (u.type.find("Menu") != std::string::npos && u.param.rfind("Oscillator ", 0) != 0)
+                continue; // (the user's rule is for OSC 1/2's model menus; the Matrix and FX 1 menus stay as they were)
+            else if (u.type.find("Menu") != std::string::npos ? u.y != c.y + HEADER_TOP
+                                                              : u.y < c.y + HEADER_Y || u.y + u.h > c.y + HEADER_Y + HEADER_H ||
+                                                                    std::abs(u.y + u.h / 2.0 - (c.y + HEADER_Y + HEADER_H / 2.0)) > 0.5)
+                snprintf(f, sizeof f, "%s: the %s %s at %d,%d (%d px high) begins %d px under the top of the card %s: a menu "
+                                      "begins at %d, a key stands in the middle of the header line",
+                         page.c_str(), u.type.c_str(), u.param.c_str(), u.x, u.y, u.h, u.y - c.y, c.title, HEADER_TOP);
+            if (*f)
+                g_layout_sink(f);
+        }
     }
 
     // R2 (user 2026-12-13, round 6): a group of related keys stands in a small titled panel of its own - the sub
@@ -2575,28 +3191,34 @@ private:
         const double eps = 0.01;
         for (const Drawn &d : drawn_) {
             const Rect self{(double)d.u->x, (double)d.u->y, (double)d.u->w, (double)d.u->h};
-            if (self.hits(grown(d.r, LABEL_GAP - eps)))
-                say(d, "nearer than 4 px to its control");
+            // its own control: the kind's gap on the side the name stands (rule 0)
+            if (d.where == 0 ? d.r.y < name_line(*d.u) - eps
+                             : d.where == 1 ? d.r.y + d.r.h > self.y - gap_above(*d.u) + eps : self.hits(grown(d.r, LABEL_GAP - eps)))
+                say(d, "nearer than its kind's gap to its control");
+            // other controls: LABEL_GAP beside and beyond it (towards its own row the row's name line rules)
+            const Rect room{d.r.x - LABEL_GAP + eps, d.r.y - (d.where == 0 ? 0 : LABEL_GAP) + eps, d.r.w + 2 * LABEL_GAP - 2 * eps,
+                            d.r.h + (d.where == 2 ? 2 : 1) * LABEL_GAP - 2 * eps};
             for (const Placed &c : controls_) {
                 const bool holds = c.r.x <= self.x && c.r.y <= self.y && self.x + self.w <= c.r.x + c.r.w &&
                                    self.y + self.h <= c.r.y + c.r.h;
-                if (!c.box && !holds && together(c.chain, d.u->chain) && c.hits(grown(d.r, LABEL_GAP - eps)))
+                if (!c.box && !holds && together(c.chain, d.u->chain) && c.hits(room))
                     say(d, "nearer than 4 px to the control at " + std::to_string((int)c.r.x) + "," +
                                std::to_string((int)c.r.y));
             }
             // A name stands LABEL_GAP under its control, or under the lowest control of its row: since round 6
             // (R1) a menu or key stands on its row's middle line, its name on the knobs' name line below it.
             // (Round 4 had them end where the knobs ended, the name right under each: the user's new decision.)
-            double bottom = std::max(self.y + self.h, row_bottom(*d.u));
+            double line = row_line(*d.u);
             for (const Drawn &o : drawn_)
                 if (card_of(*d.u) == card_of(*o.u) && same_row(*d.u, *o.u) && together(d.u->chain, o.u->chain))
-                    bottom = std::max<double>(bottom, o.u->y + o.u->h);
-            if (const double far = d.r.y - bottom; d.where == 0 && far > LABEL_GAP + eps)
-                say(d, "is " + std::to_string((int)std::round(far)) + " px below its row");
+                    line = std::max(line, name_line(*o.u));
+            if (const double far = d.r.y - line; d.where == 0 && std::abs(far) > eps)
+                say(d, "is " + std::to_string((int)std::round(far)) + " px off its row's name line");
             // An LFO's MONO: its name right under its own key (user 2026-12-13, round 6d: on the knobs' name
             // line it stood far below the key, with ENV MODE's key between them)
-            if (own_line(*d.u) && (d.where != 0 || std::abs(d.r.y - (self.y + self.h + LABEL_GAP)) > eps))
-                say(d, "does not stand right under its own key");
+            // (round 6g: an LFO's ASSIGN too, 4 px under its menu: under the amount knob it stood 14 px below it)
+            if (own_line(*d.u) && (d.where != 0 || std::abs(d.r.y - name_line(*d.u)) > eps))
+                say(d, "does not stand right under its own control");
             // (round 4: the original has ENV MODE above its key, MONO below its own)
             if (d.u->param.find("/Envelope Mode") != std::string::npos && d.where != 1)
                 say(d, "stands below its key, the original's stands above");
@@ -2641,29 +3263,163 @@ private:
                     say(d, "and " + other + ": one row, not on one baseline");
             }
         }
-        // Easy (user 2026-12-13, round 6): a soft knob, its parameter's field right under it, then its name; the
-        // three names on the line of DELAY SEND, REVERB SEND and CHORUS MIX in the card beside them (the names
-        // stood between knob and field, 8 px above the effects' line)
-        if (holder == "BG_Page_Easy.png") {
-            const Drawn *line = nullptr;
+        // Easy (user 2026-12-13, round 6): a soft knob, its parameter's field right under it, then its name
+        // FIELD_GAP under the field's box. Round 6j: "each card lives on its own" - the names of SOFT KNOBS and
+        // EFFECTS share no line. Round 6k: the content of every card of the page (controls to names) stands in the
+        // middle of the card's whole height, the header counted in (it stood in the middle of the room under the
+        // title, which read as too low). The Osc and Filter pages too (a try): what stands on the page itself counts, not a
+        // menu on the title's line and not the panels at a card's bottom (the classic box, FM); a card whose
+        // content begins right under the header line has no room to go higher (Oscillator common, Noise, Punch).
+        // (user, same day, the rule for all of them: in the middle of the card's whole height, but what stands
+        // under the title keeps TITLE_GAP to it - a small card's content is pushed down to that, off the middle)
+        if (holder == "BG_Page_Easy.png" || holder == "BG_Page_Osc.png" || holder == "BG_Page_Filter.png" ||
+            holder == "BG_Page_LFO.png" || holder == "BG_Page_Matrix.png" || holder == "BG_Page_FX.png" ||
+            holder == "BG_Page_FX_2.png") {
+            std::map<int, std::pair<double, double>> span; // card -> content top, bottom
+            std::map<int, double> under;                   // card -> the top of what stands under its title
+            auto add = [&](int ci, double x, double y, double w, double h) {
+                if (ci < 0)
+                    return;
+                const Card &c = page_cards().at(holder)[(size_t)ci];
+                auto &sp = span.emplace(ci, std::make_pair(1e9, 0.0)).first->second;
+                sp = {std::min(sp.first, y), std::max(sp.second, y + h)};
+                for (const Rect &t : title_rects_) // (its title: drawn 8 px under the card's top, see the container)
+                    // (a Matrix slot: nothing in the header line at all, as if all of it stood under the title)
+                    if (t.y == c.y + 8 && t.x >= c.x && t.x < c.x + c.w &&
+                        ((x < t.x + t.w && x + w > t.x) || holder == "BG_Page_Matrix.png"))
+                        under[ci] = std::min(under.count(ci) ? under[ci] : 1e9, y);
+            };
+            std::set<int> ring; // OSC 1/2, FILTER 1/2: their big ring's place is fixed (check_page), no centring
+            for (const Use *u : holders_.at(holder))
+                if (holder != "BG_Page_Easy.png" && holder != "BG_Page_LFO.png" && u->type == "MaskedKnob" && u->w >= 100)
+                    ring.insert(card_of(*u));
+            for (const Use *u : holders_.at(holder)) // (the Filter card's ring has no name)
+                if (!u->param.empty() && u->e->get("Title").empty() && u->w > 0 && u->h > 0 && card_of(*u) >= 0 &&
+                    (is_knob(*u) || u->y >= page_cards().at(holder)[(size_t)card_of(*u)].y + HEADER_TOP + 9)) {
+                    add(card_of(*u), u->x, u->y, u->w, u->h);
+                }
+            for (const Card &p : page_cards().at(holder)) // a panel in a card (FM, routing) is content of it
+                if (p.sub && p.w > 0)
+                    for (size_t i = 0; i < page_cards().at(holder).size(); i++) {
+                        const Card &c = page_cards().at(holder)[i];
+                        if (!c.sub && c.w > 0 && p.x >= c.x && p.x < c.x + c.w && p.y >= c.y && p.y < c.y + c.h)
+                            add((int)i, p.x, p.y, p.w, p.h);
+                    }
             for (const Drawn &d : drawn_) {
                 const bool soft = d.u->param.rfind("Softknobs/Softknob ", 0) == 0;
-                if (!soft && d.u->param != "Delay/Send" && d.u->param != "Reverb/Send" && d.u->param.rfind("Chorus/Mix", 0) != 0)
-                    continue;
-                if (line && std::abs(line->first - d.first) > 0.5)
-                    say(d, "and " + line->s + ": the lower cards' names, not on one baseline");
-                line = line ? line : &d;
+                add(card_of(*d.u), d.r.x, d.r.y, d.r.w, d.r.h);
+                // (user 2026-12-13: the reverb's MODE stands above its menu, TYPE under its own)
+                if (d.u->param == "Reverb/Type" && holder == "BG_Page_FX_2.png" &&
+                    (d.where != 1 || std::abs(d.u->y - (d.r.y + d.r.h) - LABEL_GAP) > 2))
+                    say(d, "does not stand LABEL_GAP above its menu");
                 if (!soft)
                     continue;
                 const Use *fieldu = nullptr;
                 for (const Use *o : holders_.at(holder))
                     if (o->type == "TextSlider" && o->param == "Soft Knobs/Name " + d.u->param.substr(19))
                         fieldu = o;
-                if (!fieldu || fieldu->y < d.u->y + d.u->h || fieldu->y > d.u->y + d.u->h + 8)
-                    say(d, "has its parameter's field not right under its knob");
-                else if (std::abs(d.r.y - (fieldu->y + fieldu->h + FIELD_PAD + LABEL_GAP)) > 0.5)
-                    say(d, "does not stand under its parameter's field");
+                // (round 6k: the field's box as far under the knob's visible edge as the name is under the box)
+                const double up = fieldu ? fieldu->y - FIELD_PAD - (name_line(*d.u) - NAME_GAP) : 0,
+                             down = fieldu ? d.r.y - (fieldu->y + fieldu->h + FIELD_PAD) : 0;
+                if (!fieldu)
+                    say(d, "has no parameter field");
+                // the order knob, field, name (round 6k: with the field 1 px inside the knob's element the name
+                // found no line under it and went above the knob)
+                else if (d.where != 0 || fieldu->y - FIELD_PAD < name_line(*d.u) - NAME_GAP || down < 0)
+                    say(d, "is not in the order knob, field, name");
+                else if (std::abs(down - FIELD_GAP) > 0.5)
+                    say(d, "does not stand FIELD_GAP under its parameter's field");
+                else if (std::abs(up - down) > 1)
+                    say(d, "has its field " + std::to_string((int)std::round(up)) + " px under the knob and " +
+                               std::to_string((int)std::round(down)) + " px above the name");
             }
+            // the distortion's FILTER panel (its container draws it) is content of its card; the type menu in the
+            // header stands over it: the panel is under the menu what other content is under a title
+            // EQ LOW (user 2026-12-13: GAIN looked larger and lower than FREQ): its two knobs one size on one middle
+            // line, their names on one line, the pair in the middle of the card's width. (They were: the look
+            // comes from the bipolar knob's picture, an arc around a smaller body. This guards the places.)
+            if (holder == "BG_Page_FX.png") {
+                const Use *menu = nullptr, *k[2] = {};
+                int n = 0;
+                for (const Use &u : uses_)
+                    if (u.attr == "NormalBack" && u.type == "Menu" && u.param == "Patch Distortion/Type")
+                        menu = &u;
+                for (const Use &u : uses_)
+                    if (menu && u.attr == "NormalBack" && u.e && u.page == holder &&
+                        (u.e->get("NormalBack") == "BG_Page_FX_DistortionFilter.png" ||
+                         u.e->get("NormalBack") == "BG_Page_FX_DistortionStomps.png")) {
+                        const int ci = card_of(*menu);
+                        add(ci, u.x + 4, u.y, u.w - 4, u.h);
+                        if (ci >= 0)
+                            under[ci] = page_cards().at(holder)[(size_t)ci].y + HEADER_TOP + 9 + u.y - (menu->y + menu->h);
+                    }
+                const auto &cards = page_cards().at(holder);
+                // CHARACTERS and CHORUS (user 2026-12-13, an exception to "each card on its own"): one row, one
+                // height - their knobs stand on one middle line
+                // (FILTER BANK, the third card of this height, has its knobs as far under its top as the two)
+                std::map<std::string, std::pair<double, double>> line; // card -> its knobs' highest and lowest middle
+                for (const Use &u : uses_) // (the chorus' knobs stand in its type's container)
+                    if (u.attr == "NormalBack" && u.page == holder && is_knob(u) && u.w > 0)
+                        for (const Card &c : cards)
+                            if (!c.sub && c.w > 0 && u.x + u.w / 2 >= c.x && u.x + u.w / 2 < c.x + c.w &&
+                                u.y + u.h / 2 >= c.y && u.y + u.h / 2 < c.y + c.h) {
+                                auto &l = line.emplace(c.title, std::make_pair(1e9, -1e9)).first->second;
+                                l = {std::min(l.first, u.y + u.h / 2.0 - c.y), std::max(l.second, u.y + u.h / 2.0 - c.y)};
+                            }
+                for (const char *t : {"Characters", "Chorus", "Filter bank"})
+                    if (!line.count(t) || line[t].second - line[t].first > 0.5 ||
+                        std::abs(line[t].first - line["Chorus"].first) > 0.5)
+                        g_layout_sink(holder + ": the knobs of " + t + " stand " +
+                                      (line.count(t) ? std::to_string(line[t].first) + " to " + std::to_string(line[t].second) : "nowhere") +
+                                      " px under the card's top, those of CHORUS " + std::to_string(line["Chorus"].first));
+                for (const Use &u : uses_)
+                    if (u.attr == "NormalBack" && n < 2 && u.x > PAGE_X0 && // (on this page: the Easy page has none)
+                        (u.param == "EQ/Low Gain" || u.param == "EQ/Low Frequency"))
+                        k[n++] = &u;
+                if (n == 2) {
+                    const Card &c = *std::find_if(cards.begin(), cards.end(), [](const Card &o) { return std::string(o.title) == "EQ low"; });
+                    const double left = std::min(k[0]->x, k[1]->x) - c.x, right = c.x + c.w - std::max(k[0]->x + k[0]->w, k[1]->x + k[1]->w);
+                    std::string at;
+                    for (const Use *u : k)
+                        at += " " + u->param + " " + std::to_string(u->x) + "," + std::to_string(u->y) + " " + std::to_string(u->w) + "x" + std::to_string(u->h);
+                    if (k[0]->y + k[0]->h / 2.0 != k[1]->y + k[1]->h / 2.0 || k[0]->w != k[1]->w)
+                        g_layout_sink(holder + ": EQ LOW's knobs are not one size on one middle line:" + at);
+                    if (std::abs(left - right) > 1)
+                        g_layout_sink(holder + ": EQ LOW's knobs stand " + std::to_string((int)left) + " px from the card's left edge and " +
+                                      std::to_string((int)right) + " from its right:" + at);
+                    for (const Drawn &a : drawn_)
+                        for (const Drawn &b : drawn_)
+                            if (a.u == k[0] && b.u == k[1] && std::abs(a.last - b.last) > 0.5)
+                                g_layout_sink(holder + ": EQ LOW's names are not on one line");
+                }
+            }
+            for (auto &[ci, sp] : span)
+                if (ci >= 0 && !ring.count(ci)) {
+                    const Card &c = page_cards().at(holder)[(size_t)ci];
+                    const double above = sp.first - c.y, below = c.y + c.h - sp.second;
+                    // how far what stands under the title is from it (the title's capitals end 9 px under their top)
+                    const double gap = under.count(ci) ? under[ci] - (c.y + HEADER_TOP + 9) : 1e9;
+                    const std::string is = holder + ": the card " + c.title + " has " + std::to_string((int)above) +
+                                           " px above its content and " + std::to_string((int)below) + " below, " +
+                                           (gap > 1e8 ? std::string("nothing") : std::to_string((int)gap) + " px") +
+                                           " under its title";
+                    if (gap < TITLE_GAP - 0.5)
+                        g_layout_sink(is + ": less than TITLE_GAP");
+                    else if (above < below - 1)
+                        g_layout_sink(is + ": above the middle");
+                    // (user 2026-12-13: FX 1's CHARACTERS and FILTER BANK looked odd right under their titles - they
+                    // stand under the middle on purpose, CHARACTERS on CHORUS' knob line)
+                    else if (holder == "BG_Page_FX.png" &&
+                             (std::string(c.title) == "Characters" || std::string(c.title) == "Filter bank")) {
+                        if (gap < 2 * TITLE_GAP)
+                            g_layout_sink(is + ": this card's content stands further down");
+                    } else if (above > below + 1 && gap > TITLE_GAP + 1) // (pushed down by its title: at TITLE_GAP)
+                        g_layout_sink(is + ": under the middle with room above");
+                    // (user 2026-12-13: LFO 3's wheel is as large as lets the wheel and the controls beside it
+                    // stand in the card's middle - it was pushed down by its title, the controls beside it not)
+                    else if (above > below + 1 && holder == "BG_Page_LFO.png" && std::string(c.title) == "LFO 3")
+                        g_layout_sink(is + ": LFO 3 stands in the middle");
+                }
         }
         check_groups(holder, panels);
         if (page_cards().count(holder))
@@ -2674,10 +3430,16 @@ private:
     // a sub panel: its ground and its title at the top left with the same room above and beside it (user
     // 2026-12-11: the titles sat too near the border); names keep clear of the title and of the panel's edge
     // (a title of two lines, "SUB\nOSC": the original prints it so above the sub oscillator's keys)
-    void sub_panel(cairo_t *cr, double x, double y, double w, double h, const std::string &title, Col ground = SUB)
+    // (plain: the title like a control's name - regular weight, in the middle of the panel's width)
+    void sub_panel(cairo_t *cr, double x, double y, double w, double h, const std::string &title, Col ground = SUB,
+                   bool plain = false)
     {
         fill_rrect(cr, x, y, w, h, 7, ground);
         panels_.push_back({{x, y, w, h}, title});
+        if (plain) {
+            label_line(cr, title, x + (w - label_line(cr, title, 0, 0, SIZE_TEXT, false)) / 2, y + SHAPE_TITLE_Y, SIZE_TEXT);
+            return;
+        }
         for (size_t at = 0, line = 0; at < title.size(); line++) {
             const size_t nl = std::min(title.find('\n', at), title.size());
             const double tw = panel_title(cr, title.substr(at, nl - at), x + 10, y + 17 + line * std::round(SIZE_TEXT * LINE_HEIGHT));
@@ -2828,7 +3590,7 @@ private:
     // A name below its control, else above, else left of it: wherever it covers no other control or name. It starts
     // at step `from` of the holder's sizes and returns the step it found room at (their count: none). Nothing
     // shrinks to fit: a long name takes two lines first, where the original breaks it or at its last space.
-    // row: the top and bottom of the row of named controls it stands in (same_row): their names share a line.
+    // row: the top of the row of named controls it stands in (same_row) and the row's name line (row_line).
     int place_label(cairo_t *cr, const std::string &s, const Use &u, std::vector<Rect> &placed, int from, bool draw,
                     std::pair<double, double> row)
     {
@@ -2872,12 +3634,16 @@ private:
                         const double th = lh * (lines.size() - 1) + cap; // what the capitals cover
                         // centred on the control, slid sideways to stay inside its card (a wide name, the last knob)
                         const double lx = (x0 <= x1 - tw ? std::clamp(cx - tw / 2, x0, x1 - tw) : cx - tw / 2) + dx;
-                        const Rect below{lx, row.second + LABEL_GAP, tw, th}, above{lx, row.first - th - LABEL_GAP, tw, th};
+                        const Rect below{lx, row.second, tw, th}, above{lx, row.first - th - gap_above(u), tw, th};
                         const Rect r = i == 0   ? (head ? above : below)
                                        : i == 1 ? (head ? below : above)
                                                 : Rect{u.x - tw - 5.0, u.y + (u.h - th) / 2, tw, th};
                         bool free = r.x >= x0 && r.y >= y0 && r.x + r.w <= x1 && r.y + r.h <= y1;
-                        const Rect room{r.x - LABEL_GAP, r.y - LABEL_GAP, r.w + 2 * LABEL_GAP, r.h + 2 * LABEL_GAP};
+                        // LABEL_GAP to other controls beside and beyond it; towards its own row the name line rules
+                        // (a wide name reaches under its neighbours' knobs)
+                        const double g = LABEL_GAP;
+                        const bool under = i != 2 && (i == 0) != head;
+                        const Rect room{r.x - g, r.y - (under ? 0 : g), r.w + 2 * g, r.h + (i == 2 ? 2 : 1) * g};
                         for (const Rect &p : now_panels_) // wholly inside a sub panel, or clear of it
                             free = free && (!room.hits(p) || (room.x >= p.x && room.y >= p.y &&
                                                               room.x + room.w <= p.x + p.w && room.y + room.h <= p.y + p.h));

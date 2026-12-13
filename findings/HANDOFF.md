@@ -91,9 +91,10 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
    standard header (HEADER_Y/H), cards never align across cards except user-named pairs, one wheel spot Osc/Filter,
    envelopes like the original look (E657 open: Access capture at D0/S127), dimmed editor behind start/sync/error
-   pages. Rounds 6-6e committed (0e6da6f0, hover E656 b198d10a); 6f-6n UNCOMMITTED in the tree (+ scripts/skin-watch.sh
-   = rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow; user has a FINAL request
-   next, then commit + push. Not seen: the new start/error pages in the real plug-in, Win/mac builds.
+   pages, filter wheel scope grid with the curve on its lines (6r). Rounds 6-6r committed (scripts/skin-watch.sh =
+   rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. NEXT (running): PERFORMANCE -
+   Modern draws ~2 ms per area vs 0.2-0.3 original, spikes 33 ms (measured in the user's window): filmstrips + cached
+   text, same look. Not seen: start/error pages in the real plug-in, Win/mac builds.
    Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window

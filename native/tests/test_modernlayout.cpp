@@ -331,3 +331,27 @@ TEST(modernlayout_diagnostics_lines_keep_a_line_height)
     CHECK(close.at(2).y == 59 && close.at(3).y == 73); // 10 px apart: 14 now, the later line moves along
     CHECK(apart.at(0).y == 55 && apart.at(1).y == 95 && apart.at(2).y == 115 && apart.at(3).y == 130);
 }
+
+// Round 6f (user: the 17 x 13 on/off keys are hard to hit): the Modern layout gives every such key a HitPad, the
+// renderer's larger click area (29 x 29 like the round light it replaced). Bug caught: a key left with its drawn
+// size as click area; a pad on a key that is no on/off key.
+TEST(modernlayout_on_off_keys_get_a_larger_click_area)
+{
+    std::string xml = R"(<Editor><Frame width="900" height="500">
+        <Container NormalBack="BG_Page_A.png"><Size left="192" top="45" width="705" height="426"/>
+            <Button NormalBack="BTN_Alu_LED_NRM.png" Parameter="X/Mono"><Size left="10" top="20" width="17" height="13"/></Button>
+            <Button NormalBack="BTN_Arp_Hold_NRM.png" Parameter="Arpeggiator/HoldEnable"><Size left="40" top="20" width="17" height="13"/></Button>
+            <Button NormalBack="BTN_Channel_Mute.png" Parameter="X/Mute"><Size left="70" top="20" width="17" height="13"/></Button>
+            <RadioButton NormalBack="BTN_Filter_Analog_LED.png" Parameter="Filter 1/Mode"><Size left="100" top="20" width="17" height="13"/></RadioButton>
+        </Container>
+    </Frame></Editor>)";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    apply_modern(l);
+    const auto &c = l.elements.at(0).children;
+    CHECK(c.at(0).get("HitPad") == "6,8");
+    CHECK(c.at(1).get("HitPad") == "6,8");
+    CHECK(c.at(2).get("HitPad").empty());
+    CHECK(c.at(3).get("HitPad") == "6,8"); // (ANALOG MODE: a radio button in the layout)
+}

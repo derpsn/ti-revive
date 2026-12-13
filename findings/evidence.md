@@ -7681,3 +7681,39 @@ patch or the fallback did it was not separated.
 - **Method:** maintainer's live test in Bitwig 6.1.10 and REAPER 7.86 (Linux), code reading of VSTGUI's X11 frame, unit test (seen red against a stub), Xvfb probe with move events dropped (help followed through the poll alone)
 - **Confidence:** HIGH (symptom and fix in Bitwig, maintainer's test) / MEDIUM (motion hint as the cause: matches the symptom exactly, Bitwig's side not reproduced)
 - **Hardware:** yes (maintainer's TI2 Desktop with REAPER and Bitwig on Linux); Windows/macOS: the fallback compiles there too, not built or run yet
+
+### E657
+
+The ADSTR envelope display of the original: what its code says and what is seen do not agree yet (open). (A) Static
+reading (the user's own Virus Control.dll 5.1.7 x64, a622f9a2.., REA/Ghidra, nothing run): the factory 0x180038070
+builds a KEnvelope (constructor 0x180038900) with 6 stages from tables at 0x180153dd0..0x180153ebc (per stage: has X /
+has Y, X and Y link mode, an offset and a range in units, value and default with a bend; setters 0x180038c50,
+0x180038cb0, 0x180038d10, 0x180038d60, 0x180038dd0); 0x18005b1e0 binds Attack to stage 1 X, Decay to 2 X, Sustain to
+3 Y, Sustain Time to 4 Y, Release to 5 X; 0x180038fa0 stores a changed parameter's value in its stage unchanged;
+0x180039290 adds the stages up to the display's range (0..452 across, 0..127 up); 0x180039480 (layout) places each
+stage's end from the previous one and scales to the element less the handle picture. Read that way: attack ends at
+3 + attack units, decay 2 + decay further at the sustain level, the sustain point at a fixed 260 (X link mode 1 =
+not relative), the slope's end at 323 and sustain time x 63 / 127 - 31 units above the sustain level, release
+2 + release further at 0 - so a longer decay would not move what follows, and all of it would always fit. The draw
+routine 0x180039df0 steps a stage per pixel column with t -> t * m + a (m from 0x1807ed560(1000.0, bend / width),
+taken to be pow; bends -0.5 for decay and release, 0 else). (B) Seen: the maintainer's seven pictures of the
+original's display (2026-12-13; attack 0, release 127, decay / sustain / sustain time at 0 or 127) and their
+statement that the decay knob moves the sustain marker, the sustain segment's end and the release as a whole - the
+stages lie one after the other. Measured on those pictures (px of the 209 px element, +-1): decay end 0 or 62 after
+the attack's end, sustain point 62 (sustain 127) or 94 (sustain 0) after it, slope end 29 further and half the
+height above / below the sustain level at sustain time 127 / 0, release end 58 further (it runs out at the right
+edge in four of the seven). That is the geometry TI Revive has drawn since 2026-10 (commit c6938493, measured on
+the original then). Whether the pictures come from Access's plug-in itself or from TI Revive's original look was
+not established in this session; if the former, the reading (A) of the link mode is wrong somewhere; if the latter,
+(A) may be right and TI Revive's geometry a misfit of two measured states (decay 64 / sustain 0 and decay 127 /
+sustain 127 both put the sustain point near 122 px, which a fixed 260 units would also give). A capture of
+Access's plug-in at decay 0 and sustain 127 decides it (sustain point at about 62 px or at about 120 px). Built
+(maintainer's decision by their pictures): the measured geometry kept, EditorRenderer::env_geom scales it with the
+display's width (1 at 209 px) for the Modern skin's displays; (A) was built for an hour in the working tree and
+taken out again.
+
+- **Date:** 2026-12-13
+- **Pointer:** native/src/editor/editorrender.cpp (env_geom, envelope, graph_value), native/tests/test_editor.cpp (editor_graph_handles_round_trip: decay sweep, the seven states); pictures in the session's scratchpad only
+- **Method:** REA static analysis (pseudocode of the functions named, table bytes at 0x180153dd0); the maintainer's seven screenshots measured by pixel; unit test seen red against (A), green with the measured geometry
+- **Confidence:** open (which of the two the original does) / HIGH (the tables' values as bytes) / MEDIUM (the measured px, +-1)
+- **Hardware:** no (drawing only)

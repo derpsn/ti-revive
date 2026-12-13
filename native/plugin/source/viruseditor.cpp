@@ -1457,15 +1457,17 @@ public:
         // the sync page's notes, only while that page shows (since round 0.8.27 only when banks are really fetched;
         // a bank check paused for playing drew them over the EASY page - user, W block)
         const bool sync_page = plugin_->ui_value("VirusControl/InitialSyncProgress", -1) < 127;
+        // under the page's bar: the original's place, the Modern skin's bar in the window's middle (modernlayout.h)
+        const int sync_x = canvas_.modern ? vti::SYNC_X : 480, sync_dy = canvas_.modern ? vti::SYNC_NOTE_DY : 0;
         if (int eta = plugin_->sync_eta(); sync_page && eta >= 60) { // a first sync: tell how long, not "a couple of seconds"
             char t[64];
             snprintf(t, sizeof t, "READING THE VIRUS' BANKS: ABOUT %d MIN LEFT", (eta + 59) / 60);
-            renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", t, 480, 290, 381, 12);
+            renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", t, sync_x, 290 + sync_dy, 381, 12);
         }
         // the patch just fetched, as the Virus display shows its entry (user 2026-11-11); the LCD is hidden here
         if (sync_page)
             if (const std::string item = plugin_->sync_item(); !item.empty())
-                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", item, 480, 304, 381, 12);
+                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", item, sync_x, 304 + sync_dy, 381, 12);
         // "No Virus TI can be found": name another installed Virus driver under the page's text (our own, E366)
         if (plugin_->ui_value("SystemStatus/Error", -1) == 3) {
             const auto &lines = plugin_->other_driver_lines();
@@ -1473,7 +1475,8 @@ public:
             // for its larger text (modernlayout.h), ours follow
             const int y = canvas_.modern ? vti::DIAG_NOTE_Y : 332, pitch = canvas_.modern ? vti::LINE_PITCH : 10;
             for (size_t i = 0; i < lines.size(); i++)
-                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], 529, y + pitch * (int)i, 351, 12);
+                renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], canvas_.modern ? vti::DIAG_X + 9 : 529,
+                                      y + pitch * (int)i, 351, 12);
         }
         if (help_)
             draw_help(ctx);

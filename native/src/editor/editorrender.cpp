@@ -196,10 +196,15 @@ void EditorRenderer::remote_browser(Canvas &c, const Element &e, int x, int y, i
     }
 }
 
-// ADSTR envelope display: stage geometry measured on the original (init patch; the original builds its stages in
-// the control factory, not yet decompiled): x0 = 4, top = 3, bottom = h - 4 inside the element, 0.47 px per value
-// unit for attack/decay/release, a hold segment of 62 px at sustain 127 .. 94 px at sustain 0, a ~29 px sustain-time
-// segment (flat at 64), gradient fill under the curve, line in ForeColor, 7x7 handles, a marker at the slope end.
+// ADSTR envelope display: stage geometry measured on the original (2026-10, and the user's reference pictures of
+// 2026-12-13): the stages lie one after the other, each as wide as its own value says - a longer decay moves all
+// that follows, nothing is stretched to fill the display, a long envelope runs out at the right edge. In the
+// original's 209 px: x0 = 4, top = 3, bottom = h - 4 inside the element, 0.47 px per attack unit, up to 62 px of
+// decay, a hold of 62 px at sustain 127 .. 94 px at sustain 0, a 29 px sustain-time segment (flat at 64, its end
+// up to half the height above or below the sustain level), 0.457 px per release unit; another width (the Modern
+// skin's displays) scales all of these alike. Gradient fill under the curve, line in ForeColor, 7x7 handles, a
+// marker at the slope end. (E657: the static reading of the control's tables says otherwise - a fixed sustain
+// point - and is open; what is seen on screen decides.)
 EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y, int part) const
 {
     const std::string &first = e.get("Parameter"); // "<Envelope>/Attack"
@@ -207,10 +212,10 @@ EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y,
     int A = values(g + "Attack", part), D = values(g + "Decay", part), S = values(g + "Sustain", part);
     int T = values(g + "Sustain Time", part), R = values(g + "Release", part);
     EnvGeom q;
-    const double k = 0.47;
+    q.s = (e.w - 7) / 202.0;
     q.top = y + 3, q.bottom = y + e.h - 4, q.h = q.bottom - q.top;
-    q.x0 = x + 4, q.x1 = q.x0 + A * k, q.x2 = q.x1 + 62 * std::pow(D / 127.0, 1.07);
-    q.x3 = q.x2 + 62 + (127 - S) * 0.252, q.x4 = q.x3 + 29, q.x5 = q.x4 + R * 0.457;
+    q.x0 = x + 4, q.x1 = q.x0 + A * 0.47 * q.s, q.x2 = q.x1 + 62 * std::pow(D / 127.0, 1.07) * q.s;
+    q.x3 = q.x2 + (62 + (127 - S) * 0.252) * q.s, q.x4 = q.x3 + 29 * q.s, q.x5 = q.x4 + R * 0.457 * q.s;
     q.ys = q.bottom - S / 127.0 * q.h;
     q.yt = std::max(q.top, std::min(q.bottom, q.ys - (T - 64) / 63.0 * q.h * 0.5)); // slope: up for T > 64
     return q;
@@ -279,7 +284,9 @@ EditorRenderer::FilterGeom EditorRenderer::filter_geom(const Element &e, int x, 
     std::string res = cut.substr(0, cut.rfind('/') + 1) + "Resonance";
     int cv = values(cut, part), rv = values(res, part);
     FilterGeom q;
-    q.top = y + 4, q.base = y + e.h / 2 - 3;
+    // a skin may give the rows of the peak at full resonance and of the level itself (Modern: its scope grid's lines)
+    const std::string &top = e.get("CurveTop"), &base = e.get("CurveBase");
+    q.top = y + (top.empty() ? 4 : atoi(top.c_str())), q.base = y + (base.empty() ? e.h / 2 - 3 : atoi(base.c_str()));
     // the highpass handle sits 5 px right of the lowpass mapping, the bandpass 1 px (measured)
     q.x_off = e.type == "HP4Response" ? 5 : e.type == "BP4Response" ? 1 : 0;
     q.hx = x + 7 + cv / 127.0 * (e.w - 21) + q.x_off, q.hy = q.base - rv / 127.0 * (q.base - q.top);
@@ -389,15 +396,15 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
     if (e.type == "ADSTREnvelope") {
         const EnvGeom q = env_geom(e, x, y, part);
         if (name == "Attack")
-            return clamp((hx - q.x0) / 0.47);
+            return clamp((hx - q.x0) / (0.47 * q.s));
         if (name == "Decay")
-            return clamp(127 * std::pow(std::max(0.0, hx - q.x1) / 62, 1 / 1.07));
+            return clamp(127 * std::pow(std::max(0.0, hx - q.x1) / (62 * q.s), 1 / 1.07));
         if (name == "Sustain")
             return clamp((q.bottom - hy) / q.h * 127);
         if (name == "Sustain Time")
             return clamp(64 + (q.ys - hy) / (q.h * 0.5) * 63);
         if (name == "Release")
-            return clamp((hx - q.x4) / 0.457);
+            return clamp((hx - q.x4) / (0.457 * q.s));
         return 0;
     }
     const FilterGeom q = filter_geom(e, x, y, part);
@@ -854,9 +861,15 @@ bool EditorRenderer::hit(const Element &e, int ox, int oy, int inherited, int px
     bool inside = px >= x && px < x + e.w && py >= y && py < y + e.h;
     if (slack < 0) // graph_hit_test: only the filter / envelope displays
         inside = inside && (e.type == "ADSTREnvelope" || is_filter_display(e));
-    if (slack > 0) // the second pass: only the small arrow buttons, a few px taller
+    if (slack > 0) { // the second pass: only the small arrow buttons, a few px taller, and the keys with a HitPad
         inside = (e.type == "IncButton" || e.type == "DecButton") && e.h < 12 && px >= x && px < x + e.w &&
                  py >= y - slack && py < y + e.h + slack;
+        // HitPad="x,y" (the Modern skin's 17 x 13 on/off keys): that much beside, above and below counts too
+        if (const std::string &pad = e.get("HitPad"); !pad.empty()) {
+            const int dx = atoi(pad.c_str()), dy = atoi(pad.c_str() + pad.find(',') + 1);
+            inside = px >= x - dx && px < x + e.w + dx && py >= y - dy && py < y + e.h + dy;
+        }
+    }
     bool disabled = e.get("Enabled") == "false";
     // the Snow's MIDI Indicator is a display (E509), not a control: no drag, no hit
     if (inside && !e.get("Parameter").empty() && !is_midi_indicator(e.get("Parameter")) &&
@@ -964,7 +977,8 @@ Hit EditorRenderer::hit_test(int px, int py, bool include_disabled) const
     for (auto &e : layout_.elements)
         hit(e, 0, 0, -1, px, py, h, include_disabled);
     // nothing hit: the small arrow buttons (17 x 9 px, the browser's bank arrows) take a click up to 4 px above or
-    // below them - our own addition, the user found them hard to hit (#19)
+    // below them - our own addition, the user found them hard to hit (#19); the Modern skin's on/off keys likewise
+    // by their HitPad (an exact hit on another control keeps priority: no click area overlaps a neighbour's)
     if (!h.element)
         for (auto &e : layout_.elements)
             hit(e, 0, 0, -1, px, py, h, include_disabled, std::string(), false, 4);

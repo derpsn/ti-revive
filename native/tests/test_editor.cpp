@@ -1064,6 +1064,41 @@ TEST(editor_small_arrows_hit_with_slack)
     CHECK(r.hit_test(25, 30).element && r.hit_test(25, 30).element->type == "IncButton"); // 1 px below, free
 }
 
+// Modern skin, round 6f (user: the 17 x 13 on/off keys are hard to hit): a key with HitPad="6,8" takes a click that
+// hits no control up to 6 px beside and 8 px above or below it (29 x 29, the old round light's area). Bugs caught:
+// the small key as the only click area; the larger area taking a neighbour's clicks.
+TEST(editor_hit_pad_enlarges_a_key_but_not_over_its_neighbour)
+{
+    static const char *L = R"(<?xml version="1.0"?>
+<Editor><Frame width="200" height="80"><Container><Size left="0" top="0" width="200" height="80"/>
+ <Button Parameter="LFO 1/Poly Mode" HitPad="6,8"><Size left="40" top="30" width="17" height="13"/></Button>
+ <Knob Parameter="LFO 1/Keyfollow"><Size left="59" top="20" width="43" height="43"/></Knob>
+ <Button Parameter="LFO 1/Envelope Mode"><Size left="140" top="30" width="17" height="13"/></Button>
+</Container></Frame></Editor>)";
+    Rig g;
+    EditorLayout lay;
+    std::string err;
+    CHECK(lay.load(Bytes(L, L + strlen(L)), err));
+    EditorRenderer r(lay, *g.cond, g.dev, g.ed);
+    r.values = g.r->values;
+    auto at = [&](int x, int y) {
+        const Hit h = r.hit_test(x, y);
+        return h.element ? h.element->get("Parameter") : std::string();
+    };
+    const int cx = 48, cy = 36; // the key's middle
+    CHECK(at(cx, cy) == "LFO 1/Poly Mode");
+    CHECK(at(cx - 12, cy - 12) == "LFO 1/Poly Mode"); // the corners of 25 x 25 around the middle
+    CHECK(at(cx - 12, cy + 12) == "LFO 1/Poly Mode");
+    CHECK(at(cx, cy + 12) == "LFO 1/Poly Mode");
+    CHECK(at(cx - 14, cy + 14) == "LFO 1/Poly Mode"); // 29 x 29: 34..62 x 22..50
+    CHECK(at(cx - 15, cy).empty());                     // and no further
+    CHECK(at(cx, cy - 15).empty());
+    CHECK(at(cx + 12, cy) == "LFO 1/Keyfollow");      // inside the knob beside it: the knob's
+    CHECK(at(cx + 12, cy + 12) == "LFO 1/Keyfollow");
+    CHECK(at(148 - 12, 36).empty());                    // a key without the attribute: its own 17 x 13 only
+    CHECK(at(148, 36) == "LFO 1/Envelope Mode");
+}
+
 // #19 / E371: the filter and envelope displays are dragged by their handles like the original's (KEnvelope):
 // filter X = cutoff, Y = resonance (band stop: X only); envelope attack X, decay X + sustain Y, sustain start Y,
 // slope end Y = sustain time, release X. The value for a handle position inverts the drawing (round trip).
@@ -1090,8 +1125,62 @@ TEST(editor_graph_handles_round_trip)
             CHECK(std::abs(g.r->graph_value(*env.element, env.x, env.y, 0, h.yparam, h.x, h.y) -
                            g.vals[{h.yparam, 0}]) <= 1);
     }
+    // The stages lie one after the other, each as wide as its own value says, at one scale for the display's width
+    // (1 at the original's 209 px): 0.47 px per attack unit, up to 62 px of decay, a hold of 62 px at sustain 127 to
+    // 94 px at sustain 0, 29 px of slope, 0.457 px per release unit; the slope's end up to half the height above or
+    // below the sustain level. Bugs caught: the sustain point at a fixed place (user 2026-12-13: a longer decay
+    // must move all that follows, nothing is stretched to fill the display), the stages at the original's px in a
+    // display of another width (the release ran out of the Modern skin's narrower one).
+    const Element &ee = *env.element;
+    const double sc = (ee.w - 7) / 202.0, x0 = env.x + 4, top = env.y + 3, bottom = env.y + ee.h - 4;
+    auto state = [&](int a, int d, int su, int t, int r) {
+        g.vals[{"Env/Attack", 0}] = a, g.vals[{"Env/Decay", 0}] = d, g.vals[{"Env/Sustain", 0}] = su;
+        g.vals[{"Env/Sustain Time", 0}] = t, g.vals[{"Env/Release", 0}] = r;
+        return g.r->graph_handles(ee, env.x, env.y, 0);
+    };
+    // two decays: the sustain point, the slope's end (the marker line) and the release's end move by the same px,
+    // the attack stays
+    auto d0 = state(40, 30, 90, 80, 50), d1 = state(40, 100, 90, 80, 50);
+    CHECK(d0.size() == 5 && d1.size() == 5);
+    if (d0.size() == 5 && d1.size() == 5) {
+        const double dx = d1[1].x - d0[1].x;
+        CHECK(dx > 20 * sc && d1[0].x == d0[0].x);
+        for (int i = 2; i < 5; i++)
+            CHECK(std::abs(d1[i].x - d0[i].x - dx) < 0.01 && d1[i].y == d0[i].y);
+    }
+    // the seven states of the user's reference pictures (2026-12-13; attack 0, release 127): where the handles
+    // stand in px of the original's display - decay end, sustain point, slope end, release end; the slope's end as
+    // a part of the height above the bottom
+    struct Ref { int d, su, t; double x2, x3, x4, x5, level; };
+    for (const Ref &f : {Ref{0, 127, 127, 0, 62, 91, 149, 1}, Ref{127, 127, 127, 62, 124, 153, 211, 1},
+                         Ref{127, 0, 127, 62, 156, 185, 243, 0.5}, Ref{127, 0, 0, 62, 156, 185, 243, 0},
+                         Ref{0, 0, 0, 0, 94, 123, 181, 0}, Ref{127, 0, 0, 62, 156, 185, 243, 0},
+                         Ref{0, 127, 0, 0, 62, 91, 149, 0.5}}) {
+        auto h7 = state(0, f.d, f.su, f.t, 127);
+        CHECK(h7.size() == 5);
+        if (h7.size() != 5)
+            continue;
+        const double want[5] = {0, f.x2, f.x3, f.x4, f.x5};
+        for (int i = 0; i < 5; i++)
+            CHECK(std::abs(h7[(size_t)i].x - (x0 + want[i] * sc)) < 1.01 * sc);
+        CHECK(h7[0].y == top && std::abs(h7[1].y - (bottom - f.su / 127.0 * (bottom - top))) < 0.01 && h7[2].y == h7[1].y);
+        CHECK(std::abs(h7[3].y - (bottom - f.level * (bottom - top))) < 0.02 * (bottom - top) && h7[4].y == bottom);
+    }
+    hs = state(40, 70, 90, 80, 50);
     // moving the attack handle 0.47 px per unit to the right: +10 units
-    CHECK(std::abs(g.r->graph_value(*env.element, env.x, env.y, 0, "Env/Attack", hs[0].x + 4.7, hs[0].y) - 50) <= 1);
+    CHECK(std::abs(g.r->graph_value(ee, env.x, env.y, 0, "Env/Attack", hs[0].x + 4.7 * sc, hs[0].y) - 50) <= 1);
+    // a wider display (the Modern skin's amplifier envelope): the stages spread with the width, and a handle still
+    // gives its value back
+    Element wide = ee;
+    wide.w = 7 + 2 * (ee.w - 7);
+    auto ws = g.r->graph_handles(wide, env.x, env.y, 0);
+    CHECK(ws.size() == 5);
+    for (size_t i = 0; i < ws.size() && i < hs.size(); i++) {
+        CHECK(std::abs((ws[i].x - x0) - 2 * (hs[i].x - x0)) < 0.01 && ws[i].y == hs[i].y);
+        if (!ws[i].xparam.empty())
+            CHECK(std::abs(g.r->graph_value(wide, env.x, env.y, 0, ws[i].xparam, ws[i].x, ws[i].y) -
+                           g.vals[{ws[i].xparam, 0}]) <= 1);
+    }
     Hit lp = g.r->hit_test(30, 60);
     CHECK(lp.element && lp.element->type == "LP4Response");
     auto fh = g.r->graph_handles(*lp.element, lp.x, lp.y, 0);
@@ -1155,6 +1244,33 @@ TEST(editor_graph_segment_grabs)
     CHECK(bss[1].grab.xparam == "Filter 1/Cutoff" && bss[1].grab.yparam.empty());
     CHECK(bss[2].grab.xparam.empty() && bss[2].grab.yparam.empty());
     CHECK(grab_mid(bs, bss[3]).xparam.empty());
+}
+
+// A skin can say where a filter display's curve stands (Modern: on its scope grid's lines, user 2026-12-13): the
+// level without resonance at CurveBase, the peak at full resonance at CurveTop, rows from the display's top.
+// Catches: the attributes ignored (level at h/2 - 3 = row 67, peak at row 44 here).
+TEST(editor_filter_curve_rows_from_the_layout)
+{
+    static const char *L = R"(<?xml version="1.0"?>
+<Editor><Frame width="200" height="200"><Container><Size left="0" top="0" width="200" height="200"/>
+ <LP4Response Parameter="Filter 1/Cutoff" CurveTop="10" CurveBase="40"><Size left="40" top="40" width="80" height="60"/></LP4Response>
+</Container></Frame></Editor>)";
+    Rig g;
+    EditorLayout lay;
+    std::string err;
+    CHECK(lay.load(Bytes(L, L + strlen(L)), err));
+    EditorRenderer r(lay, *g.cond, g.dev, g.ed);
+    const Element &e = lay.elements[0].children[0];
+    g.vals[{"Filter 1/Cutoff", 0}] = 64, g.vals[{"Filter 1/Resonance", 0}] = 0;
+    r.values = g.r->values;
+    auto hs = r.graph_handles(e, 40, 40, 0);
+    CHECK(hs.size() == 1 && hs[0].y == 80);
+    auto ss = r.graph_segments(e, 40, 40, 0);
+    CHECK(!ss.empty() && ss[0].y0 == 80 && ss[0].y1 == 80); // the flat level
+    g.vals[{"Filter 1/Resonance", 0}] = 127;
+    hs = r.graph_handles(e, 40, 40, 0);
+    CHECK(hs.size() == 1 && hs[0].y == 50);
+    CHECK(r.graph_value(e, 40, 40, 0, "Resonance", hs[0].x, 65) == 64); // a drag half way up: half the resonance
 }
 
 // #19: the filter display sits inside the big cutoff knob (MaskedKnob, drawn later, covering it): a click on the

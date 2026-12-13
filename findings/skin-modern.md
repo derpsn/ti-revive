@@ -90,8 +90,195 @@ are gone).
     native/patches/vstgui-x11-motion.patch takes the hint out, and the editor's 50 ms timer polls the pointer and
     hovers there when no event told (src/editor/hoverpoll.h, test_hoverpoll.cpp). Why Bitwig does not re-arm the
     hint is not proven; NOT tried in Bitwig yet.
+    Round 6f (not committed): Easy - the six lower knobs on one middle line, their names on one line (checked);
+    Filter - ANALOG MODE under R1, on KEY FLW's middle line: filter 1's knob and the key stand as a pair centred
+    under the ring, between the VEL names (filter 2's knob stays centred alone); LFO - ASSIGN on its amount
+    knob's name line: the two upper rows of cards 7 px higher (152), LFO 2's row 7 px lower, LFO 3's row 101 px
+    with a 68 px rate ring (was 83, strip KNB_LFO_Rate_Small.png); ENV MODE keys back at round 5's middle. K4
+    keys take clicks in 29 x 29 around their middle where no other control stands (HitPad="6,8" from
+    modernlayout pad_keys, second pass of EditorRenderer::hit_test; unit tests and a live check per key).
+    Round 6g (user's decisions on 6f, not committed): RULE "a card should not align with a different card" -
+    alignment rules apply within one card only. So Easy and Filter are back at 6e exactly (the six Easy knobs
+    not on one line; ANALOG MODE and filter 1's KEY FLW where they stood, the key stays R1's exception; both
+    pages pixel-equal to 6e). LFO: ASSIGN stands 4 px under its own menu (own_line, like MONO; the unnamed
+    amount knob sets no name line); in LFO MODULATION 1/2 knob and menu 10 px lower, the name where 6f had it;
+    in LFO MODULATION 3 knob, menu and name in the middle of the room under the title. The 152 px cards and the
+    68 px LFO 3 ring stay: the name's place needs the 7 px.
+    Round 6h (not committed): a knob's name stands 2 px under its knob on every page (KNOB_GAP, was 4), and so
+    does every name that shares a knob row's name line (R1); names of controls in no knob row keep 4 px
+    (LABEL_GAP: MONO, ASSIGN, lone menus and sliders). With that the LFO cards are back at 145 / 115 px and LFO
+    3's ring at 83 px (6f's taller cards undone): in LFO MODULATION 1/2 the ASSIGN knob stands at y 136 / 288
+    (2 px above round 6), menu 10 px below, ASSIGN 4 px under the menu, 11 px from the name to the card's end;
+    LFO MODULATION 3's row 4 px lower than the original's, in the middle under the title.
+    Round 6i: the ASSIGN rows of LFO MODULATION 1/2 2 px lower again (knob y 138 / 290): 10 px under the names
+    above, 9 px from ASSIGN to the card's end.
+    Round 6j (not committed). RULE 0 (user): "the controls should be reusable controls, so changing one should
+    affect all of its kind" - the room from a control to its name is one value per kind, in one place
+    (modernskin.inc, beside LABEL_GAP), used by placement and checks alike: NAME_GAP 8 px for knob, value wheel
+    and on/off key, counted from the control's VISIBLE edge (knob_inset: a wheel's rim ends 1 px inside its
+    element, a knob's body s*0.13 inside - a 43 px knob's name stays 2 px under its element, a wheel's now 7 px);
+    LABEL_GAP 4 px for menu, field, slider and word key from the element's edge. 6h's KNOB_GAP is gone.
+    RULE "each card lives on its own": no line is shared across cards. Easy: SOFT KNOBS and EFFECTS each centre
+    their content under their title (checked), the six names no longer share a baseline; a soft knob's name
+    stands LABEL_GAP under its field's box. R1 for on/off keys: a key in a knob row stands so low that its
+    name, NAME_GAP under it, is on the row's name line (SYNC, HOLD, LFO 3's MONO: 9 px under the knobs' middle
+    line); menus stay on the middle line with their names on the knobs' line. LFO 1/2: MONO's key 4 px higher,
+    ENV MODE's 4 px lower (both names where they were). Osc: the lower KEY FLW / VEL knobs 3 px lower, COLOR and
+    INTENSITY knobs 2 px higher (their names keep their places).
+    Round 6k (not committed): an on/off key stands on its knob row's middle line again (6j's 9 px drop undone)
+    and keeps its name NAME_GAP under itself, off the row's name line - the user's explicit exception to "one
+    name line per row" (own_line now means every on/off key not named above, and the LFO ASSIGN menu). LFO 1/2:
+    MONO back on the middle line, its name 8 px under it; ENV MODE's key 8 px under round 6f's place so that its
+    name above keeps clear of MONO's. Easy soft knobs: FIELD_GAP 7 px from the knob's visible edge to the field's
+    box and from the box to the name (checked: equal, and the order knob, field, name), content centred.
     ctest 15/15 (-E 'gui_duplicate_editors|gui_wayland_answer|gui_editor_reopen'). Not seen: the plug-in window
     itself, Windows, macOS, a DAW, hardware.
+    Card headers (same round, user): every card's title stands HEADER_Y (5 px) under its card's top, HEADER_H
+    (20 px) high (modernlayout.h); the Card field that lowered a title (OSC 1/2 and FILTER 1/2 by 17 px, the
+    Matrix slots by 9) is gone. A menu beside a title begins at HEADER_TOP (10 px, where the title's bar and
+    capitals begin) and hangs down from there at its normal 23 px - OSC 1/2's model menus only; keys beside a
+    title stand in the middle of the header line (FILTER 1/2 mode keys, FX 2 on keys; user: "Filter was
+    correct"). FX 1's Distortion menu is as before 6k (user: change only what was asked for). check_page checks
+    it. (The Matrix slots: round 6l below.) The freed 17 px: OSC 1/2 side knobs 8 px up, ring and
+    display 4 px up, the box at the bottom stays (changed again by the Osc centring try below); FILTER 1/2 everything under the header 8 px up as one block (KEY FLW and ANALOG
+    MODE keep their arrangement); the Matrix rows stay.
+    Easy page (user, first as a try on VOLUME): every card's content, controls to names, stands in the middle of
+    the card's whole height, the header counted in, each card on its own (check_layout, all five cards, 1 px
+    tolerance). Moved up: VOLUME wheels 9 px, FILTER 1 px, AMP 1 px, SOFT KNOBS 12 px (knob, field, name
+    together), EFFECTS 12 px. RESO follows the Filter ring's middle and stands 8 px lower than the VOLUME wheels.
+    The rule in its last form (user, same day; check_layout, one check for all of them): a card's content, inner
+    panels included, stands in the middle of the card's whole height, but what stands under the title keeps
+    TITLE_GAP (5 px, modernskin.inc; the most NOISE and PUNCH have room for in their 77 px) to the title's
+    capitals - then the content is pushed down to exactly that, off the middle. It holds for the Easy, Osc and
+    Filter pages and LFO MODULATION 3. In the middle: the five Easy cards, AMPLIFIER (4 px up), LFO MODULATION 3
+    (ASSIGN knob and menu 11 px up). Pushed down to TITLE_GAP: OSCILLATOR 3, UNISON, NOISE, PUNCH (the first two
+    where round 6 had them, NOISE and PUNCH knobs 2 px lower than 6j), MIXER (sliders and lines 2 px up from round
+    6), OSCILLATOR COMMON (unchanged), FILTER COMMON (top slider 2 px up), the two envelope cards (3 px up).
+    OSC 1/2 and FILTER 1/2 follow another rule (user, same day): the big ring stands in one place and size on
+    both pages, per side - frame 274,96 and 714,96, 129 x 129 (page y 51; check_page compares them). y 51 leaves
+    the Osc ring 15 px under the model menu and 24 px above the classic box, and the Filter block 21 px under the
+    header line and 13 px above the card's end; OSC 2's ring went 2 px right (510, the mirror of side 1). Around
+    it: Osc side knobs at page y 39 / 150 (11 px under the header line, 11 px above the box), Filter 1/2 content
+    as one block 4 px higher than in round 6 (KEY FLW and ANALOG MODE in their arrangement).
+    Amplifier envelope display (Filter page): 238 px wide, 7 px before its card's end like the filter envelopes'
+    (check_page compares them), a picture of its own (DSP_Env_Amp.png); its stages spread with the width
+    (attribute CurveWidth = 201, the width they were measured for; editorrender env_geom, unit test
+    editor_graph_handles_round_trip). The filter envelopes' display and the knob rows are unchanged.
+    Filter KEY FLW and ANALOG MODE (user): KEY FLW a third of the card from its left edge in FILTER 1 (page x 72),
+    mirrored in FILTER 2 (594), like the original's; ANALOG MODE an on/off key (K4, 17 x 13, HitPad) right of
+    KEY FLW on its middle line, its name NAME_GAP under it (bitmap names BTN_Filter_Analog_LED*.png; the lit
+    state was inverted twice at first, seen in the render with Filter 1/Mode = 5). check_page checks both.
+    LFO page (user): LFO 1 and 2 in the middle of their cards (5 px up, the clock and shape keys got patch rows
+    for it), LFO MODULATION 1 and 2 pushed down to TITLE_GAP (2 px up). The rate wheels: LFO 3's 66 px, the largest that stands
+    in the middle of its 115 px card with TITLE_GAP under the title (an 84 px try stood pushed down, the controls
+    beside it not in the middle; it had 83); LFO 1 and 2 have 96 px (they had 100; "all three one size" was
+    tried and taken back). LFO 3's keys and display 6 px up, its knobs and MONO 11 px up. FADE IN in an inner
+    card of its own, as the original has it (a card of its own beside LFO 3 was tried and taken back). A chevron
+    like the Easy page's between each LFO's card and its modulation card, in a 16 px gap like there: the
+    modulation cards begin 8 px further right, the five knobs of MODULATION 1 and 2 respaced in what is left
+    (at +8 each the Snow's and DejaVu's names ran out of room). check_page: LFO 1 = LFO 2 wheel, chevrons, gap,
+    FADE IN's card; check_layout wants LFO 3 in the middle.
+    FX 1 and FX 2 (user): the vertical pattern for every card. Their controls mostly stand where the layout has
+    them, in containers per effect type, so modernlayout's lift_cards moves a card's content up as one block
+    (px per card; what lies in the header stays). FX 1: Characters 12, Input 2, Env follower 10, Phaser 2, Filter
+    bank 9, the three EQ cards 10; Chorus and Distortion stay (Chorus' shape keys stand at the top; the
+    distortion's FILTER panel stands TITLE_GAP under the type menu, so the types without the panel are not in
+    the middle). FX 2: Delay 6, Reverb 1 down, Vocoder 2. The distortion's type menu is as wide as the FILTER
+    panel, edge on edge. The reverb's MODE stands above its menu (named_above), TYPE under its own. EQ LOW: the
+    two knobs were one size on one line and in the middle already (8 and 9 px); GAIN looks larger because the
+    bipolar knob kind draws an arc around a 2 px smaller body - not changed (a control kind, MID and HI alike).
+    Round 6l, Matrix slots (user): the header is the standard one (SLOT n alone); the source menu stands on top
+    of the three destination menus, as wide as they (160 px), four rows 26 px apart, the stack TITLE_GAP under
+    the title (10 px to the card's end; the middle has no room). SOURCE stands right-aligned where the sliders
+    end (a caption with sub = right-aligned); the tree line begins LABEL_GAP before that word, at its middle
+    height, and runs to the trunk and down to the three arrows (the line's start follows the word's width, which
+    follows the typeface). check_page: menu x and width, pitch, a line from the source's row; the container
+    drawing: a line begins at the caption.
+    A disabled slider (all of the kind): the track is not drawn under the thumb. The plug-in draws a disabled
+    picture shape by shape at 37 %, so the track's line showed through the thumb; vtirender blends the whole
+    picture and never showed it. vtirender's check draws the disabled frame with added shapes and compares the
+    thumb's middle with the thumb 4 px above it.
+    FILTER COMMON's routing panel (user, like the original's): ROUTING above the routing diagram (under the keys),
+    SATURATION above its menu (no name under it), KEYBASE above the keyboard - a control's name style (regular,
+    caps) at 9 px, 2 px smaller than a name, in the middle of the panel's width, the baseline LABEL_GAP above the control (the container draws
+    them from the controls' places; it checks that they stand clear of what is above and inside the panel). The
+    room: the diagram 28 px high instead of 42 (its two-row pictures with 12 px boxes), the panel 6 px higher
+    (106..262). The Filter page says SATURATION twice now, like the original (vtirender's count check: 2).
+    Round 6m (user 2026-12-13). Envelope displays: the stages keep the measured geometry of the original look
+    (one after the other: a longer decay moves the sustain marker, the sustain segment's end and the release; a
+    long envelope runs out at the right edge as there), env_geom scales it with the display's width (1 at the
+    original's 209 px; the Modern displays are 201 and 238 px) instead of the CurveWidth attribute. A build with
+    the geometry read from the original's code (sustain point fixed, E657) stood in the tree for an hour and was
+    taken out: the user's seven reference pictures show the measured one. E657 is open.
+    FX 1: CHARACTERS and FILTER BANK have their knobs on the line of CHORUS' (57.5 px under the card's top,
+    17 px under the title, 36 px above / 8 below the content: under the middle on purpose, an exception in the
+    centring check); check_layout compares the three cards' knob lines. Osc: SYNC 1>2 and ENV>OSC 2 with
+    their middles at one and two thirds of OSCILLATOR COMMON's width (key x 315, knob x 364 in page px).
+    FX 2: REVERB's wheel, menus and knobs 7 px up (lift 6): they stood 32 px under the card's top and 18 above its
+    bottom while the PREDELAY card stood in the middle and satisfied the centring check alone; check_page now
+    measures what stands beside the inner card (DELAY, REVERB) and the one knob line / name line of each card.
+    FX 2 VOCODER: SPECTRAL BALANCE stands above its slider (named_above), the slider where the name stood (page
+    y 380): source slider, SOURCE BALANCE, SPECTRAL BALANCE, spectral slider, LABEL_GAP each, 11.5 px from each
+    name to the pair's middle; check_page compares the two halves. Side effect: the CARRIER / MODULATOR knob
+    names no longer share the spectral name's line and stand 2 px higher, at NAME_GAP like other knob names.
+    Sliders: no track under the thumb in any slider picture, dimmed or not (it was only the disabled picture:
+    a control that cannot be used now - the vocoder's balance sliders while it is off - is its normal picture
+    at 37 %, drawn shape by shape in the plug-in, and showed the line through the thumb). vtirender's check draws
+    the normal picture with added shapes too; it was red on FDR_113_Bip, FDR_113_Uni, FDR_113_OscVol,
+    FDR_Matrix_Bip, FDR_Mixer, FDR_Mixer_OscVol, FDR_Surround_Balance.
+    VOCODER A/R (like the original): the name between its two knobs, in the middle of the rows nothing is drawn
+    in (10 rows from the upper knob's body to the capitals, 10 from their foot to the lower knob's body; the
+    check measures these edges with knob_inset) - the knobs 10 px further apart (page y 308 and 370), the name
+    3 px lower than a name under a knob (name_line), the pair's middle within 1 px of where it was. The name no longer
+    stands at the top of the card's content, so the card was re-centred: its content 4 px up (lift 6), the
+    MODE / CARRIER / MODULATOR panels at 356 (TITLE_GAP under the title), the link lines with them.
+    Osc: OSCILLATOR 3's mode menu begins where UNISON's begins (page x 22, was 28), its keys and name with it.
+    Common: OUTPUT's slider and menu and CATEGORY's two menus over the card's width (18 px from both edges; they
+    ended 33 / 31 px before the right one), SECOND OUT ends at the slider's end, the content 8 px up (27 px above
+    and below). SOFT KNOB 1-3 like the original: DESTINATION n, its menu, the name's menu 8 px under it, NAME n
+    LABEL_GAP under that (named_above no longer for Soft Knobs/Name n), then the four 7 px down for air under the
+    title (34 px above, 21 below; the check wants 6 to 8 px under the middle). check_page
+    Common, names: COMMON_LABEL_GAP = 7 (LABEL_GAP + 3) between a name and its menu, field or slider on this page
+    only (label_gap(u) in name_line / gap_above; LABEL_GAP itself and every other page unchanged; a menu beside a
+    higher field keeps the field's 2 px more = 9). Every card's content 1 px down. OUTPUT: MAIN OUT / SECOND OUT
+    7 px under the slider's thumb (were 3), slider 1 px up, menu 1 px down; the card is full now (the end names
+    3 px above the menu's own MAIN OUT name). Whether 7 becomes LABEL_GAP: the user's decision.
+    Start pages: behind "Starting up" and "Syncing memory" the editor itself, dimmed (BG at 86 %, drawn live with
+    cairo_live_editor as the diagnostics page's small picture already is: no picture file, no blur - the plug-in
+    replays shapes); TI Revive in the middle of the ring; the sync page: title, "Syncing memory with Virus", the
+    bar in the middle of the window (SYNC_X 263, was 480), the editor's two notes under it (viruseditor follows,
+    10 px lower). vtirender: VTIRENDER_SYNC_NOTES="first|second" draws those notes.
+    Round 6n: the sync page and the diagnostics pages cover the whole window like the start page (modernlayout
+    cover_window; the layout has them over the pages' area only, so tab bar, bottom bar and part list stayed
+    undimmed), all with the skin's dim_editor. Diagnostics: no small picture and no DIAGNOSTICS title any more,
+    the text block in the middle of the window's width (DIAG_X 260) on a card, the unplugged mark above it; the
+    editor's own driver lines follow (viruseditor). VOCODER: the balance slider group on the A/R knob pair's
+    middle (5 px down), its two names 2 px further from their sliders (label_gap); SOURCE BALANCE keeps its own
+    line (own_line). DELAY LFO: the SHAPE title regular and in the middle over its keys (sub_panel plain).
+    Its title and key block share the card's height evenly (7 px above, 7 between, 6 below; SHAPE_TITLE_Y 14).
+    Round 6o: the Easy page's filter wheel shows the Filter page's display at its size. Face, crosshair and curve
+    were one drawing already; what differed were the places and sizes of the response, the type text and the
+    value inside the wheel (own numbers per page). Easy's are now the Filter page's times 176/129 (check_page
+    compares them); the texts keep the skin's 11 px on both pages.
+    Easy's names in the other pages' size (label_steps no longer begins with SIZE_VALUE there). A filter wheel's
+    type as a word like the oscillator wheel's CLASSIC: capitals, name style, 11 px, its baseline 38 px under the
+    wheel's top as there (value_display for Filter n/Mode; LOW PASS, HIGH PASS, BAND PASS, BAND STOP).
+    Round 6p: a filter wheel's display has a scope's grid in place of the two middle lines alone (Filter 1, 2 and
+    Easy, one drawing in the page's background picture, so nothing per frame): the middle lines, a vertical line
+    0.79 of the window's radius left and right and a horizontal one 0.77 above the middle, as counted on the
+    user's pictures of the original (none below the middle there); our LINE colour, 1 px.
+    The lines are drawn as chords of the window's circle, without a clip: the plug-in's shape replay clips to a
+    path's bounds only (skincairo.h), so with a round clip the lines ran on to the bounds' square in the window
+    while vtirender cut them round. Rule for the skin: no non-rectangular cairo_clip.
+    Then (the user's drawing): three vertical and three horizontal lines across the disc - vertical at 0 and
+    0.6 of the window's radius, horizontal at 0 and 0.4 (at 0.6 they would run through the type's word and the
+    value) -, chords to 1 px inside the disc, in SCOPE (0x2d3239, 27 levels over the disc; LINE's 19 did not show
+    on the user's screen, 33 and 46 stood out too much).
+    The type's word has no ground of its own any more (value_display), so the grid shows behind it.
+    The curve stands on the horizontal lines as the original's does (user, same day): level on the middle one,
+    peak at full resonance on the upper one, end on the lower one - modernlayout scope_curves gives the response
+    elements CurveTop/CurveBase and their height, the renderer's filter_geom reads them (classic skin: unchanged).
+    measures these five cards. COMMON PARAMETERS and PITCH BENDER were not asked for and stand as before.
 - **TEXT ROUND 2 (2026-12-11, merged into round-0.8.47, user side by side with the original):** small texts one
   step larger (labels 10.5 px, Easy 12, lighter LABEL colour; buttons, displays, fields shrink less), then on the
   user's word "all CAPS look and texts 1:1 like the original": every control label in the original's words and
