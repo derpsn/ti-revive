@@ -86,7 +86,13 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    build green in rc2 CI; not run in Maschine by us. Waits on joelcarlo.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin = FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
+4. **Modern skin ROUND 6 RUNNING (2026-12-13):** user notes on 12 screenshots, plan agreed on canvas board "Round 6 plan"
+   (claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p): R1 menus/keys on the knobs' middle line + one name line on every page;
+   R2 inner cards (SUB OSC, delay LFO shapes, vocoder MODE+BANDS); wheels like the original on all pages, small knobs
+   without arc (a try); OSC VOL/SATURATION sliders without fill; on/off keys = K4 (small rounded key, orange when on);
+   soft knob menu under the knob; pattern editor VEL/LEN gone, RANDOMIZE clip. A Fable agent implements it (no
+   install/commit); next: its renders onto an After board, user review, then install + commit.
+   Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
    (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
