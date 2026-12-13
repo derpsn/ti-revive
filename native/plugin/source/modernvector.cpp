@@ -87,7 +87,9 @@ struct ModernVector::Impl {
 
 // adds up one drawing's time while it lives (VTI_NATIVE_DRAWTIME)
 struct ModernVector::Timed {
-    Timed(const ModernVector &v, const std::string &name) : c(v.timing ? &v.impl_->cost[name] : nullptr)
+    // `suffix` is joined only while timing: a name made per call cost an allocation for every text drawn
+    Timed(const ModernVector &v, const std::string &name, const char *suffix = "")
+        : c(v.timing ? &v.impl_->cost[*suffix ? name + suffix : name] : nullptr)
     {
         if (c)
             t0 = std::chrono::steady_clock::now();
@@ -248,7 +250,7 @@ bool ModernVector::draw_text(const Image *i, VSTGUI::CDrawContext *ctx, const st
 {
     if (!i->d.text)
         return false;
-    const Timed timed(*this, i->d.name + " (text)");
+    const Timed timed(*this, i->d.name, " (text)");
     // the clip as in vtirender: the overhang at both sides, and 2 px below the 9 px browser rows for a 10 px line
     const int o = (int)FIELD_OVERHANG;
     live(ctx, VSTGUI::CRect(x - o, y, x + w + o, y + h + (h <= 10 ? 2 : 0)), alpha * i->d.alpha, x, y, w, h,
