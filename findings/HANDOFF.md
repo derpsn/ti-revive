@@ -5,11 +5,11 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-12 night, end of the day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+Last update: 2026-12-13 morning (#37 diagnosed, E655; before: 2026-12-12 night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
 
 START HERE next session: `git pull` on round-0.8.47; then (1) did the Mac get rc2 (job below) and did the user
-install it; (2) GitHub with the user: joelcarlo's answers on #74/#75; (3) pick the next round tasks below
+install it; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
 (Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
 (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
@@ -64,7 +64,7 @@ install it; (2) GitHub with the user: joelcarlo's answers on #74/#75; (3) pick t
 | #74 | NEW (joelcarlo, Win11, Maschine 3.7.2, 0.8.46): no sound. process() writes Out 1 only with >= 2 output buses (virusplugin.cpp:2594); Out 2/3 are added inactive (line 1419), Maschine passes only Out 1. Patch + nativehost `--outs N` / `--null-out2` attached, tested on his Virus | us | - |
 | #75 | NEW (joelcarlo, Win11, Maschine 3): plug-in missing after the scan. load_banks() writes one stderr line per library with skipped patches (virusplugin.cpp:3789); ~10 KB fills an unread pipe in ni-plugin-info.exe, the scan hangs. DeviceOut::log() also writes stderr. Workaround: remove duplicate libraries | us | - |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
-| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: full parameter list shipped (0.8.46); asked rc23 + a project made with the original Access AU | packman83 | 2026-12-11 |
+| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
 | #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
 | #68 | DerWhistler, Windows, REAPER, 0.8.45: Virus stopped answering mid-session (E641); power cycle + direct USB advised | reporter | 2026-12-09 |
 | #67 | swestphal-noise, Win11, Cubase 15, Polar: own keys silent in a session (E392/E520); pointed to the preview ports. README:471 "not yet with a Virus that has keys" is stale | reporter | 2026-12-10 |

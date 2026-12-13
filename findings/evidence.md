@@ -7638,3 +7638,23 @@ run in Maschine by us.
 - **Method:** the reporter's report (scan with ni-plugin-info.exe); code reading; unit test and nativehost run on Linux
 - **Confidence:** MEDIUM (the stderr writes are in the code and are gone for hosts; that the full pipe was the hang is the reporter's analysis and his test with ni-plugin-info.exe, not repeated by us)
 - **Hardware:** no (not tested on hardware by us; no Virus needed for the scan)
+
+### E655
+
+#37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated under rc21
+(same part 1 "Ligaya MS", 10462-byte state, in both sessions of the log): the [1] Filter1 lane header shows "(free)"
+0.0000 and the automation has no effect. diag.log: the rc21 session (f998ff22) logged 170 probe lines with automation
+on id 153 (part 1 Filter1 Cutoff, values 0.30..0.36); the 0.8.46 session (about 78 s, playback with audio) logged no
+AU probe and no value text probe line at all, i.e. Logic called SetParameter for no global parameter. The AU probe
+counts every global SetParameter, filler ids included (tirevive_au.mm). Explanation (from the code, not tested by us
+on 10.6.3): rc21 put its 28 fillers (ids 100..127) in front of ids 128.., so id 153 sat at list position 53 (25 + 28,
+E648); 0.8.46 lists 0..10371 with position == id (E649), so the lane now points to id 53, a "(free)" filler that is
+neither readable nor writable, and Logic sends nothing to it. This is the announced one-time move of projects saved
+with TI Revive (E649), the same thing the maintainer saw on 10.7.4 with an rc19 project. Not yet tested: a project
+made with the original Access AU (the case 0.8.46 aims at); asked again in #37 issuecomment-7667189426.
+
+- **Date:** 2026-12-13
+- **Pointer:** #37 2026-12-12 comment (screenshot + TI-Revive-logs-2026-12-13-0306.txt); native/src/device/logicfill.h (v0.8.46-rc21 and v0.8.46), native/au/tirevive_au.mm (SetParameter probe)
+- **Method:** reporter's log and screenshot; code reading of both tags
+- **Confidence:** HIGH (no SetParameter in 0.8.46, "(free)" lane, same project as rc21) / MEDIUM (position 53: from E648's position 25 plus 28 fillers, the rc21 id list not walked one by one)
+- **Hardware:** yes (reporter's Virus, Logic 10.6.3, Catalina); not by us
