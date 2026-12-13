@@ -47,6 +47,8 @@ wayland)
     # on; the host's IWaylandHost may come with the plug frame, set only after the question (the SDK's EditorHost),
     # so before it the option alone decides (nativehost asks before setFrame)
     plugin=$(cd "$2" && pwd)
+    # the answer in $got; without Access files the test is skipped from here, the main shell (an exit inside
+    # $(...) only left the subshell, and the skip came out as a failure)
     answer() { # $1 = VTI_NATIVE_WAYLAND, $2 = extra nativehost flag
         VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
             $2 >"$out" 2>&1
@@ -55,12 +57,15 @@ wayland)
             echo "no Access files (the editor needs them, e.g. CI): skipped"
             exit 77
         fi
-        sed -n 's/^editor platform types: X11 1 Wayland \([01]\)$/\1/p' "$out"
+        got=$(sed -n 's/^editor platform types: X11 1 Wayland \([01]\)$/\1/p' "$out")
     }
     nativehost=$1
-    [ "$(answer 0 --wayland-host)" = 0 ] || fail "option off: the editor must refuse Wayland even when the host offers it"
-    [ "$(answer 1 "")" = 1 ] || fail "option on, no frame yet: the option decides (the SDK's EditorHost)"
-    [ "$(answer 1 --wayland-host)" = 1 ] || fail "option on and a Wayland host: the editor must offer Wayland"
+    answer 0 --wayland-host
+    [ "$got" = 0 ] || fail "option off: the editor must refuse Wayland even when the host offers it"
+    answer 1 ""
+    [ "$got" = 1 ] || fail "option on, no frame yet: the option decides (the SDK's EditorHost)"
+    answer 1 --wayland-host
+    [ "$got" = 1 ] || fail "option on and a Wayland host: the editor must offer Wayland"
     ;;
 reopen)
     # #37: every editor open decoded all pictures again and enlarged them for the display (~50 ms per open at 200 %);
