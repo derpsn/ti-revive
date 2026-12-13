@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 (#37 diagnosed E655; Modern skin round 6 + Bitwig help hover E656). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+Last update: 2026-12-13 evening (Modern skin first version, rounds 6f-6n in the tree; E656 hover, E657 envelopes). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
 
 START HERE next session: `git pull` on round-0.8.47; then (1) did the Mac get rc2 (job below) and did the user
@@ -86,15 +86,14 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    build green in rc2 CI; not run in Maschine by us. Waits on joelcarlo.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin ROUND 6 DONE (2026-12-13, user tested in REAPER + Bitwig):** plan + after shots on canvas boards
-   "Round 6 plan" / "Round 6 after" (claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p). R1 controls on the knobs' middle
-   line + one name line; R2 inner cards (SUB OSC, delay LFO SHAPE, vocoder MODE+BANDS); wheels only where a value
-   sits inside (other knobs as rc2); balance faders by parameter, filled from the centre with a centre mark; level
-   faders as rc2; controls on inner cards lifted for contrast; K4 on/off keys; routing drawing sized from its words
-   (10 px, 4 px padding); MONO name under its key. Help hover in Bitwig fixed (E656: VSTGUI motion-hint patch +
-   50 ms pointer poll). Installed in ~/.vst3 (rc2 in .bak-rc2). ROUNDS 6f-6i UNCOMMITTED in the working tree
-   (6f-6l, live with the user via scripts/skin-watch.sh; commit + push when the user says so): per-kind name gaps,
-   centring pattern (TITLE_GAP), same wheel on Osc/Filter, Matrix source stack; Easy/Osc/Filter/LFO/Matrix "perfect".
+4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
+   skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
+   line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
+   standard header (HEADER_Y/H), cards never align across cards except user-named pairs, one wheel spot Osc/Filter,
+   envelopes like the original look (E657 open: Access capture at D0/S127), dimmed editor behind start/sync/error
+   pages. Rounds 6-6e committed (0e6da6f0, hover E656 b198d10a); 6f-6n UNCOMMITTED in the tree (+ scripts/skin-watch.sh
+   = rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow; user has a FINAL request
+   next, then commit + push. Not seen: the new start/error pages in the real plug-in, Win/mac builds.
    Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
