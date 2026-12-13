@@ -78,7 +78,9 @@ struct cairo_t {
 
 inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
 {
-    static std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>> fonts;
+    // per UI thread, and never freed: a static map's fonts would be released when the module unloads, after
+    // VSTGUI has shut its platform layer down (a few CFontDesc per thread, one per size step)
+    static thread_local auto &fonts = *new std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>>();
     const std::string key = s.face + (s.bold ? "/b/" : "/n/") + std::to_string((int)std::lround(s.font_size * 4));
     auto it = fonts.find(key);
     if (it == fonts.end()) {
@@ -293,7 +295,7 @@ inline void cairo_text_extents(cairo_t *cr, const char *text, cairo_text_extents
 {
     // A string's width in a font is the same at every draw, and the skin asks for it often: a key measures the
     // words of all keys in its row at every repaint to pick their common size (E658: 0.1 ms per key for that).
-    static std::unordered_map<std::string, double> widths; // UI thread only
+    static thread_local std::unordered_map<std::string, double> widths; // per UI thread
     std::string key = cr->s.face;
     key += cr->s.bold ? '\1' : '\2';
     key += std::to_string((int)std::lround(cr->s.font_size * 4));

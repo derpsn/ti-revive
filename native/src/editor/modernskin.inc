@@ -24,11 +24,13 @@ const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SU
 // every system draws and measures the same letters (digits of one width, I l 1 told apart). Regular and bold only.
 const char *SANS = "IBM Plex Sans", *MONO = "DejaVu Sans Mono";
 
-bool g_off = false; // drawing a control that cannot be used now: no accent, or it would show as a dimmed orange
+// The skin's switches, sinks and caches are per thread: every editor draws on its host's UI thread, and a host
+// that runs two plug-in windows on two threads must not share them (review 2026-12-13).
+thread_local bool g_off = false; // drawing a control that cannot be used now: no accent, or it would show as a dimmed orange
 // Drawing a knob or key that stands on a sub panel (modernlayout panel_menus names it "..._Sub"): its body, edge
 // and track colours as much lighter as the panel is lighter than a card, so it stands out from the panel by the
 // step it has on a card (user 2026-12-13, round 6c: hard to see there; vtirender's check "sub-card step").
-bool g_sub = false;
+thread_local bool g_sub = false;
 inline Col lift(Col c) { return {c.r + SUB.r - CARD.r, c.g + SUB.g - CARD.g, c.b + SUB.b - CARD.b}; }
 bool on_sub_name(const std::string &n)
 {
@@ -89,8 +91,8 @@ const double LABEL_TRACK = 0.7, TITLE_TRACK = 1.0; // room between upper-case le
 const double LINE_HEIGHT = 1.3;                    // times the size
 
 // every text drawn, for the tool's live check: words, size, colour, bold
-std::function<void(const std::string &, double, Col, bool)> g_text_sink;
-bool g_text_picture = false; // inside a drawn picture of the device (REMOTE panel): its print is not interface text
+thread_local std::function<void(const std::string &, double, Col, bool)> g_text_sink;
+thread_local bool g_text_picture = false; // inside a drawn picture of the device (REMOTE panel): its print is not interface text
 
 // the typeface at a size. The tool measures unhinted, with grey edges, in every context it draws into (its PNG,
 // the label check's own surfaces): closer to the widths the plug-in's toolkit measures, which decide where a
@@ -136,7 +138,7 @@ const char *face_with(cairo_t *cr, const std::string &ch)
 #else
     if (ch.empty() || (unsigned char)ch[0] < 0x80)
         return SANS;
-    static std::map<std::string, bool> has; // per typeface and character
+    static thread_local std::map<std::string, bool> has; // per typeface and character
     auto it = has.find(SANS + ("|" + ch));
     if (it == has.end()) {
         use_font(cr, SANS, 12, false);
@@ -226,13 +228,13 @@ struct Drawing {
     // set (fonts): a string drawn whole in a w x h field at the origin, with the layout's Align words
     std::function<void(cairo_t *, const std::string &, double, double, const std::string &)> text;
 };
-std::function<void(Drawing)> g_drawing_sink; // receives every drawing Skin::write_all makes
+thread_local std::function<void(Drawing)> g_drawing_sink; // receives every drawing Skin::write_all makes
 // receives every control label a background draws (vtirender's check): page, parameter, words, the lines and the
 // size it got; 0 lines = no free place for it, not drawn
-std::function<void(const std::string &, const std::string &, const std::string &, int, double)> g_label_sink;
+thread_local std::function<void(const std::string &, const std::string &, const std::string &, int, double)> g_label_sink;
 // receives every fault a background finds in the places of its own names and titles (vtirender's check): a name
 // too near a control, a card's or panel's edge, a title wider than its card, a row's names on different lines
-std::function<void(const std::string &)> g_layout_sink;
+thread_local std::function<void(const std::string &)> g_layout_sink;
 // The room around a control's name (user 2026-12-11: names sat too close, the pages looked compressed): between
 // the name and its control or any other, and to the edge of the card or panel it stands in.
 // Rule 0 (user 2026-12-13, round 6j): "the controls should be reusable controls, so changing one should affect all
@@ -284,7 +286,7 @@ template <class F> void sized(const std::string &path, int w, int h, F draw)
 #ifndef VTI_SKIN_VECTOR
 // vtirender: draws the editor's own picture (diagnostics pages) into a w x h box at the origin; the plug-in's shim
 // has its own cairo_live_editor (skincairo.h)
-std::function<void(cairo_t *, double, double)> g_live_editor;
+thread_local std::function<void(cairo_t *, double, double)> g_live_editor;
 void cairo_live_editor(cairo_t *cr, double x, double y, double w, double h)
 {
     if (!g_live_editor)
@@ -3540,7 +3542,7 @@ private:
     // fits under its knob with one must fit with the other. Same height, slightly condensed letters; never widened.
     static double label_squeeze(cairo_t *cr)
     {
-        static std::map<std::string, double> known; // per typeface name (the tool's check tries several)
+        static thread_local std::map<std::string, double> known; // per typeface name (the tool's check tries several)
         auto it = known.find(SANS);
         if (it == known.end()) {
             const double em = text_width(cr, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 100) / 100; // Noto Sans: 16.5
