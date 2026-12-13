@@ -72,6 +72,10 @@ static void live(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip, double al
 // the original's strip of it is.
 constexpr double KEEP_PIXELS = 400000;
 constexpr size_t KEEP_BYTES = 96u << 20;
+// The editors open on this thread share KEEP_BYTES (two windows: 48 MB each), instead of 96 MB per window.
+// shortcut: an editor takes its new share when it next draws a kept picture, a hidden one keeps its pictures
+// until then; a registry of the instances if that memory ever matters
+static thread_local int g_vectors = 0;
 
 struct ModernVector::Impl {
     std::unique_ptr<Skin> skin; // the recipes draw through it: it lives as long as they do
@@ -131,6 +135,7 @@ void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip,
     std::get<2>(key) = (int)std::lround(s * 1000), std::get<3>(key) = (int)(qx - px * 16);
     std::get<4>(key) = (int)(qy - py * 16), std::get<6>(key) = window;
     const CPoint size(std::ceil(bw * s + fx), std::ceil(bh * s + fy));
+    impl_->kept.set_budget(KEEP_BYTES / (size_t)std::max(1, g_vectors));
     SharedPointer<CBitmap> *b = impl_->kept.find(key);
     if (!b) {
         auto off = COffscreenContext::create(size);
@@ -178,6 +183,7 @@ void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip,
 ModernVector::ModernVector(const EditorLayout &layout, const Conditions &cond, const EditorRenderer &renderer)
     : impl_(std::make_unique<Impl>())
 {
+    g_vectors++;
     impl_->skin = std::make_unique<Skin>("", layout, cond, renderer);
     g_drawing_sink = [this](Drawing d) {
         auto img = std::make_unique<Image>();
@@ -193,6 +199,7 @@ ModernVector::ModernVector(const EditorLayout &layout, const Conditions &cond, c
 
 ModernVector::~ModernVector()
 {
+    g_vectors--;
     if (!timing)
         return;
     std::vector<std::pair<std::string, Impl::Cost>> all(impl_->cost.begin(), impl_->cost.end());

@@ -41,9 +41,16 @@ public:
         used_.push_front(&it->first);
         it->second.at = used_.begin();
         bytes_ += bytes;
-        while (bytes_ > budget_ && kept_.size() > 1) // (the one just drawn stays, whatever its size)
-            drop(kept_.find(*used_.back()));
+        trim();
         return &it->second.v;
+    }
+    // another budget (the open editors share one): over a smaller one the least recently used go at once
+    void set_budget(size_t budget)
+    {
+        if (budget == budget_)
+            return;
+        budget_ = budget;
+        trim();
     }
     void clear() { kept_.clear(), used_.clear(), bytes_ = 0; }
     size_t bytes() const { return bytes_; }
@@ -55,6 +62,11 @@ private:
         size_t bytes;
         typename std::list<const StripKey *>::iterator at;
     };
+    void trim()
+    {
+        while (bytes_ > budget_ && kept_.size() > 1) // (the one just drawn stays, whatever its size)
+            drop(kept_.find(*used_.back()));
+    }
     void drop(typename std::map<StripKey, Entry>::iterator it)
     {
         if (it == kept_.end())

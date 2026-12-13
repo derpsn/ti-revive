@@ -449,4 +449,15 @@ TEST(strip_cache_frames_scale_and_budget)
     CHECK(c.size() == 1 && *c.find(f6) == 67 && c.bytes() == 30);
     c.clear();
     CHECK(c.size() == 0 && c.bytes() == 0 && !c.find(f6));
+    // The open editors share one budget (modernvector.cpp): when another one opens, this one's share shrinks and
+    // its least recently used pictures go at once. Bug caught: every open editor keeping the whole 96 MB.
+    c.put(f5, 55, 40), c.put(f6, 66, 40);
+    CHECK(c.find(f5)); // f6 is the older one now
+    c.set_budget(50);
+    CHECK(c.find(f5) && !c.find(f6) && c.bytes() == 40);
+    c.set_budget(10); // smaller than the newest picture: that one stays, as in put
+    CHECK(c.size() == 1 && c.find(f5));
+    c.set_budget(100); // the other editor closed: room again
+    c.put(f6, 66, 40);
+    CHECK(c.size() == 2 && c.bytes() == 80);
 }
