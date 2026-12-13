@@ -103,20 +103,17 @@ struct ModernVector::Timed {
     std::chrono::steady_clock::time_point t0;
 };
 
-size_t ModernVector::kept_bytes() const { return impl_->kept.bytes(); }
-size_t ModernVector::kept_pictures() const { return impl_->kept.size(); }
-
 // live(), from a kept bitmap where that gives the same picture: at full alpha (a faded drawing fades each shape,
 // a faded copy the whole), under a plain scale, and without text in it. Text drawn into a bitmap does not look
 // like text drawn into the window: it is smoothed per colour stripe of the screen's pixels, and in a bitmap its
 // edges came out stronger and tinted, on an empty ground and on a key's solid face alike (measured 2026-12-13,
 // E658). A drawing found to have text is drawn live from then on (`text`, the Image's: a value's strip has a number
-// in each frame, and trying each one first would double the work of a first sweep). The bitmap holds bw x bh at (bx, by) from the picture's origin
-// (a text field's overhang), drawn where it falls on the device's pixel grid: `key` gets the scale and that
+// in each frame, and trying each one first would double the work of a first sweep). The bitmap holds bw x bh from the picture's origin,
+// drawn where it falls on the device's pixel grid: `key` gets the scale and that
 // fraction of a pixel, so a copy is only used where drawing anew would give the same pixels.
 template <class F>
 void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip, double alpha, double ox, double oy,
-                           double pw, double ph, double bx, double by, double bw, double bh, StripKey key,
+                           double pw, double ph, double bw, double bh, StripKey key,
                            bool &text, F draw) const
 {
     using namespace VSTGUI;
@@ -125,7 +122,7 @@ void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip,
     if (!keep || text || alpha != 1 || tm.m11 != tm.m22 || tm.m12 != 0 || tm.m21 != 0 || s <= 0 || bw * bh * s * s > KEEP_PIXELS)
         return live(ctx, clip, alpha, ox, oy, pw, ph, draw);
     // the bitmap's corner on the device, split into whole pixels and sixteenths
-    const double dx = sf * (tm.m11 * (ox + bx) + tm.dx), dy = sf * (tm.m22 * (oy + by) + tm.dy);
+    const double dx = sf * (tm.m11 * ox + tm.dx), dy = sf * (tm.m22 * oy + tm.dy);
     const double qx = std::floor(dx * 16 + 0.5), qy = std::floor(dy * 16 + 0.5);
     const double px = std::floor(qx / 16), py = std::floor(qy / 16), fx = qx / 16 - px, fy = qy / 16 - py;
     const bool window = to_window && window_copy;
@@ -143,7 +140,7 @@ void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip,
             CDrawContext::Transform tr(*off, CGraphicsTransform().scale(s, s));
             // clipped to its bounds as live() clips: at 125 % those end inside a pixel, part of it covered
             ConcatClip bounds(*off, CRect(fx / s, fy / s, fx / s + bw, fy / s + bh));
-            text = paint(off, 1, fx / s - bx, fy / s - by, pw, ph, draw);
+            text = paint(off, 1, fx / s, fy / s, pw, ph, draw);
         }
         off->endDraw();
         if (text)
@@ -159,7 +156,7 @@ void ModernVector::picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip,
     // The bitmap has its bounds' part-covered edge pixels in it: clipping to the same edge again would cover them
     // twice (measured at 125 %: a panel's edge column darker than drawn live), so the clip steps back there.
     CRect within(clip);
-    const double x0 = ox + bx, y0 = oy + by;
+    const double x0 = ox, y0 = oy;
     if (within.left <= x0)
         within.left = x0 - 1 / s;
     if (within.top <= y0)
@@ -219,7 +216,7 @@ void ModernVector::blit(const Image *i, VSTGUI::CDrawContext *ctx, int sx, int s
     const Timed timed(*this, i->d.name);
     const int frame = strip_frame(sy, i->d.h, i->d.frames);
     picture(ctx, VSTGUI::CRect(dx, dy, dx + w, dy + h), alpha * i->d.alpha, dx - sx, dy - (sy - frame * i->d.h),
-            i->d.w, i->d.h, 0, 0, i->d.w, i->d.h, StripKey{i, frame, 0, 0, 0, 0, false, ""}, i->text,
+            i->d.w, i->d.h, i->d.w, i->d.h, StripKey{i, frame, 0, 0, 0, 0, false}, i->text,
             [&](cairo_t *cr) {
              cr->editor = &editor_picture;
              if (i->d.frames > 1)
@@ -241,8 +238,8 @@ bool ModernVector::draw_sized(const Image *i, VSTGUI::CDrawContext *ctx, int x, 
     if (!i->d.sized || w <= 0 || h <= 0)
         return false;
     const Timed timed(*this, i->d.name);
-    picture(ctx, VSTGUI::CRect(x, y, x + w, y + h), alpha * i->d.alpha, x, y, w, h, 0, 0, w, h,
-            StripKey{i, w, 0, 0, 0, h, false, ""}, i->text, [&](cairo_t *cr) { i->d.sized(cr, w, h); });
+    picture(ctx, VSTGUI::CRect(x, y, x + w, y + h), alpha * i->d.alpha, x, y, w, h, w, h,
+            StripKey{i, w, 0, 0, 0, h, false}, i->text, [&](cairo_t *cr) { i->d.sized(cr, w, h); });
     return true;
 }
 

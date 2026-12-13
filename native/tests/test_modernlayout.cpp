@@ -426,18 +426,17 @@ TEST(strip_cache_frames_scale_and_budget)
     CHECK(strip_frame(47 * 500, 47, 128) == 127 && strip_frame(-3, 47, 128) == 0); // never outside the strip
     StripCache<int> c(100);
     int knob = 0, wheel = 0;
-    const StripKey f5{&knob, 5, 1000, 0, 0, 0, true, ""};
+    const StripKey f5{&knob, 5, 1000, 0, 0, 0, true};
     CHECK(!c.find(f5));
     CHECK(c.put(f5, 55, 40) && c.find(f5) && *c.find(f5) == 55 && c.bytes() == 40 && c.size() == 1);
-    // another frame, drawing, scale, pixel fraction, target or text is another picture
-    CHECK(!c.find(StripKey{&knob, 6, 1000, 0, 0, 0, true, ""}));
-    CHECK(!c.find(StripKey{&wheel, 5, 1000, 0, 0, 0, true, ""}));
-    CHECK(!c.find(StripKey{&knob, 5, 1250, 0, 0, 0, true, ""})); // the editor at 125 %: drawn anew
-    CHECK(!c.find(StripKey{&knob, 5, 1000, 4, 0, 0, true, ""}));
-    CHECK(!c.find(StripKey{&knob, 5, 1000, 0, 0, 0, false, ""}));
-    CHECK(!c.find(StripKey{&knob, 5, 1000, 0, 0, 0, true, "127"}));
+    // another frame, drawing, scale, pixel fraction or target is another picture
+    CHECK(!c.find(StripKey{&knob, 6, 1000, 0, 0, 0, true}));
+    CHECK(!c.find(StripKey{&wheel, 5, 1000, 0, 0, 0, true}));
+    CHECK(!c.find(StripKey{&knob, 5, 1250, 0, 0, 0, true})); // the editor at 125 %: drawn anew
+    CHECK(!c.find(StripKey{&knob, 5, 1000, 4, 0, 0, true}));
+    CHECK(!c.find(StripKey{&knob, 5, 1000, 0, 0, 0, false}));
     // over the budget the least recently used goes: f5 was just used, so the 6 goes when the 7 comes
-    const StripKey f6{&knob, 6, 1000, 0, 0, 0, true, ""}, f7{&knob, 7, 1000, 0, 0, 0, true, ""};
+    const StripKey f6{&knob, 6, 1000, 0, 0, 0, true}, f7{&knob, 7, 1000, 0, 0, 0, true};
     c.put(f6, 66, 40);
     CHECK(c.find(f5) && c.bytes() == 80);
     c.put(f7, 77, 40);

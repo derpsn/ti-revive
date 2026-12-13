@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <list>
 #include <map>
-#include <string>
 #include <tuple>
 
 namespace vti {
@@ -16,12 +15,12 @@ namespace vti {
 // the frame of a strip of `frames` pictures, each h high, that the source row sy lies in (Canvas::blit's sy)
 inline int strip_frame(int sy, int h, int frames) { return std::clamp(sy / h, 0, frames - 1); }
 
-// What makes a kept picture the same picture: the drawing; its frame (a sized drawing's or a text field's
-// width); the editor's scale in thousandths; the fraction of a device pixel it starts at, x and y in sixteenths
-// (at 125 % a knob at x = 101 starts a quarter pixel in, and a copy drawn for a whole pixel would be blurred
-// there); a sized drawing's or a text field's height; whether it is kept for the window (Linux: an X pixmap) or
-// for an offscreen picture; a text field's words and alignment.
-using StripKey = std::tuple<const void *, int, int, int, int, int, bool, std::string>;
+// What makes a kept picture the same picture: the drawing; its frame (a sized drawing's width); the editor's
+// scale in thousandths; the fraction of a device pixel it starts at, x and y in sixteenths (at 125 % a knob at
+// x = 101 starts a quarter pixel in, and a copy drawn for a whole pixel would be blurred there); a sized
+// drawing's height; whether it is kept for the window (Linux: an X pixmap) or for an offscreen picture.
+// (Text is never kept: it is drawn live, modernvector.cpp.)
+using StripKey = std::tuple<const void *, int, int, int, int, int, bool>;
 
 // the pictures, least recently used ones dropped over `budget` bytes
 template <class T> class StripCache {

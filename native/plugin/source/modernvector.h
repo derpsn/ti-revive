@@ -40,13 +40,12 @@ public:
     std::function<VSTGUI::SharedPointer<VSTGUI::CBitmap>(VSTGUI::CBitmap *)> window_copy;
     bool to_window = false, keep = true;
     bool timing = false; // VTI_NATIVE_DRAWTIME: the time per drawing is added up and listed when the editor closes
-    size_t kept_bytes() const, kept_pictures() const;
 
 private:
     template <class F>
     void picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip, double alpha, double ox, double oy, double pw,
-                 double ph, double bx, double by, double bw, double bh,
-                 std::tuple<const void *, int, int, int, int, int, bool, std::string> key, bool &text, F draw) const;
+                 double ph, double bw, double bh, std::tuple<const void *, int, int, int, int, int, bool> key,
+                 bool &text, F draw) const;
     struct Impl;
     struct Timed;
     std::unique_ptr<Impl> impl_;

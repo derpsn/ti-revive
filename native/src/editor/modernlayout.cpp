@@ -506,8 +506,6 @@ void cover_window(EditorLayout &layout)
     }
 }
 
-} // namespace
-
 // FX 1 and FX 2 (user 2026-12-13, round 6l): a card's content stands in the middle of the card's whole height, at
 // least TITLE_GAP under the title (the skin's check_layout measures it, names included). Most of these controls
 // stand where the layout has them, in containers per effect type: so the content of a card moves up as one block,
@@ -541,6 +539,8 @@ void lift_cards(std::vector<Element> &in, int ox, int oy)
         lift_cards(e.children, ox + e.x, oy + e.y);
     }
 }
+
+} // namespace
 
 std::vector<size_t> apply_modern(EditorLayout &layout)
 {
