@@ -3,10 +3,12 @@
 #pragma once
 #include "editor/editormodel.h"
 #include "editor/editorrender.h"
+#include "vstgui/lib/cbitmap.h"
 #include "vstgui/lib/cdrawcontext.h"
 #include <functional>
 #include <memory>
 #include <string>
+#include <tuple>
 
 namespace vti {
 
@@ -31,9 +33,22 @@ public:
     // to the context's transform), as the original shows a picture of its own plug-in there
     std::function<void(VSTGUI::CDrawContext *ctx, const VSTGUI::CGraphicsTransform &tm, double w, double h)>
         editor_picture;
+    // Kept pictures (editor/stripcache.h): a strip's frame, a text field, a sized drawing is drawn once into a
+    // bitmap at the context's scale and copied from then on. `window_copy` (Linux) gives the copy of a bitmap that
+    // is cheap to draw into the window (an X pixmap), used while `to_window` is set; `keep` off draws everything
+    // live as before (while the window is resized: every step has another scale).
+    std::function<VSTGUI::SharedPointer<VSTGUI::CBitmap>(VSTGUI::CBitmap *)> window_copy;
+    bool to_window = false, keep = true;
+    bool timing = false; // VTI_NATIVE_DRAWTIME: the time per drawing is added up and listed when the editor closes
+    size_t kept_bytes() const, kept_pictures() const;
 
 private:
+    template <class F>
+    void picture(VSTGUI::CDrawContext *ctx, const VSTGUI::CRect &clip, double alpha, double ox, double oy, double pw,
+                 double ph, double bx, double by, double bw, double bh,
+                 std::tuple<const void *, int, int, int, int, int, bool, std::string> key, bool &text, F draw) const;
     struct Impl;
+    struct Timed;
     std::unique_ptr<Impl> impl_;
 };
 

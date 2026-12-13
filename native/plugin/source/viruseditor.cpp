@@ -143,6 +143,12 @@ static bool env_no_partial() // fallback / test reference: value changes repaint
     return on;
 }
 
+static bool env_no_keep() // fallback / test reference: the Modern skin draws every picture anew (as before E658)
+{
+    static const bool on = getenv("VTI_NATIVE_NO_KEEP") != nullptr;
+    return on;
+}
+
 static bool env_drawtime()
 {
     static const bool on = getenv("VTI_NATIVE_DRAWTIME") != nullptr; // read once (called on hot paths)
@@ -367,20 +373,22 @@ public:
             return vector->height((const vti::ModernVector::Image *)i);
         return (int)((CBitmap *)i)->getHeight();
     }
+    // tells the Modern skin where the next drawing goes: its kept pictures are X pixmaps for the window (Linux)
+    bool to(vti::ModernVector *v) const { return v->to_window = frame != nullptr, true; }
     bool draw_sized(void *img, int x, int y, int w, int h, double alpha) override
     {
-        return vector && vector->owns(img) &&
+        return vector && vector->owns(img) && to(vector) &&
                vector->draw_sized((const vti::ModernVector::Image *)img, ctx, x, y, w, h, alpha);
     }
     bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
                    double alpha) override
     {
-        return vector && vector->owns(font) &&
+        return vector && vector->owns(font) && to(vector) &&
                vector->draw_text((const vti::ModernVector::Image *)font, ctx, text, x, y, w, h, align, alpha);
     }
     void blit(void *img, int sx, int sy, int dx, int dy, int w, int h, double alpha) override
     {
-        if (vector && vector->owns(img))
+        if (vector && vector->owns(img) && to(vector))
             return vector->blit((const vti::ModernVector::Image *)img, ctx, sx, sy, dx, dy, w, h, alpha);
         auto t = pics_->tiles.find((CBitmap *)img);
         if (t == pics_->tiles.end()) {
@@ -1054,6 +1062,9 @@ public:
         if (canvas_.modern) {
             vector_ = std::make_unique<vti::ModernVector>(plugin->layout(), plugin->conditions(), renderer_);
             canvas_.vector = vector_.get();
+#if SMTG_OS_LINUX
+            vector_->window_copy = [this](CBitmap *b) { return server_bitmap(getFrame(), b); };
+#endif
             // what vtirender draws without values (the parameters' defaults: the Easy page), so it is the same
             // picture whatever the Virus holds; live, so sharp at every size
             picture_.graph = EditorRenderer::modern_graph();
@@ -1383,6 +1394,8 @@ public:
         // last settled scale (drawn stretched) and rebuild them once the drag has ended (the view's timer)
         if (scale != scale_ && editor_->resize_settling())
             rescale_pending_ = true, scale = scale_;
+        if (vector_) // the Modern skin's kept pictures: none made for the sizes passed through while resizing
+            vector_->keep = !rescale_pending_ && !env_no_keep(), vector_->timing = env_drawtime();
         if (scale != scale_) { // the static layers are kept at device resolution
             scale_ = scale;
             statics_.clear();
@@ -1441,7 +1454,8 @@ public:
         canvas_.frame = getFrame(); // into the window: server-side bitmaps (Linux)
         // small areas: drawing their few elements directly is cheaper on X11 - but not under the Options window's
         // dim layer, which would darken what such a repaint leaves of the old picture once more
-        if (!statics_.empty() && (full_update || options_)) {
+        // The Modern skin always copies: its statics are drawings, a page's background hundreds of shapes (E658)
+        if (!statics_.empty() && (full_update || options_ || canvas_.modern)) {
             CRect dst(update);
             statics_.front().bg->draw(ctx, dst, CPoint(dst.left - getViewSize().left, dst.top - getViewSize().top));
             renderer_.layer = 2;
@@ -1452,7 +1466,9 @@ public:
             deps_.rects.clear();
             renderer_.deps = &deps_;
         }
+        const auto t1 = std::chrono::steady_clock::now(); // (VTI_NATIVE_DRAWTIME: layers | controls | the rest)
         renderer_.render(canvas_);
+        const auto t2 = std::chrono::steady_clock::now();
         renderer_.deps = nullptr;
         // the sync page's notes, only while that page shows (since round 0.8.27 only when banks are really fetched;
         // a bank check paused for playing drew them over the EASY page - user, W block)
@@ -1498,8 +1514,10 @@ public:
             (r.getWidth() >= getViewSize().getWidth() - 1 ? plugin_->diag.full_draws : plugin_->diag.part_draws)++;
         }
         if (env_drawtime())
-            vti::errf("editor draw %dx%d: %.2f ms\n", (int)r.getWidth(), (int)r.getHeight(),
-                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+            vti::errf("editor draw %dx%d: %.2f ms (%.2f | %.2f)\n", (int)r.getWidth(), (int)r.getHeight(),
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+                    std::chrono::duration<double, std::milli>(t1 - t0).count(),
+                    std::chrono::duration<double, std::milli>(t2 - t1).count());
         if (env_debug()) {
             int ok = 0, missing = 0;
             for (auto &b : canvas_.pictures().bitmaps)

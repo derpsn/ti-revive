@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct cairo_pattern_t { // a linear gradient
@@ -69,6 +70,7 @@ struct cairo_t {
     double pw = 0, ph = 0;
     std::vector<cairo_op> *rec = nullptr; // set: drawing is recorded (alpha 1, from origin) instead of drawn
     std::vector<VSTGUI::CRect> clips;     // the clip before each Clip op drawn
+    bool text = false;                    // a text was drawn (such a picture is not kept as a bitmap: modernvector.cpp)
     // draws the editor's own picture (diagnostics pages) into a w x h box at tm's origin; null: nothing there
     const std::function<void(VSTGUI::CDrawContext *, const VSTGUI::CGraphicsTransform &, double, double)> *editor =
         nullptr;
@@ -139,6 +141,7 @@ inline void cairo_draw_op(cairo_t *out, const cairo_op &op, const VSTGUI::CGraph
         ctx->setFontColor(fade(op.s.color));
         VSTGUI::CDrawContext::Transform t(*ctx, tm);
         ctx->drawString(op.text.c_str(), VSTGUI::CPoint(op.x, op.y), true);
+        out->text = true;
         return;
     }
     auto p = VSTGUI::owned(ctx->createGraphicsPath());
@@ -288,8 +291,22 @@ inline void cairo_select_font_face(cairo_t *cr, const char *face, int, int weigh
 inline void cairo_set_font_size(cairo_t *cr, double size) { cr->s.font_size = size; }
 inline void cairo_text_extents(cairo_t *cr, const char *text, cairo_text_extents_t *ex)
 {
-    cr->ctx->setFont(cairo_font(cr->s));
-    ex->x_advance = cr->ctx->getStringWidth(text);
+    // A string's width in a font is the same at every draw, and the skin asks for it often: a key measures the
+    // words of all keys in its row at every repaint to pick their common size (E658: 0.1 ms per key for that).
+    static std::unordered_map<std::string, double> widths; // UI thread only
+    std::string key = cr->s.face;
+    key += cr->s.bold ? '\1' : '\2';
+    key += std::to_string((int)std::lround(cr->s.font_size * 4));
+    key += '\n';
+    key += text;
+    auto it = widths.find(key);
+    if (it == widths.end()) {
+        if (widths.size() > 20000) // (patch names and values come and go; the skin's own words are a few hundred)
+            widths.clear();
+        cr->ctx->setFont(cairo_font(cr->s));
+        it = widths.emplace(std::move(key), cr->ctx->getStringWidth(text)).first;
+    }
+    ex->x_advance = it->second;
 }
 inline void cairo_show_text(cairo_t *cr, const char *text) // at the current point, which is its baseline's start
 {

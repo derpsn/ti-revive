@@ -7717,3 +7717,39 @@ taken out again.
 - **Method:** REA static analysis (pseudocode of the functions named, table bytes at 0x180153dd0); the maintainer's seven screenshots measured by pixel; unit test seen red against (A), green with the measured geometry
 - **Confidence:** open (which of the two the original does) / HIGH (the tables' values as bytes) / MEDIUM (the measured px, +-1)
 - **Hardware:** no (drawing only)
+
+### E658
+
+The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was
+dragged; three causes, measured in the real plug-in, and what each fix brought. Setup: nativehost with the plug-in
+from a copy of the bundle, fake device, own Xvfb display, VTI_NATIVE_DRAWTIME=1; 12 drags of the Easy page's RESO
+knob and 12 of its filter wheel in 7 s; times per draw call of the editor, while dragging. Before: Modern partial
+repaints 1.35 ms on average (median 0.76, longest 8.97), full repaints 10.4 ms (median 7.4, longest 25), 20 calls
+over 8 ms; the original look 0.63 ms (median 0.10) and 4.8 ms, none over 8 ms. (The user's own window, a real X
+server: about 2 ms per area and up to 33 ms with Modern, 0.12-0.28 ms with the original.) Causes: (1) a small
+repaint drew its part of the page's background anew - with Modern that is a drawing of hundreds of shapes and
+names replayed under a small clip, where the original copies a bitmap; (2) a key asks for the width of the words
+of all keys in its row at every repaint to pick their common size, 0.1 ms per key, and a full repaint has about
+50 such keys; (3) every knob frame was drawn as vector shapes at every repaint. Fixes: (1) Modern's small repaints
+copy the editor's static layer like full ones; (2) a string's width per font is remembered (skincairo.h); (3) a
+drawing without text is drawn once per frame, editor scale and place on the pixel grid into a bitmap and copied
+from then on (editor/stripcache.h, modernvector.cpp picture(); on Linux as an X pixmap like the original's
+bitmaps). After: partial 0.20 ms (median 0.14, longest 1.40), full 4.1 ms (median 3.5, longest 8.7), 1 call over
+8 ms (a full repaint at a mouse click; the editor repaints fully at mouse down and up with both looks). With fix 3
+switched off (VTI_NATIVE_NO_KEEP=1): partial 0.32 ms, full 5.5 ms - on Xvfb most of the gain is (1) and (2); a
+real X server draws vector shapes far slower than Xvfb does, so (3) should count for more there (not measured
+there by us). Kept pictures after that session: 55, 2.9 MB; the limit is 96 MB (a big wheel's 128 frames are
+16 MB at 100 %). Text is never kept as a bitmap: drawn into a bitmap, on an empty ground or on a key's solid face,
+its edges came out stronger and tinted compared with text drawn into the window (the smoothing per colour stripe
+of the screen's pixels; seen in screenshot comparisons, up to 97 of 255 levels per channel), so every drawing
+with text is drawn live as before. Same picture: screenshots with and without kept pictures differ by at most 5
+levels per channel at 100 % on ten pages (edge pixels of smoothed shapes: the window and a bitmap are rastered by
+different code), at most 16 at 125 % and 150 % (Easy page); a screenshot after the drags equals one made with full
+repaints only (0 pixels). At 125 % a first version darkened the last pixel column of panels (clipped twice at an
+edge that ends inside a pixel): the bitmap is now clipped to its bounds when made and not again when copied.
+
+- **Date:** 2026-12-13
+- **Pointer:** native/src/editor/stripcache.h, native/plugin/source/modernvector.cpp (picture, kept), native/plugin/source/skincairo.h (cairo_text_extents), native/plugin/source/viruseditor.cpp (drawRect: static layer for Modern's partial repaints; VTI_NATIVE_NO_KEEP), native/tests/test_modernlayout.cpp (strip_cache_frames_scale_and_budget)
+- **Method:** nativehost runs as described (Linux, Xvfb, fake device, no Virus involved), the editor's own draw times; screenshot comparisons by pixel; unit test seen red against a stub
+- **Confidence:** HIGH (the times on this machine under Xvfb, the comparisons) / LOW (how much of it carries over to a real X server, Windows and macOS: not measured, not built)
+- **Hardware:** no (drawing only)

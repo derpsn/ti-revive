@@ -433,6 +433,13 @@ A TI Revive skin of our own in the style of design concept 5 (canvas claude.ai/a
 - The plug-in (`modernvector.cpp`, VSTGUI) and `vtirender` (cairo) draw those live instead of the Access bitmaps
   when the skin is on: `skin-modern.on` in the plug-in folder or `$VTI_SKIN_MODERN`. No files.
 - (Until 2026-11-29 the tool vtiskin wrote them as PNGs into a skin folder; the history below still says so.)
+- Speed (2026-12-13, E658): the plug-in keeps a drawing without text as a bitmap per frame, editor scale and place
+  on the pixel grid (`editor/stripcache.h`, `ModernVector::picture`; an X pixmap on Linux, at most 96 MB, least
+  recently used dropped) and copies it from then on; drawings with text stay live (text in a bitmap does not look
+  like text in the window); a small repaint copies the editor's static layer instead of drawing the page's
+  background; string widths are remembered. `VTI_NATIVE_NO_KEEP=1` draws everything anew (reference for
+  comparisons), `VTI_NATIVE_DRAWTIME=1` lists the time per drawing when the editor closes. For a recipe this
+  means: whatever a draw function computes runs at every repaint of a text drawing - keep it cheap.
 - The displays drawn in code take their colours from `EditorRenderer::graph` (defaults = the original's;
   `modern_graph()` for the skin); popup menus and the info pages switch to dark colours with the skin.
 

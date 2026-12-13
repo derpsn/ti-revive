@@ -92,9 +92,9 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    standard header (HEADER_Y/H), cards never align across cards except user-named pairs, one wheel spot Osc/Filter,
    envelopes like the original look (E657 open: Access capture at D0/S127), dimmed editor behind start/sync/error
    pages, filter wheel scope grid with the curve on its lines (6r). Rounds 6-6r committed (scripts/skin-watch.sh =
-   rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. PERFORMANCE done in the tree
-   (E658, UNCOMMITTED until the user felt it): partial repaints from the static layer, string widths cached, picture
-   cache (stripcache.h, no text in bitmaps); Xvfb drags 1.35 -> 0.20 ms per area, 20 -> 1 call > 8 ms. Not seen: real X.
+   rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. PERFORMANCE committed (E658,
+   user: "works great" in their window): partial repaints from the static layer, string widths cached, picture cache
+   (stripcache.h, no text in bitmaps); Xvfb drags 1.35 -> 0.20 ms per area. NEXT: Win/mac build + DAW check of the skin.
    Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window

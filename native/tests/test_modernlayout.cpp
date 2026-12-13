@@ -4,6 +4,7 @@
 #include "editor/modernlayout.h"
 #include <algorithm>
 #include <string>
+#include "editor/stripcache.h"
 
 using namespace vti;
 
@@ -354,4 +355,41 @@ TEST(modernlayout_on_off_keys_get_a_larger_click_area)
     CHECK(c.at(1).get("HitPad") == "6,8");
     CHECK(c.at(2).get("HitPad").empty());
     CHECK(c.at(3).get("HitPad") == "6,8"); // (ANALOG MODE: a radio button in the layout)
+}
+
+// The Modern skin's kept pictures (stripcache.h). Catches: a knob showing the wrong frame for its value (frame
+// from the source row), a picture drawn for one editor size or pixel fraction copied at another (blurred or the
+// wrong size after a scale change), a cache that never hits (as slow as before) or grows without end.
+TEST(strip_cache_frames_scale_and_budget)
+{
+    using namespace vti;
+    CHECK(strip_frame(0, 47, 128) == 0 && strip_frame(46, 47, 128) == 0 && strip_frame(47, 47, 128) == 1);
+    CHECK(strip_frame(47 * 127 + 5, 47, 128) == 127);
+    CHECK(strip_frame(47 * 500, 47, 128) == 127 && strip_frame(-3, 47, 128) == 0); // never outside the strip
+    StripCache<int> c(100);
+    int knob = 0, wheel = 0;
+    const StripKey f5{&knob, 5, 1000, 0, 0, 0, true, ""};
+    CHECK(!c.find(f5));
+    CHECK(c.put(f5, 55, 40) && c.find(f5) && *c.find(f5) == 55 && c.bytes() == 40 && c.size() == 1);
+    // another frame, drawing, scale, pixel fraction, target or text is another picture
+    CHECK(!c.find(StripKey{&knob, 6, 1000, 0, 0, 0, true, ""}));
+    CHECK(!c.find(StripKey{&wheel, 5, 1000, 0, 0, 0, true, ""}));
+    CHECK(!c.find(StripKey{&knob, 5, 1250, 0, 0, 0, true, ""})); // the editor at 125 %: drawn anew
+    CHECK(!c.find(StripKey{&knob, 5, 1000, 4, 0, 0, true, ""}));
+    CHECK(!c.find(StripKey{&knob, 5, 1000, 0, 0, 0, false, ""}));
+    CHECK(!c.find(StripKey{&knob, 5, 1000, 0, 0, 0, true, "127"}));
+    // over the budget the least recently used goes: f5 was just used, so the 6 goes when the 7 comes
+    const StripKey f6{&knob, 6, 1000, 0, 0, 0, true, ""}, f7{&knob, 7, 1000, 0, 0, 0, true, ""};
+    c.put(f6, 66, 40);
+    CHECK(c.find(f5) && c.bytes() == 80);
+    c.put(f7, 77, 40);
+    CHECK(c.find(f5) && !c.find(f6) && c.find(f7) && *c.find(f7) == 77 && c.bytes() == 80 && c.size() == 2);
+    // one picture larger than the whole budget is still kept (the one being drawn), alone
+    c.put(f6, 66, 500);
+    CHECK(c.size() == 1 && c.find(f6) && c.bytes() == 500);
+    // the same key again replaces its picture, counted once
+    c.put(f6, 67, 30);
+    CHECK(c.size() == 1 && *c.find(f6) == 67 && c.bytes() == 30);
+    c.clear();
+    CHECK(c.size() == 0 && c.bytes() == 0 && !c.find(f6));
 }
