@@ -6,6 +6,7 @@
 // VTIRENDER_LIVE_CHECK=1: list every picture the layout and the plug-in name that the Modern skin cannot draw, exit 1
 // if there is one (ctest skin_live_complete).
 #include "access/accessfiles.h"
+#include "editor/helptext.h"
 #include "editor/editormodel.h"
 #include "editor/modernlayout.h"
 #include "editor/editorrender.h"
@@ -553,6 +554,244 @@ int main(int argc, char **argv)
             for (auto &e : layout.elements)
                 sizes(e);
         }
+        // Round 6 (user 2026-12-13), read off the pictures themselves: one frame of a drawing as pixels.
+        {
+            struct Shot {
+                cairo_surface_t *sf;
+                int w, h;
+                Shot(const Drawing &d, int frame) : w(d.w), h(d.h)
+                {
+                    sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+                    cairo_t *c = cairo_create(sf);
+                    d.draw(c, frame);
+                    cairo_destroy(c);
+                    cairo_surface_flush(sf);
+                }
+                ~Shot() { cairo_surface_destroy(sf); }
+                uint32_t at(int x, int y) const // premultiplied ARGB
+                {
+                    uint32_t v;
+                    memcpy(&v, cairo_image_surface_get_data(sf) + y * cairo_image_surface_get_stride(sf) + x * 4, 4);
+                    return v;
+                }
+                bool is(int x, int y, uint32_t rgb) const // that colour, opaque
+                {
+                    const uint32_t v = at(x, y);
+                    auto near = [](uint32_t a, uint32_t b) { return a > b ? a - b <= 3 : b - a <= 3; };
+                    return (v >> 24) >= 252 && near((v >> 16) & 255, (rgb >> 16) & 255) &&
+                           near((v >> 8) & 255, (rgb >> 8) & 255) && near(v & 255, rgb & 255);
+                }
+                bool accent(int x, int y) const // the accent or a blend that reads as it
+                {
+                    const uint32_t v = at(x, y), a = v >> 24;
+                    return a >= 128 && ((v >> 16) & 255) * 255 / a > 200 && ((v >> 8) & 255) * 255 / a < 150 &&
+                           (v & 255) * 255 / a < 120;
+                }
+            };
+            // Wheels and knobs (item 2; user 2026-12-13 after seeing it: only a knob with its value inside is a
+            // wheel). A wheel - the layout's MaskedKnobs and the send wheels in the LFO rate ring's picture - and
+            // the knobs the original draws without a ring have no value arc: their only accent is a wheel's pointer
+            // mark, and any accent pixel more than 15 degrees beside where the knob points is an arc. Every other
+            // knob keeps the arc it had (bug caught both ways: an arc left on a wheel, the arc taken from a knob
+            // that has no value inside).
+            std::set<std::string> wheels;
+            std::function<void(const Element &)> masked = [&](const Element &e) {
+                if (e.type == "MaskedKnob")
+                    wheels.insert(e.get("NormalBack")), wheels.insert(e.get("DisabledBack"));
+                for (auto &ch : e.children)
+                    masked(ch);
+            };
+            for (auto &e : layout.elements)
+                masked(e);
+            for (auto &kv : canvas.live->drawings) {
+                const Drawing &d = kv.second;
+                if (kv.first.rfind("KNB_", 0) != 0 || d.frames < 2 || d.w != d.h)
+                    continue;
+                std::string base = kv.first.substr(0, kv.first.find_first_of("."));
+                if (const size_t on_sub = base.find("_Sub"); on_sub != std::string::npos) // (lighter, on a sub panel)
+                    base.erase(on_sub, 4);
+                bool none = wheels.count(kv.first) || kv.first.rfind("KNB_LFO_Rate", 0) == 0;
+                for (const char *plain : {"KNB_Standard", "KNB_Klein", "KNB_Semi", "KNB_Easy_Env", "KNB_Osc_Small"})
+                    none = none || base == plain || base == std::string(plain) + "_Trs";
+                // shortcut: the faded pictures ("_Trs", the same recipe at 37 %) are not read: their accent blends
+                // with the track under it and is no longer told by colour; check them when they get a recipe of
+                // their own
+                if (!none && base.size() > 4 && base.compare(base.size() - 4, 4, "_Trs") == 0)
+                    continue;
+                if (!none) { // at its full value the arc reaches far from the pointer's end, also a bipolar one
+                    const int f = d.frames - 1;
+                    const Shot shot(d, f);
+                    const double c = d.w / 2.0;
+                    bool arc = false;
+                    for (int y = 0; y < d.h; y++)
+                        for (int x = 0; x < d.w; x++)
+                            arc = arc || (shot.accent(x, y) &&
+                                          std::abs(std::remainder(std::atan2(y + 0.5 - c, x + 0.5 - c) - 2.25 * M_PI,
+                                                                  2 * M_PI)) > M_PI / 2);
+                    if (!arc)
+                        bad++, fprintf(stderr, "vtirender: the knob %s has lost its value arc\n", kv.first.c_str());
+                    continue;
+                }
+                for (const int f : {d.frames - 1, d.frames / 4}) {
+                    const Shot shot(d, f);
+                    const double c = d.w / 2.0, points = (0.75 + 1.5 * f / (d.frames - 1)) * M_PI;
+                    double worst = 0;
+                    for (int y = 0; y < d.h; y++)
+                        for (int x = 0; x < d.w; x++)
+                            if (shot.accent(x, y) && std::hypot(x + 0.5 - c, y + 0.5 - c) > 4)
+                                worst = std::max(worst, std::abs(std::remainder(
+                                                            std::atan2(y + 0.5 - c, x + 0.5 - c) - points, 2 * M_PI)));
+                    if (worst > 15 * M_PI / 180) {
+                        bad++, fprintf(stderr, "vtirender: the knob %s has a value arc: accent %.0f degrees beside its "
+                                               "pointer (frame %d)\n", kv.first.c_str(), worst * 180 / M_PI, f);
+                        break;
+                    }
+                }
+            }
+            // Faders (user 2026-12-13, round 6c). A balance fader - its parameter is bipolar: it shows a negative
+            // (or left) value at its lowest, as the oscillator volume with the saturation above its middle, the
+            // balances, an LFO's contour, a matrix amount, the Snow's part pan - is filled from its middle
+            // to the thumb (nothing when centred) and has a small mark at the middle. A level fader is filled from
+            // its left end. Bugs caught: a bipolar parameter on a level fader (the vocoder's two balances were), a
+            // balance filled from the left or not at all, a level without its fill, the middle mark missing.
+            // Sub-card step (same round): a knob, key or menu on a sub panel (#2b3036) must show a body or edge
+            // colour - not text, pointer or accent; on at least 3 % of its opaque pixels - that is as much lighter
+            // than the panel as a control's body (#2c3036) is lighter than a card (#1c1f24). Bug caught: a control
+            // whose body has the panel's colour and whose edge is weaker than that step (hard to see).
+            // The on/off keys (K4): every one a 17 x 13 key, at rest face #2b3036 with a 1 px edge #3d434b, on a
+            // solid accent face without an edge (they were round lights); an LFO's clock key has the same faces.
+            std::set<std::string> said;
+            auto luma = [](uint32_t v) { return (((v >> 16) & 255) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000.0; };
+            const double step = luma(0x2c3036) - luma(0x1c1f24);
+            std::function<void(const Element &, const std::string &, int, int, bool)> looks =
+                [&](const Element &e, const std::string &page, int ox, int oy, bool on_sub) {
+                const std::string &bg = e.get("NormalBack"), &par = e.get("Parameter");
+                const std::string here = bg.rfind("BG_Page_", 0) == 0 && e.w >= 690 ? bg : page;
+                const Drawing *d = canvas.live->find(bg);
+                const int fx = ox + e.x, fy = oy + e.y;
+                // on a sub panel: one the page lists, or the distortion's FILTER panel, which is its container
+                bool sub = on_sub;
+                if (auto pc = page_cards().find(here); pc != page_cards().end())
+                    for (const Card &c : pc->second)
+                        sub = sub || (c.sub && fx >= c.x && fy >= c.y && fx + e.w <= c.x + c.w && fy + e.h <= c.y + c.h);
+                const bool ctl = e.type == "Knob" || e.type == "Button" || e.type == "RadioButton" || e.type == "Menu" ||
+                                 e.type == "HierarchicMenu" || e.type == "IncButton" || e.type == "DecButton";
+                if (sub && ctl && d && e.w > 0 && e.h > 0 && said.insert("step|" + bg).second) {
+                    cairo_surface_t *sf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, e.w, e.h);
+                    cairo_t *c = cairo_create(sf);
+                    if (d->sized)
+                        d->sized(c, e.w, e.h);
+                    else
+                        d->draw(c, 0);
+                    cairo_destroy(c);
+                    cairo_surface_flush(sf);
+                    std::map<uint32_t, int> seen;
+                    int opaque = 0;
+                    for (int y = 0; y < e.h; y++)
+                        for (int x = 0; x < e.w; x++) {
+                            uint32_t v;
+                            memcpy(&v, cairo_image_surface_get_data(sf) + y * cairo_image_surface_get_stride(sf) + x * 4, 4);
+                            if ((v >> 24) >= 250)
+                                opaque++, seen[v & 0xffffff]++;
+                        }
+                    cairo_surface_destroy(sf);
+                    double best = -1000;
+                    for (auto &kv : seen) {
+                        const uint32_t v = kv.first;
+                        const int hi = std::max({(v >> 16) & 255, (v >> 8) & 255, v & 255});
+                        if (kv.second * 100 >= opaque * 3 && hi < 150) // (text, pointers and the accent are brighter)
+                            best = std::max(best, luma(v) - luma(0x2b3036));
+                    }
+                    if (opaque && best < step - 0.5)
+                        bad++, fprintf(stderr, "vtirender: sub-card step: %s (%s on %s) stands out from its panel by %.0f, "
+                                               "a control from its card by %.0f\n", bg.c_str(), par.c_str(), here.c_str(),
+                                       best, step);
+                }
+                // A value strip is as large as every control that shows it (user 2026-12-13, round 6d: the balance
+                // faders jumped while dragged). The renderer finds a strip's frame by the control's height, so a
+                // 22 px high strip on a 14 px high fader showed frames of other values. Bug caught: one bitmap
+                // name on controls of two sizes.
+                if ((e.type.find("Knob") != std::string::npos || e.type.find("Slider") != std::string::npos) && d &&
+                    d->frames > 1 && e.w > 0 && e.h > 0 && (d->w != e.w || d->h != e.h) && said.insert("size|" + bg + par).second)
+                    bad++, fprintf(stderr, "vtirender: the strip %s is %dx%d, its control %s on %s %dx%d: wrong frames "
+                                           "while it moves\n", bg.c_str(), d->w, d->h, par.c_str(), here.c_str(), e.w, e.h);
+                const Parameter *prm = par.empty() ? nullptr : cond.find(par);
+                // bipolar by what it shows (every range is 0..127): a minus or "L<" at its lowest value
+                const std::string lowest = r.value_text(par, prm ? prm->min : 0);
+                const bool balance = lowest.rfind("-", 0) == 0 || lowest.rfind("L<", 0) == 0;
+                if (e.type == "HorizontalSlider" && d && d->frames > 2 && e.x >= 0 && bg.rfind("FDR_", 0) == 0 &&
+                    bg.find("Pattern_Length") == std::string::npos && said.insert(bg + "|" + par).second) {
+                    if (getenv("VTIRENDER_FADERS"))
+                        printf("fader %-8s %-40s %-28s on %s (shows %s | %s | %s)\n", balance ? "balance" : "level",
+                               par.c_str(), bg.c_str(), here.c_str(), r.value_text(par, prm ? prm->min : 0).c_str(),
+                               r.value_text(par, prm ? (prm->min + prm->max + 1) / 2 : 64).c_str(),
+                               r.value_text(par, prm ? prm->max : 127).c_str());
+                    // where the accent stands in a frame: its left and right end (-1: none)
+                    auto span = [&](int f) {
+                        const Shot shot(*d, f);
+                        std::pair<int, int> at{-1, -1};
+                        for (int y = 0; y < d->h; y++)
+                            for (int x = 0; x < d->w; x++)
+                                if (shot.accent(x, y))
+                                    at = {at.first < 0 ? x : std::min(at.first, x), std::max(at.second, x)};
+                        return at;
+                    };
+                    // the thumb (the value colour) follows the value evenly from end to end: its middle in every
+                    // frame where the control's 1:1 drag expects it, 7 px inside both ends (bug caught: a thumb
+                    // that stands still, jumps or runs backwards between two values)
+                    for (int fr = 0; fr < d->frames; fr++) {
+                        const Shot shot(*d, fr);
+                        double sum = 0, n = 0;
+                        for (int x = 0; x < d->w; x++)
+                            if (shot.is(x, d->h / 2, 0xf2f4f6))
+                                sum += x + 0.5, n++;
+                        const double want = 7 + (double)fr / (d->frames - 1) * (d->w - 14);
+                        if (!n || std::abs(sum / n - want) > 1) {
+                            bad++, fprintf(stderr, "vtirender: the slider %s (%s on %s): its thumb at frame %d stands at "
+                                                   "%.1f, not %.1f\n", bg.c_str(), par.c_str(), here.c_str(), fr,
+                                           n ? sum / n : -1, want);
+                            break;
+                        }
+                    }
+                    const auto low = span(0), mid = span(d->frames / 2), high = span(d->frames - 1);
+                    const int m = d->w / 2;
+                    const char *f = nullptr;
+                    if (balance && (low.first < 0 || low.second > m + 1 || low.first > 14))
+                        f = "a balance, is not filled from its middle to the thumb at its left end";
+                    else if (balance && (high.first < m - 1 || high.second < d->w - 14))
+                        f = "a balance, is not filled from its middle to the thumb at its right end";
+                    else if (balance && mid.first >= 0 && mid.second - mid.first > 2)
+                        f = "a balance, shows a fill when centred";
+                    else if (balance && (Shot(*d, 0).at(m, std::max(0, d->h / 2 - 4)) >> 24) < 128)
+                        f = "a balance, has no mark at its middle";
+                    else if (!balance && (low.first >= 0 || high.first < 0 || high.first > 12 || mid.first > 12))
+                        f = "a level, is not filled from its left end to the thumb";
+                    if (f)
+                        bad++, fprintf(stderr, "vtirender: the slider %s (%s on %s), %s\n", bg.c_str(), par.c_str(),
+                                       here.c_str(), f);
+                }
+                const bool key = e.type == "Button" && (bg.find("LED") != std::string::npos || par == "Arpeggiator/HoldEnable"),
+                           clock = bg.rfind("BTN_Clock", 0) == 0;
+                if ((key || clock) && e.w > 0 && e.h > 0 && !sub) { // (on a sub panel: lighter, the sub-card step)
+                    char f[300] = "";
+                    if (key && (e.w != 17 || e.h != 13))
+                        snprintf(f, sizeof f, "the on/off key %s (%s) is %dx%d, not 17x13", par.c_str(), bg.c_str(), e.w, e.h);
+                    else if (!d || d->frames < 2)
+                        snprintf(f, sizeof f, "the on/off key %s has no picture of two states", bg.c_str());
+                    else if (const Shot off(*d, 0), on(*d, 1); !off.is(0, d->h / 2, 0x3d434b) || !off.is(2, d->h / 2, 0x2b3036))
+                        snprintf(f, sizeof f, "the on/off key %s at rest: not a #2b3036 face with a #3d434b edge", bg.c_str());
+                    else if (!on.is(0, d->h / 2, 0xff5a36) || !on.is(2, d->h / 2, 0xff5a36))
+                        snprintf(f, sizeof f, "the on/off key %s switched on: not a solid #ff5a36 face", bg.c_str());
+                    if (*f && said.insert(f).second)
+                        bad++, fprintf(stderr, "vtirender: %s\n", f);
+                }
+                for (auto &ch : e.children)
+                    looks(ch, here, fx, fy, on_sub || bg == "BG_Page_FX_DistortionFilter.png" ||
+                                                bg == "BG_Page_FX_DistortionStomps.png");
+            };
+            for (auto &e : layout.elements)
+                looks(e, "", 0, 0, false);
+        }
         for (const char *face : {"IBM Plex Sans", "Sans", "Liberation Sans", "DejaVu Sans"}) {
             SANS = face;
             std::map<std::string, std::string> labels; // "page|parameter" -> text
@@ -581,9 +820,10 @@ int main(int argc, char **argv)
                 "LOAD", "SAVE", // the part rows' 32 x 13 keys (user 2026-12-11 round 4)
                 "DETUNE", "F-SHIFT", "F-SPREAD", "FORMANT-SHIFT", "INTERPOL", "INTERPOLATION", // wavetable boxes
                 // with the wider typefaces only (Liberation Sans, DejaVu Sans)
-                "LINK", "PAR4", "SER4", "SER6", "SPLIT"};
+                "LINK", "PAR4", "SER4", "SER6", "SPLIT",
+                // the filter routing diagram's boxes (user 2026-12-13, round 6e: 8 px was too small to read)
+                "2 POLE", "4 POLE", "SAT", "OSC 1 + SUB", "OSC 2 + NSE"};
             static const std::map<std::string, double> pictures = {
-                {"2 POLE", 8}, {"4 POLE", 8}, {"SAT", 8}, {"OSC 1 + SUB", 8}, {"OSC 2 + NSE", 8}, // routing diagram
                 {"OSC 1 + 2", 8}, {"NOISE", 8}, {"SUB", 8}, {"OSC", 8}};
             auto is = [](Col c, uint32_t v) { return c.r == hex(v).r && c.g == hex(v).g && c.b == hex(v).b; };
             g_layout_sink = [&](const std::string &fault) { // once per fault: the faces repeat most of them
@@ -695,6 +935,32 @@ int main(int argc, char **argv)
             r.render(nc);
         printf("logic only: %.2f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / n);
     }
+    // Help mode ("? > Explain the Controls") on this page: every control a click reaches must be the one the help
+    // finds at its middle, and have a note (bug caught: a control hidden from the help by another element, or one
+    // without a text). Prints the ones that fail; exit 1 with any.
+    if (getenv("VTIRENDER_HELP_SWEEP")) {
+        std::map<const Element *, Hit> seen;
+        for (int y = 0; y < layout.height; y += 2)
+            for (int x = 0; x < layout.width; x += 2) {
+                Hit h = r.hit_test(x, y);
+                if (h.element && !h.element->get("Parameter").empty() && !seen.count(h.element))
+                    seen[h.element] = h;
+            }
+        int failed = 0;
+        for (auto &kv : seen) {
+            const Element &e = *kv.first;
+            const Hit h = r.help_hit_test(kv.second.x + e.w / 2, kv.second.y + e.h / 2);
+            HelpText t;
+            const std::string &par = e.get("Parameter");
+            const bool same = h.element && h.element->get("Parameter") == par;
+            if (!same || !help_for(par, t))
+                failed++, printf("help: %s %s at %d,%d: %s\n", e.type.c_str(), par.c_str(), kv.second.x, kv.second.y,
+                                 !same ? (h.element ? ("its middle gives " + h.element->get("Parameter")).c_str() : "its middle gives nothing")
+                                       : "no text");
+        }
+        printf("help sweep: %zu controls, %d without help\n", seen.size(), failed);
+        return failed ? 1 : 0;
+    }
     if (getenv("VTIRENDER_LIST")) { // all controls of the page: type, parameter, position (4-pixel grid)
         std::map<const Element *, Hit> seen;
         for (int y = 0; y < layout.height; y += 4)
@@ -704,8 +970,9 @@ int main(int argc, char **argv)
                     seen[h.element] = h;
             }
         for (auto &kv : seen)
-            printf("ctl %-16s %-50s part %2d at %3d,%3d %dx%d\n", kv.first->type.c_str(), kv.first->get("Parameter").c_str(),
-                   kv.second.part, kv.second.x, kv.second.y, kv.first->w, kv.first->h);
+            printf("ctl %-16s %-50s part %2d at %3d,%3d %dx%d %s (in its parent at %d,%d)\n", kv.first->type.c_str(),
+                   kv.first->get("Parameter").c_str(), kv.second.part, kv.second.x, kv.second.y, kv.first->w, kv.first->h,
+                   kv.first->get("NormalBack").c_str(), kv.first->x, kv.first->y);
     }
     if (const char *at = getenv("VTIRENDER_AT")) { // debug: the control under a point "x,y"
         Hit h = r.hit_test(atoi(at), atoi(strchr(at, ',') + 1));

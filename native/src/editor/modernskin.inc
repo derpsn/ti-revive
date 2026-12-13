@@ -18,16 +18,32 @@ constexpr Col hex(uint32_t v) { return {((v >> 16) & 255) / 255.0, ((v >> 8) & 2
 const Col BG = hex(0x0e1013), CARD = hex(0x1c1f24), CARD_TOP = hex(0x23272d), SUB = hex(0x2b3036), EDGE = hex(0x2b3037),
           INSET = hex(0x14161a), LINE = hex(0x252930), TRACK = hex(0x30353c), FACE = hex(0x2c3036), RIM = hex(0x3a3f47),
           TITLE = hex(0xf5f6f8), VALUE = hex(0xf2f4f6), LABEL = hex(0xd0d4da), SECONDARY = hex(0xb4bac3),
-          DISABLED = hex(0x7d848f), ACCENT = hex(0xff5a36), ACCENT_TEXT = hex(0xff8a66), WHITE = hex(0xffffff);
+          DISABLED = hex(0x7d848f), ACCENT = hex(0xff5a36), ACCENT_TEXT = hex(0xff8a66), WHITE = hex(0xffffff),
+          KEY_EDGE = hex(0x3d434b); // the 1 px edge of an on/off key at rest (its face is SUB)
 // SANS: IBM Plex Sans, carried by the plug-in's bundle (Contents/Resources/Fonts, native/resources/fonts; OFL) so
 // every system draws and measures the same letters (digits of one width, I l 1 told apart). Regular and bold only.
 const char *SANS = "IBM Plex Sans", *MONO = "DejaVu Sans Mono";
 
 bool g_off = false; // drawing a control that cannot be used now: no accent, or it would show as a dimmed orange
+// Drawing a knob or key that stands on a sub panel (modernlayout panel_menus names it "..._Sub"): its body, edge
+// and track colours as much lighter as the panel is lighter than a card, so it stands out from the panel by the
+// step it has on a card (user 2026-12-13, round 6c: hard to see there; vtirender's check "sub-card step").
+bool g_sub = false;
+inline Col lift(Col c) { return {c.r + SUB.r - CARD.r, c.g + SUB.g - CARD.g, c.b + SUB.b - CARD.b}; }
+bool on_sub_name(const std::string &n)
+{
+    return (n.rfind("KNB_", 0) == 0 || n.rfind("BTN_", 0) == 0) && n.find("_Sub") != std::string::npos;
+}
 void set(cairo_t *cr, Col c, double a = 1)
 {
     if (g_off && c.r == ACCENT.r && c.g == ACCENT.g && c.b == ACCENT.b)
         c = DISABLED;
+    if (g_sub)
+        for (const Col &ground : {FACE, RIM, TRACK, SUB, KEY_EDGE})
+            if (c.r == ground.r && c.g == ground.g && c.b == ground.b) {
+                c = lift(c);
+                break;
+            }
     cairo_set_source_rgba(cr, c.r, c.g, c.b, a);
 }
 
@@ -222,17 +238,20 @@ std::function<void(const std::string &)> g_layout_sink;
 const double LABEL_GAP = 4, LABEL_EDGE = 6;
 const double NAME_ROOM = 6; // more between two names above each other than between a name's own lines
 const double KEY_PAD = 3; // at least, beside the word of a header key (the page tabs, Utility)
+const double FIELD_PAD = 3; // an Easy soft knob's parameter field: its box (page_cards "#") beyond its text's element
 const int TAB_BAR_Y = 10, TAB_BAR_H = 30; // the tab bar's card in the frame (its columns: PAGE_X0..PAGE_X1)
 const int OSC_VIEW_TITLE = 18; // an oscillator display's title (CLASSIC, HYPERSAW, WAVETABLE): its baseline
 
 template <class F> void strip(const std::string &path, int w, int h, int frames, F draw, double alpha = 1)
 {
+    const bool sub = on_sub_name(path.substr(path.rfind('/') + 1));
     if (w > 0 && h > 0 && frames > 0 && g_drawing_sink)
         g_drawing_sink({path.substr(path.rfind('/') + 1), w, h, frames,
                         [=](cairo_t *cr, int f) {
                             g_off = alpha < 1; // the disabled picture of a control
+                            g_sub = sub;
                             draw(cr, f);
-                            g_off = false;
+                            g_off = g_sub = false;
                         },
                         alpha, {}, {}});
 }
@@ -311,67 +330,96 @@ bool wave_glyph(cairo_t *cr, std::string kind, double x, double y, double w, dou
     return true;
 }
 
-// a rotary knob at value v (0..1): track and value arc, flat face, pointer; a ring (big cutoff/LFO knobs) leaves its
-// centre transparent for the display below it and carries a handle dot instead of a face
+// A rotary control at value v (0..1), in one of three looks (user 2026-12-13, round 6):
+// wheel: a knob with its value in the middle - a ridged rim that turns with the value, one pointer mark in the
+//   accent on it, no value arc; its middle stays open for the dark window the page draws under it (decorate),
+//   where the value and a display (filter curve, waveform) stand.
 // plain: a knob the original draws without a value ring (its standard, small and semitone knobs): a face with a
-// pointer and two end marks, no track and no value arc
-void knob(cairo_t *cr, double s, double v, bool bipolar, bool ring, bool plain = false)
+//   pointer and two end marks, no track and no value arc.
+// otherwise: track and value arc (a bipolar one from the middle), flat face, pointer. Taking the arc from these was
+//   tried in round 6 and taken back the same day: only a knob that shows its value inside is a wheel.
+double wheel_rim(double s) { return s >= 80 ? 9 : 5; } // the rim's width; the window's radius is s / 2 - 1 - this
+void knob(cairo_t *cr, double s, double v, bool bipolar, bool wheel, bool plain)
 {
-    const double c = s / 2, a0 = 0.75 * M_PI, sweep = 1.5 * M_PI; // 7:30 clockwise to 4:30
-    if (plain) {
-        const double rf = c - std::max(3.0, s * 0.13), ang = a0 + v * sweep;
+    const double c = s / 2, a0 = 0.75 * M_PI, sweep = 1.5 * M_PI, ang = a0 + v * sweep; // 7:30 clockwise to 4:30
+    if (wheel) {
+        const double ro = c - 1, ri = ro - wheel_rim(s), rm = (ro + ri) / 2;
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+        cairo_set_line_width(cr, ro - ri);
+        set(cr, RIM);
+        cairo_arc(cr, c, c, rm, 0, 2 * M_PI);
+        cairo_stroke(cr);
+        // the ridges: fine radial grooves about 3 px apart, turning with the value
+        const int n = std::max(12, (int)std::lround(2 * M_PI * rm / 3.2));
+        set(cr, CARD);
+        cairo_set_line_width(cr, 1);
+        for (int k = 0; k < n; k++) {
+            const double a = ang + (k + 0.5) * 2 * M_PI / n;
+            cairo_move_to(cr, c + (ri + 1.5) * std::cos(a), c + (ri + 1.5) * std::sin(a));
+            cairo_line_to(cr, c + (ro - 1.5) * std::cos(a), c + (ro - 1.5) * std::sin(a));
+        }
+        cairo_stroke(cr);
+        set(cr, ACCENT); // the pointer mark
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_set_line_width(cr, std::max(2.5, s * 0.03));
+        cairo_move_to(cr, c + (ri + 2) * std::cos(ang), c + (ri + 2) * std::sin(ang));
+        cairo_line_to(cr, c + (ro - 2) * std::cos(ang), c + (ro - 2) * std::sin(ang));
+        cairo_stroke(cr);
+        return;
+    }
+    if (!plain) {
+        const double lw = std::max(2.0, s * 0.07), r = c - lw / 2 - 1;
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_set_line_width(cr, lw);
+        set(cr, TRACK);
+        cairo_arc(cr, c, c, r, a0, a0 + sweep);
+        cairo_stroke(cr);
+        const double from = bipolar ? std::min(0.5, v) : 0, to = bipolar ? std::max(0.5, v) : v;
+        if (to - from > 0.004) {
+            set(cr, ACCENT);
+            cairo_arc(cr, c, c, r, a0 + from * sweep, a0 + to * sweep);
+            cairo_stroke(cr);
+        }
+        const double rf = r - lw / 2 - std::max(1.5, s * 0.06);
         set(cr, RIM);
         cairo_arc(cr, c, c, rf + 1, 0, 2 * M_PI);
         cairo_fill(cr);
         set(cr, FACE);
         cairo_arc(cr, c, c, rf, 0, 2 * M_PI);
         cairo_fill(cr);
-        set(cr, DISABLED); // where the travel ends (lighter and larger: hard to see in the track's colour)
-        for (double e : {a0, a0 + sweep}) {
-            const double d = c - 2;
-            cairo_arc(cr, c + d * std::cos(e), c + d * std::sin(e), std::max(1.2, s * 0.034), 0, 2 * M_PI);
-            cairo_fill(cr);
-        }
         set(cr, VALUE);
-        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
         cairo_set_line_width(cr, std::max(1.6, s * 0.055));
-        cairo_move_to(cr, c + rf * 0.25 * std::cos(ang), c + rf * 0.25 * std::sin(ang));
+        cairo_move_to(cr, c + rf * 0.2 * std::cos(ang), c + rf * 0.2 * std::sin(ang));
         cairo_line_to(cr, c + rf * 0.85 * std::cos(ang), c + rf * 0.85 * std::sin(ang));
         cairo_stroke(cr);
         return;
     }
-    const double lw = ring ? std::max(4.0, s * 0.04) : std::max(2.0, s * 0.07);
-    const double r = ring ? c - lw / 2 - 2 : c - lw / 2 - 1;
-    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-    cairo_set_line_width(cr, lw);
-    set(cr, TRACK);
-    cairo_arc(cr, c, c, r, a0, a0 + sweep);
-    cairo_stroke(cr);
-    const double from = bipolar ? std::min(0.5, v) : 0, to = bipolar ? std::max(0.5, v) : v;
-    if (to - from > 0.004) {
-        set(cr, ACCENT);
-        cairo_arc(cr, c, c, r, a0 + from * sweep, a0 + to * sweep);
-        cairo_stroke(cr);
-    }
-    const double ang = a0 + v * sweep;
-    if (ring) {
-        set(cr, VALUE);
-        cairo_arc(cr, c + r * std::cos(ang), c + r * std::sin(ang), lw * 0.9, 0, 2 * M_PI);
-        cairo_fill(cr);
-        return;
-    }
-    const double rf = r - lw / 2 - std::max(1.5, s * 0.06);
+    const double rf = c - std::max(3.0, s * 0.13);
     set(cr, RIM);
     cairo_arc(cr, c, c, rf + 1, 0, 2 * M_PI);
     cairo_fill(cr);
     set(cr, FACE);
     cairo_arc(cr, c, c, rf, 0, 2 * M_PI);
     cairo_fill(cr);
+    set(cr, DISABLED); // where the travel ends (lighter and larger: hard to see in the track's colour)
+    for (double e : {a0, a0 + sweep}) {
+        const double d = c - 2;
+        cairo_arc(cr, c + d * std::cos(e), c + d * std::sin(e), std::max(1.2, s * 0.034), 0, 2 * M_PI);
+        cairo_fill(cr);
+    }
     set(cr, VALUE);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     cairo_set_line_width(cr, std::max(1.6, s * 0.055));
-    cairo_move_to(cr, c + rf * 0.2 * std::cos(ang), c + rf * 0.2 * std::sin(ang));
+    cairo_move_to(cr, c + rf * 0.25 * std::cos(ang), c + rf * 0.25 * std::sin(ang));
     cairo_line_to(cr, c + rf * 0.85 * std::cos(ang), c + rf * 0.85 * std::sin(ang));
     cairo_stroke(cr);
+}
+
+// a wheel: a knob with its value inside - the layout's ring knobs (MaskedKnob) and the delay's and reverb's send
+// wheels (the LFO rate ring's picture)
+bool is_wheel(const std::string &type, const std::string &name)
+{
+    return type == "MaskedKnob" || name.rfind("KNB_LFO_Rate", 0) == 0;
 }
 
 struct Use {
@@ -380,6 +428,7 @@ struct Use {
     const Element *e = nullptr;
     std::string chain;  // the show conditions from the page down to the element ("|"-joined)
     std::string hchain; // the same for the container whose background holds it
+    std::string page;   // the page it stands on (its nearest BG_Page_... background; "" = the frame)
 };
 
 // two elements can be on screen together when one's conditions contain the other's (or they are the same)
@@ -389,18 +438,20 @@ bool together(const std::string &a, const std::string &b)
 }
 
 void walk(const Element &e, int ox, int oy, const std::string &holder, const std::string &hchain,
-          const std::string &chain, std::vector<Use> &out)
+          const std::string &chain, std::vector<Use> &out, const std::string &page = "")
 {
     const int x = ox + e.x, y = oy + e.y;
+    // (a whole page, as wide as the frame beside the part panel: FX 1's effect groups are named BG_Page_FX_... too)
+    const std::string &pg = e.get("NormalBack").rfind("BG_Page_", 0) == 0 && e.w >= 690 ? e.get("NormalBack") : page;
     const std::string own = e.get("Condition").empty() ? chain : chain + "|" + e.get("Condition");
     for (const char *a : {"NormalBack", "DisabledBack", "PressedBack", "NormalHandle", "ControlFont", "DisabledFont",
                           "SelectedFont"})
         if (!e.get(a).empty())
             out.push_back({a, e.type, e.get("Parameter"), e.get("Align"), holder, x, y, e.w, e.h,
-                           atoi(e.get("OnValue").c_str()), &e, own, hchain});
+                           atoi(e.get("OnValue").c_str()), &e, own, hchain, pg});
     const bool holds = e.type.find("Container") != std::string::npos && !e.get("NormalBack").empty();
     for (auto &c : e.children)
-        walk(c, x, y, holds ? e.get("NormalBack") : holder, holds ? own : hchain, own, out);
+        walk(c, x, y, holds ? e.get("NormalBack") : holder, holds ? own : hchain, own, out, pg);
 }
 
 std::string suffix(const std::string &image) // "BTN_Filter_Mode_LP.png" -> "LP"
@@ -587,7 +638,8 @@ const std::string *original_label(const std::string &holder, const std::string &
         {"Oscillator 3/Volume", "OSC 3"}, {"Oscillators/KeyMode", "KEY MODE"},
         {"Oscillators/Phase Init", "PHASE INIT"}, {"BG_Page_Easy.png|Oscillators/Volume+Saturation", "OSCILLATOR"},
         {"BG_Page_Filter.png|Oscillators/Volume+Saturation", ""}, // two captions under its halves (container)
-        {"BG_Page_Osc.png|Oscillators/Volume+Saturation", "OSC VOL"}, {"Patch Common/Bender Down", "BENDER DOWN"},
+        {"BG_Page_Osc.png|Oscillators/Volume+Saturation", ""}, // (the same two captions in the mixer)
+        {"Arpeggiator/HoldEnable", "HOLD"}, {"Patch Common/Bender Down", "BENDER DOWN"},
         {"Patch Common/Bender Scale", "BENDER SCALE"}, {"Patch Common/Bender Up", "BENDER UP"},
         {"Patch Common/Panorama", "PAN"}, {"Patch Common/Portamento", "PORTA"},
         {"Patch Common/Punch Intensity", "INTENSITY"}, {"Patch Common/Smooth Mode", "SMOOTH MODE"},
@@ -618,8 +670,8 @@ const std::string *original_label(const std::string &holder, const std::string &
         {"Velocity Response/Osc1 Shape", "VEL▸\nOSC1"}, {"Velocity Response/Osc2 Shape", "VEL▸\nOSC 2"},
         {"Velocity Response/Panorama", "VEL"}, {"Velocity Response/Pulse Width", "VEL▸PW"},
         {"Velocity Response/Volume", "VEL"}, {"Vocoder/Attack", "A/R"}, {"Vocoder/Balance", "SOURCE BALANCE"},
-        {"Vocoder/Bands", "BANDS"}, {"Vocoder/Carrier Center Frequency", "CENTER"},
-        {"Vocoder/Carrier Frequency Spread", "SPREAD"}, {"Vocoder/Carrier Q Factor", "Q"}, {"Vocoder/Mode", "MODE"},
+        {"Vocoder/Bands", ""}, // (MODE and BANDS are the titles of the panel the two stand in) {"Vocoder/Carrier Center Frequency", "CENTER"},
+        {"Vocoder/Carrier Frequency Spread", "SPREAD"}, {"Vocoder/Carrier Q Factor", "Q"}, {"Vocoder/Mode", ""},
         {"Vocoder/Modulator Frequency Offset", "OFFSET"}, {"Vocoder/Modulator Frequency Spread", "SPREAD"},
         {"Vocoder/Modulator Q Factor", "Q"}, {"Vocoder/Release", ""},
         {"Vocoder/Spectral Balance", "SPECTRAL BALANCE"},
@@ -928,7 +980,7 @@ public:
         for (auto &e : layout.elements)
             walk(e, 0, 0, "", "", "", uses_);
         for (auto &u : uses_)
-            if ((u.attr == "NormalBack" || u.attr == "ControlFont") && (led(u) || labelled(u))) {
+            if ((u.attr == "NormalBack" || u.attr == "ControlFont") && (on_off(u) || labelled(u))) {
                 const std::string s = label_of(u);
                 auto it = same_label_.emplace(std::make_tuple(u.holder, u.x, u.y), Shared{s, {}}).first;
                 if (it->second.label != s)
@@ -957,19 +1009,20 @@ public:
                 else if (h->second[0] == u.x && h->second[1] == u.y && holder_chain_[img] != u.chain)
                     holder_chain_[img] = "?"; // two containers in one place, shown at different times: no labels
                 if (img.compare(0, 4, "DSP_") == 0) // a display's dark box covers a name of the page under it
-                    controls_.push_back({{(double)u.x, (double)u.y, (double)u.w, (double)u.h}, u.chain, false, true});
+                    controls_.push_back({{(double)u.x, (double)u.y, (double)u.w, (double)u.h}, u.chain, false, true,
+                                         u.page});
             }
             // a section lock header moved onto its card's title (modernlayout place_headers) keeps labels off the
             // place where it stood in the original, as before the move
             double wx, wy, ww, wh;
             if (sscanf(u.e->get("WasRect").c_str(), "%lf,%lf,%lf,%lf", &wx, &wy, &ww, &wh) == 4 &&
                 u.attr == "NormalBack")
-                controls_.push_back({{wx, wy, ww, wh}, u.chain, false, true});
+                controls_.push_back({{wx, wy, ww, wh}, u.chain, false, true, u.page});
             else if (u.type.find("Container") == std::string::npos && u.w > 0 && u.h > 0 &&
                      u.attr != "DisabledBack" && u.attr != "PressedBack" && u.attr != "NormalHandle" &&
                      u.e->get("WasRect").empty())
                 controls_.push_back({{(double)u.x, (double)u.y, (double)u.w, (double)u.h}, u.chain,
-                                     u.type == "MaskedKnob" && u.w >= 80 && u.w == u.h});
+                                     u.type == "MaskedKnob" && u.w >= 80 && u.w == u.h, false, u.page});
         }
     }
 
@@ -1001,10 +1054,23 @@ private:
     };
     std::map<std::tuple<std::string, int, int>, Shared> same_label_;
 
-    std::string path(const std::string &name) const { return dir_ + "/" + name; }
+    // (a knob or key on a sub panel is drawn by its usual name's recipe and kept under its own name: make)
+    std::string path(const std::string &name) const { return dir_ + "/" + (name == alias_.first ? alias_.second : name); }
+    std::pair<std::string, std::string> alias_;
     const Parameter *param(const std::string &p) const { return p.empty() ? nullptr : cond_.find(p); }
 
-    void make(const std::string &name, const Use &u)
+    void make(const std::string &marked, const Use &u)
+    {
+        std::string name = marked;
+        if (on_sub_name(name)) { // on a sub panel: the same control, lighter (strip)
+            name.erase(name.find("_Sub"), 4);
+            alias_ = {name, marked};
+        }
+        make_named(name, u);
+        alias_ = {};
+    }
+
+    void make_named(const std::string &name, const Use &u)
     {
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
@@ -1129,16 +1195,23 @@ private:
         static const std::set<std::string> plain_names = {"KNB_Standard.png", "KNB_Klein.png", "KNB_Semi.png",
                                                           "KNB_Easy_Env.png", "KNB_Osc_Small.png"};
         const bool plain = plain_names.count(name) > 0;
+        const bool wheel = is_wheel(u.type, name);
         const int n = 128;
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
-            knob(cr, u.w, (double)f / (n - 1), bip, u.type == "MaskedKnob", plain);
+            knob(cr, u.w, (double)f / (n - 1), bip, wheel, plain);
         }, alpha);
     }
 
     void slider(const std::string &name, const Use &u, double alpha)
     {
-        const bool bip = name.find("Bip") != std::string::npos;
         const bool vert = u.type == "VerticalSlider";
+        // A balance fader (user 2026-12-13, round 6c): its parameter is bipolar - it shows a negative or left value
+        // at its lowest (every range is 0..127) -, so the fill runs from the middle to the thumb, nothing when
+        // centred, and a small mark stands at the middle. A level fader is filled from its start. One picture per
+        // bitmap name: modernlayout gives a bipolar parameter on a level's picture the balance's (vtirender checks).
+        const Parameter *p = param(u.param);
+        const std::string lowest = r_.value_text(u.param, p ? p->min : 0);
+        const bool bip = lowest.rfind("-", 0) == 0 || lowest.rfind("L<", 0) == 0;
         const int n = 128;
         strip(path(name), u.w, u.h, n, [=](cairo_t *cr, int f) {
             const double v = (double)f / (n - 1), len = (vert ? u.h : u.w) - 14, mid = (vert ? u.w : u.h) / 2.0;
@@ -1151,7 +1224,10 @@ private:
                     fill_rrect(cr, lo, mid - 2, hi - lo, 4, 2, c);
             };
             bar(0, 1, TRACK);
-            bar(bip ? 0.5 : 0, v, ACCENT);
+            if (!bip || std::abs(v - 0.5) > 0.005) // (frame 64 of 128 is the middle: 0.504)
+                bar(bip ? 0.5 : 0, v, ACCENT);
+            if (bip && !vert) // (as high as the thumb)
+                fill_rrect(cr, at(0.5) - 1, std::max(0.0, mid - 6), 2, std::min<double>(12, u.h), 1, DISABLED);
             set(cr, VALUE);
             cairo_arc(cr, vert ? mid : at(v), vert ? at(v) : mid, 6, 0, 2 * M_PI);
             cairo_fill(cr);
@@ -1253,15 +1329,20 @@ private:
     }
 
     // a block of the routing diagram; `src` = a signal source (filled in the accent's tint)
-    static void block(cairo_t *cr, double x, double y, double w, double h, const char *t, bool src = false)
+    static void block(cairo_t *cr, double x, double y, double w, double h, const char *t, bool src = false,
+                      double squeeze = 1)
     {
         fill_rrect(cr, x, y, w, h, 3, src ? ACCENT : SUB, src ? 0.28 : 1);
         rrect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 3);
         set(cr, src ? ACCENT : RIM, src ? 0.7 : 1);
         cairo_set_line_width(cr, 1);
         cairo_stroke(cr);
-        // (8 px: the diagram's blocks are 13 px high in a 40 px display; listed in the live check)
-        text(cr, upper(t), x + w / 2, y + h / 2 + 2.8, 8, VALUE);
+        // (the last-resort size, listed in the live check: 11 px words do not fit SPLIT's three boxes in a row)
+        cairo_save(cr); // (squeeze: a fallback typeface's wider words made as narrow as the display needs)
+        cairo_translate(cr, x + w / 2, y + h / 2 + 3.5);
+        cairo_scale(cr, squeeze, 1);
+        text(cr, upper(t), 0, 0, SIZE_LAST, VALUE);
+        cairo_restore(cr);
     }
     static void flow(cairo_t *cr, double x0, double x1, double y)
     {
@@ -1281,30 +1362,67 @@ private:
     static void routing(cairo_t *cr, double w, double h, int mode)
     {
         const double bh = 15, my = (h - bh) / 2, cy = h / 2;
+        // its own check (user 2026-12-13, round 6d: with SPLIT the source boxes' words ran over their boxes into
+        // the arrows and the next boxes): every word inside its box, no box on another or outside the display,
+        // every arrow at least 5 px long
+        // (SPLIT, the fullest: with a fallback typeface whose words are wider than the bundled one's, the words
+        // are squeezed until three boxes and two 7 px gaps fit)
+        auto raw = [&](const char *t) { return text_width(cr, upper(t), SIZE_LAST); };
+        const double words = std::max(raw("Osc 1 + Sub"), raw("Osc 2 + Nse")) + raw("2 pole") + raw("Sat");
+        const double squeeze = mode == 3 ? std::min(1.0, (w - 6 - 3 * 8 - 2 * 7 - 3) / words) : 1;
+        auto word = [&](const char *t) { return std::ceil(raw(t) * squeeze); };
+        std::vector<Rect> boxes;
+        auto fault = [&](const std::string &what) {
+            if (g_layout_sink)
+                g_layout_sink("filter routing " + std::to_string(mode) + ": " + what);
+        };
+        auto block = [&](cairo_t *c, double x, double y, double bw, double bh2, const std::string &t, bool src = false) {
+            // (round 6e: the words touched their boxes' edges) 4 px on both sides
+            if (text_width(c, upper(t), SIZE_LAST) * squeeze + 2 * 4 > bw + 0.01)
+                fault("the word " + upper(t) + " has less than 4 px to its box's sides");
+            if (squeeze < 1 && std::string(SANS) == "IBM Plex Sans")
+                fault("the words are squeezed with the bundled typeface");
+            if (x < 0 || y < 0 || x + bw > w || y + bh2 > h)
+                fault("the box " + upper(t) + " leaves the display");
+            for (const Rect &o : boxes)
+                if (x < o.x + o.w && o.x < x + bw && y < o.y + o.h && o.y < y + bh2)
+                    fault("the box " + upper(t) + " stands on another");
+            boxes.push_back({x, y, bw, bh2});
+            Skin::block(c, x, y, bw, bh2, t.c_str(), src, squeeze);
+        };
+        auto flow = [&](cairo_t *c, double x0, double x1, double y) {
+            if (x1 - x0 < 5)
+                fault("an arrow is shorter than 5 px");
+            Skin::flow(c, x0, x1, y);
+        };
+        // every box as wide as its word and 4 px on both sides, the space left shared by the gaps
+        auto wide = [&](const char *t) { return word(t) + 8; };
+        const double pole = std::max(wide("2 pole"), wide("4 pole")), sat = wide("Sat");
         if (mode <= 1) {
-            const double bw = 32, g = (w - 3 * bw) / 4;
-            block(cr, g, my, bw, bh, mode ? "4 pole" : "2 pole");
-            flow(cr, g + bw + 1, 2 * g + bw - 1, cy);
-            block(cr, 2 * g + bw, my, bw, bh, "Sat");
-            flow(cr, 2 * g + 2 * bw + 1, 3 * g + 2 * bw - 1, cy);
-            block(cr, 3 * g + 2 * bw, my, bw, bh, "2 pole");
+            const double g = (w - 2 * pole - sat) / 4;
+            block(cr, g, my, pole, bh, mode ? "4 pole" : "2 pole");
+            flow(cr, g + pole + 1, 2 * g + pole - 1, cy);
+            block(cr, 2 * g + pole, my, sat, bh, "Sat");
+            flow(cr, 2 * g + pole + sat + 1, 3 * g + pole + sat - 1, cy);
+            block(cr, 3 * g + pole + sat, my, pole, bh, "2 pole");
         } else if (mode == 2) {
-            const double bw = 34, x0 = w / 2 - bw - 8, x1 = w / 2 + 8, r = 13;
-            block(cr, x0, cy - r - 1, bw, r, "2 pole");
-            block(cr, x0, cy + 1, bw, r, "2 pole");
-            flow(cr, x0 + bw + 1, x1 - 1, cy - r / 2 - 1);
-            flow(cr, x0 + bw + 1, x1 - 1, cy + r / 2 + 1);
-            block(cr, x1, cy - r - 1, 28, 2 * r + 2, "Sat");
+            const double r = 15, x0 = (w - pole - 16 - sat) / 2, x1 = x0 + pole + 16;
+            block(cr, x0, cy - r - 1, pole, r, "2 pole");
+            block(cr, x0, cy + 1, pole, r, "2 pole");
+            flow(cr, x0 + pole + 1, x1 - 1, cy - r / 2 - 1);
+            flow(cr, x0 + pole + 1, x1 - 1, cy + r / 2 + 1);
+            block(cr, x1, cy - r - 1, sat, 2 * r + 2, "Sat");
         } else {
-            const double r = 13, sw = 44, bw = 30, x0 = 3, x1 = x0 + sw + 8, x2 = x1 + bw + 8;
+            const double r = 15, sw = std::max(wide("Osc 1 + Sub"), wide("Osc 2 + Nse")), x0 = 3;
+            const double g = (w - 2 * x0 - sw - pole - sat) / 2, x1 = x0 + sw + g, x2 = x1 + pole + g;
             block(cr, x0, cy - r - 1, sw, r, "Osc 1 + Sub", true);
             block(cr, x0, cy + 1, sw, r, "Osc 2 + Nse", true);
             flow(cr, x0 + sw + 1, x1 - 1, cy - r / 2 - 1);
             flow(cr, x0 + sw + 1, x1 - 1, cy + r / 2 + 1);
-            block(cr, x1, cy - r - 1, bw, r, "2 pole");
-            block(cr, x1, cy + 1, bw, r, "2 pole");
-            flow(cr, x1 + bw + 1, x2 - 1, cy - r / 2 - 1);
-            block(cr, x2, cy - r - 1, w - x2 - 3, r, "Sat");
+            block(cr, x1, cy - r - 1, pole, r, "2 pole");
+            block(cr, x1, cy + 1, pole, r, "2 pole");
+            flow(cr, x1 + pole + 1, x2 - 1, cy - r / 2 - 1);
+            block(cr, x2, cy - r - 1, sat, r, "Sat");
         }
     }
 
@@ -1446,6 +1564,19 @@ private:
         return f;
     }
 
+    // K4, the face of an on/off key (user 2026-12-13: the round lights are gone): at rest the sub panels' colour
+    // with a 1 px edge, switched on the solid accent without an edge. Flat: no glow, no gradient.
+    static void key_face(cairo_t *cr, double w, double h, bool on, double r)
+    {
+        if (on)
+            return fill_rrect(cr, 0, 0, w, h, r, ACCENT);
+        fill_rrect(cr, 0, 0, w, h, r, SUB);
+        rrect(cr, 0.5, 0.5, w - 1, h - 1, r - 0.5);
+        set(cr, KEY_EDGE);
+        cairo_set_line_width(cr, 1);
+        cairo_stroke(cr);
+    }
+
     void button(const std::string &name, const Use &u, double alpha, bool pressed)
     {
         const Face face = face_of(u);
@@ -1453,7 +1584,9 @@ private:
         const bool tab = u.param == "VirusControl/SelectedPage" || u.param == "VirusControl/SelectedUtilityPage";
         const bool lock = name.find("_Lock") != std::string::npos && tab;
         const bool indicator = name.compare(0, 4, "SEC_") == 0 || u.param.find("Lock Indicator") != std::string::npos;
-        const bool led = name.find("LED") != std::string::npos;
+        // K4 (user 2026-12-13): every on/off light of the original is a small key (SYNC, MONO, ENV MODE, the
+        // effects' switches, the arpeggiator's HOLD)
+        const bool led = name.find("LED") != std::string::npos || name.rfind("BTN_Arp_Hold", 0) == 0;
         // analog mode: a key like the cutoff link's (user 2026-12-11; modernlayout names the bitmap). The layout
         // shows the mode ON with a reversed bitmap whose resting frame is the lit one.
         const bool analog = name.rfind("BTN_Filter_Analog", 0) == 0, rev = name.find("_REV") != std::string::npos;
@@ -1489,7 +1622,11 @@ private:
                 if (o->attr == "NormalBack" && o->type == u.type && o->h == u.h &&
                     ((o->y == u.y && !tab) || o->param == u.param)) { // (Utility's narrow key is no page tab)
                     const Face of = face_of(*o);
-                    const std::string t = upper(button_label(o->e->get("NormalBack"), *o, of.w));
+                    // (its usual name: on a sub panel the layout names it "..._Sub", and its word comes from the name)
+                    std::string oname = o->e->get("NormalBack");
+                    if (on_sub_name(oname))
+                        oname.erase(oname.find("_Sub"), 4);
+                    const std::string t = upper(button_label(oname, *o, of.w));
                     if (o->param.find("Shape") == std::string::npos || t.find('&') != std::string::npos)
                         row.push_back({t, of.w}); // (a shape key shows its picture, not its word)
                     if (tab && seen_self && group(*o) == group(u)) { // a neighbour in its group, drawn after it
@@ -1516,7 +1653,8 @@ private:
             const bool header = tab || u.param == "VirusControl/Selected Section";
             auto fits = [&](double size, bool bold) {
                 for (auto &[t, tw] : row)
-                    if (text_width(cr, t, size, bold) * squeeze > (header ? tw - 2 * KEY_PAD : tw + 1))
+                    if (text_width(cr, t, size, bold) * squeeze >
+                        (header ? tw - 2 * KEY_PAD : u.param == "Filters/Routing" ? tw - 2 * 4 : tw + 1))
                         return false;
                 return true;
             };
@@ -1526,6 +1664,10 @@ private:
             if (g_layout_sink && header && (w - text_width(cr, label, size, heavy) * squeeze) / 2 < KEY_PAD)
                 g_layout_sink("header: the key " + label + " has less than " + std::to_string((int)KEY_PAD) +
                               " px beside its word");
+            // (user 2026-12-13, round 6e: SER4 .. SPLIT filled their keys) 4 px beside a routing key's word
+            if (g_layout_sink && u.param == "Filters/Routing" &&
+                (w - text_width(cr, label, size, heavy) * squeeze) / 2 < 4)
+                g_layout_sink("the routing key " + label + " has less than 4 px beside its word");
             if (indicator) { // section locks (E378): nothing while unlocked
                 if (!on)
                     return;
@@ -1564,14 +1706,8 @@ private:
                 cairo_stroke(cr);
                 return;
             }
-            if (led) { // a round toggle (analog mode)
-                // the layout shows analog mode ON with a reversed bitmap whose resting frame is the lit one
-                const bool lit = name.find("_REV") != std::string::npos ? !on : on;
-                set(cr, lit ? ACCENT : TRACK);
-                cairo_arc(cr, w / 2.0, h / 2.0, std::min(w, h) / 2.0 - 4, 0, 2 * M_PI);
-                cairo_fill(cr);
-                return;
-            }
+            if (led) // (a reversed bitmap's resting frame is the lit one)
+                return key_face(cr, w, h, name.find("_REV") != std::string::npos ? !on : on, 3.5);
             if (u.param.find("Polarity") != std::string::npos) { // the envelope's +/- : a round key, as the original
                 // the "on" frame is the default, positive amount: "+"; inverted: "-" in the accent
                 const double r = std::min(w, h) / 2.0 - 1;
@@ -1603,6 +1739,13 @@ private:
                 fg = on ? VALUE : LABEL;
             } else if (!tab || on) // (a tab at rest has no face: the bar's card shows, with the dividers on it)
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), bg);
+            if (!shape.empty() && !on) { // a shape key at rest: the on/off keys' edge (on a sub panel its face is
+                // the panel's colour: the sub oscillator's and the delay LFO's keys showed only their pictures)
+                rrect(cr, 0.5, 0.5, w - 1, h - 1, std::min(6.0, h / 2.5) - 0.5);
+                set(cr, KEY_EDGE);
+                cairo_set_line_width(cr, 1);
+                cairo_stroke(cr);
+            }
             const double gw = std::min(w - 6.0, (h - 6.0) * 2), gh = h - 6.0;
             if (speaker) { // sounding: lit in the accent, as the original's lights up; muted: dim, struck through
                 fill_rrect(cr, 0, 0, w, h, std::min(6.0, h / 2.5), on ? ACCENT : SUB);
@@ -1648,9 +1791,10 @@ private:
                 cairo_stroke(cr);
                 return;
             }
-            if (clock) {
+            if (clock) { // an on/off key too: its faces, the clock on them
+                key_face(cr, w, h, on, 5);
                 const double r = std::min(w, h) * 0.3, cx = w / 2.0, cy = h / 2.0;
-                set(cr, on ? ACCENT : fg);
+                set(cr, on ? WHITE : fg);
                 cairo_set_line_width(cr, 1.4);
                 cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
                 cairo_move_to(cr, cx, cy - r * 0.62);
@@ -1745,7 +1889,7 @@ private:
         const bool tiled = t != layout_.tiles.end();
         const bool keys = (menu_keys_.count(name) && menu_keys_.at(name)) || name.rfind("DSP_Menu_Keys_", 0) == 0;
         const bool category = name.rfind("BTN_Category", 0) == 0; // the browser's category filter: named
-        const Col face = name.find("_Sub") != std::string::npos ? RIM : FACE; // on a sub panel (panel_menus)
+        const Col face = name.find("_Sub") != std::string::npos ? lift(FACE) : FACE; // on a sub panel (panel_menus)
         auto draw = [=](cairo_t *cr, double w, double h) {
             fill_rrect(cr, 0, 0, w, h, 4, face);
             if (keys) // the up/down keys continue it on the right: square corners there
@@ -1788,11 +1932,11 @@ private:
                 }
                 cairo_close_path(cr);
                 const bool sub = name.find("_Sub") != std::string::npos; // on a sub panel: its menu's lighter face
-                set(cr, sub ? (f ? TRACK : RIM) : f ? RIM : FACE);
+                set(cr, sub ? lift(f ? RIM : FACE) : f ? RIM : FACE);
                 cairo_fill(cr);
                 // one face with its menu (user 2026-12-11: the dark dividers made two controls of it): only a
                 // hairline in the rim's colour before the keys
-                set(cr, sub ? FACE : RIM);
+                set(cr, sub ? lift(RIM) : RIM);
                 cairo_rectangle(cr, 0, up ? 4 : 0, 1, h - 4);
                 cairo_fill(cr);
                 const double cx = w / 2.0 + 0.5, cy = h / 2.0 + (up ? 1 : -1);
@@ -1882,6 +2026,14 @@ private:
                             const std::string t = upper(c.title);
                             const double tw = label_line(cr, t, c.x, c.y + 9, SIZE_TEXT); // like a control's name
                             titles_.push_back({c.x - 2.0, c.y - 1.0, tw + 4, 12});
+                            // (user 2026-12-13: RANDOMIZE ran under its first key and was cut off there)
+                            const Rect room{c.x - LABEL_GAP + 0.01, c.y + 0.01, tw + 2 * LABEL_GAP - 0.02, 9 - 0.02};
+                            for (const Placed &k : controls_)
+                                if (g_layout_sink && !k.box && k.page == name && k.hits(room)) {
+                                    g_layout_sink(name + ": the caption " + t + " reaches into the control at " +
+                                                  std::to_string((int)k.r.x) + "," + std::to_string((int)k.r.y));
+                                    break;
+                                }
                             continue;
                         }
                         if (std::string(c.title) == "#") { // a field strip (texts the renderer draws)
@@ -1927,14 +2079,27 @@ private:
                         fill_rrect(cr, PAGE_X0, u.y + 3, PAGE_X1 - PAGE_X0, u.h - 6, 10, CARD);
                     else
                         fill_rrect(cr, u.x + 8, u.y + 3, u.w - 16, u.h - 6, 10, CARD);
-                if (name == "BG_Page_Filter.png") {
+                if (name == "BG_Page_Filter.png" || name == "BG_Page_Osc.png") {
                     // the oscillator volume's slider: its left half is the volume, its right half the saturation,
-                    // named under each as the original does (user 2026-12-11)
-                    const double y = 101, x0 = 492, x1 = 625;
+                    // named under each as the original does (user 2026-12-11; in the mixer too, 2026-12-13, where
+                    // SATURATION ends 6 px inside the card: both words are as wide as the slider)
+                    const bool mixer = name == "BG_Page_Osc.png";
+                    const double y = mixer ? 365 : 101, x0 = mixer ? 764 : 492, x1 = mixer ? 895 : 625;
                     label_line(cr, "OSC VOL", x0, y, SIZE_TEXT);
                     const double sw = label_width(cr, "SATURATION", SIZE_TEXT);
                     label_line(cr, "SATURATION", x1 - sw, y, SIZE_TEXT);
                     titles_.push_back({x0, y - 9, x1 - x0, 10});
+                }
+                if (name == "BG_Page_FX_2.png") { // the vocoder's panel: BANDS, its second title (the first: MODE)
+                    const double y = 423; // 5 px above its field, as MODE stands above its menu
+                    panel_title(cr, "BANDS", 236, y);
+                    // it belongs to the field under it, not to the menu above (user 2026-12-13: too near the menu)
+                    for (const Use &m : uses_)
+                        for (const Use &b : uses_)
+                            if (g_layout_sink && m.attr == "NormalBack" && b.attr == "ControlFont" &&
+                                m.param == "Vocoder/Mode" && b.param == "Vocoder/Bands" && m.type == "Menu" &&
+                                b.type == "TextSlider" && (y - 8) - (m.y + m.h) < 2 * (b.y - y))
+                                g_layout_sink(name + ": the title BANDS stands as near the menu above it as its field");
                 }
                 if (name == "BG_Page_Remote.png") { // frame x 225..891, y 169..460
                     cairo_save(cr);
@@ -1977,6 +2142,10 @@ private:
             } else if (name == "BG_Delay_Classic.png" || name == "BG_Delay_Tape.png") {
                 // the delay's second group: the classic delay's LFO, a tape delay's filter - a titled panel
                 sub_panel(cr, u.x + 120, u.y + 10, u.w - 122, 100, name == "BG_Delay_Classic.png" ? "LFO" : "FILTER");
+                // R2 (user 2026-12-13): the LFO's shape keys in a card of their own inside it, in the card's
+                // colour (a panel inside a panel; modernlayout puts the keys there)
+                if (name == "BG_Delay_Classic.png")
+                    sub_panel(cr, u.x + 275, u.y + 34, 105, 54, "SHAPE", CARD);
             } else if (name == "BG_Page_FX_DistortionFilter.png" || name == "BG_Page_FX_DistortionStomps.png") {
                 // a distortion with a filter after it (treble boost or tone, and high cut): a titled panel; the
                 // other types' second parameter stands alone, as in the original
@@ -1985,9 +2154,7 @@ private:
                 // oscillator 2's modulation group: FM, or sync with a HyperSaw - a titled panel either way
                 sub_panel(cr, u.x, u.y, u.w, u.h, name == "BG_Osc_FM.png" ? "FM" : "SYNC");
             } else if (name == "BG_Arp_User_Pattern.png") {
-                // the pattern editor in use: its staggered knob rows named in the gap before their second row
-                label_line(cr, "VEL", u.x + 4, u.y + 59, SIZE_TEXT);
-                label_line(cr, "LEN", u.x + 4, u.y + 275, SIZE_TEXT);
+                // the pattern editor in use: nothing of its own (the knob rows' VEL and LEN went, user 2026-12-13)
             } else if (name == "BG_Arp_User_Pattern_Dis.png") { // the pattern editor while it cannot be used
                 for (int i = 0; i < 32; i++) { // its 32 steps, faint, so the card shows what it is for
                     const double bw = (u.w - 40) / 32.0, bh = u.h * (0.25 + 0.2 * ((i * 7) % 5) / 4.0);
@@ -2076,7 +2243,7 @@ private:
         placed.swap(titles_);     // background drawn (in any order in the plug-in) starts without them
         now_panels_.clear();
         now_panels_.swap(panels_);
-        const std::vector<Rect> &panels = now_panels_;
+        const std::vector<Panel> &panels = now_panels_;
         auto it = holders_.find(holder);
         if (it == holders_.end())
             return;
@@ -2086,11 +2253,15 @@ private:
             if ((u->attr != "NormalBack" && u->attr != "ControlFont") || !seen.insert({u->x, u->y}).second)
                 continue;
             const bool lfo = holder == "BG_Page_LFO.png"; // the rate rings: a plain dark centre for the value
+            // a wheel's dark window, inside its rim (user 2026-12-13: every big knob is a wheel with its value in
+            // a window; the Easy page's 80 px ones and the effects' had none)
+            if (u->attr == "NormalBack" && is_wheel(u->type, u->e->get("NormalBack"))) {
+                set(cr, INSET);
+                cairo_arc(cr, u->x + u->w / 2.0, u->y + u->h / 2.0, u->w / 2.0 - 1 - wheel_rim(u->w), 0, 2 * M_PI);
+                cairo_fill(cr);
+            }
             if (u->type == "MaskedKnob" && (u->w >= 100 || lfo)) {
                 const double cx = u->x + u->w / 2.0, cy = u->y + u->h / 2.0, r = u->w / 2.0 - 10;
-                set(cr, INSET);
-                cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
-                cairo_fill(cr);
                 if (lfo)
                     continue;
                 if (holder == "BG_Page_Osc.png") // an oscillator's display draws its own axis (DSP_BG_Osc_View)
@@ -2139,7 +2310,8 @@ private:
         // the names of one row stand on one line: each is placed from its row's top and bottom
         std::map<const Use *, std::pair<double, double>> rows;
         for (auto &[u, s] : names) {
-            double top = u->y, bottom = u->y + u->h;
+            // (R1: also the named knobs, menus and keys of its mixed row, and a soft knob's field: row_bottom)
+            double top = u->y, bottom = row_bottom(*u);
             for (auto &[o, t] : names)
                 if (o != u && card_of(*o) == card_of(*u) && same_row(*u, *o) && together(u->chain, o->chain))
                     top = std::min<double>(top, o->y), bottom = std::max<double>(bottom, o->y + o->h);
@@ -2208,6 +2380,7 @@ private:
         std::string chain;
         bool round = false; // a big ring: a name may stand in its square's corners, as the original's do
         bool box = false;   // no control: a display's box, or where a section header stood
+        std::string page;   // the page it stands on
         bool hits(const Rect &o) const
         {
             if (!round)
@@ -2219,8 +2392,11 @@ private:
     };
     std::vector<Placed> controls_; // every control's rectangle in the frame: labels keep off them
     std::vector<Rect> titles_;     // the sub-panel titles of the background being drawn
-    std::vector<Rect> panels_;     // its sub panels
-    std::vector<Rect> now_panels_; // the same while its names are placed
+    struct Panel : Rect {
+        std::string title;
+    };
+    std::vector<Panel> panels_;     // its sub panels
+    std::vector<Panel> now_panels_; // the same while its names are placed
     // the names the background being drawn has placed, for the layout check
     struct Drawn {
         std::string s;
@@ -2252,16 +2428,143 @@ private:
     // above itself and one named below are no row of names)
     static bool same_row(const Use &a, const Use &b)
     {
-        if (named_above(a) != named_above(b))
+        if (named_above(a) != named_above(b) || own_line(a) != own_line(b))
             return false;
         const int over = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
         return 2 * over >= std::min(a.h, b.h) && std::abs(a.y + a.h - b.y - b.h) <= 16;
     }
 
+    // R1 (user 2026-12-13, round 6): in a row that mixes knobs with menus (with their step keys) or on/off keys,
+    // every control stands on the knobs' middle line (menus are no longer pinned to the row's lower edge), and
+    // the names stand on one line under the row's lowest control. An LFO's ENV MODE, named above its key, is no
+    // part of such a row (the user's earlier decision), nor is a menu inside a display box.
+    static bool row_knob(const Use &u)
+    {
+        return u.attr == "NormalBack" && u.type == "Knob" && u.w <= 52 && !u.page.empty();
+    }
+    // a key that keeps its name right under itself, whatever row it stands in (an LFO's MONO)
+    static bool own_line(const Use &u) { return u.param.find("/Poly Mode") != std::string::npos; }
+    // K4: an on/off key (SYNC, MONO, ENV MODE, the effects' switches, HOLD): the original's round lights
+    static bool on_off(const Use &u) { return led(u) || u.param == "Arpeggiator/HoldEnable"; }
+    bool row_key(const Use &u) const
+    {
+        if (u.attr != "NormalBack" || u.page.empty() || named_above(u) || u.holder.rfind("DSP_", 0) == 0)
+            return false;
+        const std::string &bg = u.e->get("NormalBack");
+        if (u.type == "Menu" || u.type == "HierarchicMenu")
+            return layout_.tiles.count(bg) > 0 && u.w > 20;
+        // (not the Filter page's ANALOG MODE word key: on its knob's middle line it would stand on VEL's name)
+        return on_off(u) || u.param == "Chorus/Speed";
+    }
+    // the card of its page a control stands in, whatever background holds it (-1: none)
+    static int card_in(const Use &u)
+    {
+        auto pc = page_cards().find(u.page);
+        if (pc != page_cards().end())
+            for (size_t i = 0; i < pc->second.size(); i++) {
+                const Card &c = pc->second[i];
+                if (c.w > 0 && !c.sub && *c.title != '#' && u.x + u.w / 2.0 >= c.x && u.x + u.w / 2.0 < c.x + c.w &&
+                    u.y >= c.y && u.y < c.y + c.h)
+                    return (int)i;
+            }
+        return -1;
+    }
+    // the sub panel of its page's cards it stands in (-1: none): a panel's contents are no row with what is outside
+    static int sub_in(const Use &u)
+    {
+        auto pc = page_cards().find(u.page);
+        if (pc != page_cards().end())
+            for (size_t i = 0; i < pc->second.size(); i++) {
+                const Card &c = pc->second[i];
+                if (c.sub && u.x >= c.x && u.y >= c.y && u.x + u.w <= c.x + c.w && u.y + u.h <= c.y + c.h)
+                    return (int)i;
+            }
+        return -1;
+    }
+    // a knob and a menu or key of one card, on screen together, whose heights overlap by half of the lower one
+    bool mixed_row(const Use &a, const Use &b) const
+    {
+        if (!((row_key(a) && row_knob(b)) || (row_knob(a) && row_key(b))) || a.page != b.page)
+            return false;
+        const int over = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
+        return 2 * over >= std::min(a.h, b.h) && together(a.chain, b.chain) && card_in(a) == card_in(b) &&
+               sub_in(a) == sub_in(b);
+    }
+    // The lower edge of the row a control's name stands under: its own, that of the named knobs, menus and keys
+    // it shares a mixed row with (a partner without a name sets no name line: the LFO page's ASSIGN stays right
+    // under its menu beside the unnamed amount knob), and on the Easy page that of a soft knob's parameter field,
+    // which stands right under the knob with the name below it.
+    double row_bottom(const Use &u) const
+    {
+        double bottom = u.y + u.h;
+        for (const Use &o : uses_)
+            if (o.attr == "NormalBack" && mixed_row(u, o) && !label_of(o).empty() && !own_line(u) && !own_line(o))
+                bottom = std::max<double>(bottom, o.y + o.h);
+        if (u.param.rfind("Softknobs/Softknob ", 0) == 0)
+            for (const Use &o : uses_)
+                if (o.type == "TextSlider" && o.page == u.page && o.y >= u.y + u.h &&
+                    o.param == "Soft Knobs/Name " + u.param.substr(19))
+                    bottom = std::max<double>(bottom, o.y + o.h + FIELD_PAD);
+        return bottom;
+    }
+
+    // The faults of a page's rows and key groups (vtirender's live check, round 6).
+    void check_page(const std::string &page) const
+    {
+        // R1: a menu or key off its row's middle line (until round 6 they ended where the knobs ended)
+        for (const Use &k : uses_)
+            if (k.page == page && row_key(k))
+                for (const Use &o : uses_)
+                    if (mixed_row(k, o) && std::abs(k.y + k.h / 2.0 - (o.y + o.h / 2.0)) > 0.5) {
+                        char f[300];
+                        snprintf(f, sizeof f, "%s: the %s %s at %d,%d stands %.1f px off the middle line of the knob %s",
+                                 page.c_str(), k.type.c_str(), k.param.c_str(), k.x, k.y,
+                                 k.y + k.h / 2.0 - (o.y + o.h / 2.0), o.param.c_str());
+                        g_layout_sink(f);
+                        break;
+                    }
+    }
+
+    // R2 (user 2026-12-13, round 6): a group of related keys stands in a small titled panel of its own - the sub
+    // oscillator's shape keys (their title SUB OSC was missing), the delay LFO's shape keys, the vocoder's mode
+    // and bands together. Fails when one of them stands in no titled panel, or in one that also holds a knob.
+    void check_groups(const std::string &holder, const std::vector<Panel> &panels) const
+    {
+        auto it = holders_.find(holder);
+        if (it == holders_.end())
+            return;
+        auto inside = [](const Rect &p, const Use &u) {
+            return p.x <= u.x && p.y <= u.y && u.x + u.w <= p.x + p.w && u.y + u.h <= p.y + p.h;
+        };
+        std::map<std::string, const Panel *> of; // parameter -> its panel
+        for (const Use *u : it->second) {
+            const bool keys = u->type == "RadioButton" && (u->param == "Suboscillator/Shape" || u->param == "Delay/LFO Shape");
+            if (!keys && u->param != "Vocoder/Mode" && u->param != "Vocoder/Bands")
+                continue;
+            if (u->attr != "NormalBack" && u->attr != "ControlFont")
+                continue;
+            const Panel *best = nullptr; // the smallest panel around it
+            for (const Panel &p : panels)
+                if (inside(p, *u) && (!best || p.w * p.h < best->w * best->h))
+                    best = &p;
+            bool knob = false;
+            for (const Use *o : it->second)
+                knob = knob || (best && o->attr == "NormalBack" && o->type == "Knob" && inside(*best, *o) &&
+                                together(o->chain, u->chain));
+            if (!best || best->title.empty() || knob)
+                g_layout_sink(holder + ": " + u->param + (!best ? " stands in no panel of its own"
+                                                          : knob ? " shares its panel with a knob"
+                                                                 : " stands in a panel without a title"));
+            of[u->param] = best;
+        }
+        if (of.count("Vocoder/Mode") && of.count("Vocoder/Bands") && of["Vocoder/Mode"] != of["Vocoder/Bands"])
+            g_layout_sink(holder + ": the vocoder's mode and bands stand in two panels");
+    }
+
     // The faults of the names just placed (vtirender's live check, the user's review 2026-12-11): each keeps
     // LABEL_GAP from its own and every other control and LABEL_EDGE from its card's edge, stands wholly inside
     // or outside a sub panel, and the names of one row stand on one side of their controls, on one baseline.
-    void check_layout(const std::string &holder, const std::vector<Rect> &panels) const
+    void check_layout(const std::string &holder, const std::vector<Panel> &panels) const
     {
         auto say = [&](const Drawn &d, const std::string &what) {
             std::string one = d.s;
@@ -2281,10 +2584,19 @@ private:
                     say(d, "nearer than 4 px to the control at " + std::to_string((int)c.r.x) + "," +
                                std::to_string((int)c.r.y));
             }
-            // (user 2026-12-11 round 4: LFO 3's MONO stood 11 px under its key, on the knobs' line, OSC MODE 14 px
-            // under its menu: a control lower than its row's knobs ends where they end)
-            if (const double far = d.r.y - self.y - self.h; d.where == 0 && far > LABEL_GAP + eps)
-                say(d, "is " + std::to_string((int)std::round(far)) + " px below its control");
+            // A name stands LABEL_GAP under its control, or under the lowest control of its row: since round 6
+            // (R1) a menu or key stands on its row's middle line, its name on the knobs' name line below it.
+            // (Round 4 had them end where the knobs ended, the name right under each: the user's new decision.)
+            double bottom = std::max(self.y + self.h, row_bottom(*d.u));
+            for (const Drawn &o : drawn_)
+                if (card_of(*d.u) == card_of(*o.u) && same_row(*d.u, *o.u) && together(d.u->chain, o.u->chain))
+                    bottom = std::max<double>(bottom, o.u->y + o.u->h);
+            if (const double far = d.r.y - bottom; d.where == 0 && far > LABEL_GAP + eps)
+                say(d, "is " + std::to_string((int)std::round(far)) + " px below its row");
+            // An LFO's MONO: its name right under its own key (user 2026-12-13, round 6d: on the knobs' name
+            // line it stood far below the key, with ENV MODE's key between them)
+            if (own_line(*d.u) && (d.where != 0 || std::abs(d.r.y - (self.y + self.h + LABEL_GAP)) > eps))
+                say(d, "does not stand right under its own key");
             // (round 4: the original has ENV MODE above its key, MONO below its own)
             if (d.u->param.find("/Envelope Mode") != std::string::npos && d.where != 1)
                 say(d, "stands below its key, the original's stands above");
@@ -2318,7 +2630,8 @@ private:
             }
             for (const Drawn &o : drawn_) {
                 if (&o <= &d || d.where == 2 || o.where == 2 || card_of(*d.u) != card_of(*o.u) ||
-                    !same_row(*d.u, *o.u) || !together(d.u->chain, o.u->chain))
+                    !(same_row(*d.u, *o.u) || (mixed_row(*d.u, *o.u) && !own_line(*d.u) && !own_line(*o.u))) ||
+                    !together(d.u->chain, o.u->chain))
                     continue;
                 std::string other = o.s;
                 std::replace(other.begin(), other.end(), '\n', ' ');
@@ -2328,20 +2641,58 @@ private:
                     say(d, "and " + other + ": one row, not on one baseline");
             }
         }
+        // Easy (user 2026-12-13, round 6): a soft knob, its parameter's field right under it, then its name; the
+        // three names on the line of DELAY SEND, REVERB SEND and CHORUS MIX in the card beside them (the names
+        // stood between knob and field, 8 px above the effects' line)
+        if (holder == "BG_Page_Easy.png") {
+            const Drawn *line = nullptr;
+            for (const Drawn &d : drawn_) {
+                const bool soft = d.u->param.rfind("Softknobs/Softknob ", 0) == 0;
+                if (!soft && d.u->param != "Delay/Send" && d.u->param != "Reverb/Send" && d.u->param.rfind("Chorus/Mix", 0) != 0)
+                    continue;
+                if (line && std::abs(line->first - d.first) > 0.5)
+                    say(d, "and " + line->s + ": the lower cards' names, not on one baseline");
+                line = line ? line : &d;
+                if (!soft)
+                    continue;
+                const Use *fieldu = nullptr;
+                for (const Use *o : holders_.at(holder))
+                    if (o->type == "TextSlider" && o->param == "Soft Knobs/Name " + d.u->param.substr(19))
+                        fieldu = o;
+                if (!fieldu || fieldu->y < d.u->y + d.u->h || fieldu->y > d.u->y + d.u->h + 8)
+                    say(d, "has its parameter's field not right under its knob");
+                else if (std::abs(d.r.y - (fieldu->y + fieldu->h + FIELD_PAD + LABEL_GAP)) > 0.5)
+                    say(d, "does not stand under its parameter's field");
+            }
+        }
+        check_groups(holder, panels);
+        if (page_cards().count(holder))
+            check_page(holder);
     }
     std::map<std::string, bool> menu_keys_; // menu bitmap -> every menu using it has up/down keys right of it
 
     // a sub panel: its ground and its title at the top left with the same room above and beside it (user
     // 2026-12-11: the titles sat too near the border); names keep clear of the title and of the panel's edge
-    void sub_panel(cairo_t *cr, double x, double y, double w, double h, const std::string &title)
+    // (a title of two lines, "SUB\nOSC": the original prints it so above the sub oscillator's keys)
+    void sub_panel(cairo_t *cr, double x, double y, double w, double h, const std::string &title, Col ground = SUB)
     {
-        fill_rrect(cr, x, y, w, h, 7, SUB);
-        panels_.push_back({x, y, w, h});
-        if (title.empty())
-            return;
+        fill_rrect(cr, x, y, w, h, 7, ground);
+        panels_.push_back({{x, y, w, h}, title});
+        for (size_t at = 0, line = 0; at < title.size(); line++) {
+            const size_t nl = std::min(title.find('\n', at), title.size());
+            const double tw = panel_title(cr, title.substr(at, nl - at), x + 10, y + 17 + line * std::round(SIZE_TEXT * LINE_HEIGHT));
+            if (g_layout_sink && 10 + tw + LABEL_EDGE > w)
+                g_layout_sink("the panel title " + title.substr(at, nl - at) + " is wider than its panel");
+            at = nl + 1;
+        }
+    }
+    // a panel's title, its baseline's start at x, y; returns its width
+    double panel_title(cairo_t *cr, const std::string &title, double x, double y)
+    {
         const double tw = spaced_width(cr, title, SIZE_TEXT, TITLE_TRACK);
-        spaced(cr, title, x + 10 + tw / 2, y + 17, SIZE_TEXT, SECONDARY, TITLE_TRACK);
-        titles_.push_back({x + 8, y + 7, tw + 4, 12});
+        spaced(cr, title, x + tw / 2, y, SIZE_TEXT, SECONDARY, TITLE_TRACK);
+        titles_.push_back({x - 2, y - 10, tw + 4, 12});
+        return tw;
     }
 
     static bool led(const Use &u)
@@ -2355,7 +2706,7 @@ private:
     {
         if (u.param == "Remote Templates/Selected Knob")
             return ""; // the panel drawing names its knobs
-        if (const std::string *o = original_label(u.holder, u.param); o && (led(u) || labelled(u)))
+        if (const std::string *o = original_label(u.holder, u.param); o && (on_off(u) || labelled(u)))
             return *o;
         if (led(u) && u.param.find("Filter") == 0 && u.param.find("/Mode") != std::string::npos)
             return "ANALOG MODE";
@@ -2372,7 +2723,7 @@ private:
             if (u.param.find("CrossOscillatorSyncFrequency") != std::string::npos)
                 return "SYNC\nAMT";
         }
-        return led(u) || labelled(u) ? upper(short_label(u.param)) : "";
+        return on_off(u) || labelled(u) ? upper(short_label(u.param)) : "";
     }
 
     // knobs, sliders, menus and value fields (a text with up/down buttons) get a label

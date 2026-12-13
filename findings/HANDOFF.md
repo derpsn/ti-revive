@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 morning (#37 diagnosed, E655; before: 2026-12-12 night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
+Last update: 2026-12-13 (#37 diagnosed E655; Modern skin round 6 + Bitwig help hover E656). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
 
 START HERE next session: `git pull` on round-0.8.47; then (1) did the Mac get rc2 (job below) and did the user
@@ -86,12 +86,15 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    build green in rc2 CI; not run in Maschine by us. Waits on joelcarlo.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
-4. **Modern skin ROUND 6 RUNNING (2026-12-13):** user notes on 12 screenshots, plan agreed on canvas board "Round 6 plan"
-   (claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p): R1 menus/keys on the knobs' middle line + one name line on every page;
-   R2 inner cards (SUB OSC, delay LFO shapes, vocoder MODE+BANDS); wheels like the original on all pages, small knobs
-   without arc (a try); OSC VOL/SATURATION sliders without fill; on/off keys = K4 (small rounded key, orange when on);
-   soft knob menu under the knob; pattern editor VEL/LEN gone, RANDOMIZE clip. A Fable agent implements it (no
-   install/commit); next: its renders onto an After board, user review, then install + commit.
+4. **Modern skin ROUND 6 DONE (2026-12-13, user tested in REAPER + Bitwig):** plan + after shots on canvas boards
+   "Round 6 plan" / "Round 6 after" (claude.ai/artifact/UvERV2ZB75Fc1VTVDMgW1p). R1 controls on the knobs' middle
+   line + one name line; R2 inner cards (SUB OSC, delay LFO SHAPE, vocoder MODE+BANDS); wheels only where a value
+   sits inside (other knobs as rc2); balance faders by parameter, filled from the centre with a centre mark; level
+   faders as rc2; controls on inner cards lifted for contrast; K4 on/off keys; routing drawing sized from its words
+   (10 px, 4 px padding); MONO name under its key. Help hover in Bitwig fixed (E656: VSTGUI motion-hint patch +
+   50 ms pointer poll). Installed in ~/.vst3 (rc2 in .bak-rc2). Open: soft knobs 24 px above the EFFECTS knobs,
+   ANALOG MODE not on R1, LFO ASSIGN name under the menu, K4 click area = drawn 17x13, ENV MODE 13 px lower
+   than round 5, Snow/Matrix/Common renders not seen by eye, Windows/macOS not built.
    Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window

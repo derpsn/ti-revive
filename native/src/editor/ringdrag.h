@@ -1,6 +1,7 @@
 // ringdrag.h - a ring knob's white dot grabbed and led around the ring (Modern skin; user 2026-12-01: "make this
 // white indicator clickable to drag around"). A press beside the dot keeps the usual up/down drag.
-// Geometry as modernskin.inc knob() draws a ring: s = the knob's size, x / y inside it, values 0..1.
+// Geometry as modernskin.inc knob() draws a wheel (since round 6 the dot is the pointer mark on the wheel's rim, at
+// nearly the same radius): s = the knob's size, x / y inside it, values 0..1.
 #pragma once
 
 #include <algorithm>

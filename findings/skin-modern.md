@@ -48,6 +48,50 @@ are gone).
     ctest tests gui_wayland_answer + gui_editor_reopen start the plug-in without VTI_NATIVE_FAKE_PRESENT (may reach
     the real Virus); user 2026-12-12: settings out of the CONFIG page into an Options modal from the "?" menu; help overlay texts and
     README/site not updated for the new look.
+  - Round 6 (2026-12-13, user's plan from the canvas; NOT committed, not installed, seen only in vtirender renders
+    of TI and Snow on Linux): R1 - in a row of knobs, menus and on/off keys everything stands on the knobs' middle
+    line and the names on one name line under the row's lowest control (Osc 3, Unison - the centring reverted on
+    2026-12-12 is back on the user's word -, Arp settings with HOLD, FX 1's menus, the reverb's CLOCK, SYNC, the
+    LFOs' MONO; ENV MODE keeps its name above its key and moved down; ANALOG MODE and the LFO page's ASSIGN beside
+    its unnamed knob are left out). R2 - groups of keys in a titled sub panel: SUB OSC (title on two lines), the
+    delay LFO's SHAPE (card colour, inside the LFO panel), the vocoder's MODE + BANDS. Every knob with its value
+    inside is a wheel (ridged rim turning with the value, one orange mark, the value in a dark window, no arc);
+    every other knob keeps its look with the value arc (FX 1's first knobs as wheels and small knobs without an
+    arc were tried and taken back the same day on the user's word). On/off keys ("K4"):
+    17 x 13, #2b3036 with a #3d434b edge, on #ff5a36; the element is the key (small click target). Balance
+    faders (round 6c: every slider whose parameter shows a negative or left value at its lowest - OSC1/2 BALANCE,
+    OSC VOL on both pages, FILTER BALANCE, LFO CONTOUR, the vocoder's two balances, SURROUND BALANCE, the matrix
+    amounts, the Snow's part PAN): filled from the middle to the thumb, a small mark at the middle; level faders
+    filled from the left. Knobs, keys and menus on a sub panel get "..._Sub" bitmap names (modernlayout
+    panel_menus) and are drawn lighter by the step between card and sub panel (modernskin g_sub / lift). Easy: soft
+    knob, its parameter's field, its name (on the effects' name line). Arp editor: VEL / LEN gone, RANDOMIZE ends
+    before its keys. Shape keys at rest have the keys' edge.
+    New checks (VTIRENDER_LIVE_CHECK): an arc on a wheel or on a ringless knob, a missing arc on any other knob
+    (faded "_Trs" pictures not read); faders by what their parameter shows: a balance not filled from its
+    middle, filled when centred or without its mark, a level not filled from the left; "sub-card step": a knob,
+    key or menu on a sub panel whose body or edge (3 % of its pixels, no text or accent) is less lighter than
+    #2b3036 than a body #2c3036 is than a card #1c1f24; BANDS nearer the menu above than twice its gap to its field; an on/off key not 17 x 13 or with another face; a menu or on/off key off its
+    row's knob line (check_page); a name not under its row's lowest control or off the row's baseline; the three
+    key groups outside a titled panel or sharing it with a knob (check_groups); a soft knob's field or name out of
+    place; a caption reaching into a control.
+    Round 6d: a value strip shows the right frames only on a control of its own size (the renderer divides the
+    strip's height by the control's): the mixer's 125 x 22 balance shared FDR_113_Bip with the 133 x 14 balances,
+    which jumped while dragged - it has its own picture (FDR_Mixer) again; checks: strip size = control size for
+    every knob and slider, a fader's thumb in every frame where the 1:1 drag expects it. The filter routing
+    display sizes its boxes from their words (SPLIT ran over its boxes) and checks itself (word in box, no box
+    on another, arrows >= 5 px). An LFO's MONO keeps its name right under its own key (own_line).
+    Round 6e: the routing diagram and its four keys use the panel's inner width (157 px); the diagram's words at
+    10 px with 4 px to their boxes' sides, not squeezed with the bundled typeface (self-check); the keys' words keep
+    4 px too. vtirender VTIRENDER_HELP_SWEEP=1 (not a ctest: 10 s per page): every control a click reaches is
+    the one the help mode finds at its middle and has a note - 0 faults on all pages in both looks; the user's
+    "help mode does not react to hovering" was NOT reproduced on Xvfb (current build both looks, resized, rc2).
+    It is host-dependent (user: works in REAPER 7.86, in Bitwig 6.1.10 only the first control after the pointer
+    comes in; not a skin matter): VSTGUI's X11 window asked for motion hints (one move, then on request); patch
+    native/patches/vstgui-x11-motion.patch takes the hint out, and the editor's 50 ms timer polls the pointer and
+    hovers there when no event told (src/editor/hoverpoll.h, test_hoverpoll.cpp). Why Bitwig does not re-arm the
+    hint is not proven; NOT tried in Bitwig yet.
+    ctest 15/15 (-E 'gui_duplicate_editors|gui_wayland_answer|gui_editor_reopen'). Not seen: the plug-in window
+    itself, Windows, macOS, a DAW, hardware.
 - **TEXT ROUND 2 (2026-12-11, merged into round-0.8.47, user side by side with the original):** small texts one
   step larger (labels 10.5 px, Easy 12, lighter LABEL colour; buttons, displays, fields shrink less), then on the
   user's word "all CAPS look and texts 1:1 like the original": every control label in the original's words and
