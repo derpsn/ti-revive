@@ -1132,7 +1132,8 @@ TEST(editor_graph_handles_round_trip)
     // must move all that follows, nothing is stretched to fill the display), the stages at the original's px in a
     // display of another width (the release ran out of the Modern skin's narrower one).
     const Element &ee = *env.element;
-    const double sc = (ee.w - 7) / 202.0, x0 = env.x + 4, top = env.y + 3, bottom = env.y + ee.h - 4;
+    // (the scale only with the Modern skin: the original look keeps the measured px at every width)
+    const double sc = 1, x0 = env.x + 4, top = env.y + 3, bottom = env.y + ee.h - 4;
     auto state = [&](int a, int d, int su, int t, int r) {
         g.vals[{"Env/Attack", 0}] = a, g.vals[{"Env/Decay", 0}] = d, g.vals[{"Env/Sustain", 0}] = su;
         g.vals[{"Env/Sustain Time", 0}] = t, g.vals[{"Env/Release", 0}] = r;
@@ -1169,18 +1170,29 @@ TEST(editor_graph_handles_round_trip)
     hs = state(40, 70, 90, 80, 50);
     // moving the attack handle 0.47 px per unit to the right: +10 units
     CHECK(std::abs(g.r->graph_value(ee, env.x, env.y, 0, "Env/Attack", hs[0].x + 4.7 * sc, hs[0].y) - 50) <= 1);
-    // a wider display (the Modern skin's amplifier envelope): the stages spread with the width, and a handle still
-    // gives its value back
+    // the original look: a display of another width (its 225 px amplifier envelope beside the 209 px ones) keeps
+    // the measured px. Bug caught: the stages scaled with the width in both looks, so that envelope drew 8 % wider
+    // than in 0.8.46 without a measurement behind it (review 2026-12-13)
     Element wide = ee;
     wide.w = 7 + 2 * (ee.w - 7);
     auto ws = g.r->graph_handles(wide, env.x, env.y, 0);
     CHECK(ws.size() == 5);
-    for (size_t i = 0; i < ws.size() && i < hs.size(); i++) {
-        CHECK(std::abs((ws[i].x - x0) - 2 * (hs[i].x - x0)) < 0.01 && ws[i].y == hs[i].y);
-        if (!ws[i].xparam.empty())
-            CHECK(std::abs(g.r->graph_value(wide, env.x, env.y, 0, ws[i].xparam, ws[i].x, ws[i].y) -
-                           g.vals[{ws[i].xparam, 0}]) <= 1);
+    for (size_t i = 0; i < ws.size() && i < hs.size(); i++)
+        CHECK(ws[i].x == hs[i].x && ws[i].y == hs[i].y);
+    // the Modern skin's displays have their own widths: there the stages spread with the width (1 at 209 px), and
+    // a handle still gives its value back
+    g.r->graph = EditorRenderer::modern_graph();
+    const double m = (ee.w - 7) / 202.0;
+    auto ms = g.r->graph_handles(ee, env.x, env.y, 0), mw = g.r->graph_handles(wide, env.x, env.y, 0);
+    CHECK(ms.size() == 5 && mw.size() == 5);
+    for (size_t i = 0; i < ms.size() && i < mw.size() && i < hs.size(); i++) {
+        CHECK(std::abs((ms[i].x - x0) - m * (hs[i].x - x0)) < 0.01 && ms[i].y == hs[i].y);
+        CHECK(std::abs((mw[i].x - x0) - 2 * (ms[i].x - x0)) < 0.01 && mw[i].y == hs[i].y);
+        if (!mw[i].xparam.empty())
+            CHECK(std::abs(g.r->graph_value(wide, env.x, env.y, 0, mw[i].xparam, mw[i].x, mw[i].y) -
+                           g.vals[{mw[i].xparam, 0}]) <= 1);
     }
+    g.r->graph = EditorRenderer::GraphColors{};
     Hit lp = g.r->hit_test(30, 60);
     CHECK(lp.element && lp.element->type == "LP4Response");
     auto fh = g.r->graph_handles(*lp.element, lp.x, lp.y, 0);

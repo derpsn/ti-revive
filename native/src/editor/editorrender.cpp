@@ -201,8 +201,8 @@ void EditorRenderer::remote_browser(Canvas &c, const Element &e, int x, int y, i
 // that follows, nothing is stretched to fill the display, a long envelope runs out at the right edge. In the
 // original's 209 px: x0 = 4, top = 3, bottom = h - 4 inside the element, 0.47 px per attack unit, up to 62 px of
 // decay, a hold of 62 px at sustain 127 .. 94 px at sustain 0, a 29 px sustain-time segment (flat at 64, its end
-// up to half the height above or below the sustain level), 0.457 px per release unit; another width (the Modern
-// skin's displays) scales all of these alike. Gradient fill under the curve, line in ForeColor, 7x7 handles, a
+// up to half the height above or below the sustain level), 0.457 px per release unit; the Modern skin's displays
+// (other widths, graph.scale_stages) scale all of these alike, the original look never. Gradient fill under the curve, line in ForeColor, 7x7 handles, a
 // marker at the slope end. (E657: the static reading of the control's tables says otherwise - a fixed sustain
 // point - and is open; what is seen on screen decides.)
 EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y, int part) const
@@ -212,7 +212,7 @@ EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y,
     int A = values(g + "Attack", part), D = values(g + "Decay", part), S = values(g + "Sustain", part);
     int T = values(g + "Sustain Time", part), R = values(g + "Release", part);
     EnvGeom q;
-    q.s = (e.w - 7) / 202.0;
+    q.s = graph.scale_stages ? (e.w - 7) / 202.0 : 1.0;
     q.top = y + 3, q.bottom = y + e.h - 4, q.h = q.bottom - q.top;
     q.x0 = x + 4, q.x1 = q.x0 + A * 0.47 * q.s, q.x2 = q.x1 + 62 * std::pow(D / 127.0, 1.07) * q.s;
     q.x3 = q.x2 + (62 + (127 - S) * 0.252) * q.s, q.x4 = q.x3 + 29 * q.s, q.x5 = q.x4 + R * 0.457 * q.s;

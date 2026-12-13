@@ -7710,7 +7710,9 @@ sustain 127 both put the sustain point near 122 px, which a fixed 260 units woul
 Access's plug-in at decay 0 and sustain 127 decides it (sustain point at about 62 px or at about 120 px). Built
 (maintainer's decision by their pictures): the measured geometry kept, EditorRenderer::env_geom scales it with the
 display's width (1 at 209 px) for the Modern skin's displays; (A) was built for an hour in the working tree and
-taken out again.
+taken out again. The original look does not scale (graph.scale_stages, review 2026-12-13): its layout also has a
+225 px envelope display (the amplifier's) beside the three 209 px ones, and how the original spaces the stages in
+that one was not measured, so it keeps the px of 0.8.46 there (open).
 
 - **Date:** 2026-12-13
 - **Pointer:** native/src/editor/editorrender.cpp (env_geom, envelope, graph_value), native/tests/test_editor.cpp (editor_graph_handles_round_trip: decay sweep, the seven states); pictures in the session's scratchpad only
