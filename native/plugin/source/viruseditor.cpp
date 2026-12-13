@@ -26,6 +26,7 @@ extern char **environ;
 #include "access/library.h"
 #include "cc/diag.h"
 #include "cc/settings.h"
+#include "editor/hoverpoll.h"
 #include "editor/settingspage.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
@@ -1091,6 +1092,7 @@ public:
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
             if (retire(t, retired_tick_))
                 return;
+            poll_hover();
             if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the static layers at the new scale
                 rescale_pending_ = false;
                 invalid();
@@ -1172,6 +1174,22 @@ public:
         }, 16);
     }
 
+    // Bitwig Studio 6.1 on Linux delivers one mouse move after the pointer came into the plug-in's window and then
+    // none (user 2026-12-13: the help mode showed one note and followed no further; REAPER delivers them all). The
+    // timer asks the system where the pointer is and hovers there when no event told (hoverpoll.h). One pointer
+    // query per tick on the UI thread; nothing more while the pointer rests or is outside, none during a drag.
+    vti::HoverPoll hover_poll_;
+    void poll_hover()
+    {
+        CFrame *f = getFrame();
+        CPoint p;
+        if (!f || drag_.element || !f->getCurrentMouseLocation(p))
+            return;
+        p.offset(-getViewSize().left, -getViewSize().top);
+        if (hover_poll_.moved(p.x, p.y, getViewSize().getWidth(), getViewSize().getHeight()))
+            hover_at(p);
+    }
+
     // idle ticks: decode the skin's bitmaps ahead of use (Linux: and upload them as pixmaps), so the first visit of a
     // page does not load its bitmaps while drawing
     void preload_step()
@@ -1244,6 +1262,12 @@ public:
         (void)frame;
         CPoint p = static_cast<MousePositionEvent &>(event).mousePosition; // already through the frame's zoom
         p.offset(-getViewSize().left, -getViewSize().top);
+        hover_poll_.seen(p.x, p.y);
+        hover_at(p);
+    }
+    // what follows the mouse without a click: the options window's rows, the display's hover, the help mode's note
+    void hover_at(const CPoint &p)
+    {
         if (options_) { // the window's rows only: nothing beneath it follows the mouse
             settings_hover(p);
             return;

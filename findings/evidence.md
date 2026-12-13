@@ -7658,3 +7658,26 @@ made with the original Access AU (the case 0.8.46 aims at); asked again in #37 i
 - **Method:** reporter's log and screenshot; code reading of both tags
 - **Confidence:** HIGH (no SetParameter in 0.8.46, "(free)" lane, same project as rc21) / MEDIUM (position 53: from E648's position 25 plus 28 fillers, the rc21 id list not walked one by one)
 - **Hardware:** yes (reporter's Virus, Logic 10.6.3, Catalina); not by us
+
+### E656
+
+Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on Wayland, the
+plug-in under X11/XWayland): after the pointer entered the editor, the first control reached showed its note, then no
+further hover updates; same in both looks (original and Modern), so not a skin matter. REAPER 7.86 on the same
+desktop: works. Cause in code: VSTGUI's X11 plug-in window selects XCB_EVENT_MASK_POINTER_MOTION_HINT
+(vstgui4/vstgui/lib/platform/linux/x11utils.cpp:54): the X server sends one MotionNotify, then waits until the client
+asks again; VSTGUI only sent an xcb_get_motion_events request after each move and never xcb_query_pointer. Why that
+re-arm works in REAPER and under Xvfb but not in Bitwig is not proven (no embedding reproduction). Our local vstgui
+edits (drag and drop, Wayland headers) do not touch event masks. Change: native/patches/vstgui-x11-motion.patch
+(applied at configure time on Linux like the other two) drops the motion hint from the window's mask and the unused
+get_motion_events request; plus a host-independent fallback: the editor's 50 ms timer queries the pointer
+(hoverpoll.h, viruseditor.cpp poll_hover) and runs the hover path when the pointer moved inside the editor without an
+event (help notes, bottom display, Options rows; nothing at rest, outside, during a drag or on the audio thread).
+Maintainer's test with the installed build (2026-12-13): hover works in Bitwig 6.1.10 ("its working"); whether the
+patch or the fallback did it was not separated.
+
+- **Date:** 2026-12-13
+- **Pointer:** native/patches/vstgui-x11-motion.patch, native/CMakeLists.txt (patch list), native/src/editor/hoverpoll.h, native/plugin/source/viruseditor.cpp (poll_hover, hover_at), native/tests/test_hoverpoll.cpp
+- **Method:** maintainer's live test in Bitwig 6.1.10 and REAPER 7.86 (Linux), code reading of VSTGUI's X11 frame, unit test (seen red against a stub), Xvfb probe with move events dropped (help followed through the poll alone)
+- **Confidence:** HIGH (symptom and fix in Bitwig, maintainer's test) / MEDIUM (motion hint as the cause: matches the symptom exactly, Bitwig's side not reproduced)
+- **Hardware:** yes (maintainer's TI2 Desktop with REAPER and Bitwig on Linux); Windows/macOS: the fallback compiles there too, not built or run yet
