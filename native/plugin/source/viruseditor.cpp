@@ -1104,7 +1104,9 @@ public:
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer *t) {
             if (retire(t, retired_tick_))
                 return;
+#if SMTG_OS_LINUX // only where a host was seen to hold the moves back (Bitwig, E656): no query per tick elsewhere
             poll_hover();
+#endif
             if (rescale_pending_ && !editor_->resize_settling()) { // the resize has ended: the static layers at the new scale
                 rescale_pending_ = false;
                 invalid();
@@ -1193,9 +1195,11 @@ public:
     vti::HoverPoll hover_poll_;
     void poll_hover()
     {
+        // VTI_NATIVE_NO_HOVER_POLL: the poll off, to see in Bitwig whether the motion patch alone is enough (E656)
+        static const bool off = getenv("VTI_NATIVE_NO_HOVER_POLL") != nullptr;
         CFrame *f = getFrame();
         CPoint p;
-        if (!f || drag_.element || !f->getCurrentMouseLocation(p))
+        if (off || !f || drag_.element || !f->getCurrentMouseLocation(p))
             return;
         // the system answers in window pixels; mouse events come through the frame's zoom, so this must too (at
         // 200 % the hover jumped to the control at twice the pointer's place once the mouse rested)

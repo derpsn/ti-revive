@@ -7674,13 +7674,17 @@ get_motion_events request; plus a host-independent fallback: the editor's 50 ms 
 (hoverpoll.h, viruseditor.cpp poll_hover) and runs the hover path when the pointer moved inside the editor without an
 event (help notes, bottom display, Options rows; nothing at rest, outside, during a drag or on the audio thread).
 Maintainer's test with the installed build (2026-12-13): hover works in Bitwig 6.1.10 ("its working"); whether the
-patch or the fallback did it was not separated.
+patch or the fallback did it was not separated (open: one test in Bitwig with VTI_NATIVE_NO_HOVER_POLL=1, the
+poll off - if hover still follows, the patch alone is the fix and the poll can go). Review 2026-12-13: the polled
+place was taken in window pixels while mouse events come through the frame's zoom, so at any size but 100 % the
+hover jumped to another control once the mouse rested (fixed: the frame's inverse transform); the poll runs on
+Linux only now (no host on Windows or macOS was seen to hold moves back).
 
 - **Date:** 2026-12-13
 - **Pointer:** native/patches/vstgui-x11-motion.patch, native/CMakeLists.txt (patch list), native/src/editor/hoverpoll.h, native/plugin/source/viruseditor.cpp (poll_hover, hover_at), native/tests/test_hoverpoll.cpp
 - **Method:** maintainer's live test in Bitwig 6.1.10 and REAPER 7.86 (Linux), code reading of VSTGUI's X11 frame, unit test (seen red against a stub), Xvfb probe with move events dropped (help followed through the poll alone)
 - **Confidence:** HIGH (symptom and fix in Bitwig, maintainer's test) / MEDIUM (motion hint as the cause: matches the symptom exactly, Bitwig's side not reproduced)
-- **Hardware:** yes (maintainer's TI2 Desktop with REAPER and Bitwig on Linux); Windows/macOS: the fallback compiles there too, not built or run yet
+- **Hardware:** yes (maintainer's TI2 Desktop with REAPER and Bitwig on Linux); Windows/macOS: the fallback is compiled out there (Linux only since the review)
 
 ### E657
 

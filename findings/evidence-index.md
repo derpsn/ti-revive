@@ -1476,7 +1476,7 @@ Entries: 655. Marks after an entry: its lowest confidence level when below HIGH,
 - [E657](evidence.md#e657) The ADSTR envelope display of the original: what its code says and what is seen do not agree yet (open) (MED; open; not on hardware)
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
 
-## Windows (213)
+## Windows (214)
 
 - [E001](evidence.md#e001) MSI baseline SHA256 = f9a6f5c929ec894f872052082be9b4abec07e627499549d21c1f362a55e0a466 (47,767,552 B)
 - [E003](evidence.md#e003) MSI custom action `UpdateFirmware` (CAInstallerHelperDeferred!UpdateTIOS) runs at InstallExecuteSequence 6598 ...
@@ -1691,8 +1691,9 @@ Entries: 655. Marks after an entry: its lowest confidence level when below HIGH,
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
+- [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 
-## macOS and Audio Unit (268)
+## macOS and Audio Unit (269)
 
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
 - [E093](evidence.md#e093) Mac plug-in driver interface (static, symbols kept; thinned x86_64 slices in work/mac/thin via ... (open)
@@ -1962,6 +1963,7 @@ Entries: 655. Marks after an entry: its lowest confidence level when below HIGH,
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
+- [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 
 ## Linux (268)
 
