@@ -5,11 +5,10 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 late (review of the round: 11 findings, all fixed one commit each, d1f2989c..the commit of this line, list in log/2026-12.md; Linux build and ctest only, Windows/macOS/DAWs not run; open: the user's Bitwig hover test with VTI_NATIVE_NO_HOVER_POLL=1 - follows without the poll = the patch alone is the fix and the poll can go, E656; the original's 225 px envelope not measured, E657). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), newest
-pre-release **v0.8.47-rc2** (tag on d478e0f0). Details of today: log/2026-12.md (2026-12-12 entries).
+Last update: 2026-12-13 end of day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed; newest
+pre-release **v0.8.47-rc2** (tag on d478e0f0). Today: Modern skin first version + performance (4572ddd8), then a review of the whole round (ponytail-review): 11 findings, all fixed one commit each (d1f2989c..de04c06a, list in log/2026-12.md). Linux build + ctest only (18 passed, gui_duplicate_editors skipped without a Virus); Windows, macOS and DAWs not run with these fixes. The installed builds (Linux ~/.vst3, win11 VM, Mac) are OLDER than the review fixes.
 
-START HERE next session: `git pull` on round-0.8.47; then (0) Modern skin: install the current build (~/.vst3 = this
-morning's) + REAPER/Bitwig, CI dev build Win/mac; (1) did the Mac get rc2, did the user install it; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
+START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke test in REAPER/Bitwig: hover at a size other than 100 % (fix 1), skin switch in Options, both looks; (0a) the user's Bitwig test with `VTI_NATIVE_NO_HOVER_POLL=1`: hover still follows = the motion patch alone is the fix and the poll (hoverpoll.h, ~70 lines) can go, E656; (0b) open from the review: the original's 225 px envelope is not measured (keeps the 0.8.46 spacing, E657); cc::setting() can rewrite the settings file on a read (load_settings, seen, not touched); the font map per thread is never freed (61b34d4e); (1) CI dev build Win/mac, did the Mac get rc2; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
 (Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
 (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
