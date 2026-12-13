@@ -1,6 +1,7 @@
 # gui_pages.py - clicks the editor's page tabs in the X display it runs in and checks that the lit tab follows
 # (gui_test.sh pages). The editor fills the root window's top left corner at `zoom`; tab centres in layout pixels.
 #   gui_pages.py ZOOM
+#   gui_pages.py skin   the skin switched live in the Options window and back (gui_test.sh skin; editor at 100 %)
 # Exit 0: every click switched the page; 1: a click did not; 77: no Pillow (skipped).
 import ctypes, sys, time
 from ctypes import c_int, c_long, c_uint, c_ulong, c_void_p, byref, POINTER, Structure, Union
@@ -65,6 +66,26 @@ def lit_tab(zoom):
     return (xs[0] + xs[-1]) / 2 / zoom if xs else None
 
 
+def skin_switch():
+    """? > TI Revive Options... > Skin: Modern, then Original again. Each choice replaces the editor's view from its
+    own timers (VirusEditor::rebuild_view) and opens the Options window again in the new look: its title bar is
+    grey in the original look and near black in the Modern one. Places in the 907 x 513 layout."""
+    steps = [((870, 488), None, "the ? key"), ((957, 591), "original", "TI Revive Options..."),
+             ((389, 159), None, "the Skin list"), ((397, 206), "modern", "Modern"),
+             ((389, 159), None, "the Skin list"), ((397, 184), "original", "Original")]
+    for (x, y), want, what in steps:
+        click(x, y)
+        time.sleep(1.0)
+        bar = ImageGrab.grab(xdisplay=None).convert("RGB").getpixel((400, 99))
+        print("click", what, "-> title bar", bar)
+        if want and not (max(bar) < 50 if want == "modern" else 70 < bar[0] < 110):
+            print("FAIL: after", what, "the Options window is not there in the", want, "look")
+            sys.exit(1)
+
+
+if sys.argv[1] == "skin":
+    skin_switch()
+    sys.exit(0)
 zoom = float(sys.argv[1])
 tabs = [376, 438, 500, 562, 624, 252, 376, 438]  # Osc, Filter, LFO, Matrix, Arp, Easy, Osc, Filter (62 px apart)
 # ... and a tab answers in its whole column of the tab bar, not only on its face (user 2026-12-11 round 4: a click

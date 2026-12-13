@@ -6,6 +6,7 @@
 #   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
 #   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
 #   gui_test.sh wayland NATIVEHOST PLUGIN.vst3     the editor offers Wayland only with the option and a Wayland host
+#   gui_test.sh skin NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the skin switched live in the Options window and back
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -112,6 +113,42 @@ pages)
     fi
     [ $rc -eq 77 ] && { cat "$out"; exit 77; }
     [ $rc -eq 0 ] || fail "a page tab did not switch the page after a resize"
+    ;;
+skin)
+    # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in
+    # viruseditor.cpp): the pattern that crashed REAPER with a freed timer handler (round 0.8.22). Original ->
+    # Modern -> Original by clicks, the new view must draw each time and nativehost must end with 0.
+    # Its own home, so the user's settings file stays as it is (the cache is linked in: without it the editor
+    # stays on its start page), and an empty runtime dir: no broker, no Virus touched. $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    cache=$HOME/.local/share/virus-ti-native/cache
+    acc=${VTI_ACCESS_DIR:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/tirevive/access-dir" 2>/dev/null)}
+    [ -n "$acc" ] || acc="$HOME/.wine/drive_c/Program Files/Access Music/Virus TI/Common"
+    if [ ! -d "$cache" ] || [ ! -d "$acc" ]; then
+        echo "no Access files or no plug-in cache (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    home=$(mktemp -d)
+    trap 'rm -rf "$home"; rm -f "$out"' EXIT
+    mkdir -p "$home/.local/share/virus-ti-native" "$home/run"
+    ln -s "$cache" "$home/.local/share/virus-ti-native/cache"
+    timeout 90 xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+        unset VTI_SKIN_MODERN
+        HOME="$5" XDG_RUNTIME_DIR="$5/run" VTI_ACCESS_DIR="$6" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
+            VTI_NO_SETUP_TIPS=1 "$1" "$2" --editor --seconds 16 >"$4" 2>&1 &
+        sleep 6
+        python3 -I "$3" skin >"$4.py" 2>&1
+        rc=$?
+        wait $!
+        host=$?
+        cat "$4.py" >>"$4"; rm -f "$4.py"
+        echo "nativehost exit $host" >>"$4"
+        [ $rc -ne 0 ] && exit $rc
+        [ $host -eq 0 ] || exit 3' sh "$1" "$plugin" "$3" "$out" "$home" "$acc"
+    rc=$?
+    [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+    [ $rc -eq 3 ] && fail "nativehost did not end cleanly after the skin switches"
+    [ $rc -eq 0 ] || fail "the skin did not switch in the Options window"
     ;;
 ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was
