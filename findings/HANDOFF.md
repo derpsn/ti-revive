@@ -92,9 +92,9 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    sits inside (other knobs as rc2); balance faders by parameter, filled from the centre with a centre mark; level
    faders as rc2; controls on inner cards lifted for contrast; K4 on/off keys; routing drawing sized from its words
    (10 px, 4 px padding); MONO name under its key. Help hover in Bitwig fixed (E656: VSTGUI motion-hint patch +
-   50 ms pointer poll). Installed in ~/.vst3 (rc2 in .bak-rc2). Open: soft knobs 24 px above the EFFECTS knobs,
-   ANALOG MODE not on R1, LFO ASSIGN name under the menu, K4 click area = drawn 17x13, ENV MODE 13 px lower
-   than round 5, Snow/Matrix/Common renders not seen by eye, Windows/macOS not built.
+   50 ms pointer poll). Installed in ~/.vst3 (rc2 in .bak-rc2). ROUNDS 6f-6i UNCOMMITTED in the working tree
+   (user to confirm, then commit + push): K4 click area 29x29, ENV MODE up, knob names 2 px (KNOB_GAP), LFO MOD
+   ASSIGN rows; Easy/Filter as 6e; new scripts/skin-watch.sh (rebuild + reopen on save). Win/mac not built.
    Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
