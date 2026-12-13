@@ -274,8 +274,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "vtirender: %s\n", err.c_str());
         return !files && getenv("VTIRENDER_LIVE_CHECK") ? 77 : 1; // 77: ctest's skip (no Access files on CI)
     }
+    std::vector<size_t> no_match; // the skin's table rows that found nothing in this layout (the live check)
     if (cc::skin_modern()) {
-        apply_modern(layout);
+        no_match = apply_modern(layout);
         // the skin's typeface from the repository, as the plug-in gets it from its bundle (installed here or not)
         for (const char *f : {"IBMPlexSans-Regular.ttf", "IBMPlexSans-Bold.ttf"})
             FcConfigAppFontAddFile(nullptr, (const FcChar8 *)(std::string(VTI_FONT_DIR "/") + f).c_str());
@@ -426,6 +427,21 @@ int main(int argc, char **argv)
         // Arial-like one, DejaVu): a name has to find its place with each. A name not installed falls back to the
         // default, which only repeats the "Sans" run.
         int bad = 0;
+        { // a table row that moves nothing in the TI's layout nor in the Snow's: a typo or a control long gone.
+          // Rows for one of the two are fine (the pages they share differ in a few controls).
+            EditorLayout other;
+            const DeviceFiles of = files->files_for(getenv("VTIRENDER_SNOW") ? DeviceType::TI : DeviceType::Snow);
+            if (other.load(files->get(of.editor), err)) {
+                const std::vector<size_t> there = apply_modern(other);
+                for (size_t i : no_match)
+                    if (std::find(there.begin(), there.end(), i) != there.end()) {
+                        const LayoutPatch &p = modern_patches()[i];
+                        bad++, fprintf(stderr, "vtirender: layout: table row %zu (%s %s \"%s\" %s) matches no control\n",
+                                       i, p.page.c_str(), p.type.c_str(), p.param.c_str(), p.was.c_str());
+                    }
+            } else
+                bad++, fprintf(stderr, "vtirender: the other model's layout: %s\n", err.c_str());
+        }
         size_t count = 0;
         // the skin's typeface is the bundled one, in both weights the skin draws with
         for (const bool bold : {false, true})

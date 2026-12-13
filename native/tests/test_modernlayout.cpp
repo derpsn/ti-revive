@@ -55,6 +55,64 @@ TEST(modernlayout_counts_only_what_it_found)
     CHECK(apply_patches(l, {{"BG_Page_C.png", "Knob", "X/Volume", 1, 1, 1, 1, ""},
                             {"BG_Page_A.png", "Knob", "X/Other", 1, 1, 1, 1, ""}}) == 0);
     CHECK(l.elements.at(0).children.at(0).x == 10);
+    // ... and says which rows found nothing. Bug caught: a typo in a table row's page or parameter does nothing
+    // and nobody hears of it (review 2026-12-13; vtirender's live check lists them)
+    std::vector<size_t> none;
+    CHECK(apply_patches(l, {{"BG_Page_A.png", "Knob", "X/Volume", 10, 20, 43, 43, ""},
+                            {"BG_Page_A.png", "Knob", "X/Volumee", 1, 1, 1, 1, ""},
+                            {"BG_Page_X.png", "Knob", "X/Volume", 1, 1, 1, 1, ""}}, &none) == 1);
+    CHECK(none == std::vector<size_t>({1, 2}));
+}
+
+// The part panel's rows (place_parts). Bugs caught: the TI's 16 rows at the original's 26 px (the two-line rows
+// overlap), the Snow's four panels taken for TI rows (resized to 28 px) or left at the narrow panel's left edge.
+static EditorLayout parts_layout(int rows, int pitch, int row_h)
+{
+    std::string xml = R"(<Editor><Frame width="907" height="513">
+        <Container NormalBack="BG_Channels.png"><Size left="0" top="45" width="192" height="468"/>)";
+    for (int i = 0; i < rows; i++)
+        xml += "<PatchContainer><Size left=\"13\" top=\"" + std::to_string(5 + pitch * i) + "\" width=\"177\" height=\"" +
+               std::to_string(row_h) + R"("/>
+            <VUSlider Parameter="Multi Parameters/Part Volume"><Size left="43" top="13" width="73" height="10"/></VUSlider>
+            <Knob Parameter="Multi Parameters/Panorama"><Size left="150" top="1" width="24" height="24"/></Knob>
+        </PatchContainer>)";
+    xml += "</Container></Frame></Editor>";
+    EditorLayout l;
+    std::string err;
+    CHECK(l.load(std::vector<uint8_t>(xml.begin(), xml.end()), err));
+    return l;
+}
+
+TEST(modernlayout_ti_part_rows_stand_30_px_apart)
+{
+    EditorLayout l = parts_layout(16, 26, 25);
+    apply_modern(l);
+    const Element &panel = l.elements.at(0);
+    CHECK(panel.x == 0 && panel.y == 0 && panel.w == PARTS_W && panel.h == 513);
+    CHECK(panel.children.size() == 16);
+    const int wider = PARTS_W - 192 - 2;
+    for (size_t i = 0; i < panel.children.size(); i++) {
+        const Element &row = panel.children[i];
+        CHECK(row.x == 13 && row.y == 18 + 30 * (int)i && row.w == 177 + wider && row.h == 28);
+        const Element &vol = row.children.at(0), &pan = row.children.at(1);
+        CHECK(vol.x == 42 && vol.y == 15 && vol.w == 73 + wider && vol.h == 13); // the strip takes the width won
+        CHECK(pan.x == 152 + wider && pan.y == 2);
+    }
+    CHECK(panel.children.back().y + 28 <= 513); // the last row inside the frame
+}
+
+TEST(modernlayout_snow_part_panels_keep_their_contents)
+{
+    EditorLayout l = parts_layout(4, 104, 98);
+    apply_modern(l);
+    const Element &panel = l.elements.at(0);
+    CHECK(panel.w == PARTS_W && panel.children.size() == 4);
+    for (size_t i = 0; i < panel.children.size(); i++) {
+        const Element &row = panel.children[i];
+        CHECK(row.y == 16 + 122 * (int)i && row.x == 13 + (PARTS_W - 192) / 2); // in the middle of the wider card
+        CHECK(row.w == 177 && row.h == 98);                                      // the panel itself as it was
+        CHECK(row.children.at(0).x == 43 && row.children.at(0).w == 73 && row.children.at(1).x == 150);
+    }
 }
 
 // groups that swap in place (an oscillator's classic / wavetable controls) are containers without a parameter:

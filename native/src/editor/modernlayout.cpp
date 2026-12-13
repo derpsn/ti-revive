@@ -50,14 +50,18 @@ int patch_below(std::vector<Element> &in, const LayoutPatch &p, EditorLayout &la
 
 } // namespace
 
-int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches)
+int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches, std::vector<size_t> *unmatched)
 {
     int n = 0;
-    for (const auto &p : patches) {
+    for (size_t i = 0; i < patches.size(); i++) {
+        const LayoutPatch &p = patches[i];
         std::vector<Element *> found;
         pages(layout.elements, p.page, found);
+        const int before = n;
         for (Element *root : found)
             n += patch_below(root->children, p, layout);
+        if (unmatched && n == before)
+            unmatched->push_back(i);
     }
     return n;
 }
@@ -538,9 +542,10 @@ void lift_cards(std::vector<Element> &in, int ox, int oy)
     }
 }
 
-void apply_modern(EditorLayout &layout)
+std::vector<size_t> apply_modern(EditorLayout &layout)
 {
-    apply_patches(layout, modern_patches());
+    std::vector<size_t> unmatched;
+    apply_patches(layout, modern_patches(), &unmatched);
     lift_cards(layout.elements, 0, 0);
     space_lines(layout.elements, false);
     cover_window(layout);
@@ -552,6 +557,7 @@ void apply_modern(EditorLayout &layout)
     std::vector<Box> others;
     controls(layout.elements, 0, 0, "", others);
     place_headers(layout.elements, 0, 0, "", others);
+    return unmatched;
 }
 
 const std::vector<LayoutPatch> &modern_patches()

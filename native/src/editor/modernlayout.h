@@ -2,6 +2,7 @@
 // layout says where each control sits; with the skin on, these patches move or resize a few of them and may give
 // them a bitmap name of their own, which tools/vtiskin draws at the new size. Applied once to a loaded layout.
 #pragma once
+#include <cstddef>
 #include "editor/editormodel.h"
 #include <cmath>
 #include <map>
@@ -21,8 +22,10 @@ struct LayoutPatch {
     int from_x = -1, from_y = -1; // if set: only the element standing there in the layout (texts without a name)
 };
 
-// applies every patch to the elements below its root that it names, at any depth; returns how many changed
-int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches);
+// applies every patch to the elements below its root that it names, at any depth; returns how many changed.
+// `unmatched`: the rows (indexes) that changed nothing - a typo in a row is silent otherwise
+int apply_patches(EditorLayout &layout, const std::vector<LayoutPatch> &patches,
+                  std::vector<size_t> *unmatched = nullptr);
 
 // the Modern skin's patches (TI and Snow share the pages they touch)
 const std::vector<LayoutPatch> &modern_patches();
@@ -35,8 +38,10 @@ int join_menu_keys(EditorLayout &layout);
 // the width of a joined menu's keys, right of the menu's own element (the skin names the pair, not the menu alone)
 constexpr int MENU_KEYS_W = 20;
 
-// all of the Modern skin's layout changes, in their order: the patches, then the joined menus
-void apply_modern(EditorLayout &layout);
+// all of the Modern skin's layout changes, in their order: the patches, then the joined menus. Returns the rows of
+// modern_patches() that found nothing in this layout (the TI's and the Snow's differ: vtirender's live check
+// fails on a row that neither has)
+std::vector<size_t> apply_modern(EditorLayout &layout);
 
 // The frame's columns (user 2026-12-11, round 3: tab bar, cards and bottom bar had three right edges, and the part
 // panel stood 12 px from the pages): the part panel's card ends at PARTS_W; the tab bar, every page's cards and the
