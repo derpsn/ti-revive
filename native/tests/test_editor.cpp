@@ -1170,12 +1170,12 @@ TEST(editor_graph_handles_round_trip)
         Element el = ee;
         el.w = 209, el.h = 80;
         auto up = state(el, 0, 0, 127, 64, 0);
-        auto dn = state(el, 0, 0, 0, 64, 0);
+        auto dn = state(el, 0, 0, 0, 30, 0); // level -16: clamped at the bottom
         CHECK(up.size() == 5 && dn.size() == 5);
         if (up.size() == 5 && dn.size() == 5) {
             state(el, 0, 0, 127, 64, 0);
             CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", up[3].x, up[3].y - 19) == 127);
-            state(el, 0, 0, 0, 64, 0);
+            state(el, 0, 0, 0, 30, 0);
             CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", dn[3].x, dn[3].y + 19) == 0);
         }
     }
