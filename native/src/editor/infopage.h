@@ -70,7 +70,7 @@ inline const std::vector<ChangeNote> &changelog()
           "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "
           "hang or the Virus stops answering, use a USB port on the computer itself (#77).",
           "Library folders (#76): choose where libraries are saved and add more folders, listed under \"More "
-          "Libraries\", on the Control Center's Options page. On Windows a Documents folder moved to another drive "
+          "Libraries\", on the Control Center's LIBRARIES page. On Windows a Documents folder moved to another drive "
           "is followed."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "

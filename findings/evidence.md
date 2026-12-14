@@ -7881,11 +7881,12 @@ under its folder name (a <x>/Access Music/Virus TI/Patches folder under <x>'s na
 folders stay apart (user's choice: one More Libraries submenu). Remote Templates and the Control Center's Backups stay
 next to the Documents folder (documents_library_dir). (3) The Control Center's Options pages: the plain look has a Library
 folders block in its scrolling list (Save in: Choose... / Restore default; up to five More Libraries folders: Add
-folder... / Remove); the Access look (its own page, skinpage.cpp; missing in rc3, the user saw no option there) lists
-the same as rows after the options (save place, Restore default save place, one row per folder - a click removes it,
-Add a library folder...). Both use more_library_folders / set_more_library_folders (no gaps, test
-library_more_folders_without_gaps, red with the old last line left). Access look checked on Xvfb with the user's
-Access files: rows drawn, Restore default and Remove change the settings file as expected. Tested: unit tests library_store_and_more_folders (red with the Documents folder dropped
+folder... / Remove); the Access look (its own pages, skinpage.cpp; missing in rc3; rc4's rows after the options were
+"really bad and hard to grasp" for the user) has a LIBRARIES page of its own since 2026-12-14 (fourth footer button, user's
+choice): a path field with CHANGE... / DEFAULT, a table Name | Folder (Documents always, then the user's folders; a
+click selects a row) with ADD FOLDER... / REMOVE, a message line. Both use more_library_folders / set_more_library_folders (no gaps, test
+library_more_folders_without_gaps, red with the old last line left). LIBRARIES page checked on Xvfb with the user's Access
+files: drawn, row selection, REMOVE and DEFAULT change the settings file as expected and grey out when not possible. Tested: unit tests library_store_and_more_folders (red with the Documents folder dropped
 from More Libraries on purpose) and options_layout_extra_block; vtitests 1299 checks, ctest 19/19 on Linux; Windows
 part only syntax-checked with mingw-w64 (the plug-in builds with MSVC in CI); the Options page and the browser menu
 not looked at yet, macOS not built.
