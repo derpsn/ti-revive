@@ -7971,3 +7971,28 @@ so it stays out of TI Revive (AGENTS.md rule 2, maintainer 2026-12-14: users kee
 - **Method:** hardware test (win10ref, original Control Center, maintainer clicking) + usbmon
 - **Confidence:** HIGH (bootloader entry on OK, bcdDevice 0x0100 this run, read-only traffic) / MED (0x75 = display RAM, from the glyphs) / open (why bcdDevice differs from E459)
 - **Hardware:** yes (our TI2 Desktop in win10ref)
+
+### E666
+
+The Virus TI's "patch complexity meter" (top right of the display, 5 segments; Access Quickstart "About Polyphony")
+cannot be shown by TI Revive from known messages (maintainer's question 2026-12-14; answered by the simulator
+session virus-ti-sim-92, virus-ti-sim docs/FINDINGS.md S154, commit 661ff8e, static reading + runs on the model,
+nothing sent to a unit). (1) The DSP computes it: the host CPU's INT0 handler (FUN_2e80 -> FUN_2644, TI2 host bank00)
+takes a DSP word starting 0xF5, reads one more byte from the DSP port and stores it at XDATA 0x04ab (0x266e); the
+display element at XDATA 0x10d7 (drawn by FUN_5a51) reads 0x04ab and draws 1-5 segments for 0-4. No host routine
+with weights over patch parameters exists, so there is no formula to copy into the plug-in. (2) On the model the
+value differs per ROM patch and rises when the DSP gets less time per sample (full speed vs VTISIM_DSP_SPEED=40),
+held notes changed nothing: a measured or estimated DSP cost per patch, not a parameter formula (inferred). The
+model's DSP timing is not the real unit's, so its levels say nothing about real ones. (3) It does not leave the
+device: the F5 branch forwards nothing to USB, every read of 0x04ab on the model is the display element, it is not
+in a single dump (host RAM only). (4) One value for the unit (no part number in the message); updated within 0.8 s
+of a program change on the model; live response to edits not tested. Only route for TI Revive: an approximation,
+e.g. a table of levels read off a real unit's display per patch. Relates to E376 (voice bookkeeping never sent);
+whether the F5 value is E376's load governor figure is open.
+
+- **Date:** 2026-12-14
+- **Pointer:** virus-ti-sim docs/FINDINGS.md S154 (661ff8e), tool build/m3 METER (src/meter_checks.inc); E376
+- **Method:** static reading of the TI2 host CPU image + simulator runs (no unit)
+- **Confidence:** HIGH (host only draws a DSP-sent byte; no USB path found) / MED (DSP measures its own cost) / LOW (model levels vs a real unit)
+- **Hardware:** no
+
