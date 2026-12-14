@@ -32,8 +32,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 
 ## Where things stand
 
-- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011; site rebuilt, live main 25f99565):
-  #37 AU parameter list (E647-E651), free-midi-in (E650), #65 ports (E628), #73 (E652), E638, E643, review 12-10.
+- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select, re-seen in
   win10ref). Reddit user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter. In work:
   "TI Pro" tips/recipes knowledge base from the user's Quickstart + Reference (own words, rule 1), user reviews it.
