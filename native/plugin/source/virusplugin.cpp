@@ -3705,7 +3705,8 @@ void VirusPlugin::choose_remote_template(int t)
 
 static std::string remote_template_dir()
 {
-    std::string lib = library_dir(); // .../Access Music/Virus TI/Patches
+    // next to the Documents library folder, also when the user saves libraries elsewhere (#76)
+    std::string lib = documents_library_dir(); // .../Access Music/Virus TI/Patches
     return lib.empty() ? std::string() : vti::u8str(vti::u8path(lib).parent_path() / "Remote Templates");
 }
 
@@ -3806,7 +3807,7 @@ void VirusPlugin::load_banks()
                     }
             }
             banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
-            lib_names_.push_back(lib.name);
+            lib_names_.push_back(root.label.empty() ? lib.name : root.label + "/" + lib.name); // a submenu per folder
             lib_paths_.push_back(lib.path);
             lib_roots_.push_back(root.menu);
         }

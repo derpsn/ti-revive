@@ -86,8 +86,9 @@ static std::string now_stamp()
 
 std::string default_backup_dir()
 {
-    // next to the "Patches" folder, not inside it: the plug-in lists everything below Patches as libraries
-    std::string lib = library_dir();
+    // next to the "Patches" folder, not inside it: the plug-in lists everything below Patches as libraries; the
+    // Documents one also when the user saves libraries elsewhere (#76)
+    std::string lib = documents_library_dir();
     fs::path base = lib.empty() ? fs::path("Virus TI Backups") : u8path(lib).parent_path() / "Backups";
     return u8str(base / now_stamp());
 }

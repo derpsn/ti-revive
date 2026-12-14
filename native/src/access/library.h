@@ -51,20 +51,29 @@ LibraryImport import_library(const std::string &src, const std::string &dir, con
 // writes the original's empty library file to `path` (SMF type 0, one track with only its end, division 480),
 // replacing an existing file
 bool write_empty_library(const std::string &path, std::string &error);
-// the folder for this platform. Linux: an existing ~/Documents/... (earlier installs), else the XDG documents folder
-// (localized, e.g. ~/Dokumente), else the Wine prefix's Documents when that one exists, else ~/Documents/...
+// <Documents>/Access Music/Virus TI/Patches for this platform. Windows: the Documents folder Windows names
+// (CSIDL_PERSONAL like the original, E307: follows a Documents folder moved to another drive, #76). Linux: an existing
+// ~/Documents/... (earlier installs), else the XDG documents folder (localized, e.g. ~/Dokumente), else the Wine
+// prefix's Documents when that one exists, else ~/Documents/...
+std::string documents_library_dir();
+// where libraries are saved ("Personal Libraries": imports, Create Empty Library): the settings file's
+// "library-store" (the Control Center's Options page, #76), else documents_library_dir()
 std::string library_dir();
-// a place the original lists libraries from: its menu name and folder
+// a place libraries are listed from: its menu name and folder; `label` keeps the folders of "More Libraries" apart
+// (their submenu inside it), empty for the original's three
 struct LibraryRoot {
-    std::string menu, dir;
+    std::string menu, dir, label;
 };
 // the original's roots (E307) in its order: "Personal Libraries" = `personal`, "User Libraries" and "Public
 // Libraries" = `user` / `shared` + "/Access Music/Virus TI/Patches"; an empty base or a folder already listed is
 // left out
+// `more`: further folders, listed as "More Libraries" (labelled with their folder's name, "<x>/Access Music/Virus
+// TI/Patches" with <x>'s name); one inside a folder listed already is left out (its libraries are listed there)
 std::vector<LibraryRoot> library_roots_for(const std::string &personal, const std::string &user,
-                                           const std::string &shared);
+                                           const std::string &shared, const std::vector<std::string> &more = {});
 // this platform's roots: Windows %APPDATA% / %PROGRAMDATA%, macOS ~/Library/Application Support and /Library/
-// Application Support (where the Access installer puts the factory libraries); Linux only library_dir()
+// Application Support (where the Access installer puts the factory libraries); Linux only library_dir(). Then "More
+// Libraries": the Documents folder when it is not the save place, and the settings file's "library-folder-1".. (#76)
 std::vector<LibraryRoot> library_roots();
 // XDG_DOCUMENTS_DIR from the text of user-dirs.dirs ($HOME expanded); empty if missing, relative or the home itself
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs);

@@ -4,11 +4,19 @@
 #include "model/patchhistory.h"
 #include "model/remotedevice.h"
 #include "model/utf8.h"
+#include "cc/settings.h"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX // std::min/max, not the windows.h macros
+#endif
+#include <windows.h>
+#include <shlobj.h>
+#endif
 
 namespace vti {
 
@@ -331,13 +339,18 @@ bool commit_library(const PatchLibrary &lib, std::vector<std::vector<uint8_t>> &
     return true;
 }
 
-std::string library_dir()
+std::string documents_library_dir()
 {
     const std::string tail = "/Access Music/Virus TI/Patches";
     std::vector<std::string> c;
 #ifdef _WIN32
-    const std::string up = u8env("USERPROFILE"); // UTF-8: the user name can be outside the ANSI code page
-    if (!up.empty())
+    // the Documents folder Windows names, like the original's {mydocuments} (E307): a Documents folder moved to D:
+    // is followed (#76); %USERPROFILE%\Documents only when Windows names none. Wide + narrow: UTF-8 user names
+    wchar_t docs[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, docs)))
+        c.push_back(narrow(docs) + tail);
+    const std::string up = u8env("USERPROFILE");
+    if (c.empty() && !up.empty())
         c.push_back(up + "/Documents" + tail);
 #else
     if (const char *home = getenv("HOME")) {
@@ -365,19 +378,51 @@ std::string library_dir()
     return c.empty() ? std::string() : c.front();
 }
 
+std::string library_dir()
+{
+    const std::string store = cc::setting("library-store");
+    return store.empty() ? documents_library_dir() : store;
+}
+
+// `dir` is `root` or lies inside it, compared as written (shortcut: case and links not resolved on Windows/macOS,
+// so a differently written same folder is listed twice; resolve with fs::equivalent if users run into it)
+static bool same_or_inside(const std::string &dir, const std::string &root)
+{
+    auto norm = [](const std::string &x) {
+        std::string g = u8generic(u8path(x).lexically_normal());
+        return g.empty() || g.back() == '/' ? g : g + '/';
+    };
+    const std::string d = norm(dir), r = norm(root);
+    return d.compare(0, r.size(), r) == 0;
+}
+
 std::vector<LibraryRoot> library_roots_for(const std::string &personal, const std::string &user,
-                                           const std::string &shared)
+                                           const std::string &shared, const std::vector<std::string> &more)
 {
     const std::string tail = "/Access Music/Virus TI/Patches";
     std::vector<LibraryRoot> r;
-    auto add = [&r](const char *menu, const std::string &dir) {
-        if (dir.empty() || std::any_of(r.begin(), r.end(), [&](const LibraryRoot &x) { return x.dir == dir; }))
+    auto add = [&r](const char *menu, const std::string &dir, bool inside) {
+        if (dir.empty() || std::any_of(r.begin(), r.end(), [&](const LibraryRoot &x) {
+                return inside ? same_or_inside(dir, x.dir) : x.dir == dir;
+            }))
             return;
-        r.push_back({menu, dir});
+        r.push_back({menu, dir, ""});
     };
-    add("Personal Libraries", personal);
-    add("User Libraries", user.empty() ? user : user + tail);
-    add("Public Libraries", shared.empty() ? shared : shared + tail);
+    add("Personal Libraries", personal, false);
+    add("User Libraries", user.empty() ? user : user + tail, false);
+    add("Public Libraries", shared.empty() ? shared : shared + tail, false);
+    for (auto &d : more) {
+        const size_t n = r.size();
+        add("More Libraries", d, true);
+        if (r.size() == n)
+            continue;
+        fs::path p = u8path(d).lexically_normal();
+        if (!p.has_filename())
+            p = p.parent_path();
+        if (d.size() >= tail.size() && d.compare(d.size() - tail.size(), tail.size(), tail) == 0)
+            p = p.parent_path().parent_path().parent_path(); // <x>/Access Music/Virus TI/Patches: named after <x>
+        r.back().label = u8str(p.filename());
+    }
     return r;
 }
 
@@ -392,7 +437,17 @@ std::vector<LibraryRoot> library_roots()
         user = std::string(home) + "/Library/Application Support";
     shared = "/Library/Application Support";
 #endif
-    return library_roots_for(library_dir(), user, shared);
+    std::vector<std::string> more;
+    const std::string store = library_dir(), docs = documents_library_dir();
+    if (docs != store) // the user's own save place: the Documents folder's libraries stay listed (#76)
+        more.push_back(docs);
+    for (int i = 1;; i++) { // library-folder-1, -2, .. without gaps (the Options page writes them so)
+        const std::string d = cc::setting("library-folder-" + std::to_string(i));
+        if (d.empty())
+            break;
+        more.push_back(d);
+    }
+    return library_roots_for(store, user, shared, more);
 }
 
 } // namespace vti

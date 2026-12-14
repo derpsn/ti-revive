@@ -65,7 +65,7 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #77 | kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46: error 31 on eps 85/86 (E659). SOLVED by the reporter (rear USB 3.2 port + 48 kHz); E662: the log ties it to the port (error 31 also at 48 kHz on the old port, none in 1.5 h on the new one). Correction posted (-7690841726): asked for 44.1 kHz on the new port + parent chain of both ports | reporter | 2026-12-14 |
-| #76 | joeysaleri, Windows: Documents moved to D:, imports go to C:\Users\...\Documents\Access Music. Our reply (12-14) promised save locations + a default; its "Mac custom save location" meant the extra places libraries are LOADED from (User/Public Libraries, also on Windows: %APPDATA%/%PROGRAMDATA%), not a store folder. Cause: library_dir() uses %USERPROFILE%\Documents, not the Documents known folder | us (known-folder fix; clarification with the user) | 2026-12-14 |
+| #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in code (E663): Windows Documents known folder + CC Options "Library folders" (save place, up to 5 More Libraries folders). Clarification of our Mac remark (= load places) drafted, not posted | us (post with the user after a look at the page) | 2026-12-14 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
 | #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
@@ -108,8 +108,8 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
-7. Small: src/broker/vticore.h VTI_EP_MI03_IN comment says 'hardware CCs' (true only outside a session; fix with the
-   next broker change); README:471 (#67); local build version line shows a stale hash (cosmetic).
+7. Small: broker minute line says "out of range (silence)" for good 48 kHz packets (E662); vticore.h VTI_EP_MI03_IN
+   comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac, page not looked at; README:471 (#67); local build version line shows a stale hash (cosmetic).
 
 ## Not verified on hardware
 

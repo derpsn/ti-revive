@@ -68,7 +68,7 @@ add_library(vticore STATIC src/access/accessfiles.cpp src/model/remotedevice.cpp
 # TI Revive's broker headers (vtiproto.h, vtiaudioshm.h) from the repository's src/broker
 target_include_directories(vticore PUBLIC src ${CMAKE_CURRENT_SOURCE_DIR}/../src/broker)
 find_package(Threads REQUIRED)
-target_link_libraries(vticore PUBLIC Threads::Threads $<$<PLATFORM_ID:Linux>:rt>)
+target_link_libraries(vticore PUBLIC Threads::Threads $<$<PLATFORM_ID:Linux>:rt> $<$<PLATFORM_ID:Windows>:shell32>)
 if(APPLE)
     target_link_libraries(vticore PUBLIC "-framework CoreAudio" "-framework CoreFoundation")
 endif()

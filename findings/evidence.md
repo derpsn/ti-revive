@@ -7865,3 +7865,29 @@ a 48 kHz log, no effect on the audio.
 - **Method:** user log analysis
 - **Confidence:** HIGH (error 31 at 48 kHz on the old port, none after the port change) / LOW (44.1 kHz on the new port untested)
 - **Hardware:** yes (reporter's TI Desktop)
+
+### E663
+
+Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in lists
+everything in one browser like the original's roots). (1) Windows Documents: documents_library_dir() asks Windows
+for the Documents folder (SHGetFolderPathW CSIDL_PERSONAL, the original's {mydocuments}, E307) instead of
+%USERPROFILE%\Documents, so a Documents folder moved to D: (#76) is followed; %USERPROFILE% only when Windows names
+none. (2) Settings lines (cc/settings.h) `library-store` = the save place ("Personal Libraries": imports, drops,
+Create Empty Library, RAM backup libraries) and `library-folder-1`.. (no gaps) = more places. library_roots(): the
+original's three, then "More Libraries" (TI Revive's own menu, last): the Documents folder when it is not the save
+place (user's choice: keep it listed), then each library-folder; one equal to or inside a folder listed already is
+left out (load_libraries reads subfolders), compared as written. Each More Libraries folder's libraries are listed
+under its folder name (a <x>/Access Music/Virus TI/Patches folder under <x>'s name), so equal file names in two
+folders stay apart (user's choice: one More Libraries submenu). Remote Templates and the Control Center's Backups stay
+next to the Documents folder (documents_library_dir). (3) The Control Center's Options page (both looks) has a
+Library folders block in its scrolling list: Save in (Choose... / Documents) and up to five More Libraries folders
+(Add folder... / Remove). Tested: unit tests library_store_and_more_folders (red with the Documents folder dropped
+from More Libraries on purpose) and options_layout_extra_block; vtitests 1299 checks, ctest 19/19 on Linux; Windows
+part only syntax-checked with mingw-w64 (the plug-in builds with MSVC in CI); the Options page and the browser menu
+not looked at yet, macOS not built.
+
+- **Date:** 2026-12-14
+- **Pointer:** native/src/access/library.cpp (documents_library_dir, library_dir, library_roots_for, library_roots); native/ccapp/optionspage.cpp; native/src/cc/optionslayout.h; native/plugin/source/virusplugin.cpp (load_banks, remote_template_dir), virusplugin.h (library_menus); #76; E307
+- **Method:** code + unit tests
+- **Confidence:** HIGH (Linux logic, tests) / LOW (Windows known folder untested at runtime; the Options page and the menu not seen)
+- **Hardware:** no

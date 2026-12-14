@@ -2,6 +2,7 @@
 // dumps: .mid and .syx round trips keep the patch data; save_library numbers the patches and recomputes the checksums.
 #include "access/library.h"
 #include "cc/controlcenter.h"
+#include "cc/settings.h"
 #include "check.h"
 #include <algorithm>
 #include <cstring>
@@ -177,6 +178,19 @@ TEST(library_commit_keeps_memory_and_file_alike)
 
 #ifndef _WIN32
 #include <unistd.h>
+// an environment variable set for one test, restored after it
+struct Env {
+    std::string k, old;
+    bool had;
+    Env(const char *key, const std::string &v) : k(key), had(getenv(key) != nullptr)
+    {
+        if (had)
+            old = getenv(key);
+        setenv(key, v.c_str(), 1);
+    }
+    ~Env() { had ? setenv(k.c_str(), old.c_str(), 1) : unsetenv(k.c_str()); }
+};
+
 // Linux: the documents folder from the XDG user dirs (localized, e.g. ~/Dokumente), an existing ~/Documents library
 // folder first (installs before this change put the factory libraries there)
 TEST(library_dir_xdg_documents)
@@ -188,17 +202,6 @@ TEST(library_dir_xdg_documents)
     CHECK(vti::xdg_documents_dir("/h", "XDG_DOCUMENTS_DIR=\"$HOME/\"\n").empty()); // = the home itself: unusable
     CHECK(vti::xdg_documents_dir("/h", "XDG_DOCUMENTS_DIR=\"relative\"\n").empty());
 
-    struct Env {
-        std::string k, old;
-        bool had;
-        Env(const char *key, const std::string &v) : k(key), had(getenv(key) != nullptr)
-        {
-            if (had)
-                old = getenv(key);
-            setenv(key, v.c_str(), 1);
-        }
-        ~Env() { had ? setenv(k.c_str(), old.c_str(), 1) : unsetenv(k.c_str()); }
-    };
     fs::path dir = fs::temp_directory_path() / ("vtitests-libdir-" + std::to_string(getpid()));
     fs::remove_all(dir);
     fs::create_directories(dir / "cfg");
@@ -211,6 +214,43 @@ TEST(library_dir_xdg_documents)
     CHECK(vti::library_dir() == dir.string() + "/Documents" + tail);
     auto roots = vti::library_roots(); // Linux: only the personal one (no Access installer puts libraries elsewhere)
     CHECK(roots.size() == 1 && roots[0].menu == "Personal Libraries" && roots[0].dir == vti::library_dir());
+    fs::remove_all(dir);
+}
+// #76: the save place and more load places from the settings file (the Control Center's Options page). The save
+// place ("library-store") is "Personal Libraries": imports and Create Empty Library go there. The Documents folder
+// stays loaded under "More Libraries" when it is not the save place, and so does each "library-folder-N". Each one
+// gets its own label (the submenu inside More Libraries), so two folders with a "Bank.mid" stay apart
+TEST(library_store_and_more_folders)
+{
+    fs::path dir = fs::temp_directory_path() / ("vtitests-libmore-" + std::to_string(getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir / "cfg");
+    Env home("HOME", dir.string()), cfg("XDG_CONFIG_HOME", (dir / "cfg").string());
+    const std::string tail = "/Access Music/Virus TI/Patches", docs = dir.string() + "/Documents" + tail;
+    CHECK(vti::library_dir() == docs && vti::documents_library_dir() == docs); // nothing set: Documents
+    std::string err;
+    const std::string store = (dir / "D/Virus Patches").string(), extra = (dir / "Old Banks").string();
+    CHECK(vti::cc::set_settings({{"library-store", store}, {"library-folder-1", extra},
+                                 {"library-folder-2", store + "/sub"}}, err));
+    CHECK(vti::library_dir() == store);         // the save place
+    CHECK(vti::documents_library_dir() == docs); // Remote Templates and Backups stay next to Documents
+    auto ours = [] { // without the macOS User / Public Libraries (E307), which do not depend on these settings
+        auto r = vti::library_roots();
+        r.erase(std::remove_if(r.begin(), r.end(),
+                               [](const vti::LibraryRoot &x) { return x.menu == "User Libraries" || x.menu == "Public Libraries"; }),
+                r.end());
+        return r;
+    };
+    auto r = ours();
+    CHECK(r.size() == 3); // library-folder-2 lies inside the save place: its libraries are listed there already
+    if (r.size() == 3) {
+        CHECK(r[0].menu == "Personal Libraries" && r[0].dir == store && r[0].label.empty());
+        CHECK(r[1].menu == "More Libraries" && r[1].dir == docs && r[1].label == "Documents");
+        CHECK(r[2].menu == "More Libraries" && r[2].dir == extra && r[2].label == "Old Banks");
+    }
+    CHECK(vti::cc::set_settings({{"library-store", docs}, {"library-folder-2", ""}}, err)); // = Documents: listed once
+    r = ours();
+    CHECK(r.size() == 2 && r[0].dir == docs && r[1].dir == extra);
     fs::remove_all(dir);
 }
 #endif
