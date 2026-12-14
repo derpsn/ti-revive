@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 night: #61 closed (quiet, joint check); tag **v0.8.47-rc8** on 0371cb69 (CI 49361608965, green 11/11).
-E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (Osc Shape 127 = pulse, as ours); user to decide whether we deviate. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
+E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (Osc Shape 127 = pulse, as ours); user: keep it (no override). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
 (last 49ac88db + this commit), working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
 (not the Mac). On the branch since rc7, no rc yet:
 - ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
@@ -20,14 +20,16 @@ E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (O
 Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) rc8 tagged 2026-12-14 (user): install it on Linux + win11 (+ Mac: push the mac folder, user installs). The user has not yet looked at the Modern browser names and
-    the new envelopes in their own window.
+(0) rc8 (CI green) NOT installed yet: REAPER was open; Linux pkg unpacked in the session scratchpad. User closes the DAW,
+    then back up ~/.vst3 plug-in as .bak-rc7, install.sh (udev rules unchanged, no sudo), then win11 silent, Mac push.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 reaches 7 days on
     12-15 (reporter: "seems ok", maybe close as solved), #68/#69 on 12-16, #67 on 12-17. #61 closed 2026-12-14.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md): wait for the user's review, then decide the plug-in
+(4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md, German .de.md): user found it too technical; plain-language
+    test version of Oscillators in work/kb/ti-pro-plain-oscillators.md (glossary, 3 levels, what you hear/when/try).
+    Waits on the user's read; then rewrite all sections the same way, redo .de.md + PDF; then decide the plug-in
     page ("?" menu, per editor section + recipes) and test the [check on TI2] points with the user (panic, tutorials).
 
 ## Where things stand
