@@ -13,6 +13,7 @@
 // The IASIO interface is declared here from the ASIO ABI (a COM-style vtable; the CLSID doubles as the interface id,
 // as every ASIO host expects). Registration: regsvr32 (DllRegisterServer) writes the COM class and
 // HKLM\SOFTWARE\ASIO\TI Revive Audio (until 0.8.42 "TI Revive Virus Audio").
+#include "cc/settings.h"
 #include "device/asioclock.h"
 #include "device/audioin.h"
 #include "device/broker.h"
@@ -332,7 +333,9 @@ public:
     }
     ASIOError getBufferSize(long *mn, long *mx, long *pref, long *gran) override
     {
-        *mn = 64, *mx = MAX_BUF, *pref = 256, *gran = -1; // powers of two; 256 like the original
+        // powers of two; the preferred one is the panel's choice (256 like the original, E086): Live and Cubase take
+        // it, hosts with a field of their own (REAPER, Bitwig) pick in the range
+        *mn = 64, *mx = MAX_BUF, *pref = vti::asio_buffer_choice(vti::cc::setting("asio-buffer")), *gran = -1;
         return ASE_OK;
     }
     ASIOError canSampleRate(double r) override { return r == 44100 || r == 48000 ? ASE_OK : ASE_NoClock; }
@@ -438,13 +441,51 @@ public:
         callbacks_ = nullptr;
         return ASE_OK;
     }
+    // Live and Cubase have no buffer field for ASIO, only the driver's panel: a menu of the sizes at the mouse (no
+    // dialog resource in the DLL). A new choice goes into the settings file and asks the host to reset, which makes
+    // it read getBufferSize again.
     ASIOError controlPanel() override
     {
-        MessageBoxA(nullptr,
-                    "TI Revive Audio (ASIO)\n\n44.1 or 48 kHz, the buffer size is set in your DAW (256 recommended).\n"
-                    "Inputs: Virus analog in, USB 1, USB 2. Outputs: the Virus outputs.\n\n"
-                    "The Virus is the clock master; the audio runs through the TI Revive broker.",
-                    DRIVER_NAME, MB_OK | MB_ICONINFORMATION);
+        const long cur = vti::asio_buffer_choice(vti::cc::setting("asio-buffer"));
+        HWND owner = CreateWindowExA(WS_EX_TOOLWINDOW, "STATIC", "", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module,
+                                     nullptr); // TrackPopupMenu needs a window of this thread
+        HMENU m = CreatePopupMenu();
+        AppendMenuA(m, MF_STRING | MF_GRAYED, 0, "TI Revive Audio: buffer size");
+        AppendMenuA(m, MF_SEPARATOR, 0, nullptr);
+        for (long b = 64; b <= MAX_BUF; b *= 2) {
+            char t[48];
+            snprintf(t, sizeof t, "%ld samples%s", b, b == vti::ASIO_BUFFER_DEFAULT ? " (recommended)" : "");
+            AppendMenuA(m, MF_STRING | (b == cur ? MF_CHECKED : 0), (UINT_PTR)b, t);
+        }
+        AppendMenuA(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuA(m, MF_STRING, 1, "About TI Revive Audio...");
+        POINT p;
+        GetCursorPos(&p);
+        if (owner)
+            SetForegroundWindow(owner); // else the menu stays open after a click beside it
+        const long pick = (long)TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, p.x, p.y, 0, owner,
+                                               nullptr);
+        DestroyMenu(m);
+        if (owner)
+            DestroyWindow(owner);
+        if (pick == 1)
+            MessageBoxA(nullptr,
+                        "TI Revive Audio (ASIO)\n\n44.1 or 48 kHz. Buffer size: Live and Cubase take the one chosen in "
+                        "this menu (256 recommended); DAWs with a buffer field of their own use that.\n"
+                        "Inputs: Virus analog in, USB 1, USB 2. Outputs: the Virus outputs.\n\n"
+                        "The Virus is the clock master; the audio runs through the TI Revive broker.",
+                        DRIVER_NAME, MB_OK | MB_ICONINFORMATION);
+        if (pick < 64 || pick == cur)
+            return ASE_OK;
+        std::string err;
+        if (!vti::cc::set_settings({{"asio-buffer", std::to_string(pick)}}, err)) {
+            MessageBoxA(nullptr, ("The buffer size could not be saved: " + err).c_str(), DRIVER_NAME, MB_OK | MB_ICONWARNING);
+            return ASE_OK;
+        }
+        dlog("%p panel: buffer %ld -> %ld", (void *)this, cur, pick);
+        ASIOCallbacks *cb = callbacks_;
+        if (cb && cb->asioMessage && cb->asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
+            cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
         return ASE_OK;
     }
     ASIOError future(long, void *) override { return ASE_InvalidParameter; }
