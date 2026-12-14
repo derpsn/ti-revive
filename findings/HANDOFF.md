@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-newest pre-release **v0.8.47-rc5** (LIBRARIES page in the CC Access look, #76); for the user's test. Today: GitHub check with the user (#74/#75 confirmed + closed,
+**v0.8.47-rc5** tagged (29bbef45; CI 49255471307: mac job cancelled, rerun running, release pending); Linux has rc5 from the run artifact, user tests; win11 VM + #76 reply after. Today: GitHub check with the user (#74/#75 confirmed + closed,
 #77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
 broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
 behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
@@ -43,7 +43,7 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** rc4 installed 2026-12-14 (install.sh; ~/.vst3 plug-in has 1811149f); the round 6 build in
+- **Linux (this PC):** rc5 installed 2026-12-14 (CI artifact, install.sh; ~/.vst3 plug-in has 29bbef45); the round 6 build in
   TI Revive.vst3.bak-round6, rc2 in .bak-rc2, 0.8.46 in .bak-0.8.46. Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
