@@ -5,10 +5,11 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 night: #61 closed (quiet, joint check); tag **v0.8.47-rc8** on 0371cb69 (CI 49361608965, green 11/11).
-E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (Osc Shape 127 = pulse, as ours); user: keep it (no override). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
-(last 49ac88db + this commit), working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
-(not the Mac). On the branch since rc7, no rc yet:
+Last update: 2026-12-14 end of session (late night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
+pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
+0371cb69, CI 49361608965 green 11/11), NOT installed anywhere yet (Linux still rc7). Today: #61 closed (quiet, joint
+check); E667 (the original resets a knob by Ctrl+click to remotedevice.xml defaultValue: Osc Shape 127 = pulse, as
+ours; user: keep it). rc8 contains everything listed here (on the branch since rc7):
 - ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
   labels (E662), GUI tests off the broker, #77 closed.
 - Envelope displays draw Access's own geometry in both looks (E657 HIGH: Access captured under Wine, fixed sustain
@@ -16,12 +17,11 @@ E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (O
 - Modern skin: fonts freed with the last editor per thread; browser names up to 10 % narrower instead of cut.
 - ASIO 2048: the broker (outfill.h) cut every 2048 block -> chopped outputs; now window minimum + driver pad, cushion
   512 at every size (E664). Unit-tested only, NOT on the Virus.
-- Release text (build.yml), What's New, README updated; three ponytail reviews fixed (log 2026-12-14 night).
-Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
+- Release text, What's New, README updated; 3 ponytail reviews fixed (log 12-14 night). Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) rc8 (CI green) NOT installed yet: REAPER was open; Linux pkg unpacked in the session scratchpad. User closes the DAW,
-    then back up ~/.vst3 plug-in as .bak-rc7, install.sh (udev rules unchanged, no sudo), then win11 silent, Mac push.
+(0) install rc8: user closes REAPER first (it had the plug-in loaded); `gh release download v0.8.47-rc8 -p '*linux*'`,
+    back up ~/.vst3 plug-in as .bak-rc7, install.sh (udev rules unchanged, no sudo), then win11 silent, Mac push.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 reaches 7 days on
     12-15 (reporter: "seems ok", maybe close as solved), #68/#69 on 12-16, #67 on 12-17. #61 closed 2026-12-14.
