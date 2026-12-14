@@ -5,10 +5,10 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-13 end of day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed; newest
+Last update: 2026-12-14 morning (GitHub check with the user: #74/#75 closed, #77 diagnosed E659, current tree built on Linux). Before: 2026-12-13 end of day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed; newest
 pre-release **v0.8.47-rc2** (tag on d478e0f0). Today: Modern skin first version + performance (4572ddd8), then a review of the whole round (ponytail-review): 11 findings, all fixed one commit each (d1f2989c..de04c06a, list in log/2026-12.md). Linux build + ctest only (18 passed, gui_duplicate_editors skipped without a Virus); Windows, macOS and DAWs not run with these fixes. The installed builds (Linux ~/.vst3, win11 VM, Mac) are OLDER than the review fixes.
 
-START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke test in REAPER/Bitwig: hover at a size other than 100 % (fix 1), skin switch in Options, both looks; (0a) the user's Bitwig test with `VTI_NATIVE_NO_HOVER_POLL=1`: hover still follows = the motion patch alone is the fix and the poll (hoverpoll.h, ~70 lines) can go, E656; (0b) open from the review: the original's 225 px envelope is not measured (keeps the 0.8.46 spacing, E657); cc::setting() can rewrite the settings file on a read (load_settings, seen, not touched); the font map per thread is never freed (61b34d4e); (1) CI dev build Win/mac, did the Mac get rc2; (2) GitHub with the user: joelcarlo's answers on #74/#75 (none on 12-13), packman83 on #37; (3) pick the next round tasks below
+START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke test in REAPER/Bitwig: hover at a size other than 100 % (fix 1), skin switch in Options, both looks; (0a) the user's Bitwig test with `VTI_NATIVE_NO_HOVER_POLL=1`: hover still follows = the motion patch alone is the fix and the poll (hoverpoll.h, ~70 lines) can go, E656; (0b) open from the review: the original's 225 px envelope is not measured (keeps the 0.8.46 spacing, E657); cc::setting() can rewrite the settings file on a read (load_settings, seen, not touched); the font map per thread is never freed (61b34d4e); (1) CI dev build Win/mac, did the Mac get rc2; (2) GitHub: #77 reply draft in the session scratchpad (not posted yet, waits on the user), #76 wish (library folder) to look at, packman83 on #37; (3) pick the next round tasks below
 (Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
 (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
@@ -25,7 +25,7 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
   (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
   flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
   wayland-protocols >= 1.33; decided by the user to keep it so).
-- Posted with the user's go: #74 (-7659829224) + #75 (-7659829508), both ask joelcarlo to test rc2 in Maschine.
+- Posted with the user's go: #74 (-7659829224) + #75 (-7659829508), joelcarlo confirmed both with rc2; closed 2026-12-14.
 - Installed rc2: Linux (install.sh), win11 VM (setup.exe /quiet exit 0, Plex fonts in the bundle, VM off). Mac: asleep
   at 22:10; a background job of the session copies ~/Downloads/TI-Revive-0.8.47-rc2-mac/TI-Revive-0.8.47-mac (with
   INSTALL-COMMAND.txt + "Install test build.command") to the Mac's ~/Downloads once it answers. If the folder is not
@@ -60,8 +60,8 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #74 | NEW (joelcarlo, Win11, Maschine 3.7.2, 0.8.46): no sound. process() writes Out 1 only with >= 2 output buses (virusplugin.cpp:2594); Out 2/3 are added inactive (line 1419), Maschine passes only Out 1. Patch + nativehost `--outs N` / `--null-out2` attached, tested on his Virus | us | - |
-| #75 | NEW (joelcarlo, Win11, Maschine 3): plug-in missing after the scan. load_banks() writes one stderr line per library with skipped patches (virusplugin.cpp:3789); ~10 KB fills an unread pipe in ni-plugin-info.exe, the scan hangs. DeviceOut::log() also writes stderr. Workaround: remove duplicate libraries | us | - |
+| #77 | NEW (kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46): MIDI IN eps 85/86 error 31 five times in 90 min, 6-70 s after a start/sync; power cycle helps 6 min (E659, like #68 E641). Reply drafted: usbinfo (script was blocked), other controller/cable, panel still alive?, USB power saving | user (post the reply) | - |
+| #76 | NEW (joeysaleri, Windows): wish to choose the patch library folder (Documents on D:, imports go to C:\Users\...\Documents\Access Music) | us (look at how the path is chosen) | - |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
 | #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
@@ -72,17 +72,17 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
-(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md.
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2).
 
 ## Round 0.8.47: open tasks
 
 1. **#74 Out 1 without Out 2 (E653): FIXED in code** (out2route.h: USB 2 into a spare buffer when the host gives no
    usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15. Own TI2 PASS 2026-12-12
-   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). In rc2; waits on joelcarlo (Maschine).
+   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). In rc2; confirmed in Maschine by joelcarlo (closed).
 2. **#75 stderr in a plug-in scan (E654): FIXED in code** (hostlog.h vti::errf: plug-in writes stderr only with
    VTI_NATIVE_STDERR=1, which nativehost sets for itself; diag.log unchanged; no_access_files runs once with =0).
    Note: VTI_NATIVE_DEBUG/_STATS etc. in a DAW now also need VTI_NATIVE_STDERR=1 (native/README.md). Windows
-   build green in rc2 CI; not run in Maschine by us. Waits on joelcarlo.
+   build green in rc2 CI; not run in Maschine by us; confirmed by joelcarlo (closed).
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in

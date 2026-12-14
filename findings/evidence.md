@@ -7759,3 +7759,23 @@ edge that ends inside a pixel): the bitmap is now clipped to its bounds when mad
 - **Method:** nativehost runs as described (Linux, Xvfb, fake device, no Virus involved), the editor's own draw times; screenshot comparisons by pixel; unit test seen red against a stub
 - **Confidence:** HIGH (the times on this machine under Xvfb, the comparisons) / LOW (how much of it carries over to a real X server, Windows and macOS: not measured, not built)
 - **Hardware:** no (drawing only)
+
+### E659
+
+#77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB,
+44.1 kHz / 128; reporter's logs of 2026-12-13 19:44-21:15 local = UTC-7). The same failure as E641, but repeated:
+five times in 90 minutes both MIDI IN endpoints fail in the same millisecond (`19:47:58.772 vticore: vti: read ep
+85: error 31`, `read ep 86: error 31`), while the isochronous audio keeps running with `errors 0, stalled 0 ms`.
+Unlike E641 the write endpoint keeps working for a while (first `write ep 06: error 31` 6 min later), then every
+write is refused for 30 s and the broker reopens the Virus every 31 s. Each failure came 6 to 70 s after a plug-in
+start or a bank sync (first one inside the RAM B fetch: `single RAM B 34: no reply`, bank sync failed, E591 warning).
+A power cycle (Virus absent 19:55:54-19:56:18, "WinUSB interfaces not found") cleared it for 6.5 min only. Nothing
+unusual sent before (plain sync, part output 10, no flood). The MIDI port helper's return path ended at start
+(`way back ended (109)`), unrelated as far as seen. Trigger still unknown; the usbinfo script was blocked on the
+reporter's PC, so the USB controller is not known.
+
+- **Date:** 2026-12-14
+- **Pointer:** #77 (kphaimany 2026-12-14 04:42 UTC; logs in work/issue77-1214, not in git); E641 (#68)
+- **Method:** reporter's plug-in diag.log and broker log, timestamps matched (diag UTC, broker local)
+- **Confidence:** HIGH (what happened, when) / open (why: controller, power saving or the Virus; LOW)
+- **Hardware:** yes (reporter's TI Desktop on Windows 11)
