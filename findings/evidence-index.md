@@ -382,7 +382,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## SysEx and parameter protocol (157)
 
@@ -735,7 +735,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E642](evidence.md#e642) #70 after a plug-in session (Linux, our TI2 Desktop, Bitwig Studio 6.1.10 trial, option ctrl-cc on, the ... (open)
 - [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## Timing, stamps, latency, host blocks (258)
 
@@ -1701,7 +1701,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 - [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## macOS and Audio Unit (270)
 
@@ -1974,7 +1974,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## Linux (269)
 
@@ -2246,9 +2246,9 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
-## Models: Snow, Polar, Keyboard, TI2 (315)
+## Models: Snow, Polar, Keyboard, TI2 (316)
 
 - [E013](evidence.md#e013) Remotedevice XML (3 blobs) embedded in Virus Control.dll at file offsets 0xc248a4, 0xcbee00 (TI ...
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
@@ -2565,6 +2565,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
 - [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## DAWs (290)
 
@@ -3070,7 +3071,7 @@ Entries: 658. Marks after an entry: its lowest confidence level when below HIGH,
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
-- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW; not on hardware)
+- [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 
 ## Safety (rule 2): sends that can hurt the Virus (75)
 

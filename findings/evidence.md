@@ -7831,11 +7831,16 @@ against a stub first), broker_info_hubs (red against a stub), brokermsg_info_nam
 broken on purpose); full ctest 19/19 on Linux (gui_duplicate_editors skipped without a Virus). The libusb walk run
 read-only on this PC's real USB tree with a scratch program using the same callbacks: a 12 Mbit/s audio device behind
 three hubs gave 3 hubs nearest first, devices on the computer's own ports 0, root hubs 0 (matches `lsusb -t`).
-Windows broker cross-compiled with mingw-w64 without warnings, not run; macOS not built. Not yet seen with a Virus
-behind a hub on any OS.
+Windows broker cross-compiled with mingw-w64 without warnings; macOS not built. **Windows with our TI2 (2026-12-14,
+win11 VM, the new broker swapped in for the run, rc2 broker restored after):** a QEMU usb-hub on xHCI port 5 (shown
+as "Generic USB Hub", USB\VID_0409&PID_55AA), the Virus attached on port 5.1: parent chain Virus -> Generic USB Hub ->
+USB Root Hub (USB 3.0) -> xHCI (the #77 one-liner, also run here with the Virus); broker log `vti: the Virus is
+connected through a USB hub: Generic USB Hub (0409:55aa) - a port on the computer itself is safer (E660)`, then
+`device open, handshake sent`. Re-attached directly (parent USB\ROOT_HUB30\...): no hub line. The plug-in's notice was
+not part of it (the VM has the rc2 plug-in).
 
 - **Date:** 2026-12-14
 - **Pointer:** src/broker/hubpath.h, winslot.h (winslot_hubs), vticore.c (open_slot), vticore_winusb.c, vtibroker.c, vtibroker_posix.c (send_infos); native/src/device/broker.cpp (INFO hub=); native/plugin/source/virusplugin.cpp (end of the bank sync); native/tests/test_hubpath.cpp, test_broker.cpp, test_brokermsg.cpp; #77, E660
 - **Method:** unit tests, a read-only libusb run on the Linux host, builds
-- **Confidence:** HIGH (Linux walk, messages, tests) / LOW (Windows and macOS walks: not run)
-- **Hardware:** no (the Linux USB tree without a Virus; no Virus behind a hub yet)
+- **Confidence:** HIGH (Linux walk, Windows walk with the Virus behind a virtual hub, messages, tests) / LOW (macOS: not built; the plug-in's LCD notice not seen)
+- **Hardware:** yes (our TI2 in the win11 VM behind QEMU's usb-hub; the Linux walk on the host's USB tree without a Virus)
