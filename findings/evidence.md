@@ -7996,3 +7996,27 @@ whether the F5 value is E376's load governor figure is open.
 - **Confidence:** HIGH (host only draws a DSP-sent byte; no USB path found) / MED (DSP measures its own cost) / LOW (model levels vs a real unit)
 - **Hardware:** no
 
+
+### E667
+
+How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: Ctrl+click on
+Osc 1/2 Shape in TI Revive gives pulse, not saw). Static REA/Ghidra 12.1.4 on Virus Control.dll 5.1.7 x64
+(a622f9a2..), nothing run. (1) The reset is Ctrl+left-click only (VSTGUI maps Cmd to the same flag on macOS):
+KKnob (vtable 0x18015c508) mouse-down 0x18003e850 goes through VSTGUI's knob mouse-down 0x180011510, which first calls
+the CControl default-value check 0x18000d840 (left button alone, Ctrl bit set): value = the control's default
+(+0x90, getter 0x180003f90), listener notified, edit ended. Alt changes the drag mode instead; no double-click test on
+this path; no "default" context-menu entry found. (2) The default is the parameter's `defaultValue` from
+remotedevice.xml: the parser 0x18007b650 reads min/max/defaultValue and passes them to the CMetaParameter init
+0x18005f630 (clamps into [min, max]); per-part copies 0x180023c00; the refresh loop 0x180055b30 (0x180055e62..e6e)
+hands (default - min) / range (+0x138, 0x1800679f0) to the control's setDefaultValue (0x180003f80). Not a fixed
+centre and not the Init patch. (3) So for Oscillator 1/Shape and Oscillator 2/Shape (defaultValue 127) the original
+also resets to 127 = pulse, although both manuals call the centre (64, saw) the default; the float-to-integer
+rounding of 127/128 was not followed. TI Revive (viruseditor.cpp, Ctrl+click or double click -> Conditions::
+default_value) uses the same XML value, so it matches the original; its double click is our own addition.
+Not checked: sliders and other control classes (likely the same CControl check), the KKnob flag at +0x174.
+
+- **Date:** 2026-12-14
+- **Pointer:** Virus Control.dll 5.1.7 x64 addresses above; remotedevice.xml Oscillator 1/2 Shape; native/plugin/source/viruseditor.cpp (knob reset)
+- **Method:** static analysis (REA subagent), no run
+- **Confidence:** HIGH (Ctrl+click, XML defaultValue as source) / MED (lands on 127 for Shape)
+- **Hardware:** no

@@ -5,7 +5,8 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 night: #61 closed (quiet, joint check); tag **v0.8.47-rc8** on 0371cb69 (CI 49361608965). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
+Last update: 2026-12-14 night: #61 closed (quiet, joint check); tag **v0.8.47-rc8** on 0371cb69 (CI 49361608965, green 11/11).
+E667: the original's knob reset = Ctrl+click to remotedevice.xml defaultValue (Osc Shape 127 = pulse, as ours); user to decide whether we deviate. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
 (last 49ac88db + this commit), working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
 (not the Mac). On the branch since rc7, no rc yet:
 - ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
