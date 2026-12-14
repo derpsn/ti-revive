@@ -5,12 +5,23 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 morning (GitHub check with the user: #74/#75 closed, #77 diagnosed E659, current tree built on Linux). Before: 2026-12-13 end of day. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed; newest
-pre-release **v0.8.47-rc2** (tag on d478e0f0). Today: Modern skin first version + performance (4572ddd8), then a review of the whole round (ponytail-review): 11 findings, all fixed one commit each (d1f2989c..de04c06a, list in log/2026-12.md). Linux build + ctest only (18 passed, gui_duplicate_editors skipped without a Virus); Windows, macOS and DAWs not run with these fixes. The installed builds (Linux ~/.vst3, win11 VM, Mac) are OLDER than the review fixes.
+Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
+newest pre-release **v0.8.47-rc2** (tag on d478e0f0). Today: GitHub check with the user (#74/#75 confirmed + closed,
+#77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
+broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
+behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
+11 fixes (d1f2989c..de04c06a). Linux ctest 19/19. The installed builds (Linux ~/.vst3, win11 VM = rc2, Mac) are OLDER
+than the review fixes and the hub notice.
 
-START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke test in REAPER/Bitwig: hover at a size other than 100 % (fix 1), skin switch in Options, both looks; (0a) the user's Bitwig test with `VTI_NATIVE_NO_HOVER_POLL=1`: hover still follows = the motion patch alone is the fix and the poll (hoverpoll.h, ~70 lines) can go, E656; (0b) open from the review: the original's 225 px envelope is not measured (keeps the 0.8.46 spacing, E657); cc::setting() can rewrite the settings file on a read (load_settings, seen, not touched); the font map per thread is never freed (61b34d4e); (1) CI dev build Win/mac, did the Mac get rc2; (2) USB hub notice DONE in code (option A, E661: broker walks the hubs read-only, INFO hub=, LCD notice after the bank sync); Windows broker PASS with our TI2 behind QEMU's usb-hub in the VM (and no line when direct); user 2026-12-14: rely on the Windows test for now; the LCD notice is seen at the round test with a CI build, Mac via CI; #76 wish (library folder) to look at, packman83 on #37; (3) pick the next round tasks below
-(Browser clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live), then the round test
-(risk.py, hil.sh, checklist) and the release routine for 0.8.47.
+START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke
+test in REAPER/Bitwig: hover at a size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig
+test with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review:
+the original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font
+map per thread is never freed (61b34d4e); (1) CI dev build Win/mac (also builds the hub notice on macOS for the first
+time; the LCD notice is looked at in the round test); did the Mac get rc2; (2) GitHub with the user: #77 waits on the
+reporter's parent chain, #76 wish (library folder) to look at, packman83 on #37; (3) next round tasks below (Browser
+clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live, README:329 "the original gives
+the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
 
 ## Where things stand
 
@@ -25,12 +36,8 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
   (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
   flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
   wayland-protocols >= 1.33; decided by the user to keep it so).
-- Posted with the user's go: #74 (-7659829224) + #75 (-7659829508), joelcarlo confirmed both with rc2; closed 2026-12-14.
-- Installed rc2: Linux (install.sh), win11 VM (setup.exe /quiet exit 0, Plex fonts in the bundle, VM off). Mac: asleep
-  at 22:10; a background job of the session copies ~/Downloads/TI-Revive-0.8.47-rc2-mac/TI-Revive-0.8.47-mac (with
-  INSTALL-COMMAND.txt + "Install test build.command") to the Mac's ~/Downloads once it answers. If the folder is not
-  on the Mac next session: `scripts/mac.sh push <that folder> Downloads/`. User installs (sudo). The 0.8.46 Mac
-  install of 2026-12-11 was never confirmed either.
+- Installed rc2: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: rc2 folder copy pending; if not on the Mac:
+  `scripts/mac.sh push ~/Downloads/TI-Revive-0.8.47-rc2-mac/TI-Revive-0.8.47-mac Downloads/`; user installs (sudo).
 
 ## Machines
 
@@ -51,12 +58,9 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
 - **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** 0.8.46 waiting for the user's install
   (see above). Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
-- **Private-data check:** `.claude/hooks/private-data.py` as git hook and gh PreToolUse hook; personal words in the
-  git-ignored work/private-patterns.txt; a block means: move the text to work/HANDOFF-private.md.
-- **Folders (user 2026-12-10):** rounds always in ~/virus-ti-re; skin-modern worktree ~/virus-ti-re-skin;
-  libusb-catalina in ~/virus-ti-re-catalina. Branch test-37-name still on origin: delete with the user.
+- Private-data hook and folder layout: see memory; branch test-37-name still on origin: delete with the user.
 
-## Open issues (checked with the user 2026-12-12; check GitHub only together with the user)
+## Open issues (checked with the user 2026-12-14; check GitHub only together with the user)
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
@@ -76,13 +80,10 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Round 0.8.47: open tasks
 
-1. **#74 Out 1 without Out 2 (E653): FIXED in code** (out2route.h: USB 2 into a spare buffer when the host gives no
-   usable Out 2; nativehost --outs N / --null-out2; test_out2route red->green). Linux ctest 15/15. Own TI2 PASS 2026-12-12
-   (--outs 1 and --null-out2: Out 1 plays, aligned blocks ~8200). In rc2; confirmed in Maschine by joelcarlo (closed).
-2. **#75 stderr in a plug-in scan (E654): FIXED in code** (hostlog.h vti::errf: plug-in writes stderr only with
-   VTI_NATIVE_STDERR=1, which nativehost sets for itself; diag.log unchanged; no_access_files runs once with =0).
-   Note: VTI_NATIVE_DEBUG/_STATS etc. in a DAW now also need VTI_NATIVE_STDERR=1 (native/README.md). Windows
-   build green in rc2 CI; not run in Maschine by us; confirmed by joelcarlo (closed).
+1. **#74 (E653) and #75 (E654): DONE**, in rc2, confirmed in Maschine by joelcarlo, closed 2026-12-14. Note: with
+   #75, VTI_NATIVE_DEBUG/_STATS in a DAW also need VTI_NATIVE_STDERR=1 (native/README.md).
+2. **USB hub notice (#77, E660, E661): DONE in code** (043dda7b); Windows broker PASS in the VM; LCD notice and macOS
+   at the round test.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
