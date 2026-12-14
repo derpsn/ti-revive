@@ -60,7 +60,7 @@ START HERE next session: `git pull` on round-0.8.47; then (0) build + install th
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #77 | NEW (kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46): MIDI IN eps 85/86 error 31 five times in 90 min, 6-70 s after a start/sync; power cycle helps 6 min (E659, like #68 E641). Reply drafted: usbinfo (script was blocked), other controller/cable, panel still alive?, USB power saving | user (post the reply) | - |
+| #77 | NEW (kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46): MIDI IN eps 85/86 error 31 five times in 90 min, 6-70 s after a start/sync; power cycle helps 6 min (E659, like #68 E641). Reply drafted: parent chain (one-liner), other controller/cable, panel still alive?. E660: the original walks the hubs at open (USB 2.0 hub -> driver cycles the port) and warns about root-hub sharing; TI Revive does neither (candidate round task) | user (post the reply) | - |
 | #76 | NEW (joeysaleri, Windows): wish to choose the patch library folder (Documents on D:, imports go to C:\Users\...\Documents\Access Music) | us (look at how the path is chosen) | - |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |

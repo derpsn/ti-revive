@@ -7779,3 +7779,34 @@ reporter's PC, so the USB controller is not known.
 - **Method:** reporter's plug-in diag.log and broker log, timestamps matched (diag UTC, broker local)
 - **Confidence:** HIGH (what happened, when) / open (why: controller, power saving or the Virus; LOW)
 - **Hardware:** yes (reporter's TI Desktop on Windows 11)
+
+### E660
+
+How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 x64, sha256
+a622f9a2..., and the Access driver decompile work/decomp/virususb). Two separate things:
+(1) **Hub walk at device open, no message.** The open routine 0x180106940 checks the device's VID/PID against a list
+of other devices of the shared Ploytec framework (0x180102a00, VID 0x0a4a and others; the Virus 133E:0815 is not on it,
+so the walk always runs for the Virus), then walks from the Virus up through its parents (0x1801040e0, recursive with
+CM_Get_Device_IDA + CM_Get_Parent loaded from cfgmgr32.dll). For each parent hub, 0x180103db0 opens the hub
+(GUID_DEVINTERFACE_USB_HUB), reads its port count (0x180103c10, IOCTL_USB_GET_NODE_INFORMATION) and each port's device
+descriptor (0x180103ca0, IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION), and looks for the child below it: a match that
+is a hub (bDeviceClass 9) with bcdUSB >= 0x0200 sets a flag. So the flag means "the Virus sits behind an external
+USB 2.0 (high-speed) hub", i.e. behind a transaction translator; root hubs are never on a port and never match. With the
+flag set the plug-in sends driver IOCTL 0x220070 (spec.md: "read value"). In VirusUSB.sys (dispatch case 0x1c) that
+stops the streaming (FUN_f1023d20 "PGDevice::stopStreaming") and sends IOCTL_INTERNAL_USB_CYCLE_PORT (0x22001f,
+FUN_f102f880, debug text "cycle port"): the Virus is re-enumerated once. No dialog or log text for the user. Why
+Access re-enumerates behind a hub is not documented (inference, LOW: a first enumeration behind a TT that comes up wrong).
+(2) **Root-hub conflict dialog.** The device timer 0x18007ec30 shows "USB conflict warning" (strings 0x180169dc0 and
+0x180169ec0; buttons "Rescan" / "Ignore"; preference "ShowUSBConflictWarning") naming another device that shares the
+Virus' USB root hub ("might cause sync errors and audible artefacts ... use another USB port"), see E205. The name
+comes from the scan result (+0x7c of the 0x158-byte device record); where the scanner fills it in was not traced, so
+which devices count as a conflict is open.
+TI Revive does neither (no hub walk, no port cycle, no conflict message; grep of native/ and src/broker: none). Relevant
+to E641/E659: a "direct" port can still be behind a hub on the mainboard or in the case's front panel, which only the
+device's parent chain shows; scripts/tirevive-usbinfo.ps1 does not list the parents.
+
+- **Date:** 2026-12-14
+- **Pointer:** Virus Control.dll 0x180106940, 0x180102a00, 0x1801040e0, 0x180103db0, 0x180103c10, 0x180103ca0, 0x18007ec30; VirusUSB.sys dispatch case 0x1c, FUN_f1023d20, FUN_f102f880; E036, E153, E205, E641, E659
+- **Method:** static analysis (REA, Ghidra 12.1.4), not seen at runtime
+- **Confidence:** HIGH (hub walk and its condition, the IOCTL, cycle port in the driver) / LOW (why Access does it) / open (what fills the conflict dialog's device name)
+- **Hardware:** no
