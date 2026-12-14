@@ -14,7 +14,8 @@ narrower instead of cut, ASIO 2048 output chop fixed in outfill.h + driver pad (
 
 START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
 rc7, above; the user looks at the Modern browser names and the new envelopes;
-release text, What's New, README updated; slope handle at the edge fixed, 878b0e46) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
+release text, What's New, README updated; review 2 open: 878b0e46 stops slope
+drags past the edge at S 127/0 (hold only while hy == q.yt), What's New calls the ASIO 2048 fix done (untested)) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
 100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
 hoverpoll.h can go, E656); (2) review leftovers all done 2026-12-14 (log); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
@@ -60,7 +61,6 @@ checklist) and the release routine for 0.8.47.
 - **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** 0.8.46 waiting for the user's install
   (see above). Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
-- Private-data hook and folder layout: see memory; branch test-37-name still on origin: delete with the user.
 
 ## Open issues (checked with the user 2026-12-14; check GitHub only together with the user)
 
@@ -123,7 +123,7 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
   Raise native/CMakeLists.txt VERSION at every round start. Release text = heredoc in build.yml + infopage.h What's New.
 - Coverage: `scripts/coverage.py` (recipe in findings/testing.md). Mutation: `risk.py` names the files for
   `scripts/mutation.py`. Test rules: findings/testing.md "Writing tests that catch bugs" (red-green by hand).
-- Pester on Linux: portable pwsh 7.7.1 + Pester 5.9.1 in the session scratchpad (gone after a reboot).
+- Pester on Linux: portable pwsh 7.7.1 + Pester 5.9.1 in the session scratchpad (gone after a reboot). Branch test-37-name on origin: delete with the user.
 - Never `nativehost --stress*` on the real Virus at small blocks (E438). Never `virsh screenshot` with a Virus in a VM.
 - One VM at a time (30 GB host). The tirevive-hil task in win11 runs hil-win in the console session; Live or the
   Control Center open in the VM make it stop ("close first").
