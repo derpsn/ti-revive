@@ -122,7 +122,7 @@ const int IN_CH = 6, OUT_CH = 2;
 const double RATE = 44100; // before the ring is open
 const char *IN_NAMES[IN_CH] = {"Analog In L", "Analog In R", "USB 1 L", "USB 1 R", "USB 2 L", "USB 2 R"};
 const char *OUT_NAMES[OUT_CH] = {"Virus Out L", "Virus Out R"};
-const int OUT_PREFILL = 512; // the broker starts playing with this much queued (vtibroker.c)
+const int OUT_PREFILL = VTI_OUT_PREFILL; // the cushion the outputs keep (outfill.h, asio_out_pad)
 // the largest buffer the driver offers and takes: the read loop re-syncs when it falls 8192 frames behind, so 8192
 // blocks re-synced (muted) almost every time (audit #25)
 const long MAX_BUF = 2048;
@@ -561,6 +561,7 @@ private:
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         const long bs = bufsize_;
         std::vector<int16_t> raw((size_t)bs * vti::AudioIn::IN_CHANNELS), out((size_t)bs * OUT_CH);
+        const std::vector<int16_t> pad((size_t)VTI_OUT_PREFILL * OUT_CH); // silence (vti::asio_out_pad)
         bool reset_sent = false;
         int64_t mute_until = 0;
         // stats per 5 s: largest gap between switches, longest host callback, output queue before each write
@@ -635,6 +636,8 @@ private:
                     }
                 int64_t q = audio_.out_queued();
                 q_min = std::min(q_min, q), q_max = std::max(q_max, q);
+                if (const long n = vti::asio_out_pad(q))
+                    audio_.write_out(pad.data(), (int)n);
                 audio_.write_out(out.data(), bs);
                 st_n++;
                 done += bs;

@@ -7930,12 +7930,17 @@ reads getBufferSize again and restarts the driver within ~0.15 s: asio.log "pane
 "start: buffer 128" at 13:33:20.815 (Live released and re-created the driver object that time; 128 -> 2048 and
 2048 -> 256 were a stop/start on the same object), and the preferences page showed the new size and latency at once.
 Steady switch rates on our TI2 at 44.1 kHz: 128 = 1724 / 5 s, 256 = 862, 512 = 431, 2048 = 108, no resync after the
-first block. asiohost: preferred 256 without the setting, 512 with asio-buffer=512 (85.7 switches/s). Side finding
-(open, LOW): at 2048 the output queue towards the Virus is at 0 before each write ("out queued 0..108", 256: 127..353),
-so the Virus' outputs may get gaps at that size; not checked by ear. The original driver always reports 256 (E086).
+first block. asiohost: preferred 256 without the setting, 512 with asio-buffer=512 (85.7 switches/s). Side finding: at 2048 the output queue towards the Virus is at 0 before each write ("out queued 0..108", 256: 127..353).
+Cause (our code, 2026-12-14): the brokers' outfill.h cut the queue back to the 512 prefill whenever it held more than
+2048, and a 2048 block always does right after its write, so most of each block was dropped and the queue ran dry
+before the next one (chopped outputs at 2048); and a block of 512 or more started playing at once with no cushion.
+Fixed: the limit judges the lowest level over a 4096-frame window, and the driver writes 512 frames of silence before
+a block when the queue is empty (asio_out_pad), so the cushion is 512 at every size, as getLatencies reports. Unit
+tests (outfill_large_blocks_on_a_cushion_play_through, outfill_asio_writes_keep_a_cushion_at_every_buffer_size) red
+before, green after; NOT tested on hardware or by ear. The original driver always reports 256 (E086).
 
 - **Date:** 2026-12-14
-- **Pointer:** native/asio/asiodriver.cpp controlPanel/getBufferSize; win11 VM asio.log 13:30-13:34, screenshots in the session scratchpad; CI run 49284643218 (0.8.47 test build); E086
+- **Pointer:** native/asio/asiodriver.cpp controlPanel/getBufferSize/clock, src/broker/outfill.h, native/src/device/asioclock.h asio_out_pad, native/tests/test_outfill.cpp; win11 VM asio.log 13:30-13:34, screenshots in the session scratchpad; CI run 49284643218 (0.8.47 test build); E086
 - **Method:** hardware test (win11 VM, Live 11 driven by in-guest clicks), asiohost
 - **Confidence:** HIGH (Live 11 on Windows 11; Cubase not tried)
 - **Hardware:** yes (our TI2 Desktop in the win11 VM)

@@ -5,6 +5,7 @@
 #include <string>
 extern "C" {
 #include "vtiaudioshm.h"
+#include "outfill.h"
 }
 
 namespace vti {
@@ -38,5 +39,11 @@ inline long asio_buffer_choice(const std::string &v)
             return b;
     return ASIO_BUFFER_DEFAULT;
 }
+
+// silence to write before a buffer when the output queue towards the Virus is empty (the start, or the broker ran
+// dry): the broker starts as soon as VTI_OUT_PREFILL frames wait, so a buffer of that size or more would start with
+// no cushion and the next late piece of input would leave a gap (E664: 2048). With it the outputs lag by the prefill
+// at every buffer size, as getLatencies reports.
+inline long asio_out_pad(int64_t queued) { return queued > 0 ? 0 : VTI_OUT_PREFILL; }
 
 } // namespace vti

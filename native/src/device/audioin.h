@@ -65,7 +65,8 @@ public:
     // interleaved (6 per frame); frames not there (yet) are silence. For the ASIO driver.
     void read_raw_at(int16_t *dst, int n, int64_t pos) const;
     // output towards the synth (version 2 ring, one writer - the ASIO driver): append n stereo frames and publish them;
-    // the broker plays them at the synth's rate (prefill 512, at most 2048 ahead). Frames queued and not played yet:
+    // the broker plays them at the synth's rate (prefill 512; more than 2048 ahead all window long is cut, outfill.h).
+    // Frames queued and not played yet:
     void write_out(const int16_t *stereo, int n);
     int64_t out_queued() const;
     int64_t out_written() const; // the ring's write position (all writers): another writer moves it too

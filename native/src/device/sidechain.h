@@ -12,8 +12,8 @@ namespace vti {
 
 class SidechainSender {
 public:
-    // frames kept queued in the ring before each block: at least the broker's prefill (512), and with a block on top
-    // below its limit (2048, it drops beyond)
+    // frames kept queued in the ring before each block: at least the broker's prefill (512), well below its limit
+    // (2048 as the lowest level over ~0.1 s, outfill.h)
     static constexpr int TARGET = 512;
 
     void setup(double host_rate, int max_block, int virus_rate = 44100); // the Virus at 44.1 or 48 kHz (E323)

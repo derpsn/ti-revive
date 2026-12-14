@@ -22,7 +22,8 @@ with the last editor per thread (done); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
 the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
 12-16, #67 on 12-17; (5) round tasks left: Browser names: letters up to 10 % narrower (2026-12-14, user to look at it), ASIO at
-2048 (output queue hits 0, E664), Cubase with the ASIO menu untested; then the round test (risk.py, hil.sh,
+2048 FIXED in code 2026-12-14 (broker cut every 2048 block, E664; untested on hardware: check `out queued` ~512 in asio.log at
+2048 in the round test); Cubase: cannot be tested any more; then the round test (risk.py, hil.sh,
 checklist) and the release routine for 0.8.47.
 
 ## Where things stand
@@ -86,7 +87,8 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
 3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),
    preferred size, reset request; Live 11 in the win11 VM follows at once (128/512/2048), Live setup tip on Windows.
-   Open: Cubase not tried; at 2048 the output queue hits 0 before each write (possible gaps on the Virus outputs).
+   Cubase cannot be tested any more (user 2026-12-14). At 2048 the broker cut each block (outfill.h): fixed 2026-12-14,
+   cushion 512 at every size; check asio.log "out queued" ~512 at 2048 in the round test.
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
    skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
    line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
