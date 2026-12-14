@@ -15,12 +15,10 @@ Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-stor
 
 START HERE next session: `git pull` on round-0.8.47; then (0) user smoke test of rc7 in REAPER/Bitwig: hover at a
 size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig test with
-`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0a2) #77: reporter answered (44.1 kHz fine on the direct port, old port behind an ASMedia board hub,
-E662 HIGH): reply + close with the user; (0b) open from the review: the
+`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review: the
 original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font map
 per thread is never freed (61b34d4e); (1) Mac: rc7 not installed (unreachable 2026-12-14): push the rc7 mac folder,
-user installs; LCD hub notice still unseen; (2) GitHub with the user: #77 and #76 wait on the reporters (44.1 kHz on
-the new port + parent chain; imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
+user installs; LCD hub notice still unseen; (2) GitHub with the user: #76 waits on the reporter (imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
 Plex, ASIO buffer for Live), then the round test (risk.py, hil.sh, checklist) and the release
 routine for 0.8.47 (README/site already describe the library folders).
 
@@ -66,7 +64,6 @@ routine for 0.8.47 (README/site already describe the library folders).
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #77 | kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46: error 31 on eps 85/86 (E659). SOLVED by the reporter (rear USB 3.2 port + 48 kHz); E662: the log ties it to the port (error 31 also at 48 kHz on the old port, none in 1.5 h on the new one). Correction posted (-7690841726). Reporter answered 08:15: 44.1 kHz on the direct port clean (15 + 5 min), old port behind ASMedia hub 174C:2074 (E662 HIGH) | us: reply, close | 2026-12-14 |
 | #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
@@ -78,7 +75,7 @@ routine for 0.8.47 (README/site already describe the library folders).
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
-(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2).
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662).
 
 ## Round 0.8.47: open tasks
 
