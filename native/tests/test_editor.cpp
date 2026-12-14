@@ -1125,73 +1125,51 @@ TEST(editor_graph_handles_round_trip)
             CHECK(std::abs(g.r->graph_value(*env.element, env.x, env.y, 0, h.yparam, h.x, h.y) -
                            g.vals[{h.yparam, 0}]) <= 1);
     }
-    // The stages lie one after the other, each as wide as its own value says, at one scale for the display's width
-    // (1 at the original's 209 px): 0.47 px per attack unit, up to 62 px of decay, a hold of 62 px at sustain 127 to
-    // 94 px at sustain 0, 29 px of slope, 0.457 px per release unit; the slope's end up to half the height above or
-    // below the sustain level. Bugs caught: the sustain point at a fixed place (user 2026-12-13: a longer decay
-    // must move all that follows, nothing is stretched to fill the display), the stages at the original's px in a
-    // display of another width (the release ran out of the Modern skin's narrower one).
+    // The original's own geometry (E657, Access's plug-in captured under Wine 2026-12-14, five states, both display
+    // widths): 452 units across, each handle at floor(units * (w - 7) / 452) + 3 px; attack ends at 3 + A, decay
+    // 2 + D further, the sustain point is FIXED at 260, the slope's end at 323, release 2 + R after it; up, 127
+    // units over h - 7 px, the slope's end at sustain + T * 63 / 127 - 31. Handle centres below are the px read off
+    // the captures (209 px filter and 225 px amplifier display). Bugs caught: the sustain point moved with the decay
+    // (our 0.8.46..0.8.47-rc7 geometry, measured on our own drawing), the 225 px display kept the 209 px stages.
     const Element &ee = *env.element;
-    // (the scale only with the Modern skin: the original look keeps the measured px at every width)
-    const double sc = 1, x0 = env.x + 4, top = env.y + 3, bottom = env.y + ee.h - 4;
-    auto state = [&](int a, int d, int su, int t, int r) {
+    auto state = [&](const Element &el, int a, int d, int su, int t, int r) {
         g.vals[{"Env/Attack", 0}] = a, g.vals[{"Env/Decay", 0}] = d, g.vals[{"Env/Sustain", 0}] = su;
         g.vals[{"Env/Sustain Time", 0}] = t, g.vals[{"Env/Release", 0}] = r;
-        return g.r->graph_handles(ee, env.x, env.y, 0);
+        return g.r->graph_handles(el, env.x, env.y, 0);
     };
-    // two decays: the sustain point, the slope's end (the marker line) and the release's end move by the same px,
-    // the attack stays
-    auto d0 = state(40, 30, 90, 80, 50), d1 = state(40, 100, 90, 80, 50);
-    CHECK(d0.size() == 5 && d1.size() == 5);
-    if (d0.size() == 5 && d1.size() == 5) {
-        const double dx = d1[1].x - d0[1].x;
-        CHECK(dx > 20 * sc && d1[0].x == d0[0].x);
-        for (int i = 2; i < 5; i++)
-            CHECK(std::abs(d1[i].x - d0[i].x - dx) < 0.01 && d1[i].y == d0[i].y);
+    struct Cap { int w, a, d, su, t, r, x[5], y[5]; };
+    for (const Cap &c : {Cap{209, 0, 127, 127, 64, 127, {4, 61, 119, 147, 205}, {3, 3, 3, 3, 76}},
+                         Cap{209, 0, 0, 0, 64, 127, {4, 5, 119, 147, 205}, {3, 76, 76, 75, 76}},
+                         Cap{209, 0, 127, 0, 127, 64, {4, 61, 119, 147, 176}, {3, 76, 76, 57, 76}},
+                         Cap{209, 127, 64, 64, 0, 64, {61, 90, 119, 147, 176}, {3, 39, 39, 57, 76}},
+                         Cap{225, 0, 127, 127, 64, 127, {4, 66, 128, 158, 221}, {3, 3, 3, 3, 76}},
+                         Cap{225, 0, 0, 0, 64, 127, {4, 5, 128, 158, 221}, {3, 76, 76, 75, 76}},
+                         Cap{225, 0, 127, 0, 127, 64, {4, 66, 128, 158, 190}, {3, 76, 76, 57, 76}},
+                         Cap{225, 127, 64, 64, 0, 64, {65, 97, 128, 158, 190}, {3, 39, 39, 57, 76}}}) {
+        Element el = ee;
+        el.w = c.w, el.h = 80;
+        auto h = state(el, c.a, c.d, c.su, c.t, c.r);
+        CHECK(h.size() == 5);
+        for (size_t i = 0; i < h.size() && i < 5; i++) {
+            CHECK(std::abs(h[i].x - (env.x + c.x[i])) <= 1 && std::abs(h[i].y - (env.y + c.y[i])) <= 1);
+            // each handle gives its values back
+            if (!h[i].xparam.empty())
+                CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].xparam, h[i].x, h[i].y) -
+                               g.vals[{h[i].xparam, 0}]) <= 1);
+            // (a slope level clamped at the top or bottom names no single sustain time: S 127 / T 64 is 127.75)
+            const double level = c.su + c.t * 63 / 127.0 - 31;
+            if (!h[i].yparam.empty() && (i != 3 || (level >= 0 && level <= 127)))
+                CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].yparam, h[i].x, h[i].y) -
+                               g.vals[{h[i].yparam, 0}]) <= 1);
+        }
     }
-    // the seven states of the user's reference pictures (2026-12-13; attack 0, release 127): where the handles
-    // stand in px of the original's display - decay end, sustain point, slope end, release end; the slope's end as
-    // a part of the height above the bottom
-    struct Ref { int d, su, t; double x2, x3, x4, x5, level; };
-    for (const Ref &f : {Ref{0, 127, 127, 0, 62, 91, 149, 1}, Ref{127, 127, 127, 62, 124, 153, 211, 1},
-                         Ref{127, 0, 127, 62, 156, 185, 243, 0.5}, Ref{127, 0, 0, 62, 156, 185, 243, 0},
-                         Ref{0, 0, 0, 0, 94, 123, 181, 0}, Ref{127, 0, 0, 62, 156, 185, 243, 0},
-                         Ref{0, 127, 0, 0, 62, 91, 149, 0.5}}) {
-        auto h7 = state(0, f.d, f.su, f.t, 127);
-        CHECK(h7.size() == 5);
-        if (h7.size() != 5)
-            continue;
-        const double want[5] = {0, f.x2, f.x3, f.x4, f.x5};
-        for (int i = 0; i < 5; i++)
-            CHECK(std::abs(h7[(size_t)i].x - (x0 + want[i] * sc)) < 1.01 * sc);
-        CHECK(h7[0].y == top && std::abs(h7[1].y - (bottom - f.su / 127.0 * (bottom - top))) < 0.01 && h7[2].y == h7[1].y);
-        CHECK(std::abs(h7[3].y - (bottom - f.level * (bottom - top))) < 0.02 * (bottom - top) && h7[4].y == bottom);
-    }
-    hs = state(40, 70, 90, 80, 50);
-    // moving the attack handle 0.47 px per unit to the right: +10 units
-    CHECK(std::abs(g.r->graph_value(ee, env.x, env.y, 0, "Env/Attack", hs[0].x + 4.7 * sc, hs[0].y) - 50) <= 1);
-    // the original look: a display of another width (its 225 px amplifier envelope beside the 209 px ones) keeps
-    // the measured px. Bug caught: the stages scaled with the width in both looks, so that envelope drew 8 % wider
-    // than in 0.8.46 without a measurement behind it (review 2026-12-13)
-    Element wide = ee;
-    wide.w = 7 + 2 * (ee.w - 7);
-    auto ws = g.r->graph_handles(wide, env.x, env.y, 0);
-    CHECK(ws.size() == 5);
-    for (size_t i = 0; i < ws.size() && i < hs.size(); i++)
-        CHECK(ws[i].x == hs[i].x && ws[i].y == hs[i].y);
-    // the Modern skin's displays have their own widths: there the stages spread with the width (1 at 209 px), and
-    // a handle still gives its value back
+    // the Modern skin draws the same geometry (user 2026-12-14: both looks like Access)
     g.r->graph = EditorRenderer::modern_graph();
-    const double m = (ee.w - 7) / 202.0;
-    auto ms = g.r->graph_handles(ee, env.x, env.y, 0), mw = g.r->graph_handles(wide, env.x, env.y, 0);
-    CHECK(ms.size() == 5 && mw.size() == 5);
-    for (size_t i = 0; i < ms.size() && i < mw.size() && i < hs.size(); i++) {
-        CHECK(std::abs((ms[i].x - x0) - m * (hs[i].x - x0)) < 0.01 && ms[i].y == hs[i].y);
-        CHECK(std::abs((mw[i].x - x0) - 2 * (ms[i].x - x0)) < 0.01 && mw[i].y == hs[i].y);
-        if (!mw[i].xparam.empty())
-            CHECK(std::abs(g.r->graph_value(wide, env.x, env.y, 0, mw[i].xparam, mw[i].x, mw[i].y) -
-                           g.vals[{mw[i].xparam, 0}]) <= 1);
-    }
+    auto o = state(ee, 30, 70, 90, 80, 50);
+    g.r->graph = EditorRenderer::GraphColors{};
+    auto p = state(ee, 30, 70, 90, 80, 50);
+    for (size_t i = 0; i < o.size() && i < p.size(); i++)
+        CHECK(o[i].x == p[i].x && o[i].y == p[i].y);
     g.r->graph = EditorRenderer::GraphColors{};
     Hit lp = g.r->hit_test(30, 60);
     CHECK(lp.element && lp.element->type == "LP4Response");

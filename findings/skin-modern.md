@@ -204,12 +204,10 @@ are gone).
     them from the controls' places; it checks that they stand clear of what is above and inside the panel). The
     room: the diagram 28 px high instead of 42 (its two-row pictures with 12 px boxes), the panel 6 px higher
     (106..262). The Filter page says SATURATION twice now, like the original (vtirender's count check: 2).
-    Round 6m (user 2026-12-13). Envelope displays: the stages keep the measured geometry of the original look
-    (one after the other: a longer decay moves the sustain marker, the sustain segment's end and the release; a
-    long envelope runs out at the right edge as there), env_geom scales it with the display's width (1 at the
-    original's 209 px; the Modern displays are 201 and 238 px) instead of the CurveWidth attribute. A build with
-    the geometry read from the original's code (sustain point fixed, E657) stood in the tree for an hour and was
-    taken out: the user's seven reference pictures show the measured one. E657 is open.
+    Round 6m (user 2026-12-13), replaced 2026-12-14: envelope displays draw the original's geometry (E657, captured
+    from Access's plug-in: sustain point fixed at 260 of 452 units, the stages scale with the display's width; the
+    Modern displays are 201 and 238 px). The 6m geometry (a longer decay moved everything after it) came from
+    pictures of our own original look; user 2026-12-14: "both like Access".
     FX 1: CHARACTERS and FILTER BANK have their knobs on the line of CHORUS' (57.5 px under the card's top,
     17 px under the title, 36 px above / 8 below the content: under the middle on purpose, an exception in the
     centring check); check_layout compares the three cards' knob lines. Osc: SYNC 1>2 and ENV>OSC 2 with

@@ -196,15 +196,11 @@ void EditorRenderer::remote_browser(Canvas &c, const Element &e, int x, int y, i
     }
 }
 
-// ADSTR envelope display: stage geometry measured on the original (2026-10, and the user's reference pictures of
-// 2026-12-13): the stages lie one after the other, each as wide as its own value says - a longer decay moves all
-// that follows, nothing is stretched to fill the display, a long envelope runs out at the right edge. In the
-// original's 209 px: x0 = 4, top = 3, bottom = h - 4 inside the element, 0.47 px per attack unit, up to 62 px of
-// decay, a hold of 62 px at sustain 127 .. 94 px at sustain 0, a 29 px sustain-time segment (flat at 64, its end
-// up to half the height above or below the sustain level), 0.457 px per release unit; the Modern skin's displays
-// (other widths, graph.scale_stages) scale all of these alike, the original look never. Gradient fill under the curve, line in ForeColor, 7x7 handles, a
-// marker at the slope end. (E657: the static reading of the control's tables says otherwise - a fixed sustain
-// point - and is open; what is seen on screen decides.)
+// ADSTR envelope display, the original's geometry (E657: its layout code read statically, confirmed to the px on
+// captures of Access's plug-in at 209 and 225 px): 452 units across over w - 7 px, a handle drawn at floor(units *
+// scale) + 3 (kept unrounded here, so a dragged handle gives its value back). Attack ends at 3 + A, decay 2 + D further, the sustain point is fixed at 260 and the slope's end at 323, release
+// 2 + R after it - so all of it always fits. Up: 127 units over h - 7 px, the slope's end at sustain + T * 63 / 127
+// - 31. Gradient fill under the curve, line in ForeColor, 7x7 handles, a marker at the slope end.
 EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y, int part) const
 {
     const std::string &first = e.get("Parameter"); // "<Envelope>/Attack"
@@ -212,12 +208,12 @@ EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y,
     int A = values(g + "Attack", part), D = values(g + "Decay", part), S = values(g + "Sustain", part);
     int T = values(g + "Sustain Time", part), R = values(g + "Release", part);
     EnvGeom q;
-    q.s = graph.scale_stages ? (e.w - 7) / 202.0 : 1.0;
+    q.s = (e.w - 7) / 452.0;
     q.top = y + 3, q.bottom = y + e.h - 4, q.h = q.bottom - q.top;
-    q.x0 = x + 4, q.x1 = q.x0 + A * 0.47 * q.s, q.x2 = q.x1 + 62 * std::pow(D / 127.0, 1.07) * q.s;
-    q.x3 = q.x2 + (62 + (127 - S) * 0.252) * q.s, q.x4 = q.x3 + 29 * q.s, q.x5 = q.x4 + R * 0.457 * q.s;
-    q.ys = q.bottom - S / 127.0 * q.h;
-    q.yt = std::max(q.top, std::min(q.bottom, q.ys - (T - 64) / 63.0 * q.h * 0.5)); // slope: up for T > 64
+    auto px = [&](double u) { return x + 3 + u * q.s; };
+    auto py = [&](double v) { return q.top + (127 - std::max(0.0, std::min(127.0, v))) * q.h / 127; };
+    q.x0 = x + 3, q.x1 = px(3 + A), q.x2 = px(5 + A + D), q.x3 = px(260), q.x4 = px(323), q.x5 = px(325 + R);
+    q.ys = py(S), q.yt = py(S + T * 63 / 127.0 - 31);
     return q;
 }
 
@@ -242,22 +238,20 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         return bottom + (yt - bottom) * std::pow(1 - t, 3.0);
     };
     int cx0 = (int)std::floor(x0), cx1 = (int)std::ceil(x5);
-    // gradient fill under the curve, row by row
+    // gradient fill under the curve, row by row; one span per run of columns under the curve (a row can cross it
+    // twice: decay down to a low sustain, then the slope up - the original leaves the gap between them empty)
     for (int row = (int)top; row < (int)bottom; row++) {
-        int a = -1, b = -1;
-        for (int px = cx0; px <= cx1; px++)
-            if (curve(px) <= row) {
-                if (a < 0)
-                    a = px;
-                b = px;
-            }
-        if (a < 0)
-            continue;
         double f = (row - top) / h;
         const Rgba &t = graph.fill_top, &bo = graph.fill_bottom;
         auto mix = [f](uint8_t p, uint8_t q) { return (uint8_t)std::lround(p + (q - p) * f); };
         Rgba col{mix(t.r, bo.r), mix(t.g, bo.g), mix(t.b, bo.b), (uint8_t)(mix(t.a, bo.a) * alpha)};
-        c.fill(a, row, b - a + 1, 1, col);
+        for (int px = cx0, a = -1; px <= cx1 + 1; px++) {
+            const bool under = px <= cx1 && curve(px) <= row;
+            if (under && a < 0)
+                a = px;
+            else if (!under && a >= 0)
+                c.fill(a, row, px - a, 1, col), a = -1;
+        }
     }
     Rgba fc = graph.env_line.a ? graph.env_line : e.fore;
     fc.a = (uint8_t)(255 * alpha);
@@ -272,7 +266,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         int hw = c.image_width(hd), hh = c.image_height(hd);
         double pts[5][2] = {{x1, top}, {x2, ys}, {x3, ys}, {x4, yt}, {x5, bottom}};
         for (auto &pt : pts)
-            c.blit(hd, 0, 0, (int)std::lround(pt[0]) - hw / 2, (int)std::lround(pt[1]) - hh / 2, hw, hh, alpha);
+            c.blit(hd, 0, 0, (int)std::floor(pt[0]) - hw / 2, (int)std::floor(pt[1]) - hh / 2, hw, hh, alpha);
     }
 }
 
@@ -396,15 +390,16 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
     if (e.type == "ADSTREnvelope") {
         const EnvGeom q = env_geom(e, x, y, part);
         if (name == "Attack")
-            return clamp((hx - q.x0) / (0.47 * q.s));
+            return clamp((hx - q.x0) / q.s - 3);
         if (name == "Decay")
-            return clamp(127 * std::pow(std::max(0.0, hx - q.x1) / (62 * q.s), 1 / 1.07));
+            return clamp((hx - q.x1) / q.s - 2);
+        const int S = values(param.substr(0, param.rfind('/') + 1) + "Sustain", part);
         if (name == "Sustain")
             return clamp((q.bottom - hy) / q.h * 127);
-        if (name == "Sustain Time")
-            return clamp(64 + (q.ys - hy) / (q.h * 0.5) * 63);
+        if (name == "Sustain Time") // the slope's level back to T: level = S + T * 63 / 127 - 31
+            return clamp(((q.bottom - hy) / q.h * 127 - S + 31) * 127 / 63);
         if (name == "Release")
-            return clamp((hx - q.x4) / (0.457 * q.s));
+            return clamp((hx - q.x4) / q.s - 2);
         return 0;
     }
     const FilterGeom q = filter_geom(e, x, y, part);

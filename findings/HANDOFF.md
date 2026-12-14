@@ -16,7 +16,7 @@ Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-stor
 START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
 rc7, above) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
 100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
-hoverpoll.h can go, E656); (2) open from the review: the original's 225 px envelope not measured (E657); cc::setting()
+hoverpoll.h can go, E656); (2) open from the review: E657 DONE 2026-12-14 (Access captured under Wine: fixed sustain point, both looks now draw it); cc::setting()
 can rewrite the settings file on a read; the font map per thread is never freed (61b34d4e); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
 the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
@@ -90,7 +90,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
    line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
    standard header (HEADER_Y/H), cards never align across cards except user-named pairs, one wheel spot Osc/Filter,
-   envelopes like the original look (E657 open: Access capture at D0/S127), dimmed editor behind start/sync/error
+   envelopes = Access's geometry (E657 HIGH, captured 2026-12-14), dimmed editor behind start/sync/error
    pages, filter wheel scope grid with the curve on its lines (6r). Rounds 6-6r committed (scripts/skin-watch.sh =
    rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. PERFORMANCE committed (E658,
    user: "works great" in their window): partial repaints from the static layer, string widths cached, picture cache

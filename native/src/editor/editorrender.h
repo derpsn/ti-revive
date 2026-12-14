@@ -100,14 +100,11 @@ public:
         Rgba osc_fill{182, 200, 228, 255}, osc_line{91, 100, 114, 255}; // classic oscillator view
         Rgba arp_border{192, 192, 192, 255};                            // arpeggiator steps
         Rgba display_fore{0, 0, 0, 0}; // a = 0: the element's ForeColor (HyperSaw lines, arpeggiator fill)
-        // the envelope's stages spread with the display's width (own skins: other widths); the original look
-        // keeps the px measured on it at every width, also in its 225 px amplifier envelope
-        bool scale_stages = false;
     } graph;
     static GraphColors modern_graph() // concept 5: the accent (#ff5a36), its fill fading out downwards
     {
         const Rgba a{255, 90, 54, 255};
-        return {{255, 90, 54, 80}, {255, 90, 54, 8}, a, a, a, a, false, {255, 90, 54, 70}, a, a, a, true};
+        return {{255, 90, 54, 80}, {255, 90, 54, 8}, a, a, a, a, false, {255, 90, 54, 70}, a, a, a};
     }
     // the element held down by the mouse (drawn with PressedBack)
     const Element *pressed = nullptr;
@@ -218,7 +215,7 @@ private:
     void remote_browser(Canvas &c, const Element &e, int x, int y, int selected);
     struct EnvGeom { // the ADSTR display's stage points (envelope())
         double x0, x1, x2, x3, x4, x5, top, bottom, h, ys, yt;
-        double s; // the stages' scale across: 1 in the original look, the display's width / 209 px in own skins
+        double s; // px per unit across (452 units over the width less the handle)
     };
     EnvGeom env_geom(const Element &e, int x, int y, int part) const;
     struct FilterGeom { // the filter display's handle and levels (filter_response())

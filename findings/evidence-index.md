@@ -1484,7 +1484,7 @@ Entries: 661. Marks after an entry: its lowest confidence level when below HIGH,
 - [E651](evidence.md#e651) #37 full parameter list (E649, rc23 code: AU-wide dev AU in /Library, installed 2026-12-11 10:12) in more AU ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
-- [E657](evidence.md#e657) The ADSTR envelope display of the original: what its code says and what is seen do not agree yet (open) (MED; open; not on hardware)
+- [E657](evidence.md#e657) The ADSTR envelope display of the original: its code says a fixed sustain point, and a capture of Access's ...
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
 - [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
@@ -1985,7 +1985,7 @@ Entries: 661. Marks after an entry: its lowest confidence level when below HIGH,
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 
-## Linux (270)
+## Linux (271)
 
 - [E015](evidence.md#e015) Passthrough was not live during the p0 knob test: host kernel had all 5 interfaces (1-9:1.0..1.4) bound to ...
 - [E016](evidence.md#e016) Linux snd-usb-audio (host kernel 7.0.0-38) claims all 5 interfaces, including vendor-class MI_03/MI_04 (class ...
@@ -2254,6 +2254,7 @@ Entries: 661. Marks after an entry: its lowest confidence level when below HIGH,
 - [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
+- [E657](evidence.md#e657) The ADSTR envelope display of the original: its code says a fixed sustain point, and a capture of Access's ...
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)

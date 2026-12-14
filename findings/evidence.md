@@ -7688,7 +7688,7 @@ Linux only now (no host on Windows or macOS was seen to hold moves back).
 
 ### E657
 
-The ADSTR envelope display of the original: what its code says and what is seen do not agree yet (open). (A) Static
+The ADSTR envelope display of the original: its code says a fixed sustain point, and a capture of Access's plug-in shows exactly that (HIGH, 2026-12-14). (A) Static
 reading (the user's own Virus Control.dll 5.1.7 x64, a622f9a2.., REA/Ghidra, nothing run): the factory 0x180038070
 builds a KEnvelope (constructor 0x180038900) with 6 stages from tables at 0x180153dd0..0x180153ebc (per stage: has X /
 has Y, X and Y link mode, an offset and a range in units, value and default with a bend; setters 0x180038c50,
@@ -7710,19 +7710,28 @@ edge in four of the seven). That is the geometry TI Revive has drawn since 2026-
 the original then). Whether the pictures come from Access's plug-in itself or from TI Revive's original look was
 not established in this session; if the former, the reading (A) of the link mode is wrong somewhere; if the latter,
 (A) may be right and TI Revive's geometry a misfit of two measured states (decay 64 / sustain 0 and decay 127 /
-sustain 127 both put the sustain point near 122 px, which a fixed 260 units would also give). A capture of
-Access's plug-in at decay 0 and sustain 127 decides it (sustain point at about 62 px or at about 120 px). Built
-(maintainer's decision by their pictures): the measured geometry kept, EditorRenderer::env_geom scales it with the
-display's width (1 at 209 px) for the Modern skin's displays; (A) was built for an hour in the working tree and
-taken out again. The original look does not scale (graph.scale_stages, review 2026-12-13): its layout also has a
-225 px envelope display (the amplifier's) beside the three 209 px ones, and how the original spaces the stages in
-that one was not measured, so it keeps the px of 0.8.46 there (open).
+sustain 127 both put the sustain point near 122 px, which a fixed 260 units would also give). 
 
-- **Date:** 2026-12-13
-- **Pointer:** native/src/editor/editorrender.cpp (env_geom, envelope, graph_value), native/tests/test_editor.cpp (editor_graph_handles_round_trip: decay sweep, the seven states); pictures in the session's scratchpad only
-- **Method:** REA static analysis (pseudocode of the functions named, table bytes at 0x180153dd0); the maintainer's seven screenshots measured by pixel; unit test seen red against (A), green with the measured geometry
-- **Confidence:** open (which of the two the original does) / HIGH (the tables' values as bytes) / MEDIUM (the measured px, +-1)
-- **Hardware:** no (drawing only)
+(C) Decided by a capture (2026-12-14): Access's own plug-in ("Virus TI.vst3" with Virus Control.dll, run under
+Wine through the 0.7.x wrapper `src/wrapper`, vtihost, the Virus on the Linux broker with VTI_BROKER_TCP=1; its flash
+reads answered from the local replay table; only edit-buffer state loaded), FILTER page, both envelopes set alike,
+five states (A/D/S/T/R: 0/0/127/64/127, 0/127/127/64/127, 0/0/0/64/127, 0/127/0/127/64, 127/64/64/0/64). Handle
+centres read by pixel, in the 209 px filter display and the 225 px amplifier display: every one equals
+floor(units x (w - 7) / 452) + 3 across and 3 + floor((127 - level) x 73 / 127) up, with the units of reading (A):
+attack 3 + A, decay 2 + D further, sustain point FIXED at 260 (119 px / 128 px in all five), slope end at 323
+(147 / 158), release 2 + R after it (R 127 ends at 205 / 221 = the right edge), the slope's level sustain + T x 63 /
+127 - 31, clamped. So reading (A) is right, and the seven pictures of 2026-12-13 showed TI Revive's own original look
+(its 2026-10 geometry), not Access's. The 225 px display scales like the others. Built (user 2026-12-14: "both like
+Access"): env_geom uses this geometry in both looks (graph.scale_stages removed), the handles are drawn at the
+floored px, the fill under the curve leaves the gap between the decay and the slope empty as the original does.
+Unit test editor_graph_handles_round_trip holds the eight captured handle sets (seen red with the old geometry:
+33 failed checks). The captures stay outside git (rule 1).
+
+- **Date:** 2026-12-14
+- **Pointer:** native/src/editor/editorrender.cpp (env_geom, envelope, graph_value), native/tests/test_editor.cpp (editor_graph_handles_round_trip: the eight captured handle sets)
+- **Method:** REA static analysis (pseudocode of the functions named, table bytes at 0x180153dd0); captures of Access's plug-in under Wine measured by pixel (2026-12-14); unit test seen red against the old geometry, green with (A)
+- **Confidence:** HIGH (geometry, captured in five states at two widths, matches the static reading to the px)
+- **Hardware:** yes (Access's plug-in ran against our TI2 for the captures; edit buffer only), the drawing itself needs none
 
 ### E658
 
