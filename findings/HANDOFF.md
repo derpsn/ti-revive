@@ -32,10 +32,10 @@ START HERE next session: `git pull` on round-0.8.47; then
 
 ## Where things stand
 
-- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011; site rebuilt, live main 25f99565).
-  It contains everything of rc8-rc25: #37 full AU parameter list 0..10371 like the original (E647-E649, E651),
-  free-midi-in on all OS (E650), ports without the plug-in + midi-signin (#65, E628), Wayland answer fix (#73, E652),
-  editor pictures per instance (E638), Linux sequencer retry (E643), review 2026-12-10 fixes.
+- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011; site rebuilt, live main 25f99565):
+  #37 AU parameter list (E647-E651), free-midi-in (E650), #65 ports (E628), #73 (E652), E638, E643, review 12-10.
+- **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select, re-seen in
+  win10ref). Reddit user (TI2 Keyboard) gets the RAM route (CC backup/restore, browser drags ROM -> RAM/library).
 - **0.8.47-rc2..rc7** (2026-12-12..14, details in the log): rc2 Modern skin alpha + Options window + #74/#75; rc3-rc7
   hub notice and library folders (#76). Native Wayland NOT in release builds (user decision). The mac CI job got
   cancelled in rc5/rc7 without a failing step: `gh run rerun --failed` fixed both.

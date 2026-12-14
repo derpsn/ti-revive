@@ -4153,7 +4153,7 @@ Plugin Latency in the original has no control in the plug-in's editor, the Contr
 
 ### E459
 
-**Firmware/bootloader path of the original, seen on the wire, for TI Revive to NEVER send (AGENTS.md rule 2).** The maintainer drove the Virus Control Center 5.1.7 in win10ref on the maintainer's own TI2 Desktop; usbmon on the host (captures/vcc-084111.pcapng). OK on the first page (device select) sends OUT bmRequestType 0x41, bRequest 1, wIndex 0x27, 1 byte 0x55, twice, 2 s apart (after flash reads by wIndex 0x12 addresses FF7FA0..800050 and reads on 0xC1/0x81, already known); about 1-2 s later the unit disconnects and re-enumerates with the same descriptors (133e:0815, bcdDevice 3.00) in a bootloader menu ('Backup & Restore', 'Burn to Flash ROM', 'OS Updater'). In that mode the traffic is OUT 0x41 req 1 wIndex 0x11 (4-byte addresses, 36-byte data blocks, 1- and 2-byte commands) and IN 0xC1 req 0x81 wIndex 0x10 (34-, 4- and 2-byte answers). A library burned to ROM bank Z (maintainer's choice; display 'WRITING ROM BANKS', 'CONNECTED'): commands 65 72, then 7a about every 6-8 s, 73 f2, 73 f3, 65 7e, a second phase the same way, 65 00, 65 7e; 377 two-byte status polls; it ended with 'Applying device settings'. Device > Switch device reboots the unit back to normal mode (re-enumerated, worked in the VM again). The OS Updater page (bundled and installed OS both 5.1.7.00) was looked at, not run. Meanings of the commands not established; wIndex 0x27 maps to the driver's IOCTL 0x22009C in spec.md's table. Side effect: each reboot left a stale hostdev in libvirt, so re-attaching needed detach-device-alias first.
+**Firmware/bootloader path of the original, seen on the wire, for TI Revive to NEVER send (AGENTS.md rule 2).** The maintainer drove the Virus Control Center 5.1.7 in win10ref on the maintainer's own TI2 Desktop; usbmon on the host (captures/vcc-084111.pcapng). OK on the first page (device select) sends OUT bmRequestType 0x41, bRequest 1, wIndex 0x27, 1 byte 0x55, twice, 2 s apart (after flash reads by wIndex 0x12 addresses FF7FA0..800050 and reads on 0xC1/0x81, already known); about 1-2 s later the unit disconnects and re-enumerates with the same VID/PID (133e:0815, bcdDevice 3.00 here, 1.00 in the 2026-12-14 run: E665) in a bootloader menu ('Backup & Restore', 'Burn to Flash ROM', 'OS Updater'). In that mode the traffic is OUT 0x41 req 1 wIndex 0x11 (4-byte addresses, 36-byte data blocks, 1- and 2-byte commands) and IN 0xC1 req 0x81 wIndex 0x10 (34-, 4- and 2-byte answers). A library burned to ROM bank Z (maintainer's choice; display 'WRITING ROM BANKS', 'CONNECTED'): commands 65 72, then 7a about every 6-8 s, 73 f2, 73 f3, 65 7e, a second phase the same way, 65 00, 65 7e; 377 two-byte status polls; it ended with 'Applying device settings'. Device > Switch device reboots the unit back to normal mode (re-enumerated, worked in the VM again). The OS Updater page (bundled and installed OS both 5.1.7.00) was looked at, not run. Meanings of the commands not established; wIndex 0x27 maps to the driver's IOCTL 0x22009C in spec.md's table. Side effect: each reboot left a stale hostdev in libvirt, so re-attaching needed detach-device-alias first.
 
 - **Date:** 2026-11-08
 - **Pointer:** capture, the maintainer's screens
@@ -7944,3 +7944,30 @@ before, green after; NOT tested on hardware or by ear. The original driver alway
 - **Method:** hardware test (win11 VM, Live 11 driven by in-guest clicks), asiohost
 - **Confidence:** HIGH (Live 11 on Windows 11; Cubase not tried)
 - **Hardware:** yes (our TI2 Desktop in the win11 VM)
+
+### E665
+
+Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting the
+device really put the Virus into its bootloader, or is ROM burning a normal-mode write?). win10ref, Virus Control
+Center 5.1.7 + Access driver 2.9.66, our TI2 Desktop passed through; the maintainer clicked, usbmon on the host
+(captures/vcc-bootloader-20261214.pcapng, local). (1) Selecting the Virus and OK on the first page sends OUT 0x41
+req 1 wIndex 0x27, 1 byte 0x55 (once this time; twice in E459) at 16:27:46; the unit disconnects at once and
+re-enumerates 6 s later as 133e:0815 with **bcdDevice 0x0100** (9 descriptor reads on that address), where normal
+mode reports 0x0300 before and after (E099). In E459's capture (vcc-084111) the bootloader address reported 0x0300,
+so bcdDevice is not a reliable bootloader marker (why it changed is open; between the two runs ROM Z was burned,
+E459/E500). (2) In bootloader mode, with nothing chosen on the Burn or OS pages, the Control Center sent only:
+`fe` status queries, `72` + address reads of the identification blocks (FF7FA0..FF7FE0, 800000..800040, E026), and
+`75` + 16-bit address + 32 bytes into 0x7300..0x7680 followed by `7a`, three times: 5-byte pixel columns that spell
+"CONNECTED" - the bootloader's display memory, i.e. command 0x75 is a plain RAM write and 0x7a shows the display
+(the same 0x75 carries SRAM pages in a restore, E313). No erase, no flash write. (3) Device > Switch device: the
+unit disconnects at 16:30:28 and comes back in normal mode (0x0300), plug-in path working; libvirt kept a stale
+hostdev for the bootloader address again (removed with detach-device-alias). (4) The Access Quickstart (Virus TI
+Quickstart, "Virus Control Center" > "Burn To Flash") documents ROM burning as a normal user feature (filling the
+26 ROM banks, user-bank icon, factory banks back via the Advanced menu) - but it runs only in this bootloader mode,
+so it stays out of TI Revive (AGENTS.md rule 2, maintainer 2026-12-14: users keep their own sounds in RAM for now).
+
+- **Date:** 2026-12-14
+- **Pointer:** captures/vcc-bootloader-20261214.pcapng (+ .meta), host kernel log 16:23-16:31; E459, E313, E099
+- **Method:** hardware test (win10ref, original Control Center, maintainer clicking) + usbmon
+- **Confidence:** HIGH (bootloader entry on OK, bcdDevice 0x0100 this run, read-only traffic) / MED (0x75 = display RAM, from the glyphs) / open (why bcdDevice differs from E459)
+- **Hardware:** yes (our TI2 Desktop in win10ref)
