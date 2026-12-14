@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-**v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets): sorted Personal Libraries; user tests, then #76. Today: GitHub check with the user (#74/#75 confirmed + closed,
+**v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets): library folders work (user, Linux); #76 answered. Today: GitHub check with the user (#74/#75 confirmed + closed,
 #77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
 broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
 behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
@@ -65,7 +65,7 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #77 | kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46: error 31 on eps 85/86 (E659). SOLVED by the reporter (rear USB 3.2 port + 48 kHz); E662: the log ties it to the port (error 31 also at 48 kHz on the old port, none in 1.5 h on the new one). Correction posted (-7690841726): asked for 44.1 kHz on the new port + parent chain of both ports | reporter | 2026-12-14 |
-| #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in code (E663, ef013479 + 2e483f1a): Windows Documents known folder + CC Options "Library folders" (Save in: Choose... / Restore default; page seen on Xvfb via ffmpeg -window_id grab, looks right). Test folders for the user in ~/TI-Revive-Library-Test; plug-in browser check needs the current build in ~/.vst3. Clarification (Mac remark = load places) not posted | user (check page + browser), then us (post) | 2026-12-14 |
+| #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
 | #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
