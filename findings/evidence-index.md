@@ -383,7 +383,7 @@ Entries: 660. Marks after an entry: its lowest confidence level when below HIGH,
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
-- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ... (LOW)
+- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 
 ## SysEx and parameter protocol (157)
 
@@ -1217,7 +1217,7 @@ Entries: 660. Marks after an entry: its lowest confidence level when below HIGH,
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
 - [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
-- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ... (LOW)
+- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 
 ## Access software (Virus Control, Control Center, installer) (264)
@@ -1706,7 +1706,7 @@ Entries: 660. Marks after an entry: its lowest confidence level when below HIGH,
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 - [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
-- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ... (LOW)
+- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 
 ## macOS and Audio Unit (271)
@@ -2867,7 +2867,7 @@ Entries: 660. Marks after an entry: its lowest confidence level when below HIGH,
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
-- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ... (LOW)
+- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 
 ## User reports (GitHub issues, forums) (212)
 
@@ -3081,7 +3081,7 @@ Entries: 660. Marks after an entry: its lowest confidence level when below HIGH,
 - [E655](evidence.md#e655) #37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
-- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ... (LOW)
+- [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 
 ## Safety (rule 2): sends that can hurt the Virus (75)

@@ -213,13 +213,10 @@ static void in_cb(struct libusb_transfer *t)
     S.frames += frames;
     S.delivered_ms += (uint64_t)t->num_iso_packets;
     if (S.frames >= S.next_log) {
-        const uint64_t *z = S.ps.size;
-        vti_log("usbaudio: %llu frames, packets 43/44/45: %llu/%llu/%llu, errors %llu, stalled %llu ms; out of range "
-                "(silence): empty %llu, 1-42 %llu, 46 %llu, 47-49 %llu, more %llu",
-                (unsigned long long)S.frames, (unsigned long long)z[VTI_PKT_43], (unsigned long long)z[VTI_PKT_44],
-                (unsigned long long)z[VTI_PKT_45], (unsigned long long)S.errs, (unsigned long long)S.gaps,
-                (unsigned long long)z[VTI_PKT_EMPTY], (unsigned long long)z[VTI_PKT_SHORT],
-                (unsigned long long)z[VTI_PKT_46], (unsigned long long)z[VTI_PKT_48K], (unsigned long long)z[VTI_PKT_LONG]);
+        char pk[200];
+        vti_pktstat_line(&S.ps, pk, sizeof pk);
+        vti_log("usbaudio: %llu frames, errors %llu, stalled %llu ms; %s", (unsigned long long)S.frames,
+                (unsigned long long)S.errs, (unsigned long long)S.gaps, pk);
         S.next_log += (uint64_t)S.rate * 60;
     }
     if (libusb_submit_transfer(t)) {

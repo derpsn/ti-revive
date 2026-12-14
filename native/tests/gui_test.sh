@@ -12,8 +12,12 @@ command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped";
 mode=$1
 shift
 out=$(mktemp)
-trap 'rm -f "$out"' EXIT
 fail() { cat "$out"; echo "FAIL: $*"; exit 1; }
+isolated() { grep -q "cannot connect to the TI Revive broker" "$out" || fail "the test reached a broker (it must not touch the Virus)"; }
+# an empty runtime folder for the tests that need no Virus: no broker socket there, so the plug-in cannot reach the
+# real Virus (or take it from the user's DAW) while ctest runs; a broker started by hand on /tmp is still found
+norun=$(mktemp -d)
+trap 'rm -f "$out"; rm -rf "$norun"' EXIT
 
 case $mode in
 duplicate)
@@ -50,13 +54,14 @@ wayland)
     # the answer in $got; without Access files the test is skipped from here, the main shell (an exit inside
     # $(...) only left the subshell, and the skip came out as a failure)
     answer() { # $1 = VTI_NATIVE_WAYLAND, $2 = extra nativehost flag
-        VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
+        XDG_RUNTIME_DIR="$norun" VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
             $2 >"$out" 2>&1
         if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
             cat "$out"
             echo "no Access files (the editor needs them, e.g. CI): skipped"
             exit 77
         fi
+        isolated
         got=$(sed -n 's/^editor platform types: X11 1 Wayland \([01]\)$/\1/p' "$out")
     }
     nativehost=$1
@@ -74,7 +79,7 @@ reopen)
     # reopened editor (a DAW's FX window closed and opened) must neither decode nor tile any picture a second time
     plugin=$(cd "$2" && pwd)
     # the original look whatever the user chose (the Modern skin decodes no pictures)
-    VTI_SKIN_MODERN=0 VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
+    XDG_RUNTIME_DIR="$norun" VTI_SKIN_MODERN=0 VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
         "$plugin" --editor --reopen 4 --seconds 7 >"$out" 2>&1
     rc=$?
     if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
@@ -83,6 +88,7 @@ reopen)
         exit 77
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    isolated
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the editor was not reopened"
     # #73: Bitwig 6.2 with Wayland took our yes to Wayland (the SDK's default) and got no window: X11 only
     grep -q "editor platform types: X11 1 Wayland 0" "$out" || fail "the editor must take X11 and refuse Wayland (#73)"
@@ -102,14 +108,14 @@ pages)
     # until the next resize (the editor "hung" on the Osc page, user 2026-11-29). $3 = gui_pages.py
     plugin=$(cd "$2" && pwd)
     xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
-        VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 \
+        XDG_RUNTIME_DIR="$5" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 \
             "$1" "$2" --editor --resize 1360 769 --seconds 24 >"$4" 2>&1 &
         sleep 9
         python3 -I "$3" 1.4995 >>"$4.py" 2>&1
         rc=$?
         wait
         cat "$4.py" >>"$4"; rm -f "$4.py"
-        exit $rc' sh "$1" "$plugin" "$3" "$out"
+        exit $rc' sh "$1" "$plugin" "$3" "$out" "$norun"
     rc=$?
     if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
         cat "$out"
@@ -117,6 +123,7 @@ pages)
         exit 77
     fi
     [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+    isolated
     [ $rc -eq 0 ] || fail "a page tab did not switch the page after a resize"
     ;;
 skin)
@@ -134,7 +141,7 @@ skin)
         exit 77
     fi
     home=$(mktemp -d)
-    trap 'rm -rf "$home"; rm -f "$out"' EXIT
+    trap 'rm -rf "$home" "$norun"; rm -f "$out"' EXIT
     mkdir -p "$home/.local/share/virus-ti-native" "$home/run"
     ln -s "$cache" "$home/.local/share/virus-ti-native/cache"
     timeout 110 xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '

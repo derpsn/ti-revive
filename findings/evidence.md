@@ -7858,12 +7858,23 @@ connects and a broker restart. 44.1 kHz on the new port was not tried, so the ra
 (LOW), but 48 kHz alone did not stop the errors. Side finding: at 48 kHz the broker's minute line prints the correct
 47-49 frame packets under "out of range (silence)": the label is fixed text from the 44.1 kHz case
 (src/broker/vtiusbaudio.c, vtiusbaudio_libusb.c), while pktstat.h counts them as in range; misleading when reading
-a 48 kHz log, no effect on the audio.
+a 48 kHz log, no effect on the audio (fixed in round 0.8.47: `vti_pktstat_line` labels the packets for the wanted
+rate, and 46 frames now count as good at 44.1 kHz, as `vti_pkt_in_range` always did).
+Second follow-up (reporter, 2026-12-14 08:15 UTC, new tirevive-broker.log + device parent chains): 44.1 kHz on the
+new port works. The log has two 44.1 kHz sessions after the port change, 00:25:34-00:40:34 (15 min) and 00:43:32 to
+the end (5 min), each with `errors 0` in every minute line and no error 31 while streaming. The two error 31 bursts
+of that night (00:23:44 after the plug-in had left, 00:40:34 mid-stream) both come with error 433 / 995 / 22 and
+"WinUSB interfaces not found" for 30 s to 2 min: the device left the bus, most likely the reporter replugging to read
+the other port's chain (our reading, not stated by them). Parent chains: the failing port is `Generic USB Hub
+VID_174C PID_2074` (ASMedia vendor ID) -> `USB Root Hub (USB 3.0)` -> Intel USB 3.20 xHCI (PCI 8086:7AE0, subsystem
+vendor 1043 = ASUS), the working one goes straight to the same root hub. So both rear ports share one Intel
+controller; the failing one sits behind an on-board ASMedia hub. Error 31 at both rates behind the hub, none at
+either rate on the direct port: the hub is the cause, not the rate.
 
 - **Date:** 2026-12-14
-- **Pointer:** #77 comments of 2026-12-14 06:23-06:38 (tirevive-broker.log, diag.log, test report); E641, E659, E660, E661; src/broker/pktstat.h
+- **Pointer:** #77 comments of 2026-12-14 06:23-06:38 and 08:15 (tirevive-broker.log, diag.log, test report); E641, E659, E660, E661; src/broker/pktstat.h
 - **Method:** user log analysis
-- **Confidence:** HIGH (error 31 at 48 kHz on the old port, none after the port change) / LOW (44.1 kHz on the new port untested)
+- **Confidence:** HIGH (error 31 at both rates behind the ASMedia hub, none at either rate on the direct port; 20 min at 44.1 kHz on the direct port)
 - **Hardware:** yes (reporter's TI Desktop)
 
 ### E663

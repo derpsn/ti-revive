@@ -6,6 +6,7 @@
 // 44.1 kHz, 47-49 at 48 kHz; a long run of the other rate's sizes is the lost rate. A zeroed statistic is at 44.1 kHz.
 #pragma once
 #include <stdint.h>
+#include <stdio.h>
 
 enum { VTI_PKT_EMPTY, VTI_PKT_SHORT, VTI_PKT_43, VTI_PKT_44, VTI_PKT_45, VTI_PKT_46, VTI_PKT_48K, VTI_PKT_LONG,
        VTI_PKT_BUCKETS };
@@ -90,4 +91,23 @@ static inline unsigned vti_pkt_out(uint32_t rate, uint32_t f, unsigned nominal, 
 static inline int vti_pktstat_rate_lost(const vti_pktstat *s)
 {
     return s->bad && vti_pkt_in_range(vti_pktstat_rate(s) == 48000 ? 44100 : 48000, s->bad_frames);
+}
+
+// the packet part of the broker's minute line, labelled for the wanted rate (#77/E662: a fixed 44.1 kHz label put
+// the good 47-49 packets of a 48 kHz stream under "out of range")
+static inline void vti_pktstat_line(const vti_pktstat *s, char *b, size_t n)
+{
+    const uint64_t *z = s->size;
+    if (vti_pktstat_rate(s) == 48000)
+        snprintf(b, n, "packets 47-49: %llu; out of range (silence): empty %llu, 1-42 %llu, 43-46 %llu, more %llu",
+                 (unsigned long long)z[VTI_PKT_48K], (unsigned long long)z[VTI_PKT_EMPTY],
+                 (unsigned long long)z[VTI_PKT_SHORT],
+                 (unsigned long long)(z[VTI_PKT_43] + z[VTI_PKT_44] + z[VTI_PKT_45] + z[VTI_PKT_46]),
+                 (unsigned long long)z[VTI_PKT_LONG]);
+    else
+        snprintf(b, n, "packets 43/44/45/46: %llu/%llu/%llu/%llu; out of range (silence): empty %llu, 1-42 %llu, "
+                 "47-49 %llu, more %llu", (unsigned long long)z[VTI_PKT_43], (unsigned long long)z[VTI_PKT_44],
+                 (unsigned long long)z[VTI_PKT_45], (unsigned long long)z[VTI_PKT_46],
+                 (unsigned long long)z[VTI_PKT_EMPTY], (unsigned long long)z[VTI_PKT_SHORT],
+                 (unsigned long long)z[VTI_PKT_48K], (unsigned long long)z[VTI_PKT_LONG]);
 }

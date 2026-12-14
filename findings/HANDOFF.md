@@ -15,13 +15,13 @@ Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-stor
 
 START HERE next session: `git pull` on round-0.8.47; then (0) user smoke test of rc7 in REAPER/Bitwig: hover at a
 size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig test with
-`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review: the
+`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0a2) #77: reporter answered (44.1 kHz fine on the direct port, old port behind an ASMedia board hub,
+E662 HIGH): reply + close with the user; (0b) open from the review: the
 original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font map
 per thread is never freed (61b34d4e); (1) Mac: rc7 not installed (unreachable 2026-12-14): push the rc7 mac folder,
 user installs; LCD hub notice still unseen; (2) GitHub with the user: #77 and #76 wait on the reporters (44.1 kHz on
 the new port + parent chain; imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
-Plex, the two ctest tests without the fake flag, ASIO buffer for Live, README:329 "the original gives the same advice"
-vs E660, broker "out of range" label at 48 kHz), then the round test (risk.py, hil.sh, checklist) and the release
+Plex, ASIO buffer for Live), then the round test (risk.py, hil.sh, checklist) and the release
 routine for 0.8.47 (README/site already describe the library folders).
 
 ## Where things stand
@@ -66,7 +66,7 @@ routine for 0.8.47 (README/site already describe the library folders).
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #77 | kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46: error 31 on eps 85/86 (E659). SOLVED by the reporter (rear USB 3.2 port + 48 kHz); E662: the log ties it to the port (error 31 also at 48 kHz on the old port, none in 1.5 h on the new one). Correction posted (-7690841726): asked for 44.1 kHz on the new port + parent chain of both ports | reporter | 2026-12-14 |
+| #77 | kphaimany, Win11 26H2, TI Desktop, Live 12.4, 0.8.46: error 31 on eps 85/86 (E659). SOLVED by the reporter (rear USB 3.2 port + 48 kHz); E662: the log ties it to the port (error 31 also at 48 kHz on the old port, none in 1.5 h on the new one). Correction posted (-7690841726). Reporter answered 08:15: 44.1 kHz on the direct port clean (15 + 5 min), old port behind ASMedia hub 174C:2074 (E662 HIGH) | us: reply, close | 2026-12-14 |
 | #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
@@ -100,16 +100,15 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
    (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
    Open: Browser names clip with Plex; Modern CONFIG page lower half empty now; Esc not exercised; keys other than
-   Esc reach the editor under the window; gui_wayland_answer + gui_editor_reopen run without
-   VTI_NATIVE_FAKE_PRESENT (may reach the Virus); Windows/macOS look not seen (Windows font path fix compiled in
+   Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
    rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
    1.20 < 1.22, protocols 1.25 < 1.33). DECIDED (user 2026-12-12): keep it so; maybe move the Linux build to 24.04
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
-7. Small: broker minute line says "out of range (silence)" for good 48 kHz packets (E662); vticore.h VTI_EP_MI03_IN
-   comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; README:471 (#67); local build version line shows a stale hash (cosmetic).
+7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
+   comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 
 ## Not verified on hardware
 
