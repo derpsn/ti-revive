@@ -221,18 +221,18 @@ private:
             ->setText("Where the plug-in saves libraries (imports, Create Empty Library), and more folders it lists "
                       "under \"More Libraries\". The Documents folder stays listed when you save elsewhere.");
         y += 34;
-        const CCoord bx = W - M - 16 - 190;
+        const CCoord bx = W - M - 16 - 220;
         text(list, CRect(M, y + 4, M + 60, y + kLineH), kDim, kNormalFontSmall)->setText("Save in:");
         store_ = path_label(list, CRect(M + 60, y + 2, bx - 8, y + kLineH - 2));
         list->addView(new CTextButton(CRect(bx, y, bx + 90, y + kLineH - 2), this, kChooseStore, "Choose..."));
-        list->addView(new CTextButton(CRect(bx + 100, y, bx + 190, y + kLineH - 2), this, kResetStore, "Documents"));
+        list->addView(new CTextButton(CRect(bx + 100, y, bx + 220, y + kLineH - 2), this, kResetStore, "Restore default"));
         y += kLineH;
         text(list, CRect(M, y + 4, W - M - 16, y + 22), kDim, kNormalFontSmall)->setText("More Libraries:");
         y += 22;
         rows_y_ = y;
         for (int i = 0; i < kMaxFolders; i++, y += kLineH) {
             folders_.push_back(path_label(list, CRect(M + 12, y + 2, bx + 90, y + kLineH - 2)));
-            removes_.push_back(new CTextButton(CRect(bx + 100, y, bx + 190, y + kLineH - 2), this, kFirstRemove + i,
+            removes_.push_back(new CTextButton(CRect(bx + 100, y, bx + 220, y + kLineH - 2), this, kFirstRemove + i,
                                                "Remove"));
             list->addView(removes_.back());
         }
