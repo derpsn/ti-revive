@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-**v0.8.47-rc7** (49c565cc; CI 49266306226: mac cancelled, rerun running): sorted Personal Libraries; Linux has it, user tests. Today: GitHub check with the user (#74/#75 confirmed + closed,
+**v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets): sorted Personal Libraries; user tests, then #76. Today: GitHub check with the user (#74/#75 confirmed + closed,
 #77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
 broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
 behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
@@ -36,8 +36,8 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
   (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
   flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
   wayland-protocols >= 1.33; decided by the user to keep it so).
-- Installed rc6: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
-  rc6 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
+- Installed rc7: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
+  rc7 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
 
 ## Machines
 
@@ -48,7 +48,7 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** 0.8.47-rc6 installed (setup.exe /quiet exit 0, VST3 has c66d6c31, 2026-12-14), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** 0.8.47-rc7 installed (setup.exe /quiet exit 0, VST3 has 49c565cc, 2026-12-14), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
