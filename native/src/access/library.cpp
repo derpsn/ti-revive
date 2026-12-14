@@ -469,4 +469,14 @@ std::vector<std::string> numbered_library_names(const std::vector<std::string> &
     return out;
 }
 
+std::vector<size_t> library_order(const std::vector<std::string> &names)
+{
+    std::vector<size_t> o(names.size());
+    std::vector<std::string> key;
+    for (size_t i = 0; i < names.size(); i++)
+        o[i] = i, key.push_back(ascii_lower(names[i]));
+    std::stable_sort(o.begin(), o.end(), [&key](size_t a, size_t b) { return key[a] < key[b]; });
+    return o;
+}
+
 } // namespace vti

@@ -649,3 +649,17 @@ TEST(library_names_numbered)
            std::vector<std::string>{"My Patches (1)", "Leads/Bass", "Test", "My Patches (2)", "Bass", "My Patches (3)"}));
     CHECK(vti::numbered_library_names({}).empty());
 }
+
+// #76: Personal Libraries from several folders, sorted like one folder: by name, case ignored, a library's subfolder
+// ("Leads/...") among the names; equal names keep their order, so "My Patches (1)" stays before "(2)"
+TEST(library_order_by_name)
+{
+    const std::vector<std::string> names = {"Test", "My Patches (1)", "inside/Test", "Leads/Hard", "atomizer",
+                                            "My Patches (2)", "Lofi"};
+    std::vector<std::string> sorted;
+    for (size_t i : vti::library_order(names))
+        sorted.push_back(names[i]);
+    CHECK((sorted == std::vector<std::string>{"atomizer", "inside/Test", "Leads/Hard", "Lofi", "My Patches (1)",
+                                              "My Patches (2)", "Test"}));
+    CHECK(vti::library_order({}).empty());
+}

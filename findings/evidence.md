@@ -7880,7 +7880,9 @@ per folder: "it all under personal libraries ... concatenated", replacing the pe
 or inside one listed already is left out (load_libraries reads subfolders), compared as written. A name found more
 than once in Personal Libraries gets " (1)", " (2)".. in the list's order (save place, Documents, the folders;
 numbered_library_names, test library_names_numbered, red with the numbering removed); a library dropped or created
-later keeps its plain name until the next load. Remote Templates and the Control Center's Backups stay
+later keeps its plain name until the next load. Since rc7 (user after rc6: "can we add sorting too?") the
+libraries are sorted by name after loading, ASCII case ignored, equal names in their order (library_order, test
+library_order_by_name, red without the sort); one added while the plug-in runs goes to the end until the next load. Remote Templates and the Control Center's Backups stay
 next to the Documents folder (documents_library_dir). (3) The Control Center's Options pages: the plain look has a Library
 folders block in its scrolling list (Save in: Choose... / Restore default; up to five More Libraries folders: Add
 folder... / Remove); the Access look (its own pages, skinpage.cpp; missing in rc3; rc4's rows after the options were

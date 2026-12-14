@@ -3820,6 +3820,17 @@ void VirusPlugin::load_banks()
     names = vti::numbered_library_names(names);
     for (size_t k = 0; k < personal.size(); k++)
         lib_names_[personal[k]] = names[k];
+    // sorted by name like one folder (#76: several folders in one menu); the menus group by lib_roots_. Nothing
+    // refers to a library's index yet (only load_banks has run), so the lists and their banks move together
+    std::vector<std::string> n2, p2, r2;
+    std::map<int, std::vector<std::vector<uint8_t>>> b2;
+    for (size_t i : vti::library_order(lib_names_)) {
+        b2[LIB_BASE + (int)n2.size()] = std::move(banks_[LIB_BASE + (int)i]);
+        n2.push_back(lib_names_[i]), p2.push_back(lib_paths_[i]), r2.push_back(lib_roots_[i]);
+    }
+    for (auto &[b, v] : b2)
+        banks_[b] = std::move(v);
+    lib_names_.swap(n2), lib_paths_.swap(p2), lib_roots_.swap(r2);
     // like the original: only the plug-in's own cache; without one the first start syncs the whole RAM
     // the Virus is not chosen yet: Virus 1's folder; sync_banks() loads the right one once it is (#50)
     ram_cache_from_ = bank_cache_dir();

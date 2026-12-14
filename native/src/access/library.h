@@ -82,6 +82,9 @@ std::vector<std::string> more_library_folders();
 bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error);
 // names that occur more than once get " (1)", " (2)".. in their order (#76: one list from several folders)
 std::vector<std::string> numbered_library_names(const std::vector<std::string> &names);
+// the order to list `names` in: by name, ASCII case ignored, equal names in their order (#76: one list from several
+// folders, sorted like one folder)
+std::vector<size_t> library_order(const std::vector<std::string> &names);
 // XDG_DOCUMENTS_DIR from the text of user-dirs.dirs ($HOME expanded); empty if missing, relative or the home itself
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs);
 
