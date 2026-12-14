@@ -7815,3 +7815,27 @@ device's parent chain shows; scripts/tirevive-usbinfo.ps1 does not list the pare
 - **Method:** static analysis (REA, Ghidra 12.1.4), not seen at runtime
 - **Confidence:** HIGH (hub walk and its condition, the IOCTL, cycle port in the driver) / MEDIUM (the root-hub dialog is never shown) / LOW (why Access cycles the port)
 - **Hardware:** no
+
+### E661
+
+TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, no port
+cycle). At every open the broker walks up from the Virus, read-only (src/broker/hubpath.h; libusb: libusb_get_parent,
+a parent with port number 0 is the root hub, descriptors only, nothing opened; Windows: winslot.h, CM_Get_Parent from
+the MI_03 interface's composite device, "USB\ROOT_HUB..." or any non-USB node ends the walk, name from Device Manager).
+It logs `vti: the Virus is connected through a USB hub: <hubs> - a port on the computer itself is safer (E660)` and
+sends the hubs in INFO (`hub=...`, at HELLO and again to every client when the Virus opens; an INFO without it clears
+the plug-in's copy). The plug-in logs `the Virus is connected through a USB hub (...)` to diag.log at the end of every
+bank sync and, after a clean sync, shows "The Virus is behind a USB hub / a port on the computer is safer" on the LCD;
+"does not answer" (E591) and "RAM banks may be out of date" win over it. Tested: unit tests test_hubpath (6, red
+against a stub first), broker_info_hubs (red against a stub), brokermsg_info_names_hubs (red with the broker's INFO
+broken on purpose); full ctest 19/19 on Linux (gui_duplicate_editors skipped without a Virus). The libusb walk run
+read-only on this PC's real USB tree with a scratch program using the same callbacks: a 12 Mbit/s audio device behind
+three hubs gave 3 hubs nearest first, devices on the computer's own ports 0, root hubs 0 (matches `lsusb -t`).
+Windows broker cross-compiled with mingw-w64 without warnings, not run; macOS not built. Not yet seen with a Virus
+behind a hub on any OS.
+
+- **Date:** 2026-12-14
+- **Pointer:** src/broker/hubpath.h, winslot.h (winslot_hubs), vticore.c (open_slot), vticore_winusb.c, vtibroker.c, vtibroker_posix.c (send_infos); native/src/device/broker.cpp (INFO hub=); native/plugin/source/virusplugin.cpp (end of the bank sync); native/tests/test_hubpath.cpp, test_broker.cpp, test_brokermsg.cpp; #77, E660
+- **Method:** unit tests, a read-only libusb run on the Linux host, builds
+- **Confidence:** HIGH (Linux walk, messages, tests) / LOW (Windows and macOS walks: not run)
+- **Hardware:** no (the Linux USB tree without a Virus; no Virus behind a hub yet)

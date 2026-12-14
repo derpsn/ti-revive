@@ -476,6 +476,12 @@ def page_landing(latest, releases, sums):
       Virus live. TI Revive supports it: when your DAW renders offline (export, freeze, offline bounce), the plug-in
       holds each block until the Virus has made its sound. The render is right, but not faster than the song: the
       Virus plays in real time. Right after a project opens, the render first waits a few seconds for the Virus.</p></details>
+      <details><summary>"The Virus is behind a USB hub"</summary>
+      <p>Since 0.8.47. When the Virus is connected through a USB hub (a separate hub, a dock, or a hub inside the
+      computer's front panel), the plug-in says so on its display after the bank sync, and the broker log names the
+      hubs. The Virus works through a hub, but a hub is one more link that can drop: if notes hang or the Virus stops
+      answering, connect it to a USB port on the computer itself. The original Virus Control checks the same at every
+      start; TI Revive only tells you.</p></details>
       <details><summary>REAPER on Linux: stay in REAPER while a render runs</summary>
       <p>REAPER 7.82 on Linux can crash right after a render from the render dialog if another program had the focus
       when the render window closed, for example when you clicked into a terminal or a browser during the render.

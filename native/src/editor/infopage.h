@@ -66,7 +66,9 @@ inline const std::vector<ChangeNote> &changelog()
           "TI Revive Options: the plug-in's own settings now open from the ? menu in a window of their own; the "
           "CONFIG page shows only the original's controls again.",
           "Sound in hosts that pass only the first output, such as Maschine (#74).",
-          "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75)."}},
+          "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75).",
+          "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "
+          "hang or the Virus stops answering, use a USB port on the computer itself (#77)."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "

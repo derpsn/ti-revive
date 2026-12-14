@@ -13,7 +13,7 @@
 // (devslot.h, #45): pipe, mutex, audio memory and log with "-N")
 #include "vticore.h"
 #include "vtiproto.h"
-#include "brokerinfo.h"
+#include "hubpath.h" // INFO: our version and the hubs above the Virus (brokerinfo.h, E660)
 #include "flashinfo.h"
 #include "ctrlguard.h"
 #include "outfill.h"
@@ -706,6 +706,8 @@ static DWORD WINAPI device_thread(LPVOID unused)
                     vti_keyport_start();
                 uint32_t st = 1;
                 broadcast(VTIMSG_STATE, &st, 4, NULL, 0);
+                char info[384]; // INFO again: the hubs above the Virus now open (E660)
+                broadcast(VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, vti_hubs(g_dev)), NULL, 0);
             }
         }
         // the Virus left the stream's rate (E175/E241): the stream switches away and back (vti_relock, E331); log the
@@ -860,8 +862,11 @@ static DWORD WINAPI client_thread(LPVOID arg)
                 state_sent = 1;
             }
             {
-                char info[96];
-                send_msg(c, VTIMSG_INFO, info, vti_info_text(info, sizeof info), NULL, 0); // our version (INFO box)
+                char hubs[256], info[384]; // our version (INFO box) and the hubs above the Virus (E660)
+                EnterCriticalSection(&g_cs_dev);
+                snprintf(hubs, sizeof hubs, "%s", g_dev ? vti_hubs(g_dev) : "");
+                LeaveCriticalSection(&g_cs_dev);
+                send_msg(c, VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, hubs), NULL, 0);
             }
             break;
         case VTIMSG_OBSERVE: { // read-only observer: no RX, no writes; traffic copy, log and status instead

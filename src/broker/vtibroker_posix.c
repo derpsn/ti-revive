@@ -11,7 +11,7 @@
 // /tmp, vti_sock_path); Virus N > 1 (several connected, devslot.h, #45): vtibroker-<uid>-N.sock, its own audio memory
 #include "vticore.h"
 #include "vtiproto.h"
-#include "brokerinfo.h"
+#include "hubpath.h" // INFO: our version and the hubs above the Virus (brokerinfo.h, E660)
 #include "flashinfo.h"
 #include "ctrlguard.h"
 #include "outfill.h"
@@ -229,6 +229,16 @@ static int may_use(client *c) // not an observer, not a waiting plug-in
 static uint32_t state_of(const client *c, int dev_open) // g_cs_clients held
 {
     return vti_client_state(dev_open, vti_is_plugin(c->name), c == g_owner);
+}
+
+// INFO again after an open: the hubs of the device now open, "" when it is on the computer's own port (E660)
+static void send_infos(void) // g_cs_dev and g_cs_clients held
+{
+    char info[384];
+    const int n = vti_info_text_hubs(info, sizeof info, g_dev ? vti_hubs(g_dev) : "");
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        if (g_clients[i] && !g_clients[i]->observer && g_clients[i]->ready)
+            send_msg(g_clients[i], VTIMSG_INFO, info, n, NULL, 0);
 }
 
 static void send_states(int dev_open) // g_cs_clients held
@@ -1054,6 +1064,7 @@ static void *device_thread(void *unused)
                 vti_keyport_start();
             pthread_mutex_lock(&g_cs_clients);
             send_states(1);
+            send_infos();
             pthread_mutex_unlock(&g_cs_clients);
         }
         // the Virus left the stream's rate (E175/E241: after a wake, a replug): the stream already sends it silent
@@ -1230,6 +1241,8 @@ static void *client_thread(void *arg)
                     g_owner = c;
             }
             uint32_t st = state_of(c, g_dev != NULL);
+            char hubs[256];
+            snprintf(hubs, sizeof hubs, "%s", g_dev ? vti_hubs(g_dev) : ""); // for INFO below (E660)
             c->ready = 1;
             if (vti_is_plugin(c->name))
                 blog(c == g_owner ? "the plug-in owns the Virus" : "plug-in waiting: another program's plug-in uses the Virus");
@@ -1239,8 +1252,8 @@ static void *client_thread(void *arg)
                 blog("client hello, protocol %u%s%s", h.len >= 4 ? *(uint32_t *)buf : 0, c->name[0] ? ": " : "", c->name);
             send_msg(c, VTIMSG_STATE, &st, 4, NULL, 0);
             if (h.type == VTIMSG_HELLO) {
-                char info[96];
-                send_msg(c, VTIMSG_INFO, info, vti_info_text(info, sizeof info), NULL, 0); // our version (INFO box)
+                char info[384]; // our version (INFO box) and the hubs above the Virus (E660)
+                send_msg(c, VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, hubs), NULL, 0);
                 continue;
             }
         }

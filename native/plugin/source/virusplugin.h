@@ -280,6 +280,8 @@ public:
     void log(const char *fmt, ...);
     // the broker's release version from its INFO message ("" from older brokers): PATCH UTILITY > INFO (E189)
     std::string broker_version() const { return broker_.broker_version(); }
+    // the USB hubs between the Virus and the computer from the broker's INFO ("" = none; hubpath.h, E660)
+    std::string usb_hubs() const { return broker_.usb_hubs(); }
     // the Virus' OS version from its flash ("" until read, or from an older broker)
     std::string tios() const
     {

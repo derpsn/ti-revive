@@ -247,6 +247,26 @@ TEST(broker_info_version)
     CHECK_EQ(vti_info_text(buf, small), 3);
 }
 
+// INFO also says which USB hubs sit between the Virus and the computer (hubpath.h, E660); every INFO carries the whole
+// state: one without "hub=" (the Virus now on the computer's own port, or an older broker) clears it
+TEST(broker_info_hubs)
+{
+    FakeBroker fb;
+    Broker b;
+    b.set_endpoint(fb.path);
+    std::string err;
+    CHECK(b.open(err));
+    CHECK(b.usb_hubs().empty());
+    std::string t = "version=0.8.47\thub=Generic USB Hub (05e3:0610, USB 2.0)";
+    fb.reply(VTIMSG_INFO, Bytes(t.begin(), t.end()));
+    CHECK(eventually([&] { return b.usb_hubs() == "Generic USB Hub (05e3:0610, USB 2.0)"; }));
+    t = "version=0.8.47";
+    fb.reply(VTIMSG_INFO, Bytes(t.begin(), t.end()));
+    CHECK(eventually([&] { return b.usb_hubs().empty(); }));
+    CHECK(b.broker_version() == "0.8.47");
+    b.close();
+}
+
 // the Virus' identification blocks through the broker (VTIMSG_FLASHINFO, flashinfo.h): the client asks, the broker
 // answers with i32 result + the blocks; an error (-1, not the owner) gives no data
 TEST(broker_flash_info_request)

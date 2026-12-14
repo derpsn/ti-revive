@@ -70,7 +70,7 @@ static int open_dev(dev *d)
 {
     // MI_00 of the same Virus as the broker's MIDI interfaces (winslot.h: by the USB port of the parent device);
     // no path (none there, no memory): the caller falls back to WASAPI
-    wchar_t *path = winslot_path(&GUID_MI00, g_slot);
+    wchar_t *path = winslot_path(&GUID_MI00, g_slot, NULL);
     if (!path)
         return -1;
     int ok = -1;

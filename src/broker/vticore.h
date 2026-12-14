@@ -27,6 +27,9 @@ typedef void (*vti_rx_cb)(void *user, uint8_t ep, const uint8_t *data, int len);
 vti *vti_open(vti_rx_cb cb, void *user);
 void vti_close(vti *v);
 
+// the USB hubs between the Virus and the computer, found read-only at vti_open (hubpath.h, E660): "" when the Virus is
+// on a port of the computer itself; else "Name (vid:pid, USB x.y); ..." nearest first. Sent to clients in INFO.
+const char *vti_hubs(vti *v);
 // 1 once a reader hit a fatal error (device removed, handle invalid): close and reopen.
 int vti_is_dead(vti *v);
 // the link global 0x52 by the raw handshake (linkrule.h, E524): 0 or the write's error; vti_linked = last state sent

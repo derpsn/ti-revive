@@ -615,8 +615,8 @@ void Broker::read_loop()
                 observe_(h.type, buf.data(), h.len);
             break;
         }
-        case VTIMSG_INFO: { // "key=value" fields separated by tabs: keep the version
-            std::string t((const char *)buf.data(), h.len), key = "version=";
+        case VTIMSG_INFO: { // "key=value" fields separated by tabs: the version and the hubs above the Virus (E660)
+            std::string t((const char *)buf.data(), h.len), key = "version=", hub = "hub=", hubs;
             for (size_t at = 0; at <= t.size();) {
                 size_t end = t.find('\t', at);
                 std::string f = t.substr(at, end == std::string::npos ? std::string::npos : end - at);
@@ -624,10 +624,14 @@ void Broker::read_loop()
                     std::lock_guard<std::mutex> g(info_mu_);
                     broker_version_ = f.substr(key.size());
                 }
+                if (f.compare(0, hub.size(), hub) == 0)
+                    hubs = f.substr(hub.size());
                 if (end == std::string::npos)
                     break;
                 at = end + 1;
             }
+            std::lock_guard<std::mutex> g(info_mu_); // every INFO has the whole state: none = on the computer's port
+            usb_hubs_ = hubs;
             break;
         }
         case VTIMSG_FLASHINFO_REPLY:

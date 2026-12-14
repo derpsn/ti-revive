@@ -4352,6 +4352,16 @@ void VirusPlugin::sync_banks(bool at_start)
             n += s.size();
         lcd_message("RAM banks may be out of date", std::to_string(n) + (n == 1 ? " patch" : " patches") + " not read");
     }
+    // behind a USB hub (E660): said after the sync, which would overwrite it; the messages above and "does not
+    // answer" below win. The original checks the same at every open (it re-enumerates the Virus, we only tell).
+    const std::string hubs = out_->usb_hubs();
+    if (!hubs.empty()) {
+        out_->log("Virus TI native: the Virus is connected through a USB hub (%s) - if notes hang or it stops "
+                  "answering, use a USB port on the computer itself (E660)\n",
+                  hubs.c_str());
+        if (result >= 0 && sync_->given_up == 0)
+            lcd_message("The Virus is behind a USB hub", "a port on the computer is safer");
+    }
     // after the display above: a sync that ended because the Virus did not answer (not a stop or a wrong size, E591)
     if (result >= 0 || sync_->missed())
         note_answer(result >= 0);

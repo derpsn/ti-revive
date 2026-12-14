@@ -26,6 +26,9 @@ void vti_close(vti *v) { (void)v; }
 int vti_is_dead(vti *v) { return v == NULL; }
 int vti_link(vti *v, int on) { return (void)v, (void)on, 0; }
 int vti_linked(vti *v) { return (void)v, 1; }
+static char g_hubs[256]; // what the stub device reports as the hubs above it (E660), bh_hubs
+const char *vti_hubs(vti *v) { return v ? g_hubs : ""; }
+void bh_hubs(const char *t) { snprintf(g_hubs, sizeof g_hubs, "%s", t); }
 int vti_reenumerate(vti *v) { return (void)v, -1; }
 int vti_free_midi_in_usb(int wait) { (void)wait; return -1; } // -free-midi-in (#64): never run by the harness
 int vti_setting_on(const char *key) { (void)key; return 0; }
