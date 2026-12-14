@@ -62,7 +62,10 @@ inline const std::vector<ChangeNote> &changelog()
     static const std::vector<ChangeNote> notes = {
         {"0.8.47",
          {"Modern skin (alpha): a second look drawn by TI Revive itself, sharp at every size and freely resizable, "
-          "with larger text. Choose it under ? > TI Revive Options... > Skin; the original look stays the default.",
+          "with larger text. Choose it under ? > TI Revive Options... > Skin; the original look stays the default. "
+          "Patch names a little too wide for the browser's columns get narrower letters instead of being cut.",
+          "Envelope displays drawn like the original's: the sustain point stays in its place, only the decay "
+          "handle moves with the decay; the wider amplifier display spreads the stages over its width.",
           "TI Revive Options: the plug-in's own settings now open from the ? menu in a window of their own; the "
           "CONFIG page shows only the original's controls again.",
           "Sound in hosts that pass only the first output, such as Maschine (#74).",
@@ -73,7 +76,8 @@ inline const std::vector<ChangeNote> &changelog()
           "LIBRARIES page; all of them are listed in Personal Libraries. On Windows a Documents folder moved to another "
           "drive is followed.",
           "ASIO buffer size (Windows): the TI Revive Audio driver's control panel offers 64 to 2048 samples, for DAWs "
-          "that set the ASIO buffer only there, such as Ableton Live and Cubase."}},
+          "that set the ASIO buffer only there, such as Ableton Live and Cubase. At 2048 samples the Virus' "
+          "outputs are no longer chopped."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "
