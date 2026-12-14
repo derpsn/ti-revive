@@ -5,20 +5,17 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session (evening). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
-pushed (last b7e80c3e). Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux (not the Mac). Since rc7,
-on the branch only (no rc yet): ASIO buffer menu in TI Revive Audio's control panel (E664, Live 11 tested in the VM),
-Live setup tip live-buffer, broker minute-line labels per rate (E662), GUI tests off the broker, README/site hub and
-sync-error texts, #77 closed (board hub, E662 HIGH). CI test build 49284643218 (version 0.8.47) is installed in the
-win11 VM; its mac job was cancelled and a rerun was still running at the end (check: `gh run view 49284643218`).
-Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-store / library-folder-N may point there).
+Last update: 2026-12-14 night. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47). Newest pre-release **v0.8.47-rc7**
+(49c565cc), installed on Linux (not the Mac). Since rc7, on the branch only (no rc yet): ASIO buffer menu (E664), Live
+setup tip, broker minute-line labels (E662), GUI tests off the broker, #77 closed; then (night) envelope displays draw
+Access's geometry in both looks (E657 HIGH, captured), Modern fonts freed with the last editor, browser names in Plex
+narrower instead of cut, ASIO 2048 output chop fixed in outfill.h + driver pad (E664, not on hardware). Linux ctest
+19/19. Not built: Windows MSVC / macOS (asiodriver mingw syntax check only). Test folders: ~/TI-Revive-Library-Test.
 
 START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
-rc7, above) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
+rc7, above; the user looks at the Modern browser names and the new envelopes) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
 100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
-hoverpoll.h can go, E656); (2) open from the review: E657 DONE 2026-12-14 (Access captured under Wine: fixed sustain point, both looks now draw it); cc::setting()
-write on a read = the one-time migration of old files (by design, never on the audio thread: no change); font map freed
-with the last editor per thread (done); (3) Mac: rc7 (or rc8) not
+hoverpoll.h can go, E656); (2) review leftovers all done 2026-12-14 (log); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
 the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
 12-16, #67 on 12-17; (5) round tasks left: Browser names: letters up to 10 % narrower (2026-12-14, user to look at it), ASIO at
