@@ -5,8 +5,8 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session (night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
-(last 1c977dc7 + this commit), working tree clean. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
+Last update: 2026-12-14 end of session (evening). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
+(last 49ac88db + this commit), working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
 (not the Mac). On the branch since rc7, no rc yet:
 - ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
   labels (E662), GUI tests off the broker, #77 closed.
@@ -15,20 +15,20 @@ Last update: 2026-12-14 end of session (night). Round **0.8.47** on branch round
 - Modern skin: fonts freed with the last editor per thread; browser names up to 10 % narrower instead of cut.
 - ASIO 2048: the broker (outfill.h) cut every 2048 block -> chopped outputs; now window minimum + driver pad, cushion
   512 at every size (E664). Unit-tested only, NOT on the Virus.
-- Release text (build.yml), What's New (infopage.h), README updated for all of it. Three ponytail reviews, all
-  findings fixed (log 2026-12-14 night).
+- Release text (build.yml), What's New, README updated; three ponytail reviews fixed (log 2026-12-14 night).
 Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) ask the user whether to tag **rc8** (all of the above) and install it on Linux + win11 (+ Mac; Mac has not got
     rc7 either: push the mac folder, user installs). The user has not yet looked at the Modern browser names and
     the new envelopes in their own window.
-(1) user smoke test in REAPER/Bitwig: hover at a size other than 100 %, skin switch in Options, both looks; Bitwig
-    with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656).
+(1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 is past 7 days
     (quiet-close candidate), #68/#69 reach 7 days on 12-16, #67 on 12-17.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
+(4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md): wait for the user's review, then decide the plug-in
+    page ("?" menu, per editor section + recipes) and test the [check on TI2] points with the user (panic, tutorials).
 
 ## Where things stand
 
