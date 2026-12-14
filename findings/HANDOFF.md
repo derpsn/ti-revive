@@ -120,11 +120,10 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 
 ## Standing notes
 
-- Weekly releases: one round per week, one test run (risk.py, hil.sh, checklist artifact via scripts/checklist.py).
-  Raise native/CMakeLists.txt VERSION at every round start. Release text = heredoc in build.yml + infopage.h What's New.
+- Weekly releases: one round per week, one test run (risk.py, hil.sh, checklist.py). Raise native/CMakeLists.txt VERSION at every round start. Release text = heredoc in build.yml + infopage.h What's New.
 - Coverage: `scripts/coverage.py` (recipe in findings/testing.md). Mutation: `risk.py` names the files for
   `scripts/mutation.py`. Test rules: findings/testing.md "Writing tests that catch bugs" (red-green by hand).
-- Pester on Linux: portable pwsh 7.7.1 + Pester 5.9.1 in the session scratchpad (gone after a reboot). Branch test-37-name on origin: delete with the user.
+- Branch test-37-name on origin: delete with the user. Pester/pwsh: re-fetch into the scratchpad when needed.
 - Never `nativehost --stress*` on the real Virus at small blocks (E438). Never `virsh screenshot` with a Virus in a VM.
 - One VM at a time (30 GB host). The tirevive-hil task in win11 runs hil-win in the console session; Live or the
   Control Center open in the VM make it stop ("close first").
