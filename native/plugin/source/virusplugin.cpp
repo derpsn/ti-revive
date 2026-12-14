@@ -3807,10 +3807,19 @@ void VirusPlugin::load_banks()
                     }
             }
             banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
-            lib_names_.push_back(root.label.empty() ? lib.name : root.label + "/" + lib.name); // a submenu per folder
+            lib_names_.push_back(lib.name);
             lib_paths_.push_back(lib.path);
             lib_roots_.push_back(root.menu);
         }
+    // Personal Libraries come from several folders (#76): a name found more than once gets its number
+    std::vector<size_t> personal;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < lib_names_.size(); i++)
+        if (lib_roots_[i] == "Personal Libraries")
+            personal.push_back(i), names.push_back(lib_names_[i]);
+    names = vti::numbered_library_names(names);
+    for (size_t k = 0; k < personal.size(); k++)
+        lib_names_[personal[k]] = names[k];
     // like the original: only the plug-in's own cache; without one the first start syncs the whole RAM
     // the Virus is not chosen yet: Virus 1's folder; sync_banks() loads the right one once it is (#50)
     ram_cache_from_ = bank_cache_dir();

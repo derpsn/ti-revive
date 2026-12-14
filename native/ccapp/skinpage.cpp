@@ -57,7 +57,7 @@ const char *kOptionsPage = "TIRevive/OptionsPage", *kOptRow = "TIRevive/OptRow",
 constexpr int kOptRows = 6, kOptRowH = 40, kOptY = 126, kOptX = 19, kOptW = 648;
 
 // the LIBRARIES page (#76): where the plug-in saves libraries (a path field with CHANGE... / DEFAULT) and the folders
-// it also lists under "More Libraries" (a table: the Documents folder, always listed, then up to kMaxLibraryFolders of
+// also lists in Personal Libraries (a table: the Documents folder, always listed, then up to kMaxLibraryFolders of
 // the user's; a click selects a row, REMOVE takes it off the list). Settings lines: access/library.h
 const char *kLibPage = "TIRevive/LibPage", *kLibRow = "TIRevive/LibRow", *kLibAct = "TIRevive/LibAct";
 constexpr int kLibRows = 1 + vti::kMaxLibraryFolders, kLibRowH = 19, kLibTableY = 206, kLibColFolder = 185;
@@ -910,7 +910,7 @@ private:
         if (p == "TIRevive/LibStore")
             return lib_store_.empty() ? path_tail(vti::library_dir(), 50) + " (default)" : path_tail(lib_store_, 61);
         if (p == "TIRevive/LibMoreHead")
-            return "MORE LIBRARIES (listed in the plug-in's browser under More Libraries)";
+            return "LIBRARY FOLDERS (all listed in the plug-in's browser under Personal Libraries)";
         if (p == "TIRevive/LibHeadName")
             return "Name";
         if (p == "TIRevive/LibHeadFolder")

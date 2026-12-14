@@ -25,7 +25,7 @@ const CColor kBack(43, 43, 43), kText(230, 230, 230), kDim(160, 160, 160), kAcce
 constexpr CCoord W = kOptionsWidth, M = 20;
 
 // the library folders block under the options (#76): where libraries are saved, and up to kMaxFolders more places
-// the plug-in loads them from ("More Libraries"); settings lines library-store and library-folder-1.. (access/library.h)
+// the plug-in also lists in Personal Libraries; settings lines library-store and library-folder-1.. (access/library.h)
 constexpr int kMaxFolders = vti::kMaxLibraryFolders;
 constexpr CCoord kLineH = 24, kLibsH = 24 + 34 + kLineH + 22 + kMaxFolders * kLineH + 34;
 
@@ -122,7 +122,7 @@ private:
     std::vector<CTextLabel *> folders_;
     std::vector<CTextButton *> removes_;
     CTextButton *add_ = nullptr;
-    CCoord rows_y_ = 0; // the first More Libraries row's top in the list
+    CCoord rows_y_ = 0; // the first folder row's top in the list
 
     // a folder from the system's folder dialog; `done` gets it (not called when cancelled)
     void pick_folder(const char *title, std::function<void(const std::string &)> done)
@@ -165,7 +165,7 @@ private:
                     return;
                 f.push_back(d);
                 std::string e;
-                said(vti::set_more_library_folders(f, e), "\"" + d + "\" added to More Libraries", e);
+                said(vti::set_more_library_folders(f, e), "\"" + d + "\" added to the library folders", e);
             });
         else if (tag >= kFirstRemove && tag < kFirstRemove + kMaxFolders) {
             auto f = vti::more_library_folders();
@@ -174,7 +174,7 @@ private:
                 return;
             const std::string d = f[i];
             f.erase(f.begin() + (long)i);
-            said(vti::set_more_library_folders(f, err), "\"" + d + "\" removed from More Libraries", err);
+            said(vti::set_more_library_folders(f, err), "\"" + d + "\" removed from the library folders", err);
         }
     }
 
@@ -199,7 +199,7 @@ private:
         y += 24;
         text(list, CRect(M, y, W - M - 16, y + 32), kDim, kNormalFontSmall)
             ->setText("Where the plug-in saves libraries (imports, Create Empty Library), and more folders it lists "
-                      "under \"More Libraries\". The Documents folder stays listed when you save elsewhere.");
+                      "in Personal Libraries too. The Documents folder stays listed when you save elsewhere.");
         y += 34;
         const CCoord bx = W - M - 16 - 220;
         text(list, CRect(M, y + 4, M + 60, y + kLineH), kDim, kNormalFontSmall)->setText("Save in:");
@@ -207,7 +207,7 @@ private:
         list->addView(new CTextButton(CRect(bx, y, bx + 90, y + kLineH - 2), this, kChooseStore, "Choose..."));
         list->addView(new CTextButton(CRect(bx + 100, y, bx + 220, y + kLineH - 2), this, kResetStore, "Restore default"));
         y += kLineH;
-        text(list, CRect(M, y + 4, W - M - 16, y + 22), kDim, kNormalFontSmall)->setText("More Libraries:");
+        text(list, CRect(M, y + 4, W - M - 16, y + 22), kDim, kNormalFontSmall)->setText("More folders:");
         y += 22;
         rows_y_ = y;
         for (int i = 0; i < kMaxFolders; i++, y += kLineH) {

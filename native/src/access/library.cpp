@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -406,23 +407,13 @@ std::vector<LibraryRoot> library_roots_for(const std::string &personal, const st
                 return inside ? same_or_inside(dir, x.dir) : x.dir == dir;
             }))
             return;
-        r.push_back({menu, dir, ""});
+        r.push_back({menu, dir});
     };
     add("Personal Libraries", personal, false);
     add("User Libraries", user.empty() ? user : user + tail, false);
     add("Public Libraries", shared.empty() ? shared : shared + tail, false);
-    for (auto &d : more) {
-        const size_t n = r.size();
-        add("More Libraries", d, true);
-        if (r.size() == n)
-            continue;
-        fs::path p = u8path(d).lexically_normal();
-        if (!p.has_filename())
-            p = p.parent_path();
-        if (d.size() >= tail.size() && d.compare(d.size() - tail.size(), tail.size(), tail) == 0)
-            p = p.parent_path().parent_path().parent_path(); // <x>/Access Music/Virus TI/Patches: named after <x>
-        r.back().label = u8str(p.filename());
-    }
+    for (auto &d : more)
+        add("Personal Libraries", d, true);
     return r;
 }
 
@@ -465,6 +456,17 @@ bool set_more_library_folders(const std::vector<std::string> &folders, std::stri
     for (size_t i = 0; i < std::max(had, folders.size()); i++)
         ch["library-folder-" + std::to_string(i + 1)] = i < folders.size() ? folders[i] : "";
     return ch.empty() || cc::set_settings(ch, error);
+}
+
+std::vector<std::string> numbered_library_names(const std::vector<std::string> &names)
+{
+    std::map<std::string, int> count, seen;
+    for (auto &n : names)
+        count[n]++;
+    std::vector<std::string> out;
+    for (auto &n : names)
+        out.push_back(count[n] > 1 ? n + " (" + std::to_string(++seen[n]) + ")" : n);
+    return out;
 }
 
 } // namespace vti

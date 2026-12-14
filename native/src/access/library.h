@@ -59,27 +59,29 @@ std::string documents_library_dir();
 // where libraries are saved ("Personal Libraries": imports, Create Empty Library): the settings file's
 // "library-store" (the Control Center's Options page, #76), else documents_library_dir()
 std::string library_dir();
-// a place libraries are listed from: its menu name and folder; `label` keeps the folders of "More Libraries" apart
-// (their submenu inside it), empty for the original's three
+// a place libraries are listed from: its menu name and folder
 struct LibraryRoot {
-    std::string menu, dir, label;
+    std::string menu, dir;
 };
 // the original's roots (E307) in its order: "Personal Libraries" = `personal`, "User Libraries" and "Public
 // Libraries" = `user` / `shared` + "/Access Music/Virus TI/Patches"; an empty base or a folder already listed is
 // left out
-// `more`: further folders, listed as "More Libraries" (labelled with their folder's name, "<x>/Access Music/Virus
-// TI/Patches" with <x>'s name); one inside a folder listed already is left out (its libraries are listed there)
+// `more`: further folders, listed in "Personal Libraries" too (#76: one list, user 2026-12-14); one inside a folder
+// listed already is left out (its libraries are listed there)
 std::vector<LibraryRoot> library_roots_for(const std::string &personal, const std::string &user,
                                            const std::string &shared, const std::vector<std::string> &more = {});
 // this platform's roots: Windows %APPDATA% / %PROGRAMDATA%, macOS ~/Library/Application Support and /Library/
-// Application Support (where the Access installer puts the factory libraries); Linux only library_dir(). Then "More
-// Libraries": the Documents folder when it is not the save place, and the settings file's "library-folder-1".. (#76)
+// Application Support (where the Access installer puts the factory libraries); Linux only library_dir(). Also in
+// Personal Libraries: the Documents folder when it is not the save place, and the settings file's "library-folder-1"..
+// (#76)
 std::vector<LibraryRoot> library_roots();
-// the settings file's More Libraries folders (library-folder-1.., up to the first missing number; #76) and their
+// the settings file's more library folders (library-folder-1.., up to the first missing number; #76) and their
 // writer for the Control Center's Options pages: 1..n without gaps, every later number removed
 constexpr int kMaxLibraryFolders = 5;
 std::vector<std::string> more_library_folders();
 bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error);
+// names that occur more than once get " (1)", " (2)".. in their order (#76: one list from several folders)
+std::vector<std::string> numbered_library_names(const std::vector<std::string> &names);
 // XDG_DOCUMENTS_DIR from the text of user-dirs.dirs ($HOME expanded); empty if missing, relative or the home itself
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs);
 

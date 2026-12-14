@@ -69,9 +69,9 @@ inline const std::vector<ChangeNote> &changelog()
           "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75).",
           "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "
           "hang or the Virus stops answering, use a USB port on the computer itself (#77).",
-          "Library folders (#76): choose where libraries are saved and add more folders, listed under \"More "
-          "Libraries\", on the Control Center's LIBRARIES page. On Windows a Documents folder moved to another drive "
-          "is followed."}},
+          "Library folders (#76): choose where libraries are saved and add more folders on the Control Center's "
+          "LIBRARIES page; all of them are listed in Personal Libraries. On Windows a Documents folder moved to another "
+          "drive is followed."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "

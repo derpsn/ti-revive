@@ -650,16 +650,15 @@ public:
     }
     int library_count() { std::lock_guard<std::mutex> lk(banks_mu_); return (int)lib_names_.size(); }
     std::string library_name(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_names_.size() ? lib_names_[i] : ""; }
-    // the menu a library is listed in ("Personal Libraries", "User Libraries", "Public Libraries", E307; "More
-    // Libraries", #76)
+    // the menu a library is listed in ("Personal Libraries", "User Libraries", "Public Libraries", E307)
     std::string library_root(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_roots_.size() ? lib_roots_[i] : ""; }
     // the menus to show, in the original's order: "Personal Libraries" always (it has "Create Empty Library"), the
-    // others when they hold a library; "More Libraries" (#76, the Options page's folders) is ours, last
+    // others when they hold a library
     std::vector<std::string> library_menus()
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
         std::vector<std::string> m = {"Personal Libraries"};
-        for (const char *r : {"User Libraries", "Public Libraries", "More Libraries"})
+        for (const char *r : {"User Libraries", "Public Libraries"})
             if (std::find(lib_roots_.begin(), lib_roots_.end(), r) != lib_roots_.end())
                 m.push_back(r);
         return m;

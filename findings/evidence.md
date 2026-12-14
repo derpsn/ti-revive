@@ -7874,11 +7874,13 @@ for the Documents folder (SHGetFolderPathW CSIDL_PERSONAL, the original's {mydoc
 %USERPROFILE%\Documents, so a Documents folder moved to D: (#76) is followed; %USERPROFILE% only when Windows names
 none. (2) Settings lines (cc/settings.h) `library-store` = the save place ("Personal Libraries": imports, drops,
 Create Empty Library, RAM backup libraries) and `library-folder-1`.. (no gaps) = more places. library_roots(): the
-original's three, then "More Libraries" (TI Revive's own menu, last): the Documents folder when it is not the save
-place (user's choice: keep it listed), then each library-folder; one equal to or inside a folder listed already is
-left out (load_libraries reads subfolders), compared as written. Each More Libraries folder's libraries are listed
-under its folder name (a <x>/Access Music/Virus TI/Patches folder under <x>'s name), so equal file names in two
-folders stay apart (user's choice: one More Libraries submenu). Remote Templates and the Control Center's Backups stay
+original's three, and the Documents folder when it is not the save place (user's choice: keep it listed) and each
+library-folder in "Personal Libraries" too: one list (user 2026-12-14, after seeing rc5's "More Libraries" submenu
+per folder: "it all under personal libraries ... concatenated", replacing the per-folder submenus); a folder equal to
+or inside one listed already is left out (load_libraries reads subfolders), compared as written. A name found more
+than once in Personal Libraries gets " (1)", " (2)".. in the list's order (save place, Documents, the folders;
+numbered_library_names, test library_names_numbered, red with the numbering removed); a library dropped or created
+later keeps its plain name until the next load. Remote Templates and the Control Center's Backups stay
 next to the Documents folder (documents_library_dir). (3) The Control Center's Options pages: the plain look has a Library
 folders block in its scrolling list (Save in: Choose... / Restore default; up to five More Libraries folders: Add
 folder... / Remove); the Access look (its own pages, skinpage.cpp; missing in rc3; rc4's rows after the options were

@@ -218,8 +218,8 @@ TEST(library_dir_xdg_documents)
 }
 // #76: the save place and more load places from the settings file (the Control Center's Options page). The save
 // place ("library-store") is "Personal Libraries": imports and Create Empty Library go there. The Documents folder
-// stays loaded under "More Libraries" when it is not the save place, and so does each "library-folder-N". Each one
-// gets its own label (the submenu inside More Libraries), so two folders with a "Bank.mid" stay apart
+// stays loaded when it is not the save place, and so does each "library-folder-N": all of them in "Personal
+// Libraries", one list (user 2026-12-14), the save place first
 TEST(library_store_and_more_folders)
 {
     fs::path dir = fs::temp_directory_path() / ("vtitests-libmore-" + std::to_string(getpid()));
@@ -244,9 +244,9 @@ TEST(library_store_and_more_folders)
     auto r = ours();
     CHECK(r.size() == 3); // library-folder-2 lies inside the save place: its libraries are listed there already
     if (r.size() == 3) {
-        CHECK(r[0].menu == "Personal Libraries" && r[0].dir == store && r[0].label.empty());
-        CHECK(r[1].menu == "More Libraries" && r[1].dir == docs && r[1].label == "Documents");
-        CHECK(r[2].menu == "More Libraries" && r[2].dir == extra && r[2].label == "Old Banks");
+        CHECK(r[0].menu == "Personal Libraries" && r[0].dir == store);
+        CHECK(r[1].menu == "Personal Libraries" && r[1].dir == docs);
+        CHECK(r[2].menu == "Personal Libraries" && r[2].dir == extra);
     }
     CHECK(vti::cc::set_settings({{"library-store", docs}, {"library-folder-2", ""}}, err)); // = Documents: listed once
     r = ours();
@@ -254,7 +254,7 @@ TEST(library_store_and_more_folders)
     fs::remove_all(dir);
 }
 
-// #76: the Options pages (plain and Access look) keep the More Libraries list as library-folder-1..n without gaps:
+// #76: the Control Center keeps the list of more folders as library-folder-1..n without gaps:
 // the plug-in stops at the first missing number, so a removed folder in the middle must not hide the ones after it
 TEST(library_more_folders_without_gaps)
 {
@@ -639,4 +639,13 @@ TEST(library_save_failure_keeps_the_file)
     CHECK_EQ(left, 0u);
 #endif
     fs::remove_all(dir);
+}
+
+// #76: one Personal Libraries list from several folders - a name found more than once gets its number in the list's
+// order ("My Patches (1)", "My Patches (2)"); names inside a library's own subfolder count with that subfolder
+TEST(library_names_numbered)
+{
+    CHECK((vti::numbered_library_names({"My Patches", "Leads/Bass", "Test", "My Patches", "Bass", "My Patches"}) ==
+           std::vector<std::string>{"My Patches (1)", "Leads/Bass", "Test", "My Patches (2)", "Bass", "My Patches (3)"}));
+    CHECK(vti::numbered_library_names({}).empty());
 }
