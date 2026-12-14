@@ -5,22 +5,24 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed.
-Newest pre-release **v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets), installed on Linux
-and in the win11 VM (not the Mac). Today: #74/#75 closed; #77 solved by the reporter (USB port, E662), correction
-posted; hub notice (E660/E661, Windows PASS in the VM); #76 library folders built over rc3-rc7 with the user (E663:
-Windows Documents known folder, CC LIBRARIES page in the Access look / block at the end of Options in the plain look,
-all folders in one sorted Personal Libraries list, duplicates numbered), user confirmed rc7 on Linux, reply posted.
-Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-store / library-folder-N may still point there).
+Last update: 2026-12-14 end of session (evening). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
+pushed (last b7e80c3e). Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux (not the Mac). Since rc7,
+on the branch only (no rc yet): ASIO buffer menu in TI Revive Audio's control panel (E664, Live 11 tested in the VM),
+Live setup tip live-buffer, broker minute-line labels per rate (E662), GUI tests off the broker, README/site hub and
+sync-error texts, #77 closed (board hub, E662 HIGH). CI test build 49284643218 (version 0.8.47) is installed in the
+win11 VM; its mac job was cancelled and a rerun was still running at the end (check: `gh run view 49284643218`).
+Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-store / library-folder-N may point there).
 
-START HERE next session: `git pull` on round-0.8.47; then (0) user smoke test of rc7 in REAPER/Bitwig: hover at a
-size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig test with
-`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review: the
-original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font map
-per thread is never freed (61b34d4e); (1) Mac: rc7 not installed (unreachable 2026-12-14): push the rc7 mac folder,
-user installs; LCD hub notice still unseen; (2) GitHub with the user: #76 waits on the reporter (imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
-Plex; ASIO buffer done, E664), then the round test (risk.py, hil.sh, checklist) and the release
-routine for 0.8.47 (README/site already describe the library folders).
+START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
+rc7, above) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
+100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
+hoverpoll.h can go, E656); (2) open from the review: the original's 225 px envelope not measured (E657); cc::setting()
+can rewrite the settings file on a read; the font map per thread is never freed (61b34d4e); (3) Mac: rc7 (or rc8) not
+installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
+the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
+12-16, #67 on 12-17; (5) round tasks left: Browser names clip with Plex (skin review round with the user), ASIO at
+2048 (output queue hits 0, E664), Cubase with the ASIO menu untested; then the round test (risk.py, hil.sh,
+checklist) and the release routine for 0.8.47.
 
 ## Where things stand
 
@@ -36,7 +38,7 @@ routine for 0.8.47 (README/site already describe the library folders).
 - **0.8.47-rc3..rc7** (2026-12-14): rc3 hub notice text + library folders (plain page only), rc4 Access-look rows
   (user: bad), rc5 LIBRARIES page, rc6 one Personal Libraries list, rc7 sorted. The mac CI job got cancelled in rc5 and
   rc7 (no failing step); `gh run rerun --failed` fixed both.
-- Installed rc7: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
+- Installed: rc7 on Linux (install.sh); win11 VM has the CI test build 49284643218 (after rc7). Mac: unreachable 2026-12-14 (asleep); download the
   rc7 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
 
 ## Machines
