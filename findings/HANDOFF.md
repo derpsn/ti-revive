@@ -21,7 +21,7 @@ write on a read = the one-time migration of old files (by design, never on the a
 with the last editor per thread (done); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
 the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
-12-16, #67 on 12-17; (5) round tasks left: Browser names clip with Plex (skin review round with the user), ASIO at
+12-16, #67 on 12-17; (5) round tasks left: Browser names: letters up to 10 % narrower (2026-12-14, user to look at it), ASIO at
 2048 (output queue hits 0, E664), Cubase with the ASIO menu untested; then the round test (risk.py, hil.sh,
 checklist) and the release routine for 0.8.47.
 
@@ -100,7 +100,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
    (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
-   Open: Browser names clip with Plex; Modern CONFIG page lower half empty now; Esc not exercised; keys other than
+   Open: Browser names squeezed (user review pending); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
    rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client

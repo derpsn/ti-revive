@@ -213,7 +213,14 @@ void field_text(cairo_t *cr, const std::string &s, double w, double h, const std
                      : align.find("Bottom") != std::string::npos ? h - descent
                      : h != 18 && std::round(mid) + descent > h + 0.5 ? mid - 1
                                                                  : mid;
-    text(cr, s, left ? 0 : right ? w : w / 2, y, size, c, left ? -1 : right ? 1 : 0);
+    // A list line a little too wide (a browser name in Plex: real ones up to 7 % over its 60 + 4 px) gets letters up
+    // to 10 % narrower at the same height instead of being cut; wider ones are still cut (user's list, 2026-12-14)
+    const double tw = h <= 12 ? text_width(cr, s, size) : 0, room = w + FIELD_OVERHANG;
+    const double squeeze = tw > room ? std::max(0.9, room / tw) : 1;
+    cairo_save(cr);
+    cairo_scale(cr, squeeze, 1);
+    text(cr, s, (left ? 0 : right ? w : w / 2) / squeeze, y, size, c, left ? -1 : right ? 1 : 0);
+    cairo_restore(cr);
 }
 
 // an image of w x (h * frames); draw(cr, frame) paints one frame at the origin

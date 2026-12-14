@@ -44,7 +44,7 @@ are gone).
     (centred in the 30 px bar); the diagnostics pages' lines 14 px apart (space_lines); no "[]" in the status
     display after a message without an old value (lcd_before). ctest 17/17 (-E gui_duplicate_editors).
   - NEXT (open): Windows and macOS not built or seen with the bundled font (Windows needs the font folder path
-    fix in VirusEditor::open to work: untested); Browser names clip with Plex (wider than the old font); the two
+    fix in VirusEditor::open to work: untested); Browser names clipped with Plex (wider than the old font): since 2026-12-14 a list line up to 10 % too wide gets narrower letters (field_text), real names need <= 7 %; the two
     ctest tests gui_wayland_answer + gui_editor_reopen start the plug-in without VTI_NATIVE_FAKE_PRESENT (may reach
     the real Virus); user 2026-12-12: settings out of the CONFIG page into an Options modal from the "?" menu; help overlay texts and
     README/site not updated for the new look.
