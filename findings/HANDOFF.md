@@ -5,24 +5,30 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 night. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47). Newest pre-release **v0.8.47-rc7**
-(49c565cc), installed on Linux (not the Mac). Since rc7, on the branch only (no rc yet): ASIO buffer menu (E664), Live
-setup tip, broker minute-line labels (E662), GUI tests off the broker, #77 closed; then (night) envelope displays draw
-Access's geometry in both looks (E657 HIGH, captured), Modern fonts freed with the last editor, browser names in Plex
-narrower instead of cut, ASIO 2048 output chop fixed in outfill.h + driver pad (E664, not on hardware). Linux ctest
-19/19. Not built: Windows MSVC / macOS (asiodriver mingw syntax check only). Test folders: ~/TI-Revive-Library-Test.
+Last update: 2026-12-14 end of session (night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
+(last 1c977dc7 + this commit), working tree clean. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
+(not the Mac). On the branch since rc7, no rc yet:
+- ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
+  labels (E662), GUI tests off the broker, #77 closed.
+- Envelope displays draw Access's own geometry in both looks (E657 HIGH: Access captured under Wine, fixed sustain
+  point, 225 px display scales); slope handle no jump when grabbed clamped, drags past the edge work.
+- Modern skin: fonts freed with the last editor per thread; browser names up to 10 % narrower instead of cut.
+- ASIO 2048: the broker (outfill.h) cut every 2048 block -> chopped outputs; now window minimum + driver pad, cushion
+  512 at every size (E664). Unit-tested only, NOT on the Virus.
+- Release text (build.yml), What's New (infopage.h), README updated for all of it. Three ponytail reviews, all
+  findings fixed (log 2026-12-14 night).
+Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
 
-START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
-rc7, above; the user looks at the Modern browser names and the new envelopes;
-release text, What's New, README updated; all three reviews' findings fixed, f45ed77a) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
-100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
-hoverpoll.h can go, E656); (2) review leftovers all done 2026-12-14 (log); (3) Mac: rc7 (or rc8) not
-installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
-the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
-12-16, #67 on 12-17; (5) round tasks left: Browser names: letters up to 10 % narrower (2026-12-14, user to look at it), ASIO at
-2048 FIXED in code 2026-12-14 (broker cut every 2048 block, E664; untested on hardware: check `out queued` ~512 in asio.log at
-2048 in the round test); Cubase: cannot be tested any more; then the round test (risk.py, hil.sh,
-checklist) and the release routine for 0.8.47.
+START HERE next session: `git pull` on round-0.8.47; then
+(0) ask the user whether to tag **rc8** (all of the above) and install it on Linux + win11 (+ Mac; Mac has not got
+    rc7 either: push the mac folder, user installs). The user has not yet looked at the Modern browser names and
+    the new envelopes in their own window.
+(1) user smoke test in REAPER/Bitwig: hover at a size other than 100 %, skin switch in Options, both looks; Bitwig
+    with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656).
+(2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 is past 7 days
+    (quiet-close candidate), #68/#69 reach 7 days on 12-16, #67 on 12-17.
+(3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
+    the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 
 ## Where things stand
 
@@ -30,14 +36,9 @@ checklist) and the release routine for 0.8.47.
   It contains everything of rc8-rc25: #37 full AU parameter list 0..10371 like the original (E647-E649, E651),
   free-midi-in on all OS (E650), ports without the plug-in + midi-signin (#65, E628), Wayland answer fix (#73, E652),
   editor pictures per instance (E638), Linux sequencer retry (E643), review 2026-12-10 fixes.
-- **0.8.47-rc2** (2026-12-12, CI 49025094583 10/10 green, pre-release 8 assets): Modern skin FIRST ALPHA (IBM Plex
-  Sans bundled; choose it in the new Options window; original look stays the default), "TI Revive Options..." window
-  from the "?" menu (CONFIG page shows only the original's controls again), #74 (E653), #75 (E654). Release text
-  "New in 0.8.47" in build.yml and What's New in infopage.h (both updated through rc7). Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
-  wayland-protocols >= 1.33; decided by the user to keep it so).
-- **0.8.47-rc3..rc7** (2026-12-14): rc3 hub notice text + library folders (plain page only), rc4 Access-look rows
-  (user: bad), rc5 LIBRARIES page, rc6 one Personal Libraries list, rc7 sorted. The mac CI job got cancelled in rc5 and
-  rc7 (no failing step); `gh run rerun --failed` fixed both.
+- **0.8.47-rc2..rc7** (2026-12-12..14, details in the log): rc2 Modern skin alpha + Options window + #74/#75; rc3-rc7
+  hub notice and library folders (#76). Native Wayland NOT in release builds (user decision). The mac CI job got
+  cancelled in rc5/rc7 without a failing step: `gh run rerun --failed` fixed both.
 - Installed: rc7 on Linux (install.sh); win11 VM has the CI test build 49284643218 (after rc7). Mac: unreachable 2026-12-14 (asleep); download the
   rc7 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
 
@@ -99,7 +100,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
    window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
    (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
-   Open: Browser names squeezed (user review pending); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
+   Open: Browser names squeezed (user to look); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
    rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
