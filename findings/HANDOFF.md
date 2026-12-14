@@ -28,8 +28,8 @@ START HERE next session: `git pull` on round-0.8.47; then
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md, German .de.md): user found it too technical; plain-language
-    test version of Oscillators in work/kb/ti-pro-plain-oscillators.md (glossary, 3 levels, what you hear/when/try).
-    Waits on the user's read; then rewrite all sections the same way, redo .de.md + PDF; then decide the plug-in
+    rewrite done (user: "way better"): work/kb/ti-pro-guide.md, all 284 tips, glossary + 3 levels per section.
+    Waits on the user's read; then German version + PDF from it; then decide the plug-in
     page ("?" menu, per editor section + recipes) and test the [check on TI2] points with the user (panic, tutorials).
 
 ## Where things stand
