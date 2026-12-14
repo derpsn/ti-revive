@@ -77,7 +77,7 @@ inline const std::vector<ChangeNote> &changelog()
           "drive is followed.",
           "ASIO buffer size (Windows): the TI Revive Audio driver's control panel offers 64 to 2048 samples, for DAWs "
           "that set the ASIO buffer only there, such as Ableton Live and Cubase. At 2048 samples the Virus' "
-          "outputs are no longer chopped."}},
+          "outputs should no longer be chopped (fixed, not yet tested on the Virus)."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "

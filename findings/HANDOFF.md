@@ -14,8 +14,7 @@ narrower instead of cut, ASIO 2048 output chop fixed in outfill.h + driver pad (
 
 START HERE next session: `git pull` on round-0.8.47; then (0) ask the user whether to tag **rc8** (everything since
 rc7, above; the user looks at the Modern browser names and the new envelopes;
-release text, What's New, README updated; review 2 open: 878b0e46 stops slope
-drags past the edge at S 127/0 (hold only while hy == q.yt), What's New calls the ASIO 2048 fix done (untested)) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
+release text, What's New, README updated; both reviews' findings fixed) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
 100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
 hoverpoll.h can go, E656); (2) review leftovers all done 2026-12-14 (log); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
