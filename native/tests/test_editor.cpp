@@ -1156,9 +1156,9 @@ TEST(editor_graph_handles_round_trip)
             if (!h[i].xparam.empty())
                 CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].xparam, h[i].x, h[i].y) -
                                g.vals[{h[i].xparam, 0}]) <= 1);
-            // (a slope level clamped at the top or bottom names no single sustain time: S 127 / T 64 is 127.75)
-            const double level = c.su + c.t * 63 / 127.0 - 31;
-            if (!h[i].yparam.empty() && (i != 3 || (level >= 0 && level <= 127)))
+            // also a slope level clamped at the edge (S 127 / T 64 is 127.75): the handle there keeps its sustain
+            // time. Bug caught: grabbing it gave 62, the first pixel down 59 (review 2026-12-14)
+            if (!h[i].yparam.empty())
                 CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].yparam, h[i].x, h[i].y) -
                                g.vals[{h[i].yparam, 0}]) <= 1);
         }

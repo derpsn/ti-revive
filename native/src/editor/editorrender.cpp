@@ -396,8 +396,13 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
         const int S = values(param.substr(0, param.rfind('/') + 1) + "Sustain", part);
         if (name == "Sustain")
             return clamp((q.bottom - hy) / q.h * 127);
-        if (name == "Sustain Time") // the slope's level back to T: level = S + T * 63 / 127 - 31
-            return clamp(((q.bottom - hy) / q.h * 127 - S + 31) * 127 / 63);
+        if (name == "Sustain Time") { // the slope's level back to T: level = S + T * 63 / 127 - 31
+            const int T = values(param, part);
+            const double level = (q.bottom - hy) / q.h * 127, now = S + T * 63 / 127.0 - 31;
+            if ((level >= 127 && now >= 127) || (level <= 0 && now <= 0))
+                return T; // still at the edge its level is clamped to: no jump when it is grabbed there
+            return clamp((level - S + 31) * 127 / 63);
+        }
         if (name == "Release")
             return clamp((hx - q.x4) / q.s - 2);
         return 0;
