@@ -17,7 +17,8 @@ START HERE next session: `git pull` on round-0.8.47; then (0) ask the user wheth
 rc7, above) and install it on Linux + win11 (+ Mac); (1) user smoke test in REAPER/Bitwig: hover at a size other than
 100 %, skin switch in Options, both looks; Bitwig with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows =
 hoverpoll.h can go, E656); (2) open from the review: E657 DONE 2026-12-14 (Access captured under Wine: fixed sustain point, both looks now draw it); cc::setting()
-can rewrite the settings file on a read; the font map per thread is never freed (61b34d4e); (3) Mac: rc7 (or rc8) not
+write on a read = the one-time migration of old files (by design, never on the audio thread: no change); font map freed
+with the last editor per thread (done); (3) Mac: rc7 (or rc8) not
 installed yet: push the mac folder, user installs; LCD hub notice still unseen; (4) GitHub with the user: #76 waits on
 the reporter (imports on D:), #37 on packman83; #63 is past 7 days (quiet-close candidate), #68/#69 reach 7 days on
 12-16, #67 on 12-17; (5) round tasks left: Browser names clip with Plex (skin review round with the user), ASIO at

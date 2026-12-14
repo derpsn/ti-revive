@@ -199,7 +199,8 @@ ModernVector::ModernVector(const EditorLayout &layout, const Conditions &cond, c
 
 ModernVector::~ModernVector()
 {
-    g_vectors--;
+    if (--g_vectors == 0)
+        cairo_fonts().clear(); // the last editor on this thread: its fonts go while VSTGUI is still up
     if (!timing)
         return;
     std::vector<std::pair<std::string, Impl::Cost>> all(impl_->cost.begin(), impl_->cost.end());

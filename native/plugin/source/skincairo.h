@@ -76,11 +76,18 @@ struct cairo_t {
         nullptr;
 };
 
+// the fonts per UI thread, one per size step. The map itself is never destroyed: a static's fonts would be released
+// when the module unloads, after VSTGUI has shut its platform layer down; ModernVector empties it when the last
+// editor on its thread goes (VSTGUI still up then)
+inline std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>> &cairo_fonts()
+{
+    static thread_local auto &fonts = *new std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>>();
+    return fonts;
+}
+
 inline VSTGUI::CFontRef cairo_font(const cairo_state &s)
 {
-    // per UI thread, and never freed: a static map's fonts would be released when the module unloads, after
-    // VSTGUI has shut its platform layer down (a few CFontDesc per thread, one per size step)
-    static thread_local auto &fonts = *new std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CFontDesc>>();
+    auto &fonts = cairo_fonts();
     const std::string key = s.face + (s.bold ? "/b/" : "/n/") + std::to_string((int)std::lround(s.font_size * 4));
     auto it = fonts.find(key);
     if (it == fonts.end()) {
