@@ -253,6 +253,24 @@ TEST(library_store_and_more_folders)
     CHECK(r.size() == 2 && r[0].dir == docs && r[1].dir == extra);
     fs::remove_all(dir);
 }
+
+// #76: the Options pages (plain and Access look) keep the More Libraries list as library-folder-1..n without gaps:
+// the plug-in stops at the first missing number, so a removed folder in the middle must not hide the ones after it
+TEST(library_more_folders_without_gaps)
+{
+    fs::path dir = fs::temp_directory_path() / ("vtitests-libgaps-" + std::to_string(getpid()));
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    Env home("HOME", dir.string());
+    std::string err;
+    CHECK(vti::set_more_library_folders({"/a", "/b", "/c"}, err));
+    CHECK((vti::more_library_folders() == std::vector<std::string>{"/a", "/b", "/c"}));
+    CHECK(vti::set_more_library_folders({"/a", "/c"}, err)); // "/b" removed: "/c" moves up, no third line is left
+    CHECK((vti::more_library_folders() == std::vector<std::string>{"/a", "/c"}));
+    CHECK(vti::cc::setting("library-folder-3").empty());
+    CHECK(vti::set_more_library_folders({}, err) && vti::more_library_folders().empty());
+    fs::remove_all(dir);
+}
 #endif
 
 // the original's three roots (E307), in its order: Personal (Documents), User (%APPDATA%, ~/Library/Application

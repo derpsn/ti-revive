@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-newest pre-release **v0.8.47-rc3** (06f28aa1, CI 49246574631 green, 8 assets; for the user's test: library folders #76, hub notice). Today: GitHub check with the user (#74/#75 confirmed + closed,
+newest pre-release **v0.8.47-rc3** (06f28aa1); its Access-look Options lacked the library rows: fixed, rc4 next. Today: GitHub check with the user (#74/#75 confirmed + closed,
 #77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
 broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
 behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with

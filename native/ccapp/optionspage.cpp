@@ -26,7 +26,7 @@ constexpr CCoord W = kOptionsWidth, M = 20;
 
 // the library folders block under the options (#76): where libraries are saved, and up to kMaxFolders more places
 // the plug-in loads them from ("More Libraries"); settings lines library-store and library-folder-1.. (access/library.h)
-constexpr int kMaxFolders = 5;
+constexpr int kMaxFolders = vti::kMaxLibraryFolders;
 constexpr CCoord kLineH = 24, kLibsH = 24 + 34 + kLineH + 22 + kMaxFolders * kLineH + 34;
 
 vti::cc::OptionsLayout layout()
@@ -34,26 +34,6 @@ vti::cc::OptionsLayout layout()
     return vti::cc::options_layout((int)vti::cc::plugin_options().size(), (int)kOptionsMaxHeight, (int)kLibsH);
 }
 enum Tag { kBack_ = 1, kChooseStore, kResetStore, kAddFolder, kFirstRemove = 50, kFirstOption = 100 };
-
-std::vector<std::string> more_folders()
-{
-    std::vector<std::string> f;
-    for (int i = 1;; i++) {
-        std::string d = vti::cc::setting("library-folder-" + std::to_string(i));
-        if (d.empty())
-            return f;
-        f.push_back(d);
-    }
-}
-
-// writes the list as library-folder-1..n without gaps (the plug-in stops at the first missing number)
-bool save_more_folders(const std::vector<std::string> &f, std::string &err)
-{
-    vti::cc::Settings ch;
-    for (size_t i = 0; i <= f.size() || i < (size_t)kMaxFolders; i++)
-        ch["library-folder-" + std::to_string(i + 1)] = i < f.size() ? f[i] : "";
-    return vti::cc::set_settings(ch, err);
-}
 
 class OptionsPage : public CViewContainer, public IControlListener {
 public:
@@ -180,21 +160,21 @@ private:
             said(vti::cc::set_settings({{"library-store", ""}}, err), "Libraries are saved in Documents again", err);
         else if (tag == kAddFolder)
             pick_folder("Folder with more libraries", [this](const std::string &d) {
-                auto f = more_folders();
+                auto f = vti::more_library_folders();
                 if (std::find(f.begin(), f.end(), d) != f.end() || (int)f.size() >= kMaxFolders)
                     return;
                 f.push_back(d);
                 std::string e;
-                said(save_more_folders(f, e), "\"" + d + "\" added to More Libraries", e);
+                said(vti::set_more_library_folders(f, e), "\"" + d + "\" added to More Libraries", e);
             });
         else if (tag >= kFirstRemove && tag < kFirstRemove + kMaxFolders) {
-            auto f = more_folders();
+            auto f = vti::more_library_folders();
             const size_t i = (size_t)(tag - kFirstRemove);
             if (i >= f.size())
                 return;
             const std::string d = f[i];
             f.erase(f.begin() + (long)i);
-            said(save_more_folders(f, err), "\"" + d + "\" removed from More Libraries", err);
+            said(vti::set_more_library_folders(f, err), "\"" + d + "\" removed from More Libraries", err);
         }
     }
 
@@ -304,7 +284,7 @@ private:
         const std::string store = vti::cc::setting("library-store");
         if (store_)
             store_->setText((store.empty() ? vti::library_dir() + " (Documents)" : store).c_str());
-        const auto f = more_folders();
+        const auto f = vti::more_library_folders();
         for (size_t i = 0; i < folders_.size(); i++) {
             folders_[i]->setText(i < f.size() ? f[i].c_str() : (i == 0 && f.empty() ? "(none)" : ""));
             removes_[i]->setVisible(i < f.size());

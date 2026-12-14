@@ -441,13 +441,30 @@ std::vector<LibraryRoot> library_roots()
     const std::string store = library_dir(), docs = documents_library_dir();
     if (docs != store) // the user's own save place: the Documents folder's libraries stay listed (#76)
         more.push_back(docs);
-    for (int i = 1;; i++) { // library-folder-1, -2, .. without gaps (the Options page writes them so)
-        const std::string d = cc::setting("library-folder-" + std::to_string(i));
-        if (d.empty())
-            break;
+    for (auto &d : more_library_folders())
         more.push_back(d);
-    }
     return library_roots_for(store, user, shared, more);
+}
+
+std::vector<std::string> more_library_folders()
+{
+    const cc::Settings s = cc::load_settings(); // one read for all lines
+    std::vector<std::string> f;
+    for (int i = 1;; i++) {
+        auto it = s.find("library-folder-" + std::to_string(i));
+        if (it == s.end() || it->second.empty())
+            return f;
+        f.push_back(it->second);
+    }
+}
+
+bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error)
+{
+    const size_t had = more_library_folders().size();
+    cc::Settings ch;
+    for (size_t i = 0; i < std::max(had, folders.size()); i++)
+        ch["library-folder-" + std::to_string(i + 1)] = i < folders.size() ? folders[i] : "";
+    return ch.empty() || cc::set_settings(ch, error);
 }
 
 } // namespace vti

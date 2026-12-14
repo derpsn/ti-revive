@@ -3,12 +3,14 @@
 #include "busygate.h"
 #include "model/utf8.h"
 #include "access/accessfiles.h"
+#include "access/library.h"
 #include "cc/ccskin.h"
 #include "cc/controlcenter.h"
 #include "model/remotedevice.h"
 #include "skinview.h"
 #include "nerdlive.h"
 #include "cc/diag.h"
+#include "cc/settings.h"
 #include "cc/nerdview.h"
 #include "cc/updatecheck.h"
 #include "device/memsync.h"
@@ -18,6 +20,7 @@
 #include "vstgui/lib/cvstguitimer.h"
 #include "vstgui/standalone/include/iapplication.h"
 #include "vstgui/standalone/include/ipreference.h"
+#include <algorithm>
 #include <atomic>
 #include <filesystem>
 #include <cctype>
@@ -130,8 +133,13 @@ public:
             return page_ == kNerd;
         if (e == kOptionsPage)
             return page_ == kOptions;
-        if (e.compare(0, 16, "TIRevive/OptSlot") == 0) // a row with an option in it
-            return opt_scroll_.first() + atoi(e.c_str() + 16) < (int)vti::cc::plugin_options().size();
+        if (e.compare(0, 16, "TIRevive/OptSlot") == 0) // a row with an option or a library folders entry in it
+            return opt_scroll_.first() + atoi(e.c_str() + 16) < opt_rows();
+        if (e.compare(0, 15, "TIRevive/OptBox") == 0) { // its check box: not on the two library actions
+            const int i = opt_scroll_.first() + atoi(e.c_str() + 15);
+            const LibRow k = lib_row(i).kind;
+            return i < opt_rows() && k != kLibRestore && k != kLibAdd;
+        }
         if (e == kBackupPanel)
             return page_ == kBackup;
         if (e == kBusy)
@@ -164,7 +172,11 @@ public:
         if (p.compare(0, 17, "TIRevive/OptCheck") == 0) { // "TIRevive/OptCheck<row>": that row's option
             const auto &opts = vti::cc::plugin_options();
             const int i = opt_scroll_.first() + atoi(p.c_str() + 17);
-            return i >= 0 && i < (int)opts.size() && vti::cc::plugin_option(opts[(size_t)i].name) ? 1 : 0;
+            if (i >= (int)opts.size()) { // library folders: the save place is ticked when it is not the default
+                const LibEntry r = lib_row(i);
+                return r.kind == kLibMore || (r.kind == kLibStore && !vti::cc::setting("library-store").empty());
+            }
+            return i >= 0 && vti::cc::plugin_option(opts[(size_t)i].name) ? 1 : 0;
         }
         return 0;
     }
@@ -621,7 +633,7 @@ private:
     void options_enter()
     {
         enter_own(kOptions);
-        opt_scroll_.update((int)vti::cc::plugin_options().size(), kOptRows);
+        opt_scroll_.update(opt_rows(), kOptRows);
         opt_msg_.clear();
         view_->invalid();
     }
@@ -844,6 +856,94 @@ private:
     }
 
     // ---- the Options page ----
+    // ---- the library folders (#76) as rows after the options: the save place, back to the default, each More
+    // Libraries folder (a click removes it from the list), adding one; settings lines in access/library.h ----
+    enum LibRow { kLibStore, kLibRestore, kLibMore, kLibAdd, kLibNone };
+    struct LibEntry {
+        LibRow kind = kLibNone;
+        std::string title, hint, folder;
+    };
+    int opt_rows() const
+    {
+        const int more = (int)vti::more_library_folders().size();
+        return (int)vti::cc::plugin_options().size() + 2 + more + (more < vti::kMaxLibraryFolders ? 1 : 0);
+    }
+    // the entry of list row `i` (counted over options and library rows)
+    LibEntry lib_row(int i) const
+    {
+        LibEntry r;
+        const int j = i - (int)vti::cc::plugin_options().size();
+        const auto more = vti::more_library_folders();
+        const std::string store = vti::cc::setting("library-store");
+        if (j == 0) {
+            r.kind = kLibStore;
+            r.title = "Save libraries in: " + (store.empty() ? std::string("Documents (default)")
+                                                              : vti::u8str(vti::u8path(store).filename()));
+            r.hint = vti::cc::fit_text(store.empty() ? vti::library_dir() : store, 98) +
+                     "\nImports, dropped files and Create Empty Library go here. Click to choose another folder.";
+        } else if (j == 1) {
+            r.kind = kLibRestore;
+            r.title = "Restore default save place";
+            r.hint = "Saves libraries in Documents again. The Documents folder is always listed in the plug-in.";
+        } else if (j >= 2 && j - 2 < (int)more.size()) {
+            r.kind = kLibMore;
+            r.folder = more[(size_t)(j - 2)];
+            r.title = "More Libraries: " + vti::u8str(vti::u8path(r.folder).filename());
+            r.hint = vti::cc::fit_text(r.folder, 98) + "\nListed under More Libraries in the plug-in. Click to remove "
+                                                         "it (the folder itself stays).";
+        } else if (j == 2 + (int)more.size() && (int)more.size() < vti::kMaxLibraryFolders) {
+            r.kind = kLibAdd;
+            r.title = "Add a library folder...";
+            r.hint = "A folder whose libraries the plug-in also lists, under More Libraries (up to " +
+                     std::to_string(vti::kMaxLibraryFolders) + " folders).";
+        }
+        return r;
+    }
+    void library_said(bool ok, const std::string &what, const std::string &err)
+    {
+        std::lock_guard<std::mutex> l(mu_);
+        opt_msg_ = vti::cc::fit_text(ok ? what + " - from the next start of the plug-in." : "Not changed: " + err, 107);
+    }
+    void library_click(const LibEntry &r)
+    {
+        std::string err;
+        if (r.kind == kLibRestore) {
+            library_said(vti::cc::set_settings({{"library-store", ""}}, err), "Libraries are saved in Documents again", err);
+        } else if (r.kind == kLibMore) {
+            auto f = vti::more_library_folders();
+            f.erase(std::remove(f.begin(), f.end(), r.folder), f.end());
+            library_said(vti::set_more_library_folders(f, err), "Removed from More Libraries: " + r.folder, err);
+        } else if (r.kind == kLibStore || r.kind == kLibAdd) {
+            auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectDirectory));
+            if (!sel) {
+                library_said(false, "", "no folder dialog on this system");
+                return;
+            }
+            sel->setTitle(r.kind == kLibStore ? "Folder to save libraries in" : "Folder with more libraries");
+            sel->setInitialDirectory(vti::library_dir().c_str());
+            const bool store = r.kind == kLibStore;
+            // the dialog may answer after this returns: the callback owns its data
+            sel->run([this, store](CNewFileSelector *s) {
+                if (!s->getNumSelectedFiles())
+                    return;
+                const std::string d = s->getSelectedFile(0);
+                std::string e;
+                if (store) {
+                    library_said(vti::cc::set_settings({{"library-store", d}}, e), "Libraries are saved in " + d, e);
+                } else {
+                    auto f = vti::more_library_folders();
+                    if (std::find(f.begin(), f.end(), d) != f.end() || (int)f.size() >= vti::kMaxLibraryFolders)
+                        return;
+                    f.push_back(d);
+                    library_said(vti::set_more_library_folders(f, e), "Added to More Libraries: " + d, e);
+                }
+                opt_scroll_.update(opt_rows(), kOptRows);
+                view_->invalid();
+            });
+        }
+        opt_scroll_.update(opt_rows(), kOptRows);
+    }
+
     std::string options_text(const std::string &p) // mu_ held (text())
     {
         const auto &opts = vti::cc::plugin_options();
@@ -857,7 +957,11 @@ private:
         for (const char *what : {"TIRevive/OptName", "TIRevive/OptHint"})
             if (p.compare(0, strlen(what), what) == 0) {
                 const int i = opt_scroll_.first() + atoi(p.c_str() + strlen(what));
-                if (i < 0 || i >= (int)opts.size())
+                if (i >= (int)opts.size()) {
+                    const LibEntry r = lib_row(i);
+                    return what[12] == 'N' ? vti::cc::fit_text(r.title, 98) : r.hint;
+                }
+                if (i < 0)
                     return "";
                 const auto &o = opts[(size_t)i];
                 if (what[12] == 'N') // "TIRevive/OptName" against "TIRevive/OptHint"
@@ -873,7 +977,11 @@ private:
     {
         const auto &opts = vti::cc::plugin_options();
         const int i = opt_scroll_.first() + row;
-        if (i < 0 || i >= (int)opts.size())
+        if (i >= (int)opts.size()) {
+            library_click(lib_row(i));
+            return;
+        }
+        if (i < 0)
             return;
         const auto &o = opts[(size_t)i];
         const bool on = !vti::cc::plugin_option(o.name);
@@ -914,7 +1022,7 @@ private:
             const int ry = kOptY + r * kOptRowH;
             const std::string slot = "TIRevive/OptSlot" + std::to_string(r);
             SkinNode box = own("tr_check", kOptX + 10, ry + 12, 16, 16, "TIRevive/OptCheck" + std::to_string(r));
-            box.expression = slot;
+            box.expression = "TIRevive/OptBox" + std::to_string(r);
             c.push_back(box);
             c.push_back(label(kOptX + 36, ry + 6, 590, "TIRevive/OptName" + std::to_string(r)));
             SkinNode hint = label(kOptX + 36, ry + 19, 590, "TIRevive/OptHint" + std::to_string(r));

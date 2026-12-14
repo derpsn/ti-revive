@@ -75,6 +75,11 @@ std::vector<LibraryRoot> library_roots_for(const std::string &personal, const st
 // Application Support (where the Access installer puts the factory libraries); Linux only library_dir(). Then "More
 // Libraries": the Documents folder when it is not the save place, and the settings file's "library-folder-1".. (#76)
 std::vector<LibraryRoot> library_roots();
+// the settings file's More Libraries folders (library-folder-1.., up to the first missing number; #76) and their
+// writer for the Control Center's Options pages: 1..n without gaps, every later number removed
+constexpr int kMaxLibraryFolders = 5;
+std::vector<std::string> more_library_folders();
+bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error);
 // XDG_DOCUMENTS_DIR from the text of user-dirs.dirs ($HOME expanded); empty if missing, relative or the home itself
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs);
 
