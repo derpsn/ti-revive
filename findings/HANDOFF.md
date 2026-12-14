@@ -6,7 +6,7 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-newest pre-release **v0.8.47-rc3** (06f28aa1); its Access-look Options lacked the library rows: fixed, rc4 next. Today: GitHub check with the user (#74/#75 confirmed + closed,
+newest pre-release **v0.8.47-rc4** (1811149f, CI 49251068919 green): library folders in both CC looks; user tests. Today: GitHub check with the user (#74/#75 confirmed + closed,
 #77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
 broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
 behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
@@ -36,19 +36,19 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
   (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
   flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
   wayland-protocols >= 1.33; decided by the user to keep it so).
-- Installed rc3: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
-  rc3 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
+- Installed rc4: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
+  rc4 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
 
 ## Machines
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** rc3 installed 2026-12-14 (install.sh; ~/.vst3 plug-in has 06f28aa1); the round 6 build in
+- **Linux (this PC):** rc4 installed 2026-12-14 (install.sh; ~/.vst3 plug-in has 1811149f); the round 6 build in
   TI Revive.vst3.bak-round6, rc2 in .bak-rc2, 0.8.46 in .bak-0.8.46. Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** 0.8.47-rc3 installed (setup.exe /quiet exit 0, VST3 has 06f28aa1, 2026-12-14), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** 0.8.47-rc4 installed (setup.exe /quiet exit 0, VST3 has 1811149f, 2026-12-14), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
