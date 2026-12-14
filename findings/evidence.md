@@ -7799,8 +7799,13 @@ Access re-enumerates behind a hub is not documented (inference, LOW: a first enu
 (2) **Root-hub conflict dialog.** The device timer 0x18007ec30 shows "USB conflict warning" (strings 0x180169dc0 and
 0x180169ec0; buttons "Rescan" / "Ignore"; preference "ShowUSBConflictWarning") naming another device that shares the
 Virus' USB root hub ("might cause sync errors and audible artefacts ... use another USB port"), see E205. The name
-comes from the scan result (+0x7c of the 0x158-byte device record); where the scanner fills it in was not traced, so
-which devices count as a conflict is open.
+looked like it came from the scan, but the instructions show the sprintf gets a NULL name (`xor r8d,r8d` before the call
+at 0x18007f368), and the only condition is "a device was picked and the GUI object exists": the dialog object is built
+at every connect. The timer polls it only while the flag +0xcd0f5 is set, and no instruction in .text sets that flag
+(byte search for the displacement: the destructor 0x18006d480 reads it, the timer reads and clears it). IOCTL
+0x220410 (port descriptors) is used only by the hub walk of (1), so there is no separate root-hub device scan. So in
+5.1.7 the root-hub warning is very likely dead code (MEDIUM: a write through another base register would not be
+found this way); the working check is the silent hub walk of (1).
 TI Revive does neither (no hub walk, no port cycle, no conflict message; grep of native/ and src/broker: none). Relevant
 to E641/E659: a "direct" port can still be behind a hub on the mainboard or in the case's front panel, which only the
 device's parent chain shows; scripts/tirevive-usbinfo.ps1 does not list the parents.
@@ -7808,5 +7813,5 @@ device's parent chain shows; scripts/tirevive-usbinfo.ps1 does not list the pare
 - **Date:** 2026-12-14
 - **Pointer:** Virus Control.dll 0x180106940, 0x180102a00, 0x1801040e0, 0x180103db0, 0x180103c10, 0x180103ca0, 0x18007ec30; VirusUSB.sys dispatch case 0x1c, FUN_f1023d20, FUN_f102f880; E036, E153, E205, E641, E659
 - **Method:** static analysis (REA, Ghidra 12.1.4), not seen at runtime
-- **Confidence:** HIGH (hub walk and its condition, the IOCTL, cycle port in the driver) / LOW (why Access does it) / open (what fills the conflict dialog's device name)
+- **Confidence:** HIGH (hub walk and its condition, the IOCTL, cycle port in the driver) / MEDIUM (the root-hub dialog is never shown) / LOW (why Access cycles the port)
 - **Hardware:** no

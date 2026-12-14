@@ -996,7 +996,7 @@ Entries: 657. Marks after an entry: its lowest confidence level when below HIGH,
 - [E641](evidence.md#e641) #68 (Windows 11, TI Keyboard, TI Revive 0.8.45 release, REAPER; reporter's logs of 2026-12-08 20:44 and 21:04 ... (open)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 
-## Sound problems: crackle, silence, dropouts (215)
+## Sound problems: crackle, silence, dropouts (216)
 
 - [E046](evidence.md#e046) Sound check with the wrapper (M2): notes from the plugin reach the synth (user: synth reacts; capture ...
 - [E054](evidence.md#e054) Plugin audio INPUT source found (MED)
@@ -1213,6 +1213,7 @@ Entries: 657. Marks after an entry: its lowest confidence level when below HIGH,
 - [E653](evidence.md#e653) #74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent (his ... (MED)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
+- [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
 
 ## Access software (Virus Control, Control Center, installer) (263)
 
@@ -1478,7 +1479,7 @@ Entries: 657. Marks after an entry: its lowest confidence level when below HIGH,
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E657](evidence.md#e657) The ADSTR envelope display of the original: what its code says and what is seen do not agree yet (open) (MED; open; not on hardware)
 - [E658](evidence.md#e658) The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was ... (LOW; not on hardware)
-- [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; open; not on hardware)
+- [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
 
 ## Windows (216)
 
@@ -1697,7 +1698,7 @@ Entries: 657. Marks after an entry: its lowest confidence level when below HIGH,
 - [E654](evidence.md#e654) #75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI Revive (MED; not on hardware)
 - [E656](evidence.md#e656) Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on ... (MED)
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
-- [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; open; not on hardware)
+- [E660](evidence.md#e660) How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 ... (LOW; not on hardware)
 
 ## macOS and Audio Unit (269)
 
