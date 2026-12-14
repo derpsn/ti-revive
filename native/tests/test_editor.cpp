@@ -1163,6 +1163,22 @@ TEST(editor_graph_handles_round_trip)
                                g.vals[{h[i].yparam, 0}]) <= 1);
         }
     }
+    // dragging past the edge still moves a clamped slope: at sustain 127 the pointer ~19 px above the top raises the
+    // sustain time to 127, at sustain 0 the same below the bottom lowers it to 0. Bug caught: the hold for a grabbed
+    // clamped handle covered the whole area beyond the edge, so a drag stuck at ~63 (review 2026-12-14, 2nd)
+    {
+        Element el = ee;
+        el.w = 209, el.h = 80;
+        auto up = state(el, 0, 0, 127, 64, 0);
+        auto dn = state(el, 0, 0, 0, 64, 0);
+        CHECK(up.size() == 5 && dn.size() == 5);
+        if (up.size() == 5 && dn.size() == 5) {
+            state(el, 0, 0, 127, 64, 0);
+            CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", up[3].x, up[3].y - 19) == 127);
+            state(el, 0, 0, 0, 64, 0);
+            CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", dn[3].x, dn[3].y + 19) == 0);
+        }
+    }
     // the Modern skin draws the same geometry (user 2026-12-14: both looks like Access)
     g.r->graph = EditorRenderer::modern_graph();
     auto o = state(ee, 30, 70, 90, 80, 50);
