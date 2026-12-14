@@ -142,6 +142,7 @@ private:
     std::vector<CTextLabel *> folders_;
     std::vector<CTextButton *> removes_;
     CTextButton *add_ = nullptr;
+    CCoord rows_y_ = 0; // the first More Libraries row's top in the list
 
     // a folder from the system's folder dialog; `done` gets it (not called when cancelled)
     void pick_folder(const char *title, std::function<void(const std::string &)> done)
@@ -228,6 +229,7 @@ private:
         y += kLineH;
         text(list, CRect(M, y + 4, W - M - 16, y + 22), kDim, kNormalFontSmall)->setText("More Libraries:");
         y += 22;
+        rows_y_ = y;
         for (int i = 0; i < kMaxFolders; i++, y += kLineH) {
             folders_.push_back(path_label(list, CRect(M + 12, y + 2, bx + 90, y + kLineH - 2)));
             removes_.push_back(new CTextButton(CRect(bx + 100, y, bx + 190, y + kLineH - 2), this, kFirstRemove + i,
@@ -307,8 +309,12 @@ private:
             folders_[i]->setText(i < f.size() ? f[i].c_str() : (i == 0 && f.empty() ? "(none)" : ""));
             removes_[i]->setVisible(i < f.size());
         }
-        if (add_)
+        if (add_) { // right under the last folder, not under the empty rows
+            const CCoord ay = rows_y_ + (CCoord)std::max<size_t>(f.size(), 1) * kLineH + 6;
+            add_->setViewSize(CRect(M + 12, ay, M + 132, ay + kLineH - 2));
+            add_->setMouseableArea(add_->getViewSize());
             add_->setVisible((int)f.size() < kMaxFolders);
+        }
         invalid();
     }
 };
