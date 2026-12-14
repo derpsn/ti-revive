@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session (evening). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
+Last update: 2026-12-14 night: #61 closed (quiet, joint check); tag **v0.8.47-rc8** on 0371cb69 (CI 49361608965). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed
 (last 49ac88db + this commit), working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc7** (49c565cc), installed on Linux
 (not the Mac). On the branch since rc7, no rc yet:
 - ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
@@ -19,12 +19,11 @@ Last update: 2026-12-14 end of session (evening). Round **0.8.47** on branch rou
 Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) ask the user whether to tag **rc8** (all of the above) and install it on Linux + win11 (+ Mac; Mac has not got
-    rc7 either: push the mac folder, user installs). The user has not yet looked at the Modern browser names and
+(0) rc8 tagged 2026-12-14 (user): install it on Linux + win11 (+ Mac: push the mac folder, user installs). The user has not yet looked at the Modern browser names and
     the new envelopes in their own window.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
-(2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 is past 7 days
-    (quiet-close candidate), #68/#69 reach 7 days on 12-16, #67 on 12-17.
+(2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 reaches 7 days on
+    12-15 (reporter: "seems ok", maybe close as solved), #68/#69 on 12-16, #67 on 12-17. #61 closed 2026-12-14.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md): wait for the user's review, then decide the plug-in
@@ -73,7 +72,6 @@ START HERE next session: `git pull` on round-0.8.47; then
 | #68 | DerWhistler, Windows, REAPER, 0.8.45: Virus stopped answering mid-session (E641); power cycle + direct USB advised | reporter | 2026-12-09 |
 | #67 | swestphal-noise, Win11, Cubase 15, Polar: own keys silent in a session (E392/E520); pointed to the preview ports. README:471 "not yet with a Virus that has keys" is stale | reporter | 2026-12-10 |
 | #63 | sbostock76, macOS 15.8.3, Live 12: audio holes on the first open; settle_clock (E635) in since rc14; not reproduced here | reporter | 2026-12-08 |
-| #61 | m67bauer-collab, Win11, Cubase 16, RME: recording one bar late, arp sync off; guess: original's host table E364 (untested); our last comment asked nothing new | reporter (4 questions of 12-05) | 2026-12-06 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
