@@ -7844,3 +7844,24 @@ not part of it (the VM has the rc2 plug-in).
 - **Method:** unit tests, a read-only libusb run on the Linux host, builds
 - **Confidence:** HIGH (Linux walk, Windows walk with the Virus behind a virtual hub, messages, tests) / LOW (macOS: not built; the plug-in's LCD notice not seen)
 - **Hardware:** yes (our TI2 in the win11 VM behind QEMU's usb-hub; the Linux walk on the host's USB tree without a Virus)
+
+### E662
+
+#77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's title and
+test report blame 44.1 kHz ("works at 48 kHz", "a different USB port made no difference"), but the broker log ties
+the fix to the USB port, not to the rate. 19:44-21:25 at 44.1 kHz: error 31 on ep 85/86 five times (E659). 21:31:35
+the stream starts at 48.0 kHz on the same port: `read ep 86: error 31` / `read ep 85: error 31` at 21:31:36, 0.2 s
+later, and again `IN read 14 failed (error 31)` at 21:54:38. Then "WinUSB interfaces not found" 21:54:40-21:56:01
+(the Virus unplugged and replugged; the reporter wrote that they moved to a rear USB 3.2 Gen 1 port), and from 21:56:03
+to the end of the log (23:24) at 48 kHz no error 31 and no failed write in about 1.5 h, with several plug-in
+connects and a broker restart. 44.1 kHz on the new port was not tried, so the rate is not ruled out completely
+(LOW), but 48 kHz alone did not stop the errors. Side finding: at 48 kHz the broker's minute line prints the correct
+47-49 frame packets under "out of range (silence)": the label is fixed text from the 44.1 kHz case
+(src/broker/vtiusbaudio.c, vtiusbaudio_libusb.c), while pktstat.h counts them as in range; misleading when reading
+a 48 kHz log, no effect on the audio.
+
+- **Date:** 2026-12-14
+- **Pointer:** #77 comments of 2026-12-14 06:23-06:38 (tirevive-broker.log, diag.log, test report); E641, E659, E660, E661; src/broker/pktstat.h
+- **Method:** user log analysis
+- **Confidence:** HIGH (error 31 at 48 kHz on the old port, none after the port change) / LOW (44.1 kHz on the new port untested)
+- **Hardware:** yes (reporter's TI Desktop)
