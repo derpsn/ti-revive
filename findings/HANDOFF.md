@@ -5,23 +5,24 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), pushed (353c49be);
-**v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets): library folders work (user, Linux); #76 answered. Today: GitHub check with the user (#74/#75 confirmed + closed,
-#77 diagnosed E659 and answered), the original's hub handling found (E660), USB hub notice built (option A, E661:
-broker walks the hubs read-only, INFO hub=, plug-in LCD notice after the bank sync; Windows broker PASS with our TI2
-behind QEMU's usb-hub in the VM; user: rely on that for now). 13-12: Modern skin first version, ponytail-review with
-11 fixes (d1f2989c..de04c06a). Linux ctest 19/19. The installed builds (Linux ~/.vst3, win11 VM = rc2, Mac) are OLDER
-than the review fixes and the hub notice.
+Last update: 2026-12-14 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed.
+Newest pre-release **v0.8.47-rc7** (49c565cc, CI 49266306226 green after a mac rerun, 8 assets), installed on Linux
+and in the win11 VM (not the Mac). Today: #74/#75 closed; #77 solved by the reporter (USB port, E662), correction
+posted; hub notice (E660/E661, Windows PASS in the VM); #76 library folders built over rc3-rc7 with the user (E663:
+Windows Documents known folder, CC LIBRARIES page in the Access look / block at the end of Options in the plain look,
+all folders in one sorted Personal Libraries list, duplicates numbered), user confirmed rc7 on Linux, reply posted.
+Linux ctest 19/19. Test folders: ~/TI-Revive-Library-Test (settings library-store / library-folder-N may still point there).
 
-START HERE next session: `git pull` on round-0.8.47; then (0) build + install the current tree on Linux, user smoke
-test in REAPER/Bitwig: hover at a size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig
-test with `VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review:
-the original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font
-map per thread is never freed (61b34d4e); (1) CI dev build Win/mac (also builds the hub notice on macOS for the first
-time; the LCD notice is looked at in the round test); did the Mac get rc2; (2) GitHub with the user: #77 waits on the
-reporter's parent chain, #76 wish (library folder) to look at, packman83 on #37; (3) next round tasks below (Browser
-clipping with Plex, the two ctest tests without the fake flag, ASIO buffer for Live, README:329 "the original gives
-the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and the release routine for 0.8.47.
+START HERE next session: `git pull` on round-0.8.47; then (0) user smoke test of rc7 in REAPER/Bitwig: hover at a
+size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwig test with
+`VTI_NATIVE_NO_HOVER_POLL=1` (hover still follows = hoverpoll.h can go, E656); (0b) open from the review: the
+original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font map
+per thread is never freed (61b34d4e); (1) Mac: rc7 not installed (unreachable 2026-12-14): push the rc7 mac folder,
+user installs; LCD hub notice still unseen; (2) GitHub with the user: #77 and #76 wait on the reporters (44.1 kHz on
+the new port + parent chain; imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
+Plex, the two ctest tests without the fake flag, ASIO buffer for Live, README:329 "the original gives the same advice"
+vs E660, broker "out of range" label at 48 kHz), then the round test (risk.py, hil.sh, checklist) and the release
+routine for 0.8.47 (README/site already describe the library folders).
 
 ## Where things stand
 
@@ -32,10 +33,11 @@ the same advice" vs E660), then the round test (risk.py, hil.sh, checklist) and 
 - **0.8.47-rc2** (2026-12-12, CI 49025094583 10/10 green, pre-release 8 assets): Modern skin FIRST ALPHA (IBM Plex
   Sans bundled; choose it in the new Options window; original look stays the default), "TI Revive Options..." window
   from the "?" menu (CONFIG page shows only the original's controls again), #74 (E653), #75 (E654). Release text
-  "New in 0.8.47" in build.yml and What's New 0.8.47 in infopage.h written. rc1 (d7bbc374) = tag without a release
-  (CI 49023509409: M_PI on MSVC in ringdrag.h; VSTGUI Wayland needs newer libs than Ubuntu 22.04; mac-libusb clone
-  flake), fixed in d478e0f0. Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
+  "New in 0.8.47" in build.yml and What's New in infopage.h (both updated through rc7). Native Wayland is NOT in release builds (built only where wayland-client >= 1.22 and
   wayland-protocols >= 1.33; decided by the user to keep it so).
+- **0.8.47-rc3..rc7** (2026-12-14): rc3 hub notice text + library folders (plain page only), rc4 Access-look rows
+  (user: bad), rc5 LIBRARIES page, rc6 one Personal Libraries list, rc7 sorted. The mac CI job got cancelled in rc5 and
+  rc7 (no failing step); `gh run rerun --failed` fixed both.
 - Installed rc7: Linux (install.sh), win11 VM (setup.exe /quiet). Mac: unreachable 2026-12-14 (asleep); download the
   rc7 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
 
@@ -80,10 +82,8 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Round 0.8.47: open tasks
 
-1. **#74 (E653) and #75 (E654): DONE**, in rc2, confirmed in Maschine by joelcarlo, closed 2026-12-14. Note: with
-   #75, VTI_NATIVE_DEBUG/_STATS in a DAW also need VTI_NATIVE_STDERR=1 (native/README.md).
-2. **USB hub notice (#77, E660, E661): DONE in code** (043dda7b); Windows broker PASS in the VM; LCD notice and macOS
-   at the round test.
+1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
+   + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
 3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
    (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
