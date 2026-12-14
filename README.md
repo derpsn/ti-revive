@@ -547,7 +547,10 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 
 - REAPER loads and connects the plug-in; make sure the track is record-armed with a MIDI input and monitoring on.
 - **Virus as sound card**: choose the ASIO device **"TI Revive Audio"** to play your DAW through the Virus
-  outputs and record its inputs (analog in, USB 1, USB 2); buffer 256 samples. No Access driver is needed.
+  outputs and record its inputs (analog in, USB 1, USB 2). No Access driver is needed. Buffer: 64 to 2048
+  samples, 256 by default. DAWs with a buffer field of their own (REAPER) use it; Ableton Live and Cubase take the
+  size from the driver's control panel (Live: *Hardware Setup* in the audio preferences), a menu of sizes since
+  0.8.47 (before, always 256). Tested in Live 11 with our TI2 (128, 512, 2048: Live follows at once); Cubase not yet.
 - **No Windows (WDM) sound card**: the Virus audio function runs on WinUSB and is streamed by TI Revive itself
   (as with the old Access driver), so "Line (Virus TI)" / "Speakers (Virus TI)" no longer appear in Windows;
   use the ASIO device in your DAW. When you update from TI Revive 0.2.x, the audio part of the Virus switches to

@@ -97,6 +97,20 @@ TEST(setuptips_live_points)
     CHECK(!has_key(p, "live-plugin-buffer")); // Live 12.4 has no such setting (user, on the Mac)
 }
 
+// Live on Windows sets the ASIO buffer only through the driver's panel (E664): the tip says where; macOS and Linux
+// have Live's own buffer field
+TEST(setuptips_live_asio_buffer_on_windows_only)
+{
+    TipsFacts f = facts(TipsHost::Live);
+    f.mac = false, f.on_linux = false;
+    CHECK(has_key(setup_tips(f), "live-buffer"));
+    CHECK(contains(tip(setup_tips(f), "live-buffer")->text, "Hardware Setup"));
+    f.mac = true;
+    CHECK(!has_key(setup_tips(f), "live-buffer"));
+    f.mac = false, f.on_linux = true;
+    CHECK(!has_key(setup_tips(f), "live-buffer"));
+}
+
 // the MIDI input exists on all three systems (#65; Windows with the preview option): before 0.8.46 the tip was Mac-only
 TEST(setuptips_the_midi_input_is_named_on_every_system)
 {

@@ -19,7 +19,7 @@ size other than 100 %, skin switch in Options, both looks; (0a) the user's Bitwi
 original's 225 px envelope not measured (E657); cc::setting() can rewrite the settings file on a read; the font map
 per thread is never freed (61b34d4e); (1) Mac: rc7 not installed (unreachable 2026-12-14): push the rc7 mac folder,
 user installs; LCD hub notice still unseen; (2) GitHub with the user: #76 waits on the reporter (imports on D:), packman83 on #37; (3) next round tasks below (Browser clipping with
-Plex, ASIO buffer for Live), then the round test (risk.py, hil.sh, checklist) and the release
+Plex; ASIO buffer done, E664), then the round test (risk.py, hil.sh, checklist) and the release
 routine for 0.8.47 (README/site already describe the library folders).
 
 ## Where things stand
@@ -48,7 +48,7 @@ routine for 0.8.47 (README/site already describe the library folders).
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** 0.8.47-rc7 installed (setup.exe /quiet exit 0, VST3 has 49c565cc, 2026-12-14), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** 0.8.47 CI test build 49284643218 installed (ASIO menu, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
@@ -81,8 +81,9 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
-3. **ASIO buffer in Ableton Live** (open since 0.8.45): Live only offers the driver's panel; our controlPanel()
-   (native/asio/asiodriver.cpp:441) is a text box. Needs a buffer choice + kAsioResetRequest; Live's reaction untested.
+3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),
+   preferred size, reset request; Live 11 in the win11 VM follows at once (128/512/2048), Live setup tip on Windows.
+   Open: Cubase not tried; at 2048 the output queue hits 0 before each write (possible gaps on the Virus outputs).
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
    skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
    line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),

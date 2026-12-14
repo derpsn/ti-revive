@@ -7911,3 +7911,22 @@ not looked at yet, macOS not built.
 - **Method:** code + unit tests
 - **Confidence:** HIGH (Linux logic, tests) / LOW (Windows known folder untested at runtime; the Options page and the menu not seen)
 - **Hardware:** no
+
+### E664
+
+Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed text
+("Puffergröße 512 Samples") taken from the driver's preferred size in getBufferSize, not from min/max, and its
+"Hardware Setup" button ("Einrichten") calls controlPanel(). After kAsioResetRequest from inside controlPanel Live
+reads getBufferSize again and restarts the driver within ~0.15 s: asio.log "panel: buffer 512 -> 128" at 13:33:20.659,
+"start: buffer 128" at 13:33:20.815 (Live released and re-created the driver object that time; 128 -> 2048 and
+2048 -> 256 were a stop/start on the same object), and the preferences page showed the new size and latency at once.
+Steady switch rates on our TI2 at 44.1 kHz: 128 = 1724 / 5 s, 256 = 862, 512 = 431, 2048 = 108, no resync after the
+first block. asiohost: preferred 256 without the setting, 512 with asio-buffer=512 (85.7 switches/s). Side finding
+(open, LOW): at 2048 the output queue towards the Virus is at 0 before each write ("out queued 0..108", 256: 127..353),
+so the Virus' outputs may get gaps at that size; not checked by ear. The original driver always reports 256 (E086).
+
+- **Date:** 2026-12-14
+- **Pointer:** native/asio/asiodriver.cpp controlPanel/getBufferSize; win11 VM asio.log 13:30-13:34, screenshots in the session scratchpad; CI run 49284643218 (0.8.47 test build); E086
+- **Method:** hardware test (win11 VM, Live 11 driven by in-guest clicks), asiohost
+- **Confidence:** HIGH (Live 11 on Windows 11; Cubase not tried)
+- **Hardware:** yes (our TI2 Desktop in the win11 VM)

@@ -115,6 +115,8 @@ inline TipsPage setup_tips(const TipsFacts &f)
         // #65: the input exists on all three systems; on Windows only with Microsoft's preview for now
         add("live-keys", std::string("A Virus with keys: choose the MIDI input TI Revive Synth under MIDI From on an armed track.") +
                              (f.mac || f.on_linux ? "" : " On Windows it needs the option Windows MIDI ports (preview) in the Control Center."));
+        if (!f.mac && !f.on_linux) // Live has no ASIO buffer field of its own (E664)
+            add("live-buffer", "With the audio device TI Revive Audio (ASIO), choose the buffer under Settings > Audio > Hardware Setup.");
         break;
     case TipsHost::Reaper:
         add("compensation", "Keep plug-in delay compensation on, or the Virus sounds " + delay + " late against other tracks.");
