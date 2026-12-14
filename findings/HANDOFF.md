@@ -35,7 +35,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 - **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select, re-seen in
   win10ref). Reddit user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter. In work:
-  "TI Pro" tips/recipes knowledge base from the user's Quickstart + Reference (own words, rule 1), user reviews it.
+  "TI Pro" tips/recipes: work/kb/ti-pro-knowledge-base.md (284 entries, own words, rule 1) + share PDF; user reviews.
 - **0.8.47-rc2..rc7** (2026-12-12..14, details in the log): rc2 Modern skin alpha + Options window + #74/#75; rc3-rc7
   hub notice and library folders (#76). Native Wayland NOT in release builds (user decision). The mac CI job got
   cancelled in rc5/rc7 without a failing step: `gh run rerun --failed` fixed both.
