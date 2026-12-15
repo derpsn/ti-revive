@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-15 (#63 closed, #37 resize bug, KB idea: interactive guide). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
+Last update: 2026-12-15 evening (#63 closed, #37 resize bug, Sound School phase 1 pushed: 1cc43c95). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
 pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere yet (Linux still rc7). Today: #61 closed (quiet, joint
 check); E667 (the original resets a knob by Ctrl+click to remotedevice.xml defaultValue: Osc Shape 127 = pulse, as
@@ -28,7 +28,7 @@ START HERE next session: `git pull` on round-0.8.47; then
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) **Sound School** (name: user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md): phase 1 DONE 12-15
     (soundschool.h/.cpp, ? menu, movable window, Read steps frame + open the page, lesson stays on its part and
-    pauses; 2 lessons; Xvfb shots both skins; NOT in a DAW, no Win/mac build). Next: phase 2 Set + restore copy (edit
+    pauses; 2 lessons; Xvfb shots both skins; review fixed, mutation 87 %; NOT in a DAW/drag, no Win/mac build). Next: phase 2 Set + restore copy (edit
     buffer only, one gesture), Try/Listen/Show me, "Hold a note" (Virus test first), plain start sounds. Then German.
 
 ## Where things stand
