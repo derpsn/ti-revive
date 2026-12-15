@@ -28,8 +28,9 @@ START HERE next session: `git pull` on round-0.8.47; then
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md, German .de.md): user found it too technical; plain-language
     rewrite done (user: "way better"): work/kb/ti-pro-guide.md, all 284 tips, glossary + 3 levels per section.
-    Waits on the user's read; then German version + PDF from it; then decide the plug-in
-    page ("?" menu, per editor section + recipes) and test the [check on TI2] points with the user (panic, tutorials).
+    Plug-in form DECIDED 12-15: interactive lessons (artifact "TI Pro guided lessons"): floating movable window, steps
+    Read/Set/Try/Listen/Show me, restore copy, "Hold a note" button (new path, Virus test first), our plain start sounds
+    (ROM Tutorial 1 where the docs recommend it); Multi part question explained, waits on the user. Then German + PDF.
 
 ## Where things stand
 
