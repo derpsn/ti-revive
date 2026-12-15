@@ -58,6 +58,9 @@ TEST(school_parser_refuses_bad_lines_with_their_number)
           err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S | T\nread - | only a title\n", err).empty() && err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S\n", err).empty() && err.find("line 1") != std::string::npos);
+    // an empty field would show a step without a title or text (mutation run 2026-12-15: these were not pinned)
+    for (const char *bad : {"read  | T | x\n", "read - |  | x\n", "read - | T |  \n"})
+        CHECK(parse_lessons(std::string("lesson a | S | T\n") + bad, err).empty() && err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S | T\n", err).empty() && err.find("no steps") != std::string::npos);
     CHECK(parse_lessons("lesson a | S | T\nread - | A | x\nlesson a | S | U\nread - | B | y\n", err).empty() &&
           err.find("twice") != std::string::npos);
@@ -78,6 +81,7 @@ TEST(school_session_steps_stay_in_range)
 {
     SchoolSession s;
     s.start(0, 0);
+    CHECK(s.in_lesson() && !s.paused(0)); // the first lesson is a lesson, not the list
     CHECK(!s.back());
     CHECK(s.next(3) && s.step == 1 && s.next(3) && s.step == 2);
     CHECK(s.last(3) && !s.next(3) && s.step == 2); // the last step: Next is "Finish" (the editor goes to the index)

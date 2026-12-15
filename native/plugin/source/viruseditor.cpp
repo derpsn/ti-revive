@@ -1292,6 +1292,8 @@ public:
             settings_hover(p);
             return;
         }
+        if (school_ && school_box().window.has((int)p.x, (int)p.y))
+            return; // the controls under Sound School's window are hidden: their names stay off the display
         lcd_hover(p);
         if (!help_)
             return;
@@ -2314,6 +2316,8 @@ private:
     // hidden by the sound itself (Shape in the HyperSaw model) is on no page: the window says so instead.
     void school_show_step()
     {
+        // the part a click just selected ("Back to Part N"): the renderer learns it only at the next draw
+        renderer_.part = plugin_->selected_part();
         const vti::Step *s = school_step();
         if (s && !s->params.empty() && !school_on_page(*s)) {
             static const std::string page = "VirusControl/SelectedPage";
@@ -3814,6 +3818,8 @@ private:
         std::string err;
         switch (a) {
         case vti::MenuAction::HelpMode:
+            if (school_) // the two would frame different controls at once
+                close_school();
             set_help(true);
             break;
         case vti::MenuAction::SoundSchool:
