@@ -71,7 +71,7 @@ def skin_switch():
     """? > TI Revive Options... > Skin: Modern, then Original again. Each choice replaces the editor's view from its
     own timers (VirusEditor::rebuild_view) and opens the Options window again in the new look: its title bar is
     grey in the original look and near black in the Modern one. Places in the 907 x 513 layout."""
-    steps = [((870, 488), None, "the ? key"), ((957, 591), "original", "TI Revive Options..."),
+    steps = [((870, 488), None, "the ? key"), ((957, 610), "original", "TI Revive Options..."),
              ((389, 159), None, "the Skin list"), ((397, 206), "modern", "Modern"),
              ((389, 159), None, "the Skin list"), ((397, 184), "original", "Original")]
     for (x, y), want, what in steps:

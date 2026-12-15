@@ -15,7 +15,7 @@ namespace vti {
 // where bug reports go (the "?" menu's "Report a Problem")
 inline const char *issues_url() { return "https://github.com/derpsn/ti-revive/issues"; }
 
-enum class MenuAction { None, HelpMode, SetupTips, Welcome, WhatsNew, Options, Manual, Chart, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, ResetSize };
+enum class MenuAction { None, HelpMode, SoundSchool, SetupTips, Welcome, WhatsNew, Options, Manual, Chart, Website, Report, SaveLogs, Update, DiagLog, Panic, Undo, Redo, Compare, Randomize, ResetSize };
 
 struct BuiltMenu {
     std::vector<PopupItem> items;
@@ -51,6 +51,7 @@ inline BuiltMenu help_menu(const HelpMenuState &s)
 {
     BuiltMenu m;
     m.add(MenuAction::HelpMode, "Explain the Controls");
+    m.add(MenuAction::SoundSchool, "Sound School..."); // lessons in a window over the editor (soundschool.h)
     m.add(MenuAction::SetupTips, "Setup Tips for Your DAW");
     m.add(MenuAction::Welcome, "Welcome Page");
     m.add(MenuAction::WhatsNew, "What's New in TI Revive");

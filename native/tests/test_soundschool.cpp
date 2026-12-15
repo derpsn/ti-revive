@@ -1,0 +1,153 @@
+// Sound School (editor/soundschool.h): the lessons shipped with the plug-in read without an error and name only
+// controls that exist; a lesson stays on the part it started on and pauses on another; the window and its buttons stay
+// inside the editor wherever it is dragged.
+#include "check.h"
+#include "editor/helptext.h"
+#include "editor/soundschool.h"
+#include <set>
+
+using namespace vti;
+
+// a typo in a control's path would leave a step without its frame and nobody would notice: every path a shipped
+// lesson names must have a help text, which only the editor's real parameters have
+TEST(school_builtin_lessons_read_and_name_real_controls)
+{
+    std::string err;
+    const std::vector<Lesson> ls = parse_lessons(builtin_lessons(), err);
+    CHECK(err.empty());
+    if (!err.empty())
+        std::fprintf(stderr, "  %s\n", err.c_str());
+    CHECK(ls.size() >= 2);
+    std::set<std::string> ids;
+    for (const Lesson &l : ls) {
+        CHECK(!l.id.empty() && !l.section.empty() && !l.title.empty() && !l.steps.empty());
+        CHECK(ids.insert(l.id).second); // ids unique
+        for (const Step &s : l.steps) {
+            CHECK(!s.title.empty() && !s.text.empty());
+            for (const std::string &p : s.params) {
+                HelpText t;
+                CHECK(help_for(p, t));
+                if (!help_for(p, t))
+                    std::fprintf(stderr, "  no such control: %s (lesson %s)\n", p.c_str(), l.id.c_str());
+            }
+        }
+    }
+}
+
+TEST(school_parser_reads_fields_and_several_controls)
+{
+    std::string err;
+    auto ls = parse_lessons("# a comment\n\n"
+                            "lesson a | Oscillators | First steps\n"
+                            "read - | Hello | No control here.\n"
+                            "read Oscillator 1/WaveSelect, Oscillator 1/Pulsewidth | Two jobs | One knob, two jobs.\n",
+                            err);
+    CHECK(err.empty() && ls.size() == 1);
+    CHECK(ls[0].id == "a" && ls[0].section == "Oscillators" && ls[0].title == "First steps" && ls[0].steps.size() == 2);
+    CHECK(ls[0].steps[0].params.empty() && ls[0].steps[0].title == "Hello" && ls[0].steps[0].text == "No control here.");
+    CHECK(ls[0].steps[1].params.size() == 2 && ls[0].steps[1].params[1] == "Oscillator 1/Pulsewidth");
+}
+
+// content that does not fit the format is refused with its line, never shown half: a step kind this build cannot
+// carry out (set, try ... come later) must not appear as a plain text step
+TEST(school_parser_refuses_bad_lines_with_their_number)
+{
+    std::string err;
+    CHECK(parse_lessons("read - | T | x\n", err).empty() && err.find("line 1") != std::string::npos); // no lesson yet
+    CHECK(parse_lessons("lesson a | S | T\nset Oscillator 1/Shape = 64 | T | x\n", err).empty() &&
+          err.find("line 2") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S | T\nread - | only a title\n", err).empty() && err.find("line 2") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S\n", err).empty() && err.find("line 1") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S | T\n", err).empty() && err.find("no steps") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S | T\nread - | A | x\nlesson a | S | U\nread - | B | y\n", err).empty() &&
+          err.find("twice") != std::string::npos);
+}
+
+TEST(school_session_stays_on_its_part)
+{
+    SchoolSession s;
+    CHECK(!s.in_lesson() && !s.paused(3));
+    s.start(1, 2); // lesson 1 on part 3
+    CHECK(s.in_lesson() && s.lesson == 1 && s.step == 0 && s.part == 2);
+    CHECK(!s.paused(2) && s.paused(0) && s.paused(-1));
+    s.to_index();
+    CHECK(!s.in_lesson() && !s.paused(0));
+}
+
+TEST(school_session_steps_stay_in_range)
+{
+    SchoolSession s;
+    s.start(0, 0);
+    CHECK(!s.back());
+    CHECK(s.next(3) && s.step == 1 && s.next(3) && s.step == 2);
+    CHECK(s.last(3) && !s.next(3) && s.step == 2); // the last step: Next is "Finish" (the editor goes to the index)
+    CHECK(s.back() && s.step == 1 && !s.last(3));
+}
+
+static bool inside(const SetRect &in, const SetRect &r)
+{
+    return r.x >= in.x && r.y >= in.y && r.x + r.w <= in.x + in.w && r.y + r.h <= in.y + in.h;
+}
+
+TEST(school_window_and_buttons_inside_and_apart)
+{
+    const SetRect editor{0, 0, kEditorW, kEditorH};
+    for (int lessons : {1, 2, kSchoolRows})
+        for (bool index : {true, false})
+            for (bool paused : {true, false}) {
+                const SchoolLayout l = school_layout(school_default_x(), school_default_y(), index, paused, lessons);
+                CHECK(inside(editor, l.window) && inside(l.window, l.title) && inside(l.window, l.close) &&
+                      inside(l.window, l.body));
+                std::vector<SetRect> b = {l.close};
+                for (const SetRect *r : {&l.back, &l.next, &l.lessons, &l.resume})
+                    if (r->w > 0)
+                        b.push_back(*r);
+                for (const SetRect &r : l.rows)
+                    b.push_back(r);
+                for (size_t i = 0; i < b.size(); i++) {
+                    CHECK(inside(l.window, b[i]) && b[i].w > 0 && b[i].h >= 20);
+                    for (size_t j = i + 1; j < b.size(); j++)
+                        CHECK(!b[i].meets(b[j]));
+                }
+                // paused: only the way back to the lesson's part (and the list), no Back / Next
+                CHECK(index ? (int)l.rows.size() == lessons && l.next.w == 0
+                            : l.rows.empty() && (l.next.w > 0) != paused && (l.back.w > 0) != paused);
+                CHECK(paused == (l.resume.w > 0) || index); // the index has no part to go back to
+            }
+}
+
+// the window can be dragged anywhere, but never so far that its title bar (the only handle) leaves the editor
+TEST(school_window_clamped_to_editor)
+{
+    for (auto [x, y] : {std::pair<int, int>{-500, -500}, {5000, 5000}, {-10, 300}, {880, 10}}) {
+        int cx = x, cy = y;
+        school_clamp(cx, cy);
+        const SchoolLayout l = school_layout(cx, cy, false, false, 1);
+        CHECK(l.window.x >= 0 && l.window.y >= 0 && l.window.x + l.window.w <= kEditorW &&
+              l.window.y + l.window.h <= kEditorH);
+    }
+    int x = 100, y = 50; // a place inside stays
+    school_clamp(x, y);
+    CHECK(x == 100 && y == 50);
+}
+
+TEST(school_hit_finds_each_button)
+{
+    const SchoolLayout l = school_layout(100, 50, false, false, 2), p = school_layout(100, 50, false, true, 2);
+    auto mid = [](const SetRect &r) { return std::pair<int, int>{r.x + r.w / 2, r.y + r.h / 2}; };
+    auto at = [&](const SetRect &r) {
+        auto [x, y] = mid(r);
+        return school_hit(l, x, y);
+    };
+    CHECK(at(l.close).what == SchoolHit::Close && at(l.back).what == SchoolHit::Back &&
+          at(l.next).what == SchoolHit::Next && at(l.lessons).what == SchoolHit::Lessons &&
+          at(l.title).what == SchoolHit::Title);
+    auto [px, py] = mid(p.resume);
+    CHECK(school_hit(p, px, py).what == SchoolHit::Resume && school_hit(p, px - 160, py).what == SchoolHit::Lessons);
+    CHECK(school_hit(l, l.body.x + 2, l.body.y + 2).what == SchoolHit::Inside);
+    CHECK(school_hit(l, l.window.x - 5, l.window.y).what == SchoolHit::Outside);
+    const SchoolLayout ix = school_layout(100, 50, true, false, 2);
+    auto [rx, ry] = mid(ix.rows[1]);
+    const SchoolHit h = school_hit(ix, rx, ry);
+    CHECK(h.what == SchoolHit::Row && h.row == 1);
+}

@@ -20,7 +20,7 @@ TEST(editormenus_help_menu_entries_in_order)
     s.connected = true;
     BuiltMenu m = help_menu(s);
     CHECK(m.items.size() == m.actions.size());
-    const MenuAction order[] = {MenuAction::HelpMode, MenuAction::SetupTips, MenuAction::Website, MenuAction::Report, MenuAction::SaveLogs,
+    const MenuAction order[] = {MenuAction::HelpMode, MenuAction::SoundSchool, MenuAction::SetupTips, MenuAction::Website, MenuAction::Report, MenuAction::SaveLogs,
                                 MenuAction::DiagLog, MenuAction::Panic};
     int last = -1;
     for (MenuAction a : order) {
@@ -29,6 +29,7 @@ TEST(editormenus_help_menu_entries_in_order)
         last = i;
     }
     CHECK(m.items[index_of(m, MenuAction::HelpMode)].text == "Explain the Controls");
+    CHECK(m.items[index_of(m, MenuAction::SoundSchool)].text == "Sound School..."); // the lessons window (user 2026-12-15)
     CHECK(m.items[index_of(m, MenuAction::Panic)].text == "Panic (All Notes Off)");
     // separators stand for no action and are never chosen
     int lines = 0;

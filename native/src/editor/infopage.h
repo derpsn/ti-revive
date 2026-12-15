@@ -68,6 +68,9 @@ inline const std::vector<ChangeNote> &changelog()
           "handle moves with the decay; the wider amplifier display spreads the stages over its width.",
           "TI Revive Options: the plug-in's own settings now open from the ? menu in a window of their own; the "
           "CONFIG page shows only the original's controls again.",
+          "Sound School (first version): ? > Sound School... opens short lessons in a window you can drag over the "
+          "editor. Each step explains a control, frames it and opens its page; the lessons cover the oscillators "
+          "and the filters for now.",
           "Sound in hosts that pass only the first output, such as Maschine (#74).",
           "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75).",
           "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "

@@ -26,10 +26,10 @@ START HERE next session: `git pull` on round-0.8.47; then
 (2) GitHub with the user: #37 on packman83; #68/#69 reach 7 days on 12-16, #67 on 12-17. #63 closed as solved 12-15.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) "TI Pro" guide: plain-language work/kb/ti-pro-guide.md (284 tips, 3 levels; user: "way better").
-    Plug-in form DECIDED 12-15: interactive lessons (artifact "TI Pro guided lessons"): floating movable window, steps
-    Read/Set/Try/Listen/Show me, restore copy, "Hold a note" button (new path, Virus test first), our plain start sounds
-    (ROM Tutorial 1 where the docs recommend it); Multi part question explained, waits on the user. Then German + PDF.
+(4) **Sound School** (name: user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md): phase 1 DONE 12-15
+    (soundschool.h/.cpp, ? menu, movable window, Read steps frame + open the page, lesson stays on its part and
+    pauses; 2 lessons; Xvfb shots both skins; NOT in a DAW, no Win/mac build). Next: phase 2 Set + restore copy (edit
+    buffer only, one gesture), Try/Listen/Show me, "Hold a note" (Virus test first), plain start sounds. Then German.
 
 ## Where things stand
 

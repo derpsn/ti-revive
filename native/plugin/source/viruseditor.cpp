@@ -28,6 +28,7 @@ extern char **environ;
 #include "cc/settings.h"
 #include "editor/hoverpoll.h"
 #include "editor/settingspage.h"
+#include "editor/soundschool.h"
 #include "cc/updatecheck.h"
 #include "editor/helptext.h"
 #include "model/utf8.h"
@@ -1325,6 +1326,11 @@ public:
             event.consumed = true;
             return;
         }
+        if (school_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
+            close_school();
+            event.consumed = true;
+            return;
+        }
         if (browser_key(event, frame))
             return;
         // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on macOS: VSTGUI's Control) undo and redo editor edits - while the
@@ -1504,6 +1510,8 @@ public:
         }
         if (help_)
             draw_help(ctx);
+        if (school_)
+            draw_school(ctx);
         if (options_)
             draw_settings(ctx);
         if (tips_)
@@ -1573,6 +1581,16 @@ public:
                 settings_click(event.mousePosition);
             event.consumed = true;
             return;
+        }
+        if (school_) { // its window takes the clicks on it; beside it the editor works as usual
+            const vti::SchoolHit sh =
+                vti::school_hit(school_box(), (int)event.mousePosition.x, (int)event.mousePosition.y);
+            if (sh.what != vti::SchoolHit::Outside) {
+                if (event.buttonState.isLeft())
+                    school_click(sh, event.mousePosition);
+                event.consumed = true;
+                return;
+            }
         }
         Hit h = renderer_.hit_test((int)event.mousePosition.x, (int)event.mousePosition.y);
         // a handle of a filter / envelope display wins over the control drawn above it (the cutoff knob, #19)
@@ -1838,6 +1856,16 @@ public:
 
     void onMouseMoveEvent(MouseMoveEvent &event) override
     {
+        if (school_grab_ && event.buttonState.isLeft()) { // Sound School's window by its title bar
+            int x = (int)(event.mousePosition.x - school_dx_), y = (int)(event.mousePosition.y - school_dy_);
+            vti::school_clamp(x, y);
+            if (x != school_x_ || y != school_y_) {
+                school_x_ = x, school_y_ = y;
+                invalid();
+            }
+            event.consumed = true;
+            return;
+        }
         if (info_ != vti::InfoStart::None && info_grab_ >= 0 && event.buttonState.isLeft()) {
             info_scroll_.drag_thumb_to(event.mousePosition.y - info_track_.y - info_grab_);
             invalid();
@@ -1957,6 +1985,7 @@ public:
     void onMouseCancelEvent(MouseCancelEvent &event) override
     {
         info_grab_ = -1;
+        school_grab_ = false;
         if (dnd_ && drag_.element) // the copy hand of a drop that never comes goes back, as at mouse up
             if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
                 f->setCursor(kCursorDefault);
@@ -1977,6 +2006,7 @@ public:
     void onMouseUpEvent(MouseUpEvent &event) override
     {
         info_grab_ = -1;
+        school_grab_ = false;
         const bool dragged = dnd_;
         if (dnd_ && drag_.element) { // dropped: onto a part strip (the part panel, its width) or a browser slot?
             // the cursor goes back after this event: X11 VSTGUI still holds the pointer grab here and releases it
@@ -2230,6 +2260,249 @@ private:
     {
         options_ = false;
         invalid();
+    }
+    // Sound School (soundschool.h): lessons in a window over the editor, dragged by its title bar; clicks beside it
+    // reach the editor as usual, so the user turns the knobs the step is about. It frames the step's controls and
+    // brings their page up when none of them is on the one shown. Read steps only: nothing goes to the Virus.
+    // shortcut: open state and position are this view's; a skin switch (rebuild_view) closes the window
+    bool school_ = false;
+    vti::SchoolSession school_s_;
+    std::vector<vti::Lesson> lessons_;
+    int school_x_ = vti::school_default_x(), school_y_ = vti::school_default_y();
+    bool school_grab_ = false;
+    double school_dx_ = 0, school_dy_ = 0;
+    vti::SchoolLayout school_box()
+    {
+        return vti::school_layout(school_x_, school_y_, !school_s_.in_lesson(),
+                                  school_s_.paused(plugin_->selected_part()), (int)lessons_.size());
+    }
+    const vti::Step *school_step() const
+    {
+        if (!school_s_.in_lesson() || school_s_.lesson >= (int)lessons_.size())
+            return nullptr;
+        const auto &steps = lessons_[(size_t)school_s_.lesson].steps;
+        return school_s_.step < (int)steps.size() ? &steps[(size_t)school_s_.step] : nullptr;
+    }
+    void open_school()
+    {
+        if (lessons_.empty()) {
+            std::string err;
+            lessons_ = vti::parse_lessons(vti::builtin_lessons(), err);
+            if (!err.empty())
+                vti::errf("sound school: %s\n", err.c_str());
+        }
+        if (tips_)
+            close_tips();
+        set_help(false); // its frames and notes would mix with the lesson's
+        school_ = true;
+        invalid();
+    }
+    void close_school()
+    {
+        school_ = false;
+        school_grab_ = false;
+        invalid();
+    }
+    bool school_on_page(const vti::Step &s)
+    {
+        for (const Hit &c : renderer_.visible_controls(true))
+            if (std::find(s.params.begin(), s.params.end(), c.element->get("Parameter")) != s.params.end())
+                return true;
+        return false;
+    }
+    // the step's controls on screen: when none is, the first page that shows one (as a click on its tab). A control
+    // hidden by the sound itself (Shape in the HyperSaw model) is on no page: the window says so instead.
+    void school_show_step()
+    {
+        const vti::Step *s = school_step();
+        if (s && !s->params.empty() && !school_on_page(*s)) {
+            static const std::string page = "VirusControl/SelectedPage";
+            const vti::ValueFn keep = renderer_.values;
+            int found = -1;
+            for (int pg = 0; pg < 32 && found < 0; pg++) {
+                renderer_.values = [&keep, pg](const std::string &p, int part) { return p == page ? pg : keep(p, part); };
+                if (school_on_page(*s))
+                    found = pg;
+            }
+            renderer_.values = keep;
+            if (found >= 0)
+                plugin_->ui_set(page, -1, found);
+        }
+        invalid();
+    }
+    void school_click(const vti::SchoolHit &h, const CPoint &at)
+    {
+        const int n = school_s_.in_lesson() ? (int)lessons_[(size_t)school_s_.lesson].steps.size() : 0;
+        switch (h.what) {
+        case vti::SchoolHit::Close:
+            close_school();
+            return;
+        case vti::SchoolHit::Title: // the window follows the mouse until the button is up
+            school_grab_ = true;
+            school_dx_ = at.x - school_x_, school_dy_ = at.y - school_y_;
+            return;
+        case vti::SchoolHit::Row:
+            if (h.row >= 0 && h.row < (int)lessons_.size())
+                school_s_.start(h.row, std::max(0, plugin_->selected_part()));
+            break;
+        case vti::SchoolHit::Lessons:
+            school_s_.to_index();
+            break;
+        case vti::SchoolHit::Back:
+            school_s_.back();
+            break;
+        case vti::SchoolHit::Next:
+            if (!school_s_.next(n)) // Finish
+                school_s_.to_index();
+            break;
+        case vti::SchoolHit::Resume: // the editor back on the lesson's part
+            plugin_->ui_set(plugin_->layout().frame_parameter, -1, school_s_.part);
+            break;
+        default:
+            return;
+        }
+        school_show_step();
+    }
+    void school_button(CDrawContext *ctx, const vti::SetRect &r, const std::string &label, bool primary, bool enabled,
+                       CFontDesc *font)
+    {
+        const bool m = canvas_.modern;
+        const CRect box(r.x + 0.5, r.y + 0.5, r.x + r.w - 0.5, r.y + r.h - 0.5);
+        const CColor accent = help_look().hot;
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(box, m ? 5 : 3))) {
+            ctx->setFillColor(primary ? accent : m ? CColor(0x2c, 0x30, 0x36, 255) : CColor(216, 221, 229, 255));
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+            ctx->setFrameColor(primary ? accent : m ? CColor(0x3a, 0x3f, 0x47, 255) : CColor(36, 57, 92, 255));
+            ctx->setLineWidth(1);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+        }
+        CColor ink = primary ? (m ? CColor(255, 255, 255, 255) : CColor(10, 20, 40, 255))
+                     : m     ? CColor(0xf2, 0xf4, 0xf6, 255)
+                             : CColor(20, 30, 50, 255);
+        if (!enabled)
+            ink.alpha = 90;
+        ctx->setFont(font);
+        ctx->setFontColor(ink);
+        ctx->drawString(label.c_str(), box, kCenterText);
+    }
+    void draw_school(CDrawContext *ctx)
+    {
+        const bool m = canvas_.modern;
+        const HelpLook look = help_look();
+        const int shown_part = plugin_->selected_part();
+        const vti::SchoolLayout l = school_box();
+        const vti::Step *step = school_step();
+        const bool paused = school_s_.paused(shown_part);
+        ctx->setDrawMode(kAntiAliasing | kNonIntegralMode);
+        bool on_page = false;
+        if (step && !paused) { // the step's controls, framed like the help mode's but bolder
+            ctx->setLineWidth(2);
+            ctx->setFrameColor(look.hot);
+            for (const Hit &c : renderer_.visible_controls(true))
+                if (std::find(step->params.begin(), step->params.end(), c.element->get("Parameter")) != step->params.end()) {
+                    help_frame(ctx, CRect(c.x - 1.5, c.y - 1.5, c.x + c.element->w + 1.5, c.y + c.element->h + 1.5),
+                               look.radius > 0 ? 4 : 0);
+                    on_page = true;
+                }
+        }
+        const CRect box(l.window.x, l.window.y, l.window.x + l.window.w, l.window.y + l.window.h);
+        if (auto path = owned(ctx->createRoundRectGraphicsPath(box, 6))) { // the Options window's frame
+            ctx->setFillColor(m ? CColor(0x14, 0x16, 0x1a, 255) : CColor(88, 90, 92, 255));
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+            ctx->setFrameColor(look.hot);
+            ctx->setLineWidth(1);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+        }
+        SharedPointer<CFontDesc> head = page_font(kNormalFont, m), font = page_font(kNormalFont, m),
+                                 bold = page_font(kNormalFont, m), small = page_font(kNormalFont, m);
+        head->setSize(13), head->setStyle(kBoldFace);
+        font->setSize(11.5), bold->setSize(13), bold->setStyle(kBoldFace), small->setSize(10.5);
+        const CColor ink = m ? CColor(0xf2, 0xf4, 0xf6, 255) : CColor(240, 242, 244, 255);
+        const CColor dim = m ? CColor(0xb4, 0xba, 0xc3, 255) : CColor(205, 210, 216, 255);
+        ctx->setFont(head);
+        ctx->setFontColor(ink);
+        ctx->drawString("Sound School", CRect(box.left + 14, box.top, l.close.x, box.top + vti::kSchoolTitle), kLeftText);
+        { // close button
+            ctx->setFrameColor(dim);
+            ctx->setLineWidth(1.5);
+            const double cx = l.close.x + l.close.w / 2.0, cy = l.close.y + l.close.h / 2.0;
+            ctx->drawLine(CPoint(cx - 4, cy - 4), CPoint(cx + 4, cy + 4));
+            ctx->drawLine(CPoint(cx - 4, cy + 4), CPoint(cx + 4, cy - 4));
+        }
+        const CRect body(l.body.x, l.body.y, l.body.x + l.body.w, l.body.y + l.body.h);
+        if (!school_s_.in_lesson()) { // the lesson list
+            ctx->setFont(font);
+            ctx->setFontColor(dim);
+            ctx->drawString("Pick a lesson. It works on the part the editor shows.",
+                            CRect(body.left, body.top, body.right, body.top + vti::kSchoolIntro - 4), kLeftText);
+            for (size_t i = 0; i < l.rows.size(); i++)
+                school_button(ctx, l.rows[i], lessons_[i].title, false, true, font);
+            if (lessons_.empty()) {
+                ctx->setFontColor(ink);
+                ctx->drawString("No lessons could be read (see the plug-in's log).",
+                                CRect(body.left, body.top + vti::kSchoolIntro, body.right, body.top + 40), kLeftText);
+            }
+            return;
+        }
+        const vti::Lesson &lesson = lessons_[(size_t)school_s_.lesson];
+        const int n = (int)lesson.steps.size();
+        ctx->setFont(small);
+        ctx->setFontColor(dim);
+        const std::string where = "Part " + std::to_string(school_s_.part + 1) + ", step " +
+                                  std::to_string(school_s_.step + 1) + " of " + std::to_string(n);
+        ctx->drawString(lesson.title.c_str(), CRect(body.left, body.top, body.right - 90, body.top + 14), kLeftText);
+        ctx->drawString(where.c_str(), CRect(body.right - 120, body.top, body.right, body.top + 14), kRightText);
+        std::vector<std::pair<std::string, bool>> paras; // text, dim
+        std::string title;
+        if (paused) {
+            title = "Paused";
+            paras = {{"This lesson works on Part " + std::to_string(school_s_.part + 1) +
+                          ", and the editor now shows Part " + std::to_string(shown_part + 1) +
+                          ". The steps are about Part " + std::to_string(school_s_.part + 1) + "'s sound.", false}};
+        } else if (step) {
+            title = step->title;
+            paras = {{step->text, false}};
+            if (!step->params.empty() && !on_page)
+                paras.push_back({"This control is not shown now: the sound's settings hide it (for example another "
+                                 "oscillator model).", true});
+        }
+        ctx->setFont(bold);
+        ctx->setFontColor(ink);
+        ctx->drawString(title.c_str(), CRect(body.left, body.top + 16, body.right, body.top + 36), kLeftText);
+        // the largest size whose text fits (as the Options window's note)
+        const double top = body.top + 40, bottom = body.bottom;
+        double size = 11.5;
+        std::vector<std::vector<std::string>> lines;
+        for (; size >= 8; size -= 0.5) {
+            font->setSize(size);
+            ctx->setFont(font);
+            lines.clear();
+            double h = 0;
+            for (const auto &p : paras) {
+                lines.push_back(wrap(ctx, p.first, body.getWidth()));
+                h += lines.back().size() * (size + 3) + 4;
+            }
+            if (top + h <= bottom)
+                break;
+        }
+        double y = top;
+        for (size_t i = 0; i < paras.size(); i++) {
+            ctx->setFontColor(paras[i].second ? dim : ink);
+            for (const std::string &t : lines[i]) {
+                if (y + size + 3 <= bottom + 1)
+                    ctx->drawString(t.c_str(), CRect(body.left, y, body.right, y + size + 3), kLeftText);
+                y += size + 3;
+            }
+            y += 4;
+        }
+        font->setSize(11.5);
+        school_button(ctx, l.lessons, "Lessons", false, true, font);
+        if (l.resume.w > 0)
+            school_button(ctx, l.resume, "Back to Part " + std::to_string(school_s_.part + 1), true, true, font);
+        if (l.back.w > 0)
+            school_button(ctx, l.back, "Back", false, school_s_.step > 0, font);
+        if (l.next.w > 0)
+            school_button(ctx, l.next, school_s_.last(n) ? "Finish" : "Next", true, true, font);
     }
     void settings_hover(const CPoint &p)
     {
@@ -3542,6 +3815,9 @@ private:
         switch (a) {
         case vti::MenuAction::HelpMode:
             set_help(true);
+            break;
+        case vti::MenuAction::SoundSchool:
+            open_school();
             break;
         case vti::MenuAction::SetupTips:
             open_tips();
