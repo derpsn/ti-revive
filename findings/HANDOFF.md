@@ -26,8 +26,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (2) GitHub with the user: #37 on packman83; #68/#69 reach 7 days on 12-16, #67 on 12-17. #63 closed as solved 12-15.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md, German .de.md): user found it too technical; plain-language
-    rewrite done (user: "way better"): work/kb/ti-pro-guide.md, all 284 tips, glossary + 3 levels per section.
+(4) "TI Pro" guide: plain-language work/kb/ti-pro-guide.md (284 tips, 3 levels; user: "way better").
     Plug-in form DECIDED 12-15: interactive lessons (artifact "TI Pro guided lessons"): floating movable window, steps
     Read/Set/Try/Listen/Show me, restore copy, "Hold a note" button (new path, Virus test first), our plain start sounds
     (ROM Tutorial 1 where the docs recommend it); Multi part question explained, waits on the user. Then German + PDF.
