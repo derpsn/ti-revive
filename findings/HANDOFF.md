@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-15 evening (Sound School phase 2 pushed 5170a336; mutation run + review running). Round
+Last update: 2026-12-15 night (Sound School phase 2 pushed, reviewed, mutation 94 %). Round
 **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed. TI2 on Linux, broker socket on, all VMs off. Newest
 pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere yet (Linux still
 rc7); Sound School is after rc8. E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
@@ -29,7 +29,7 @@ START HERE next session: `git pull` on round-0.8.47; then
     (soundschool.h/.cpp, ? menu, movable window, Read steps frame + open the page, lesson stays on its part and
     pauses; review fixed, mutation 87 %). Phase 2 DONE 12-15: Set steps (lesson_set = Randomize path, one dump, one undo
     step), copy at start + "Put my sound back / Keep this sound" on leaving; 2 lessons with 9 Set steps (plain start).
-    Xvfb only, NOT on the Virus/in a DAW/drag, no Win/mac. Next: Try/Listen/Show me, "Hold a note" (Virus test first).
+    Xvfb only, NOT on the Virus/DAW/Undo/drag, no Win/mac. Next: Try/Listen/Show me, "Hold a note" (Virus test first).
 
 ## Where things stand
 

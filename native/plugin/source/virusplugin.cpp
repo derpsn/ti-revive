@@ -3239,25 +3239,40 @@ bool VirusPlugin::randomize(int part, int amount)
     return true;
 }
 
-bool VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label)
+int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label,
+                            bool &changed)
 {
+    changed = false;
     if (part < 0 || part > 15 || !single_template_ || values.empty())
-        return false;
+        return -1;
     std::map<std::string, int> v;
     for (const auto &kv : values) { // a lesson's value outside the parameter list goes nowhere (test_access checks ours)
         const Parameter *p = dev_.find(kv.first);
         if (!p || !dump_paths_.count(kv.first) || kv.second < p->min || kv.second > p->max) {
             if (out_)
                 out_->log("Virus TI native: sound school: %s = %d refused\n", kv.first.c_str(), kv.second);
-            return false;
+            return -1;
         }
         v[kv.first] = kv.second;
     }
     std::vector<uint8_t> d = part_dump(part);
     if (d.size() != 524)
-        return false;
+        return -1;
+    const std::vector<uint8_t> before = d;
     dev_.update_dump(*single_template_, d, v);
-    return lesson_restore(part, d, label);
+    if (!lesson_restore(part, d, label))
+        return -1;
+    // locked sections keep their values (load_dump merges them): count what the part really has now
+    const std::vector<uint8_t> now = part_dump(part);
+    changed = now != before;
+    std::map<std::string, int> got;
+    std::string err;
+    if (!dev_.decode_dump(*single_template_, now, got, err))
+        return (int)v.size();
+    int have = 0;
+    for (const auto &kv : v)
+        have += got.count(kv.first) && got[kv.first] == kv.second;
+    return have;
 }
 
 bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)

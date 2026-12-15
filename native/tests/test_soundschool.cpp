@@ -186,6 +186,8 @@ TEST(school_parser_refuses_bad_set_steps)
 TEST(school_session_asks_before_leaving_a_changed_sound)
 {
     SchoolSession s;
+    // a new window opens on the list with nothing changed and no question (mutation run 2026-12-15)
+    CHECK(!s.in_lesson() && !s.changed && !s.ending && s.leave());
     s.start(0, 4);
     CHECK(s.leave() && !s.in_lesson()); // nothing set: straight to the list
     s.start(0, 4);

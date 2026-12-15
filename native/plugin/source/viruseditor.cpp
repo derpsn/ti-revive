@@ -2277,6 +2277,7 @@ private:
     double school_dx_ = 0, school_dy_ = 0;
     std::vector<uint8_t> school_copy_; // the lesson's part as it sounded when the lesson started
     std::pair<int, int> school_set_at_{-1, -1}; // lesson and step whose values were just set (the window says so)
+    int school_set_kept_ = 0;                   // of those, how many a locked section kept as they were
     bool school_close_after_ = false;  // the question at the end came from closing the window
     vti::SchoolLayout school_box()
     {
@@ -2311,6 +2312,7 @@ private:
             plugin_->lcd_message("Sound School", "sound not put back (see the log)");
         school_s_.done();
         school_copy_.clear();
+        school_set_at_ = {-1, -1};
         if (close || school_close_after_)
             close_school();
         school_close_after_ = false;
@@ -2390,6 +2392,7 @@ private:
             if (h.row >= 0 && h.row < (int)lessons_.size()) {
                 school_s_.start(h.row, std::max(0, plugin_->selected_part()));
                 school_copy_ = plugin_->lesson_copy(school_s_.part);
+                school_set_at_ = {-1, -1}; // a "Done" from an earlier run of this lesson is not this one's
             }
             break;
         case vti::SchoolHit::Lessons:
@@ -2397,9 +2400,12 @@ private:
             break;
         case vti::SchoolHit::Set:
             if (const vti::Step *st = school_step(); st && !st->sets.empty()) {
-                if (plugin_->lesson_set(school_s_.part, st->sets, school_label(st->title))) {
-                    school_s_.changed = true;
+                bool changed = false;
+                const int have = plugin_->lesson_set(school_s_.part, st->sets, school_label(st->title), changed);
+                if (have >= 0) {
+                    school_s_.changed = school_s_.changed || changed; // nothing new: no question at the end
                     school_set_at_ = {school_s_.lesson, school_s_.step};
+                    school_set_kept_ = (int)st->sets.size() - have;
                 }
                 else
                     plugin_->lcd_message("Sound School", "not set (see the log)");
@@ -2533,7 +2539,12 @@ private:
             title = step->title;
             paras = {{step->text, false}};
             if (school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step))
-                paras.push_back({"Done: the values are set. Hold a note to hear them.", true});
+                paras.push_back({school_set_kept_ <= 0 ? "Done: the values are set. Hold a note to hear them."
+                                 : school_set_kept_ == (int)step->sets.size()
+                                     ? "Nothing changed: these controls are in locked sections. Unlock them to try this step."
+                                     : "Partly done: " + std::to_string(school_set_kept_) +
+                                           " of these values are in locked sections and stayed as they were.",
+                                 true});
             if (!step->params.empty() && !on_page)
                 paras.push_back({"This control is not shown now: the sound's settings hide it (for example another "
                                  "oscillator model).", true});
