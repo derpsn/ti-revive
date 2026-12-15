@@ -3239,6 +3239,49 @@ bool VirusPlugin::randomize(int part, int amount)
     return true;
 }
 
+bool VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label)
+{
+    if (part < 0 || part > 15 || !single_template_ || values.empty())
+        return false;
+    std::map<std::string, int> v;
+    for (const auto &kv : values) { // a lesson's value outside the parameter list goes nowhere (test_access checks ours)
+        const Parameter *p = dev_.find(kv.first);
+        if (!p || !dump_paths_.count(kv.first) || kv.second < p->min || kv.second > p->max) {
+            if (out_)
+                out_->log("Virus TI native: sound school: %s = %d refused\n", kv.first.c_str(), kv.second);
+            return false;
+        }
+        v[kv.first] = kv.second;
+    }
+    std::vector<uint8_t> d = part_dump(part);
+    if (d.size() != 524)
+        return false;
+    dev_.update_dump(*single_template_, d, v);
+    return lesson_restore(part, d, label);
+}
+
+bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)
+{
+    if (part < 0 || part > 15 || copy.size() != 524)
+        return false;
+    end_compare(part); // as Randomize: while the part compares, what plays changes; the edit stays an undo step
+    const std::vector<uint8_t> before = part_dump(part);
+    {
+        NoUndo g; // recorded below as one step with its own name
+        t_keep_reference++; // an edit, not a patch load: Compare keeps the loaded patch
+        load_dump(copy, part);
+        t_keep_reference--;
+    }
+    {
+        std::lock_guard<std::mutex> lk(undo_mu_);
+        undo_.patch(part, before, part_dump(part), label, now_ms());
+    }
+    if (out_)
+        out_->log("Virus TI native: sound school: %s\n", label.c_str());
+    ui_dirty_ = true;
+    return true;
+}
+
 void VirusPlugin::end_compare(int part)
 {
     std::vector<uint8_t> edited;

@@ -7,6 +7,7 @@
 #include "device/answerwatch.h"
 #include "device/sendguard.h"
 #include "editor/editorrender.h"
+#include "editor/soundschool.h"
 #include "model/remotedevice.h"
 #include "model/sectionlock.h"
 #include <chrono>
@@ -498,4 +499,29 @@ TEST(access_section_locks)
             }
         }
     CHECK(outside == 3);
+}
+
+// Sound School's Set steps (soundschool.cpp) on the real parameter list: each value they put in is a parameter of the
+// part's single dump (lesson_set changes that dump) and inside its range, so no click can be refused or send nonsense
+TEST(access_sound_school_sets_real_dump_values)
+{
+    const RemoteDevice &d = dev();
+    const MidiMessage *t = d.message("VirusTI_Singledump");
+    Bytes init = files()->init_single();
+    RemoteDevice::upgrade_single(init);
+    std::map<std::string, int> in_dump;
+    std::string err;
+    CHECK(t && d.decode_dump(*t, init, in_dump, err));
+    int sets = 0;
+    for (const Lesson &l : parse_lessons(builtin_lessons(), err))
+        for (const Step &st : l.steps)
+            for (const auto &v : st.sets) {
+                sets++;
+                const Parameter *p = d.find(v.first);
+                const bool ok = p && in_dump.count(v.first) && v.second >= p->min && v.second <= p->max;
+                CHECK(ok);
+                if (!ok)
+                    std::fprintf(stderr, "  %s = %d (lesson %s)\n", v.first.c_str(), v.second, l.id.c_str());
+            }
+    CHECK(sets > 0);
 }

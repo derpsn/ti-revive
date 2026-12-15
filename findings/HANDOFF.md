@@ -28,8 +28,9 @@ START HERE next session: `git pull` on round-0.8.47; then
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) **Sound School** (name: user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md): phase 1 DONE 12-15
     (soundschool.h/.cpp, ? menu, movable window, Read steps frame + open the page, lesson stays on its part and
-    pauses; 2 lessons; Xvfb shots both skins; review fixed, mutation 87 %; NOT in a DAW/drag, no Win/mac build). Next: phase 2 Set + restore copy (edit
-    buffer only, one gesture), Try/Listen/Show me, "Hold a note" (Virus test first), plain start sounds. Then German.
+    pauses; review fixed, mutation 87 %). Phase 2 DONE 12-15: Set steps (lesson_set = Randomize path, one dump, one undo
+    step), copy at start + "Put my sound back / Keep this sound" on leaving; 2 lessons with 9 Set steps (plain start).
+    Xvfb only, NOT on the Virus/in a DAW/drag, no Win/mac. Next: Try/Listen/Show me, "Hold a note" (Virus test first).
 
 ## Where things stand
 

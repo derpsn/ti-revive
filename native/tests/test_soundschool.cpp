@@ -49,12 +49,12 @@ TEST(school_parser_reads_fields_and_several_controls)
 }
 
 // content that does not fit the format is refused with its line, never shown half: a step kind this build cannot
-// carry out (set, try ... come later) must not appear as a plain text step
+// carry out (try, listen ... come later) must not appear as a plain text step
 TEST(school_parser_refuses_bad_lines_with_their_number)
 {
     std::string err;
     CHECK(parse_lessons("read - | T | x\n", err).empty() && err.find("line 1") != std::string::npos); // no lesson yet
-    CHECK(parse_lessons("lesson a | S | T\nset Oscillator 1/Shape = 64 | T | x\n", err).empty() &&
+    CHECK(parse_lessons("lesson a | S | T\ntry Oscillator 1/Shape | T | x\n", err).empty() &&
           err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S | T\nread - | only a title\n", err).empty() && err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S\n", err).empty() && err.find("line 1") != std::string::npos);
@@ -154,4 +154,66 @@ TEST(school_hit_finds_each_button)
     auto [rx, ry] = mid(ix.rows[1]);
     const SchoolHit h = school_hit(ix, rx, ry);
     CHECK(h.what == SchoolHit::Row && h.row == 1);
+}
+
+// phase 2: a Set step carries the values it puts in, as the parameters' raw values
+TEST(school_parser_reads_set_steps)
+{
+    std::string err;
+    auto ls = parse_lessons("lesson a | S | T\n"
+                            "set Oscillator 1/Mode = 0, Oscillator 3/Semitone = 52 | Plain | Two values.\n"
+                            "read - | R | x\n",
+                            err);
+    CHECK(err.empty() && ls.size() == 1 && ls[0].steps.size() == 2);
+    const Step &s = ls[0].steps[0];
+    CHECK(s.sets.size() == 2 && s.sets[0].first == "Oscillator 1/Mode" && s.sets[0].second == 0 &&
+          s.sets[1].first == "Oscillator 3/Semitone" && s.sets[1].second == 52);
+    // the controls it sets are the ones it frames
+    CHECK(s.params.size() == 2 && s.params[1] == "Oscillator 3/Semitone");
+    CHECK(ls[0].steps[1].sets.empty());
+}
+
+// a Set step that cannot say exactly what it sets is refused: no value, a word for a value, nothing at all
+TEST(school_parser_refuses_bad_set_steps)
+{
+    std::string err;
+    for (const char *bad : {"set - | T | x\n", "set Oscillator 1/Mode | T | x\n", "set Oscillator 1/Mode = Classic | T | x\n",
+                            "set Oscillator 1/Mode = | T | x\n", "set = 3 | T | x\n", "set Oscillator 1/Mode = 1x | T | x\n"})
+        CHECK(parse_lessons(std::string("lesson a | S | T\n") + bad, err).empty() && err.find("line 2") != std::string::npos);
+}
+
+// leaving a lesson that changed the sound asks first (put it back or keep it); one that changed nothing just leaves
+TEST(school_session_asks_before_leaving_a_changed_sound)
+{
+    SchoolSession s;
+    s.start(0, 4);
+    CHECK(s.leave() && !s.in_lesson()); // nothing set: straight to the list
+    s.start(0, 4);
+    s.changed = true;
+    CHECK(!s.leave() && s.in_lesson() && s.ending && !s.paused(9)); // the question does not pause: it is about part 5
+    CHECK(!s.leave() && s.ending);                                   // asked again, still there
+    s.done();
+    CHECK(!s.in_lesson() && !s.ending && !s.changed);
+    s.start(1, 0);
+    CHECK(!s.changed && !s.ending); // a new lesson starts clean
+}
+
+TEST(school_layout_set_button_and_ending)
+{
+    const SchoolLayout set = school_layout(100, 50, false, false, 2, SchoolView::Set);
+    CHECK(set.action.w > 0 && inside(set.window, set.action) && inside(set.body, set.action));
+    for (const SetRect *r : {&set.lessons, &set.back, &set.next})
+        CHECK(!set.action.meets(*r));
+    CHECK(school_layout(100, 50, false, false, 2).action.w == 0);                 // a Read step has none
+    CHECK(school_layout(100, 50, false, true, 2, SchoolView::Set).action.w == 0); // paused: nothing to set
+    const SchoolLayout end = school_layout(100, 50, false, true, 2, SchoolView::Ending);
+    CHECK(end.restore.w > 0 && end.keep.w > 0 && !end.restore.meets(end.keep) && inside(end.window, end.restore) &&
+          inside(end.window, end.keep));
+    CHECK(end.back.w == 0 && end.next.w == 0 && end.resume.w == 0 && end.lessons.w == 0 && end.action.w == 0);
+    auto mid = [](const SetRect &r) { return std::pair<int, int>{r.x + r.w / 2, r.y + r.h / 2}; };
+    auto [ax, ay] = mid(set.action);
+    auto [rx, ry] = mid(end.restore);
+    auto [kx, ky] = mid(end.keep);
+    CHECK(school_hit(set, ax, ay).what == SchoolHit::Set && school_hit(end, rx, ry).what == SchoolHit::Restore &&
+          school_hit(end, kx, ky).what == SchoolHit::Keep);
 }

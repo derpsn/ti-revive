@@ -563,6 +563,12 @@ public:
     bool comparing(int part);
     // Randomize (randomizer.h): the part's unlocked sections by Randomizer::kAmounts[amount], one dump, one undo step
     bool randomize(int part, int amount);
+    // Sound School (editor/soundschool.h), the Randomize path: the part's sound as it is now (the copy a lesson can
+    // put back), raw values put into its single dump, and a copy put back - each one dump to the part's edit buffer
+    // and one undo step named `label`. False: nothing sent (a value that is not a dump parameter or out of its range).
+    std::vector<uint8_t> lesson_copy(int part) { return part_dump(part); }
+    bool lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label);
+    bool lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label);
     int selected_part() { return ui_value(layout_.frame_parameter, -1); }
     bool has_init_patch() const { return init_single_.size() == 524; } // set once in initialize()
     // the "No Virus TI can be found" page's hint: another Virus driver installed (macOS, E366); set once in initialize()

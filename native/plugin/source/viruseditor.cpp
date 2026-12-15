@@ -1329,7 +1329,7 @@ public:
             return;
         }
         if (school_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            close_school();
+            school_leave(true);
             event.consumed = true;
             return;
         }
@@ -2265,18 +2265,56 @@ private:
     }
     // Sound School (soundschool.h): lessons in a window over the editor, dragged by its title bar; clicks beside it
     // reach the editor as usual, so the user turns the knobs the step is about. It frames the step's controls and
-    // brings their page up when none of them is on the one shown. Read steps only: nothing goes to the Virus.
-    // shortcut: open state and position are this view's; a skin switch (rebuild_view) closes the window
+    // brings their page up when none of them is on the one shown. Set steps put values in on a click
+    // (VirusPlugin::lesson_set: one dump to the part's edit buffer, one undo step); the part's sound as it was when the
+    // lesson started is kept here and offered back when a lesson that changed it ends.
+    // shortcut: open state, position and the copy are this view's; a skin switch (rebuild_view) drops them
     bool school_ = false;
     vti::SchoolSession school_s_;
     std::vector<vti::Lesson> lessons_;
     int school_x_ = vti::school_default_x(), school_y_ = vti::school_default_y();
     bool school_grab_ = false;
     double school_dx_ = 0, school_dy_ = 0;
+    std::vector<uint8_t> school_copy_; // the lesson's part as it sounded when the lesson started
+    std::pair<int, int> school_set_at_{-1, -1}; // lesson and step whose values were just set (the window says so)
+    bool school_close_after_ = false;  // the question at the end came from closing the window
     vti::SchoolLayout school_box()
     {
-        return vti::school_layout(school_x_, school_y_, !school_s_.in_lesson(),
-                                  school_s_.paused(plugin_->selected_part()), (int)lessons_.size());
+        const bool paused = school_s_.paused(plugin_->selected_part());
+        const vti::Step *s = school_step();
+        const vti::SchoolView view = school_s_.ending                   ? vti::SchoolView::Ending
+                                     : s && !s->sets.empty() && !paused ? vti::SchoolView::Set
+                                                                        : vti::SchoolView::Read;
+        return vti::school_layout(school_x_, school_y_, !school_s_.in_lesson(), paused, (int)lessons_.size(), view);
+    }
+    std::string school_label(const std::string &what) const
+    {
+        return "Sound School: " + what + " (Part " + std::to_string(school_s_.part + 1) + ")";
+    }
+    // Lessons, Finish, the close button, Esc: a lesson that changed the sound asks first
+    void school_leave(bool close)
+    {
+        if (school_s_.ending) { // asked already: closing now keeps the sound (Undo still has it)
+            school_answer(false, close);
+            return;
+        }
+        school_close_after_ = close;
+        if (school_s_.leave()) {
+            if (close)
+                close_school();
+        }
+        invalid();
+    }
+    void school_answer(bool restore, bool close)
+    {
+        if (restore && !plugin_->lesson_restore(school_s_.part, school_copy_, school_label("your sound back")))
+            plugin_->lcd_message("Sound School", "sound not put back (see the log)");
+        school_s_.done();
+        school_copy_.clear();
+        if (close || school_close_after_)
+            close_school();
+        school_close_after_ = false;
+        invalid();
     }
     const vti::Step *school_step() const
     {
@@ -2299,34 +2337,37 @@ private:
         school_ = true;
         invalid();
     }
-    void close_school()
+    void close_school() // the sound stays as it is (school_leave asks first)
     {
         school_ = false;
         school_grab_ = false;
         invalid();
     }
-    bool school_on_page(const vti::Step &s)
+    int school_on_page(const vti::Step &s) // how many of the step's controls the page shown has
     {
+        std::set<std::string> seen;
         for (const Hit &c : renderer_.visible_controls(true))
             if (std::find(s.params.begin(), s.params.end(), c.element->get("Parameter")) != s.params.end())
-                return true;
-        return false;
+                seen.insert(c.element->get("Parameter"));
+        return (int)seen.size();
     }
-    // the step's controls on screen: when none is, the first page that shows one (as a click on its tab). A control
-    // hidden by the sound itself (Shape in the HyperSaw model) is on no page: the window says so instead.
+    // the step's controls on screen: the page that shows the most of them, the one shown on a tie (as a click on its
+    // tab; a step setting the oscillators and the filter cutoff belongs on OSC, though EASY has the cutoff too). A
+    // control hidden by the sound itself (Shape in the HyperSaw model) is on no page: the window says so instead.
     void school_show_step()
     {
         // the part a click just selected ("Back to Part N"): the renderer learns it only at the next draw
         renderer_.part = plugin_->selected_part();
         const vti::Step *s = school_step();
-        if (s && !s->params.empty() && !school_on_page(*s)) {
+        int best = s ? school_on_page(*s) : 0;
+        if (s && best < (int)s->params.size()) {
             static const std::string page = "VirusControl/SelectedPage";
             const vti::ValueFn keep = renderer_.values;
             int found = -1;
-            for (int pg = 0; pg < 32 && found < 0; pg++) {
+            for (int pg = 0; pg < 32; pg++) {
                 renderer_.values = [&keep, pg](const std::string &p, int part) { return p == page ? pg : keep(p, part); };
-                if (school_on_page(*s))
-                    found = pg;
+                if (const int n = school_on_page(*s); n > best)
+                    best = n, found = pg;
             }
             renderer_.values = keep;
             if (found >= 0)
@@ -2339,25 +2380,45 @@ private:
         const int n = school_s_.in_lesson() ? (int)lessons_[(size_t)school_s_.lesson].steps.size() : 0;
         switch (h.what) {
         case vti::SchoolHit::Close:
-            close_school();
+            school_leave(true);
             return;
         case vti::SchoolHit::Title: // the window follows the mouse until the button is up
             school_grab_ = true;
             school_dx_ = at.x - school_x_, school_dy_ = at.y - school_y_;
             return;
         case vti::SchoolHit::Row:
-            if (h.row >= 0 && h.row < (int)lessons_.size())
+            if (h.row >= 0 && h.row < (int)lessons_.size()) {
                 school_s_.start(h.row, std::max(0, plugin_->selected_part()));
+                school_copy_ = plugin_->lesson_copy(school_s_.part);
+            }
             break;
         case vti::SchoolHit::Lessons:
-            school_s_.to_index();
+            school_leave(false);
             break;
+        case vti::SchoolHit::Set:
+            if (const vti::Step *st = school_step(); st && !st->sets.empty()) {
+                if (plugin_->lesson_set(school_s_.part, st->sets, school_label(st->title))) {
+                    school_s_.changed = true;
+                    school_set_at_ = {school_s_.lesson, school_s_.step};
+                }
+                else
+                    plugin_->lcd_message("Sound School", "not set (see the log)");
+            }
+            break;
+        case vti::SchoolHit::Restore:
+            school_answer(true, false);
+            return;
+        case vti::SchoolHit::Keep:
+            school_answer(false, false);
+            return;
         case vti::SchoolHit::Back:
             school_s_.back();
             break;
         case vti::SchoolHit::Next:
-            if (!school_s_.next(n)) // Finish
-                school_s_.to_index();
+            if (!school_s_.next(n)) { // Finish
+                school_leave(false);
+                return;
+            }
             break;
         case vti::SchoolHit::Resume: // the editor back on the lesson's part
             plugin_->ui_set(plugin_->layout().frame_parameter, -1, school_s_.part);
@@ -2458,7 +2519,12 @@ private:
         ctx->drawString(where.c_str(), CRect(body.right - 120, body.top, body.right, body.top + 14), kRightText);
         std::vector<std::pair<std::string, bool>> paras; // text, dim
         std::string title;
-        if (paused) {
+        if (school_s_.ending) {
+            title = "Keep this sound?";
+            paras = {{"This lesson changed the sound of Part " + std::to_string(school_s_.part + 1) +
+                          ". Put back the sound it had when the lesson started, or keep what you have now.", false},
+                     {"Nothing is stored on the Virus either way, and Undo still has every step.", true}};
+        } else if (paused) {
             title = "Paused";
             paras = {{"This lesson works on Part " + std::to_string(school_s_.part + 1) +
                           ", and the editor now shows Part " + std::to_string(shown_part + 1) +
@@ -2466,6 +2532,8 @@ private:
         } else if (step) {
             title = step->title;
             paras = {{step->text, false}};
+            if (school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step))
+                paras.push_back({"Done: the values are set. Hold a note to hear them.", true});
             if (!step->params.empty() && !on_page)
                 paras.push_back({"This control is not shown now: the sound's settings hide it (for example another "
                                  "oscillator model).", true});
@@ -2473,8 +2541,8 @@ private:
         ctx->setFont(bold);
         ctx->setFontColor(ink);
         ctx->drawString(title.c_str(), CRect(body.left, body.top + 16, body.right, body.top + 36), kLeftText);
-        // the largest size whose text fits (as the Options window's note)
-        const double top = body.top + 40, bottom = body.bottom;
+        // the largest size whose text fits (as the Options window's note), above a Set step's button
+        const double top = body.top + 40, bottom = l.action.w > 0 ? l.action.y - 6 : body.bottom;
         double size = 11.5;
         std::vector<std::vector<std::string>> lines;
         for (; size >= 8; size -= 0.5) {
@@ -2500,6 +2568,15 @@ private:
             y += 4;
         }
         font->setSize(11.5);
+        if (school_s_.ending) {
+            school_button(ctx, l.restore, "Put my sound back", true, true, font);
+            school_button(ctx, l.keep, "Keep this sound", false, true, font);
+            return;
+        }
+        if (l.action.w > 0)
+            school_button(ctx, l.action,
+                          school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step) ? "Set it again" : "Set it for me",
+                          true, true, font);
         school_button(ctx, l.lessons, "Lessons", false, true, font);
         if (l.resume.w > 0)
             school_button(ctx, l.resume, "Back to Part " + std::to_string(school_s_.part + 1), true, true, font);
