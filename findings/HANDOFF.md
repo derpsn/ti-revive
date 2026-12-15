@@ -5,38 +5,38 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-15 night (Sound School phase 2 pushed, reviewed, mutation 94 %). Round
-**0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed. TI2 on Linux, broker socket on, all VMs off. Newest
-pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere yet (Linux still
-rc7); Sound School is after rc8. E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
-- ASIO buffer menu 64..2048 in TI Revive Audio's panel (E664, Live 11 tested), Live setup tip, broker minute-line
-  labels (E662), GUI tests off the broker, #77 closed.
-- Envelope displays draw Access's own geometry in both looks (E657 HIGH: Access captured under Wine, fixed sustain
-  point, 225 px display scales); slope handle no jump when grabbed clamped, drags past the edge work.
-- Modern skin: fonts freed with the last editor per thread; browser names up to 10 % narrower instead of cut.
-- ASIO 2048: the broker (outfill.h) cut every 2048 block -> chopped outputs; now window minimum + driver pad, cushion
-  512 at every size (E664). Unit-tested only, NOT on the Virus.
-- Release text, What's New, README updated; 3 ponytail reviews fixed (log 12-14 night). Built/tested: Linux only (vtitests 1307, ctest 19/19); asiodriver.cpp mingw syntax check; no MSVC/macOS build, no DAW.
-
+Last update: 2026-12-15 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
+0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
+phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
+- ASIO buffer menu 64..2048 (E664), ASIO 2048 chop fix (unit-tested only), envelope displays with Access's geometry
+  (E657), Modern skin font/browser fixes, hub notice (#77), library folders (#76). Details: log 12-14.
 START HERE next session: `git pull` on round-0.8.47; then
-(0) install rc8: user closes REAPER first (it had the plug-in loaded); `gh release download v0.8.47-rc8 -p '*linux*'`,
-    back up ~/.vst3 plug-in as .bak-rc7, install.sh (udev rules unchanged, no sudo), then win11 silent, Mac push.
+(0) Sound School on the TI2 (user closes REAPER first): build-native is the current branch (Linux, ctest 19/19);
+    back up ~/.vst3/TI Revive.vst3 as .bak-rc7, copy build-native/VST3/Release/TI Revive.vst3 in. User checks: ? >
+    Sound School..., drag the window, Oscillators lesson: "Set it for me" sounds as the text says, host Undo takes one
+    Sound School step back (REAPER, Bitwig), "Put my sound back" restores exactly, Osc Balance 0 = Osc 1 only (by
+    ear), a locked section gives "Partly done", pause on another part + Back to Part N. Record results in the log.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
-(2) GitHub with the user: #37 on packman83; #68/#69 reach 7 days on 12-16, #67 on 12-17. #63 closed as solved 12-15.
-(3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
-    the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) **Sound School** (name: user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md): phase 1 DONE 12-15
-    (soundschool.h/.cpp, ? menu, movable window, Read steps frame + open the page, lesson stays on its part and
-    pauses; review fixed, mutation 87 %). Phase 2 DONE 12-15: Set steps (lesson_set = Randomize path, one dump, one undo
-    step), copy at start + "Put my sound back / Keep this sound" on leaving; 2 lessons with 9 Set steps (plain start).
-    Xvfb only, NOT on the Virus/DAW/Undo/drag, no Win/mac. Next: Try/Listen/Show me, "Hold a note" (Virus test first).
+(2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #68/#69 reach 7 days on 12-16 (quiet-issue
+    close in the joint check), #67 on 12-17. #63 closed as solved 12-15.
+(3) then rc9 (tag + CI; Sound School in), install Linux + win11 silent + Mac push; round test (risk.py --round
+    0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub notice, Mac) and the release
+    routine for 0.8.47. Cubase cannot be tested any more (user).
+(4) **Sound School** (user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md; concept artifact "Sound School
+    concept"): native/src/editor/soundschool.h/.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_set/restore.
+    Phase 1 (Read steps, frames, page, part lock + pause) and 2 (Set = Randomize path, one dump + one undo step; copy
+    at start, "Put my sound back / Keep this sound"; locked sections reported) DONE, reviewed, mutation 94 %. 2
+    lessons (osc 9 steps, filters 5). Phase 3 next: Try (wait for the knob's range), Listen (Before/After), Show me
+    (slow knob turn, bounded rate), "Hold a note" (new note path via the audio thread: plan it, TI2 test with the user
+    first, rule 2). Later: more lessons from the guide, ROM Tutorial 1/2 load (location unverified), German.
 
 ## Where things stand
 
 - **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select, re-seen in
   win10ref). Reddit user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter. In work:
-  "TI Pro" tips/recipes: work/kb/ti-pro-knowledge-base.md (284 entries, own words, rule 1) + share PDF; user reviews.
+  Sound School lessons come from work/kb/ti-pro-guide.md (plain-language, 284 tips, own words, rule 1).
 - **0.8.47-rc2..rc7** (2026-12-12..14, details in the log): rc2 Modern skin alpha + Options window + #74/#75; rc3-rc7
   hub notice and library folders (#76). Native Wayland NOT in release builds (user decision). The mac CI job got
   cancelled in rc5/rc7 without a failing step: `gh run rerun --failed` fixed both.
