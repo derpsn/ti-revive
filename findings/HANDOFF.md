@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-14 end of session (late night). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
+Last update: 2026-12-15 (#63 closed, #37 resize bug, KB idea: interactive guide). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all
 pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere yet (Linux still rc7). Today: #61 closed (quiet, joint
 check); E667 (the original resets a knob by Ctrl+click to remotedevice.xml defaultValue: Osc Shape 127 = pulse, as
@@ -23,8 +23,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (0) install rc8: user closes REAPER first (it had the plug-in loaded); `gh release download v0.8.47-rc8 -p '*linux*'`,
     back up ~/.vst3 plug-in as .bak-rc7, install.sh (udev rules unchanged, no sudo), then win11 silent, Mac push.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
-(2) GitHub with the user: #76 waits on the reporter (imports on D:), #37 on packman83; #63 reaches 7 days on
-    12-15 (reporter: "seems ok", maybe close as solved), #68/#69 on 12-16, #67 on 12-17. #61 closed 2026-12-14.
+(2) GitHub with the user: #37 on packman83; #68/#69 reach 7 days on 12-16, #67 on 12-17. #63 closed as solved 12-15.
 (3) round test (risk.py --round 0.8.47, hil.sh, checklist; include asio.log "out queued" ~512 at 2048 on Windows,
     the LCD hub notice, Mac) and the release routine for 0.8.47. Cubase cannot be tested any more (user).
 (4) "TI Pro" knowledge base (work/kb/ti-pro-knowledge-base.md, German .de.md): user found it too technical; plain-language
@@ -74,7 +73,6 @@ START HERE next session: `git pull` on round-0.8.47; then
 | #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
 | #68 | DerWhistler, Windows, REAPER, 0.8.45: Virus stopped answering mid-session (E641); power cycle + direct USB advised | reporter | 2026-12-09 |
 | #67 | swestphal-noise, Win11, Cubase 15, Polar: own keys silent in a session (E392/E520); pointed to the preview ports. README:471 "not yet with a Virus that has keys" is stale | reporter | 2026-12-10 |
-| #63 | sbostock76, macOS 15.8.3, Live 12: audio holes on the first open; settle_clock (E635) in since rc14; not reproduced here | reporter | 2026-12-08 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
@@ -109,6 +107,8 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
+8. **Modern skin resize handle does nothing on macOS** (#37, Catalina, 0.8.47 rc; tested on Linux only, Windows
+   unseen). Same report: Modern fonts look unevenly transparent on his old Mac (screenshots in #37).
 7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
    comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 
