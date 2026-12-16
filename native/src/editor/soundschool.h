@@ -145,14 +145,12 @@ struct SchoolTry {
     bool done(int min, int max) const { return part(min, max) >= 0.5; }
 };
 
-// A Show step's value `ms` after "Show me": from .. to in kSchoolShowMs, -1 after it. At the editor's 50 ms timer one
-// message a tick at most, so the Virus gets a knob turn, not a flood (rule 2)
+// A Show step's value `ms` after "Show me": from .. to in kSchoolShowMs, `to` after it (the editor stops once it
+// sent `to`). At the editor's 50 ms timer one message a tick at most, so the Virus gets a knob turn, not a flood (rule 2)
 inline constexpr int kSchoolShowMs = 3000;
 inline int school_show_value(int from, int to, long long ms)
 {
-    if (ms > kSchoolShowMs)
-        return -1;
-    ms = std::max(0LL, ms);
+    ms = std::max(0LL, std::min(ms, (long long)kSchoolShowMs));
     return from + (int)((to - from) * ms / kSchoolShowMs);
 }
 

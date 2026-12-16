@@ -395,13 +395,16 @@ TEST(school_try_counts_the_range_turned)
     CHECK(!SchoolTry().done(5, 5)); // no range: never done, never a division by zero
 }
 
-// Show turns from `from` to `to` in kSchoolShowMs, then stops (-1); values in between, never past the end
-TEST(school_show_turns_slowly_and_stops)
+// Show turns from `from` to `to` in kSchoolShowMs and stays at `to` after it: the 50 ms ticks rarely land on
+// kSchoolShowMs itself, and a tick after it must still send the end value (review 2026-12-16: it stopped at 126 of
+// 127); values in between, never past the end
+TEST(school_show_turns_slowly_and_ends_at_its_value)
 {
     CHECK(school_show_value(10, 110, 0) == 10);
     CHECK(school_show_value(10, 110, kSchoolShowMs / 2) == 60);
     CHECK(school_show_value(10, 110, kSchoolShowMs) == 110);
-    CHECK(school_show_value(10, 110, kSchoolShowMs + 1) == -1);
+    CHECK(school_show_value(10, 110, kSchoolShowMs + 40) == 110);
+    CHECK(school_show_value(30, 127, kSchoolShowMs - 10) < 127); // just before: not there yet
     CHECK(school_show_value(110, 10, kSchoolShowMs / 4) == 85); // downwards too
     CHECK(school_show_value(10, 110, -5) == 10);
     // bounded rate (rule 2): at the editor's 50 ms timer one message per tick at most, about 20 a second

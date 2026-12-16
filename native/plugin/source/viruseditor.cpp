@@ -1296,6 +1296,7 @@ public:
     bool removed(CView *parent) override
     {
         school_note_off();
+        school_step_changed(); // the timer stops with the view: "before" must not stay on the part (review)
         school_window_hide(); // the window stays hidden (a skin switch drops the lesson, see school_); it goes at close
         if (auto *f = getFrame()) {
             f->unregisterKeyboardHook(this);
@@ -2615,12 +2616,13 @@ private:
         }
         if (school_show_at_ && st->kind == vti::Step::Show && !st->params.empty()) {
             const int v = vti::school_show_value(st->show_from, st->show_to, now_ms() - school_show_at_);
-            if (v < 0) {
-                school_show_at_ = 0;
-                school_repaint();
-            } else if (v != school_show_last_) { // one message a tick at most (rule 2)
+            if (v != school_show_last_) { // one message a tick at most (rule 2)
                 school_show_last_ = v;
                 plugin_->lesson_turn(school_s_.part, st->params[0], v);
+            }
+            if (v == st->show_to) { // the end value sent: the turn is over
+                school_show_at_ = 0;
+                school_repaint();
             }
         }
     }
@@ -2696,6 +2698,8 @@ private:
             break;
         case vti::SchoolHit::Extra: // Before / After of a Set step (Try's row is no button)
             if (const vti::Step *st = school_step(); st && st->kind == vti::Step::Set && !school_before_.empty()) {
+                if (!school_hearing_before_) // "after" = the sound now, with the user's own turns since the Set (review)
+                    school_after_ = plugin_->lesson_copy(school_s_.part);
                 school_hearing_before_ = !school_hearing_before_;
                 plugin_->lesson_hear(school_s_.part, school_hearing_before_ ? school_before_ : school_after_);
                 if (school_note_) // a dump reaches new notes only (E669)
