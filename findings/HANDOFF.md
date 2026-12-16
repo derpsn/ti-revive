@@ -26,7 +26,9 @@ START HERE next session: `git pull` on round-0.8.47; then
     soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. ALL PHASES DONE 12-16: Read, Set
     (school_dump, E668/E670), Try (range bar, SchoolTry), Show me (3 s knob turn, 1 msg/50 ms tick), Listen ("Listen
     for" box + Hear it before/after, lesson_hear, no undo), Play a note (E669). 70 lessons / 19 topics, 18 new
-    try/show/listen lines. Not heard: Try/Show/Listen on the TI2. Left out: ROM tutorial load, German.
+    try/show/listen lines. User on the TI2 (d9a208ff): "works awesome". Review (subagent) open: 1 Show ends a
+    tick short of `to` (no clamp), 2 editor closed while hearing "before" keeps it, 3 "after" copy drops hand edits.
+    Left out: ROM tutorial load, German.
 
 ## Where things stand
 
