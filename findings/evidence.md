@@ -8059,21 +8059,20 @@ the dump's pieces, R12-8, and the user still heard the old sound; viruseditor.cp
 
 ### E670
 
-Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same values
-sent as the editor's own parameter message did (user, TI2 Desktop, Linux, REAPER, 2026-12-16, Sound School "Set it
-for me" against turning the control): the Arpeggiator Mode (the arp did not start; switching it on in the editor
-worked), effect values and LFO vibrato ("the value is not set"). Which parameters exactly, and whether the Virus
-stored them but did not apply them (E174 read back Arpeggiator Mode from a version-12 dump as stored) or dropped
-them, was not measured; by ear only. Part of the arp report was a lesson fault (arp-further started from the init
-patch with the arp off; test access_sound_school_steps_land_and_show now checks it). TI Revive: lesson_set sends,
-behind the dump, each value the part now has as its own parameter message (dev_.encode, the knob path; at most 26
-per click, one user action), and the test checks that every lesson value has such a message. Sent right behind
-the dump (queue empty) the arp still did not start (user, 20:18, build of de907a4d; diag.log shows the Set clicks):
-now they wait until the dump is written plus 250 ms (E149: our queue empty is not the Virus done), each one logged
-("sound school: sent ..."); whether that is enough is open.
+Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus (user
+2026-12-16 on our TI2: the arp never came on, "always put back to off"; effects and vibrato values "not set"). The
+init patch from the Access files is a stored patch at format version 9; lesson_set wrote the lesson's values into
+it, and load_dump then addressed it to the edit buffer and upgraded it to version 12 (E369/E174), and that upgrade
+sets the fields added since version 9 to their defaults - over the values just written. Found from diag.log: the
+Arpeggiator Mode never came back from the part's dump, and access_sound_school_steps_land_and_show, run through
+load_dump's addressing + upgrade, showed 69 such faults (Arpeggiator Mode, Envelope 3, Ring Modulator Volume,
+Unison Pan Spread, ...). Fix: soundschool.h school_base() addresses and upgrades the init patch first, then the
+values go in; the test now takes the same path (0 faults). A first guess (send each value again as its own
+parameter message, the Virus ignoring dump values) was wrong and is removed. Randomize and edits work on the part's
+own dump, already at version 12: not affected.
 
 - **Date:** 2026-12-16
-- **Pointer:** native/plugin/source/virusplugin.cpp VirusPlugin::lesson_set; native/tests/test_access.cpp
-- **Method:** user observation by ear on hardware
-- **Confidence:** LOW (by ear, which parameters not separated, cause open)
-- **Hardware:** yes (TI2 Desktop)
+- **Pointer:** native/src/editor/soundschool.h school_base; VirusPlugin::lesson_set / load_dump; RemoteDevice::upgrade_single; native/tests/test_access.cpp
+- **Method:** diag.log of the user's run, unit test on the user's own Access files
+- **Confidence:** HIGH (cause and fix in the test); the fix not yet heard on the TI2
+- **Hardware:** yes (the symptom, TI2 Desktop); the fix: no

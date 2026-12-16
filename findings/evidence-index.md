@@ -547,7 +547,7 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E643](evidence.md#e643) #70/#64 after rc18 (icaria36, Ubuntu, TI1, options ctrl-cc and free-midi-in both on; log of 2026-12-08 ... (LOW)
 - [E650](evidence.md#e650) Option free-midi-in on all OS (user 2026-12-11, #64/#65/#67) (open; not on hardware)
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
+- [E670](evidence.md#e670) Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus ...
 
 ## Patch banks and start-up sync (195)
 
@@ -745,7 +745,7 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E666](evidence.md#e666) The Virus TI's "patch complexity meter" (top right of the display, 5 segments; Access Quickstart "About ... (LOW; not on hardware)
 - [E668](evidence.md#e668) Several single-patch parameter names are one byte of the single dump, read differently by the oscillator ... (not on hardware)
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
+- [E670](evidence.md#e670) Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus ...
 
 ## Timing, stamps, latency, host blocks (259)
 
@@ -1009,7 +1009,7 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E659](evidence.md#e659) #77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB, ... (LOW; open)
 - [E664](evidence.md#e664) Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed ...
 
-## Sound problems: crackle, silence, dropouts (221)
+## Sound problems: crackle, silence, dropouts (220)
 
 - [E046](evidence.md#e046) Sound check with the wrapper (M2): notes from the plugin reach the synth (user: synth reacts; capture ...
 - [E054](evidence.md#e054) Plugin audio INPUT source found (MED)
@@ -1231,7 +1231,6 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E664](evidence.md#e664) Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed ...
 - [E667](evidence.md#e667) How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: ... (MED; not on hardware)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
 
 ## Access software (Virus Control, Control Center, installer) (267)
 
@@ -2000,7 +1999,7 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E667](evidence.md#e667) How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: ... (MED; not on hardware)
 
-## Linux (273)
+## Linux (272)
 
 - [E015](evidence.md#e015) Passthrough was not live during the p0 knob test: host kernel had all 5 interfaces (1-9:1.0..1.4) bound to ...
 - [E016](evidence.md#e016) Linux snd-usb-audio (host kernel 7.0.0-38) claims all 5 interfaces, including vendor-class MI_03/MI_04 (class ...
@@ -2274,7 +2273,6 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
 
 ## Models: Snow, Polar, Keyboard, TI2 (321)
 
@@ -2598,9 +2596,9 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E665](evidence.md#e665) Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting ... (MED; open)
 - [E666](evidence.md#e666) The Virus TI's "patch complexity meter" (top right of the display, 5 segments; Access Quickstart "About ... (LOW; not on hardware)
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
+- [E670](evidence.md#e670) Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus ...
 
-## DAWs (294)
+## DAWs (293)
 
 - [E031](evidence.md#e031) Ableton Live 11 + plugin, after clean re-attach (E030 procedure; Waveform buffer-size warning "use ... (MED)
 - [E033](evidence.md#e033) Preset switching after sync (Ableton, 180 s, user switched in plugin, on hardware, and ping-pong) (MED)
@@ -2895,7 +2893,6 @@ Entries: 667. Marks after an entry: its lowest confidence level when below HIGH,
 - [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E664](evidence.md#e664) Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed ...
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E670](evidence.md#e670) Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same ... (LOW; open)
 
 ## User reports (GitHub issues, forums) (212)
 

@@ -2514,11 +2514,8 @@ private:
             school_note_off();
         if (!school_note_)
             school_restart_at_ = 0;
-        // after a Set step: its values as single messages once the Virus is through the dump, then the note again
-        // when those are written too (2 s at most, a busy queue never holds it back)
-        plugin_->lesson_tick();
-        if (school_restart_at_ && ((!plugin_->lesson_pending() && plugin_->lesson_settled()) ||
-                                   now_ms() - school_restart_at_ > 2000)) {
+        // after a Set step: the note again once the dump is written (2 s at most, a busy queue never holds it back)
+        if (school_restart_at_ && (plugin_->lesson_settled() || now_ms() - school_restart_at_ > 2000)) {
             school_restart_at_ = 0;
             plugin_->lesson_note(school_s_.part, true);
         }

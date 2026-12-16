@@ -553,9 +553,11 @@ TEST(access_sound_school_steps_land_and_show)
     for (const auto &kv : sound)
         in_dump.insert(kv.first);
     auto apply = [&](const std::vector<std::pair<std::string, int>> &vals) {
-        Bytes dump = init;
+        Bytes dump = school_base(init, 0);
         for (const auto &kv : vals)
             d.update_dump(*t, dump, {{kv.first, kv.second}});
+        dump[7] = 0, dump[8] = 0; // as VirusPlugin::load_dump sends it: addressed to the edit buffer, upgraded
+        RemoteDevice::upgrade_single(dump);
         std::map<std::string, int> out;
         CHECK(d.decode_dump(*t, dump, out, err));
         return out;
@@ -598,12 +600,6 @@ TEST(access_sound_school_steps_land_and_show)
                                  kv.first.c_str(), kv.second, sound.count(kv.first) ? sound[kv.first] : -1);
                 }
                 built = true;
-                // lesson_set also sends each value as the editor's message (E670): one must exist for every value
-                for (const auto &kv : vals)
-                    if (d.encode(kv.first, kv.second, 0).empty()) {
-                        bad++;
-                        std::fprintf(stderr, "  %s step %d: %s has no message\n", l.id.c_str(), s + 1, kv.first.c_str());
-                    }
                 // each lesson starts from the init patch (arp off): an arp lesson must switch it on itself, or its
                 // every Set turned the arp off (user 2026-12-16, arp-further)
                 if (l.section == "Arpeggiator" && sound["Arpeggiator/Mode"] == 0) {

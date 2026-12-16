@@ -9,6 +9,7 @@
 #pragma once
 #include "editor/settingspage.h" // SetRect, kEditorW / kEditorH
 #include "editor/workarea.h"     // NativeRect
+#include "model/remotedevice.h"  // upgrade_single
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -36,6 +37,19 @@ std::vector<Lesson> parse_lessons(const std::string &text, std::string &err);
 // What a Set step puts in: the values of every Set step of the lesson up to and including `step`, in order, a later
 // value over an earlier one, put onto the init patch one by one (VirusPlugin::lesson_set): the step sounds the same whatever the part held
 // or the user turned before (user 2026-12-16). test_access checks each step's sound on the real parameter list.
+// the dump a lesson's values go into: the init patch as the part's edit buffer, upgraded to the edit buffer's format
+// first. The init patch is a stored patch (format 9); the newer fields the values set (Arpeggiator Mode, Envelope 3,
+// Ring Modulator...) were reset to defaults when VirusPlugin::load_dump upgraded it afterwards (user 2026-12-16: the
+// arp never came on)
+inline std::vector<uint8_t> school_base(std::vector<uint8_t> init, int part)
+{
+    if (init.size() != 524)
+        return init;
+    init[7] = 0, init[8] = (uint8_t)part;
+    RemoteDevice::upgrade_single(init);
+    return init;
+}
+
 inline std::vector<std::pair<std::string, int>> school_values(const Lesson &l, int step)
 {
     std::vector<std::pair<std::string, int>> out;
