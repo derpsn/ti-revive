@@ -8074,5 +8074,6 @@ own dump, already at version 12: not affected.
 - **Date:** 2026-12-16
 - **Pointer:** native/src/editor/soundschool.h school_dump; VirusPlugin::lesson_set / load_dump; RemoteDevice::upgrade_single; native/tests/test_access.cpp
 - **Method:** diag.log of the user's run, unit test on the user's own Access files
-- **Confidence:** HIGH (cause and fix in the test); the fix not yet heard on the TI2
-- **Hardware:** yes (the symptom, TI2 Desktop); the fix: no
+- **Confidence:** HIGH (cause and fix in the test; the fix confirmed by the user on the TI2)
+- **Hardware:** yes (TI2 Desktop, Linux, REAPER: symptom, and the fix of ed771896 "works", user 2026-12-16 ~20:50;
+  the arp lesson; other lessons' newer fields not checked one by one)
