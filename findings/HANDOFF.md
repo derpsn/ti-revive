@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 (Sound School: arp Set confirmed on the TI2, E670). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-16 (Sound School: user test "everything working", E670). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
 phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
@@ -13,9 +13,9 @@ phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the origin
   (E657), Modern skin font/browser fixes, hub notice (#77), library folders (#76). Details: log 12-14.
 START HERE next session: `git pull` on round-0.8.47; then
 (0) Sound School on the TI2 (user 12-16: window + design B "great"). Installed on Linux (~/.vst3, rc7 in .bak-rc7),
-    arp lesson Set WORKS (user 12-16, build ed771896). Set = lesson sound on the init patch, upgraded to the edit-buffer format FIRST (E670: the upgrade
+    Set WORKS: arp, then "everything" as far as the user could tell (12-16, build ed771896). Set = lesson sound on the init patch, upgraded to the edit-buffer format FIRST (E670: the upgrade
     in load_dump reset arp Mode, Env 3, Ring Mod... - 69 faults, now 0; school_dump shared with the test), step order (E668); note restarts
-    once the dump is written (E669); page + tab switching; "Play a note". Still to hear: Env 3, effects, vibrato, Set during a note.
+    once the dump is written (E669); page + tab switching; "Play a note". Not listed which steps were tried.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
     close in the joint check). #68/#69 closed (quiet) 12-16, #63 closed as solved 12-15.
