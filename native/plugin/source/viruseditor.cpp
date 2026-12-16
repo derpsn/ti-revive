@@ -2602,6 +2602,11 @@ private:
                     school_set_at_ = {school_s_.lesson, school_s_.step};
                     school_set_kept_ = total - have;
                     school_set_total_ = total;
+                    // a dump to the edit buffer reaches new notes only: a sounding note keeps its old voice until it
+                    // starts again (user 2026-12-16 on the TI2, E669), while a knob's parameter message changes it
+                    // live. Our own note starts again behind the dump (the Virus takes its input in order, E144).
+                    if (school_note_)
+                        plugin_->lesson_note(school_s_.part, true);
                 }
                 else
                     plugin_->lcd_message("Sound School", "not set (see the log)");

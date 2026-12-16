@@ -8039,3 +8039,19 @@ and tab switched, e.g. Env 3 behind the Envelope/Select tab).
 - **Method:** the user's own Access parameter list (remotedevice.xml via vtimodel), unit test on it
 - **Confidence:** HIGH
 - **Hardware:** no (the TI2 run of the lessons is open)
+
+### E669
+
+A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound School's
+"Set it for me") does not change a note that is already sounding: the held note keeps its old sound until it is
+played again, while turning a knob in the editor during the same note (one parameter message) changes it at once
+(user on our TI2 Desktop, Linux, REAPER, 2026-12-16, with Sound School's "Play a note" held). Consistent with E160's
+live parameter changes on held notes; the dump's effect on sounding voices was not measured in a recording, and
+whether some parameters of a dump do reach held notes is open. TI Revive: after a Set step with its own note
+sounding, Sound School sends note off + note on again behind the dump (viruseditor.cpp school_click).
+
+- **Date:** 2026-12-16
+- **Pointer:** native/plugin/source/viruseditor.cpp (SchoolHit::Set); VirusPlugin::lesson_set / lesson_note
+- **Method:** user observation by ear on hardware
+- **Confidence:** MED (one user, by ear, one patch path)
+- **Hardware:** yes (TI2 Desktop)
