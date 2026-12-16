@@ -14,7 +14,7 @@ phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the origin
 START HERE next session: `git pull` on round-0.8.47; then
 (0) Sound School on the TI2 (user 12-16: window + design B "great"). Installed on Linux (~/.vst3, rc7 in .bak-rc7),
     not yet heard: Set = lesson sound on the init patch, upgraded to the edit-buffer format FIRST (E670: the upgrade
-    in load_dump reset arp Mode, Env 3, Ring Mod... - 69 faults, now 0), values in step order (E668); note restarts
+    in load_dump reset arp Mode, Env 3, Ring Mod... - 69 faults, now 0; school_dump shared with the test), step order (E668); note restarts
     once the dump is written (E669); page + tab switching; "Play a note". User checks: arp, Env 3, effects, vibrato.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
