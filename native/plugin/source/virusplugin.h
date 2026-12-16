@@ -577,6 +577,14 @@ public:
     // on channel n), sent as the editor's queued messages like Panic. One note at most: a new one ends the last;
     // false when no Virus is connected.
     bool lesson_note(int part, bool on);
+    // the last Set's values as single messages, sent once the Virus is through its dump (E670); true when sent now
+    // (from the editor's timer)
+    bool lesson_tick();
+    bool lesson_pending()
+    {
+        std::lock_guard<std::mutex> lk(lesson_mu_);
+        return !lesson_singles_.empty();
+    }
     // nothing of the editor's queued messages left to write (no dump in pieces, none waiting or unconfirmed): a note
     // sent now comes after the last dump (queued notes may go between a dump's pieces, R12-8)
     bool lesson_settled() const { return !out_ || (!out_->dumping() && !out_->busy()); }
@@ -1138,7 +1146,10 @@ private:
     ClampWatch clamp_watch_;  // audio thread: reads pulled back in every block for a second -> new timeline (E472)
     bool device_seen_ = false; // the Virus was present once (worker thread)
     std::set<std::string> dump_paths_; // parameters stored in a part's single dump (the rest: single messages)
-    int lesson_note_ch_ = -1; // the channel of Sound School's note while it sounds (lesson_note)
+    int lesson_note_ch_ = -1;
+    std::mutex lesson_mu_;
+    std::vector<std::vector<uint8_t>> lesson_singles_; // lesson_set's values, waiting for lesson_tick
+    int64_t lesson_settled_ms_ = 0; // the channel of Sound School's note while it sounds (lesson_note)
     std::unordered_map<std::string, size_t> state_index_; // "path#part" -> state record (state_mu_)
     const std::vector<uint8_t> *state_index_data_ = nullptr;
     size_t state_index_size_ = 0;

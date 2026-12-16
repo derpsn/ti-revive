@@ -3271,6 +3271,7 @@ int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, i
     if (!known || !dev_.decode_dump(*single_template_, now, got, err))
         return total = (int)values.size();
     int have = 0;
+    std::vector<std::vector<uint8_t>> singles;
     for (const auto &kv : values)
         if (built.count(kv.first) && built[kv.first] == kv.second) { // not replaced by a later value
             total++;
@@ -3278,13 +3279,46 @@ int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, i
                 have++;
                 // the dump lands in the edit buffer, but some values in it did not take effect (arp Mode, effects,
                 // LFO vibrato; user 2026-12-16, E670) while the editor's own message for a value does: each value
-                // the part now has goes out that way as well, behind the dump (a lesson's sound is at most 26)
-                if (out_)
-                    if (auto msg = dev_.encode(kv.first, kv.second, part); !msg.empty())
-                        out_->send(msg);
+                // the part now has goes out that way as well, once the Virus is through the dump (lesson_tick)
+                if (auto msg = dev_.encode(kv.first, kv.second, part); !msg.empty())
+                    singles.push_back(std::move(msg));
             }
         }
+    {
+        std::lock_guard<std::mutex> lk(lesson_mu_);
+        lesson_singles_ = std::move(singles);
+        lesson_settled_ms_ = 0;
+    }
     return have;
+}
+
+bool VirusPlugin::lesson_tick()
+{
+    std::vector<std::vector<uint8_t>> singles;
+    {
+        std::lock_guard<std::mutex> lk(lesson_mu_);
+        if (lesson_singles_.empty())
+            return false;
+        // sent right behind the dump (queue empty) the arp Mode still did not start the arp (user 2026-12-16): the
+        // Virus may still be taking the dump in (E149: our queue empty is not the Virus done), so 250 ms more
+        if (!lesson_settled()) {
+            lesson_settled_ms_ = 0;
+            return false;
+        }
+        if (!lesson_settled_ms_)
+            lesson_settled_ms_ = now_ms();
+        if (now_ms() - lesson_settled_ms_ < 250)
+            return false;
+        singles.swap(lesson_singles_);
+    }
+    if (!out_)
+        return false;
+    for (auto &m : singles) {
+        out_->log("Virus TI native: sound school: sent %02X %02X %02X%s (%zu bytes)\n", m[0], m.size() > 1 ? m[1] : 0,
+                  m.size() > 2 ? m[2] : 0, m.size() > 3 ? " ..." : "", m.size());
+        out_->send(std::move(m));
+    }
+    return true;
 }
 
 bool VirusPlugin::lesson_note(int part, bool on)
@@ -3305,6 +3339,10 @@ bool VirusPlugin::lesson_note(int part, bool on)
 
 bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)
 {
+    {
+        std::lock_guard<std::mutex> lk(lesson_mu_); // a Set's single messages must not follow a later copy
+        lesson_singles_.clear();
+    }
     if (part < 0 || part > 15 || copy.size() != 524)
         return false;
     end_compare(part); // as Randomize: while the part compares, what plays changes; the edit stays an undo step

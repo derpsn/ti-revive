@@ -8067,7 +8067,10 @@ stored them but did not apply them (E174 read back Arpeggiator Mode from a versi
 them, was not measured; by ear only. Part of the arp report was a lesson fault (arp-further started from the init
 patch with the arp off; test access_sound_school_steps_land_and_show now checks it). TI Revive: lesson_set sends,
 behind the dump, each value the part now has as its own parameter message (dev_.encode, the knob path; at most 26
-per click, one user action), and the test checks that every lesson value has such a message.
+per click, one user action), and the test checks that every lesson value has such a message. Sent right behind
+the dump (queue empty) the arp still did not start (user, 20:18, build of de907a4d; diag.log shows the Set clicks):
+now they wait until the dump is written plus 250 ms (E149: our queue empty is not the Virus done), each one logged
+("sound school: sent ..."); whether that is enough is open.
 
 - **Date:** 2026-12-16
 - **Pointer:** native/plugin/source/virusplugin.cpp VirusPlugin::lesson_set; native/tests/test_access.cpp
