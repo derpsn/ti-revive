@@ -1,4 +1,4 @@
-// popupwindow.h - top-level windows for the editor's popup menus: one borderless window per open menu (root and each
+// popupwindow.h - top-level windows for the editor's popup menus (and Sound School's window, Kind::Panel): one borderless window per open menu (root and each
 // submenu), like the original's Windows menus, which are windows of their own and may use the whole screen (round
 // 0.8.22 test L4: menus drawn inside the plug-in window were cut off by it and pushed over the editor). Each window
 // hosts a VSTGUI frame with the menu's view; the windows never take the keyboard focus or activate, so the keys stay
@@ -14,11 +14,18 @@ namespace vti {
 
 class PopupWindow {
 public:
+    // Menu: above every window while it is open (it closes when the focus moves). Panel: a window that stays open
+    // beside the editor (Sound School): above the host's windows only and hidden with them when another application
+    // comes to the front; it never takes the keyboard either (Windows: owned, not topmost; macOS: floating panel
+    // that hides when the host is not active; X11: a window manager window, transient for the host's window, that
+    // takes no input focus).
+    enum class Kind { Menu, Panel };
     // a hidden window at `r` above the editor's window with a frame of w x h menu pixels drawn at `scale` (native
     // units per menu pixel) showing `content` (the frame owns it); `config`: the platform frame config (X11: the run
     // loop). nullptr when the platform cannot make one (the menu is drawn inside the editor then).
     static std::unique_ptr<PopupWindow> create(VSTGUI::CFrame *editor, const NativeRect &r, int w, int h, double scale,
-                                               VSTGUI::CView *content, VSTGUI::IPlatformFrameConfig *config);
+                                               VSTGUI::CView *content, VSTGUI::IPlatformFrameConfig *config,
+                                               Kind kind = Kind::Menu);
     virtual ~PopupWindow() = default; // closes the frame and the window
     virtual VSTGUI::CFrame *frame() const = 0;
     virtual void move(const NativeRect &r) = 0; // the window only; the frame inside is sized by the caller

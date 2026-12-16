@@ -47,7 +47,7 @@ public:
 } // namespace
 
 std::unique_ptr<PopupWindow> PopupWindow::create(CFrame *editor, const NativeRect &r, int w, int h, double scale,
-                                                 CView *content, IPlatformFrameConfig *config)
+                                                 CView *content, IPlatformFrameConfig *config, Kind kind)
 {
     if (!view_of(editor)) {
         content->forget();
@@ -61,10 +61,12 @@ std::unique_ptr<PopupWindow> PopupWindow::create(CFrame *editor, const NativeRec
                                                  defer:NO];
     NSPanel *p = win->panel_;
     p.releasedWhenClosed = NO;
-    p.level = NSPopUpMenuWindowLevel;
+    const bool panel = kind == Kind::Panel;
+    p.level = panel ? NSFloatingWindowLevel : NSPopUpMenuWindowLevel;
     p.hasShadow = YES;
     p.opaque = YES;
-    p.hidesOnDeactivate = NO; // the editor closes the menu itself (popup_focus_token)
+    // the editor closes a menu itself (popup_focus_token); a panel stays and hides while another application is active
+    p.hidesOnDeactivate = panel ? YES : NO;
     p.becomesKeyOnlyIfNeeded = YES;
     p.collectionBehavior = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
 

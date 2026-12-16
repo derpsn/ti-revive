@@ -84,12 +84,15 @@ public:
     }
     void move(const NativeRect &r) override
     {
-        SetWindowPos(hwnd_, HWND_TOPMOST, r.x, r.y, r.w, r.h, SWP_NOACTIVATE);
+        SetWindowPos(hwnd_, HWND_TOPMOST, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | (panel_ ? SWP_NOZORDER : 0));
     }
     CFrame *frame() const override { return frame_; }
     void show() override
     {
-        SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        if (panel_) // an owned window stays above its owner by itself
+            ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        else
+            SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     void hide() override { ShowWindow(hwnd_, SW_HIDE); }
 
@@ -127,12 +130,13 @@ public:
     HWND hwnd_ = nullptr, child_ = nullptr;
     WNDPROC old_proc_ = nullptr;
     CFrame *frame_ = nullptr;
+    bool panel_ = false;
 };
 
 } // namespace
 
 std::unique_ptr<PopupWindow> PopupWindow::create(CFrame *editor, const NativeRect &r, int w, int h, double scale,
-                                                 CView *content, IPlatformFrameConfig *config)
+                                                 CView *content, IPlatformFrameConfig *config, Kind kind)
 {
     HWND owner = hwnd_of(editor);
     if (!owner || !register_class()) {
@@ -141,8 +145,10 @@ std::unique_ptr<PopupWindow> PopupWindow::create(CFrame *editor, const NativeRec
     }
     owner = GetAncestor(owner, GA_ROOT); // above the host's window, and gone with it
     auto win = std::make_unique<WinPopupWindow>();
-    win->hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, r.x, r.y,
-                                 r.w, r.h, owner, nullptr, module_instance(), nullptr);
+    win->panel_ = kind == Kind::Panel; // a panel is not topmost: above the host's windows only, not other programs'
+    win->hwnd_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (win->panel_ ? 0 : WS_EX_TOPMOST), kClass,
+                                 win->panel_ ? L"Sound School" : L"", WS_POPUP, r.x, r.y, r.w, r.h, owner, nullptr,
+                                 module_instance(), nullptr);
     if (!win->hwnd_) {
         content->forget();
         return nullptr;

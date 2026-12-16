@@ -144,10 +144,13 @@ TEST(school_hit_finds_each_button)
         return school_hit(l, x, y);
     };
     CHECK(at(l.close).what == SchoolHit::Close && at(l.back).what == SchoolHit::Back &&
-          at(l.next).what == SchoolHit::Next && at(l.lessons).what == SchoolHit::Lessons &&
-          at(l.title).what == SchoolHit::Title);
+          at(l.next).what == SchoolHit::Next && at(l.lessons).what == SchoolHit::Lessons);
+    // the topic in the title bar is the way back to the lessons; the rest of the bar drags the window
+    CHECK(school_hit(l, l.title.x + 10, l.title.y + 10).what == SchoolHit::Title &&
+          school_hit(l, l.lessons.x + l.lessons.w + 10, l.title.y + 10).what == SchoolHit::Title);
     auto [px, py] = mid(p.resume);
-    CHECK(school_hit(p, px, py).what == SchoolHit::Resume && school_hit(p, px - 160, py).what == SchoolHit::Lessons);
+    auto [cx, cy] = mid(p.lessons);
+    CHECK(school_hit(p, px, py).what == SchoolHit::Resume && school_hit(p, cx, cy).what == SchoolHit::Lessons);
     CHECK(school_hit(l, l.body.x + 2, l.body.y + 2).what == SchoolHit::Inside);
     CHECK(school_hit(l, l.window.x - 5, l.window.y).what == SchoolHit::Outside);
     const SchoolLayout ix = school_layout(100, 50, true, false, 2);
@@ -218,4 +221,85 @@ TEST(school_layout_set_button_and_ending)
     auto [kx, ky] = mid(end.keep);
     CHECK(school_hit(set, ax, ay).what == SchoolHit::Set && school_hit(end, rx, ry).what == SchoolHit::Restore &&
           school_hit(end, kx, ky).what == SchoolHit::Keep);
+}
+
+// the window floats beside the editor, never over it, while the monitor has room for it (user 2026-12-16: it must
+// never block the view): right of the editor, else left of it, else at the monitor's edge; always on the monitor
+TEST(school_floating_window_goes_beside_the_editor)
+{
+    const NativeRect work{0, 0, 2560, 1400};
+    const int w = 360, h = 420;
+    NativeRect r = school_place({100, 100, 907, 513}, work, w, h);
+    CHECK(r.x == 100 + 907 + kSchoolGap && r.y == 100 && r.w == w && r.h == h); // room on the right
+    r = school_place({2560 - 907 - 50, 100, 907, 513}, work, w, h);
+    CHECK(r.x + r.w + kSchoolGap == 2560 - 907 - 50 && r.y == 100); // no room on the right: on the left
+    r = school_place({0, 300, 2560, 513}, work, w, h);               // no room on either side: on the monitor
+    CHECK(intersect(r, work).w == w && intersect(r, work).h == h);
+    r = school_place({100, 1300, 907, 513}, work, w, h); // the editor's top near the bottom: pushed up
+    CHECK(r.y + r.h <= 1400 && r.y >= 0 && r.x == 100 + 907 + kSchoolGap);
+    const NativeRect second{2560, 200, 1920, 1080}; // a monitor right of the main one
+    r = school_place({2600, 250, 907, 513}, second, w, h);
+    CHECK(r.x == 2600 + 907 + kSchoolGap && r.y == 250);
+}
+
+// the index groups the lessons by section, sections in the order their first lesson comes
+TEST(school_sections_keep_order_and_find_their_lessons)
+{
+    std::string err;
+    const auto ls = parse_lessons("lesson a | Osc | A\nread - | t | x\nlesson b | Filters | B\nread - | t | x\n"
+                                  "lesson c | Osc | C\nread - | t | x\n",
+                                  err);
+    CHECK(err.empty());
+    CHECK((school_sections(ls) == std::vector<std::string>{"Osc", "Filters"}));
+    CHECK((school_lessons_of(ls, "Osc") == std::vector<int>{0, 2}));
+    CHECK((school_lessons_of(ls, "Filters") == std::vector<int>{1}));
+    CHECK(school_lessons_of(ls, "None").empty());
+    SchoolSession s;
+    s.section = 1;
+    s.start(1, 0);
+    s.leave(); // nothing set: back to the list it came from
+    CHECK(!s.in_lesson() && s.section == 1);
+}
+
+// the topics are tiles in three columns; a topic's lessons a list, in two columns when long, never below the window's
+// foot, and the way back to the topics stays free
+TEST(school_index_tiles_and_lists_stay_inside)
+{
+    for (int n : {1, kSchoolRows, kSchoolRows + 1, 2 * kSchoolRows, 2 * kSchoolRows + 5, kSchoolTiles, kSchoolTiles + 3})
+        for (bool topics : {false, true}) {
+            const SchoolLayout l = school_layout(20, 30, true, false, n, SchoolView::Read, topics);
+            CHECK((int)l.rows.size() == std::min(n, topics ? 2 * kSchoolRows : kSchoolTiles));
+            CHECK((l.lessons.w > 0) == topics);
+            for (size_t i = 0; i < l.rows.size(); i++) {
+                CHECK(inside(l.window, l.rows[i]) && l.rows[i].h >= 26 && l.rows[i].y >= l.body.y);
+                CHECK(l.rows[i].y + l.rows[i].h <= l.window.y + l.window.h - kSchoolFootPad);
+                if (!topics)
+                    CHECK(l.rows[i].w < l.body.w / 3);
+                else
+                    CHECK(n > kSchoolRows ? l.rows[i].w < l.body.w / 2 : l.rows[i].w == l.body.w);
+                if (topics)
+                    CHECK(!l.rows[i].meets(l.lessons));
+                for (size_t j = i + 1; j < l.rows.size(); j++)
+                    CHECK(!l.rows[i].meets(l.rows[j]));
+            }
+            if (topics) {
+                const SchoolHit h = school_hit(l, l.lessons.x + 4, l.lessons.y + 4);
+                CHECK(h.what == SchoolHit::Lessons);
+            }
+        }
+}
+
+// the shipped lessons fit the index: every section and every section's lessons on one page
+TEST(school_builtin_lessons_fit_the_index)
+{
+    std::string err;
+    const auto ls = parse_lessons(builtin_lessons(), err);
+    const auto secs = school_sections(ls);
+    CHECK(!secs.empty() && (int)secs.size() <= kSchoolTiles);
+    for (const auto &s : secs) {
+        const int n = (int)school_lessons_of(ls, s).size();
+        CHECK(n > 0 && n <= 2 * kSchoolRows);
+        if (n > 2 * kSchoolRows)
+            std::fprintf(stderr, "  section %s: %d lessons\n", s.c_str(), n);
+    }
 }
