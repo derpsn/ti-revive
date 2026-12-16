@@ -2512,6 +2512,13 @@ private:
         if (school_note_ && (!school_ || !school_s_.in_lesson() || school_s_.ending ||
                              school_s_.paused(plugin_->selected_part())))
             school_note_off();
+        if (!school_note_)
+            school_restart_at_ = 0;
+        // after a Set step: the note again once the dump is written (2 s at most, a busy queue never holds it back)
+        if (school_restart_at_ && (plugin_->lesson_settled() || now_ms() - school_restart_at_ > 2000)) {
+            school_restart_at_ = 0;
+            plugin_->lesson_note(school_s_.part, true);
+        }
         if (!school_ || !school_float_)
             return;
         school_drag_move();
@@ -2555,6 +2562,7 @@ private:
     // Sound School's note (VirusPlugin::lesson_note): sounds until pressed again, and stops whenever the lesson
     // cannot go on with it (the list, another part shown, the window closed, the editor gone)
     bool school_note_ = false;
+    int64_t school_restart_at_ = 0; // a Set step's dump is on its way: our note starts again when it is written
     void school_note_off()
     {
         if (school_note_)
@@ -2604,9 +2612,10 @@ private:
                     school_set_total_ = total;
                     // a dump to the edit buffer reaches new notes only: a sounding note keeps its old voice until it
                     // starts again (user 2026-12-16 on the TI2, E669), while a knob's parameter message changes it
-                    // live. Our own note starts again behind the dump (the Virus takes its input in order, E144).
+                    // live. Our own note starts again once the dump is written (tick_school): sent at once it went
+                    // out between the dump's pieces and still met the old sound (user, second try)
                     if (school_note_)
-                        plugin_->lesson_note(school_s_.part, true);
+                        school_restart_at_ = now_ms();
                 }
                 else
                     plugin_->lcd_message("Sound School", "not set (see the log)");

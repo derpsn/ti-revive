@@ -577,6 +577,9 @@ public:
     // on channel n), sent as the editor's queued messages like Panic. One note at most: a new one ends the last;
     // false when no Virus is connected.
     bool lesson_note(int part, bool on);
+    // nothing of the editor's queued messages left to write (no dump in pieces, none waiting or unconfirmed): a note
+    // sent now comes after the last dump (queued notes may go between a dump's pieces, R12-8)
+    bool lesson_settled() const { return !out_ || (!out_->dumping() && !out_->busy()); }
     // a parameter of the part's single dump (the rest are the editor's own values: page, tabs)
     bool patch_param(const std::string &path) const { return dump_paths_.count(path) > 0; }
     bool lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label);

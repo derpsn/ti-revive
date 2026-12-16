@@ -8048,7 +8048,8 @@ played again, while turning a knob in the editor during the same note (one param
 (user on our TI2 Desktop, Linux, REAPER, 2026-12-16, with Sound School's "Play a note" held). Consistent with E160's
 live parameter changes on held notes; the dump's effect on sounding voices was not measured in a recording, and
 whether some parameters of a dump do reach held notes is open. TI Revive: after a Set step with its own note
-sounding, Sound School sends note off + note on again behind the dump (viruseditor.cpp school_click).
+sounding, Sound School sends note off + note on again once the dump is written (sent at once they went out between
+the dump's pieces, R12-8, and the user still heard the old sound; viruseditor.cpp tick_school).
 
 - **Date:** 2026-12-16
 - **Pointer:** native/plugin/source/viruseditor.cpp (SchoolHit::Set); VirusPlugin::lesson_set / lesson_note
