@@ -605,6 +605,21 @@ TEST(access_sound_school_steps_land_and_show)
                     std::fprintf(stderr, "  %s step %d: the arp is off in the lesson's sound\n", l.id.c_str(), s + 1);
                 }
             }
+            // Try and Show turn one real control, in its range, that the lesson's sound so far shows
+            if (st.kind == Step::Try || st.kind == Step::Show) {
+                const Parameter *q = st.params.empty() ? nullptr : d.find(st.params[0]);
+                int n = 0;
+                if (q)
+                    r.best_view({st.params[0]}, switchable, n);
+                if (!q || n == 0 ||
+                    (st.kind == Step::Show && (std::min(st.show_from, st.show_to) < q->min ||
+                                               std::max(st.show_from, st.show_to) > q->max))) {
+                    bad++;
+                    std::fprintf(stderr, "  %s step %d (%s): try/show control missing, hidden or out of range\n",
+                                 l.id.c_str(), s + 1, st.title.c_str());
+                }
+                continue;
+            }
             if (!built || st.params.empty())
                 continue;
             const std::vector<std::string> must =

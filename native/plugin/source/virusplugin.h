@@ -583,6 +583,11 @@ public:
     // a parameter of the part's single dump (the rest are the editor's own values: page, tabs)
     bool patch_param(const std::string &path) const { return dump_paths_.count(path) > 0; }
     bool lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label);
+    // Listen (Before / After): a copy back to the part's edit buffer, one dump, no undo step (a comparison, not an
+    // edit; Undo keeps the Set step)
+    bool lesson_hear(int part, const std::vector<uint8_t> &copy);
+    // Show me: one value as the editor's knob would send it, no undo step of its own
+    void lesson_turn(int part, const std::string &path, int value);
     int selected_part() { return ui_value(layout_.frame_parameter, -1); }
     bool has_init_patch() const { return init_single_.size() == 524; } // set once in initialize()
     // the "No Virus TI can be found" page's hint: another Virus driver installed (macOS, E366); set once in initialize()

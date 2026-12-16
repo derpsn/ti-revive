@@ -59,6 +59,17 @@ std::vector<Lesson> parse_lessons(const std::string &text, std::string &err)
             continue;
         const size_t sp = line.find(' ');
         const std::string kind = line.substr(0, sp);
+        if (kind == "listen") { // one field: the whole rest of the line
+            const std::string what = sp == std::string::npos ? "" : trim(line.substr(sp + 1));
+            if (out.empty() || out.back().steps.empty())
+                return fail(n, "'listen' needs a step before it");
+            if (what.empty())
+                return fail(n, "'listen' needs a text");
+            if (!out.back().steps.back().listen.empty())
+                return fail(n, "a second 'listen' for one step");
+            out.back().steps.back().listen = what;
+            continue;
+        }
         const std::vector<std::string> f = split(sp == std::string::npos ? "" : line.substr(sp + 1), '|');
         if (f.size() != 3 || f[0].empty() || f[1].empty() || f[2].empty())
             return fail(n, "'" + kind + "' needs three fields separated by |");
@@ -68,10 +79,26 @@ std::vector<Lesson> parse_lessons(const std::string &text, std::string &err)
             if (!ids.insert(f[0]).second)
                 return fail(n, "lesson " + f[0] + " twice");
             out.push_back({f[0], f[1], f[2], {}});
-        } else if (kind == "read" || kind == "set") {
+        } else if (kind == "read" || kind == "set" || kind == "try" || kind == "show") {
             if (out.empty())
                 return fail(n, "a step before the first lesson");
-            Step s{{}, f[1], f[2], {}};
+            Step s;
+            s.title = f[1], s.text = f[2];
+            s.kind = kind == "set" ? Step::Set : kind == "try" ? Step::Try : kind == "show" ? Step::Show : Step::Read;
+            if (kind == "try") { // one control: its progress is about one range
+                if (f[0] == "-" || f[0].find(',') != std::string::npos)
+                    return fail(n, "'try' needs one control");
+                s.params.push_back(f[0]);
+            }
+            if (kind == "show") {
+                const size_t eq = f[0].find('='), gt = f[0].find('>');
+                const std::string path = trim(f[0].substr(0, eq));
+                if (eq == std::string::npos || gt == std::string::npos || gt < eq || path.empty() || path == "-" ||
+                    !whole_number(trim(f[0].substr(eq + 1, gt - eq - 1)), s.show_from) ||
+                    !whole_number(trim(f[0].substr(gt + 1)), s.show_to) || s.show_from == s.show_to)
+                    return fail(n, "'show' needs <control> = <from> > <to>, not '" + f[0] + "'");
+                s.params.push_back(path);
+            }
             if (kind == "read" && f[0] != "-")
                 for (const std::string &p : split(f[0], ','))
                     if (!p.empty())
@@ -88,7 +115,7 @@ std::vector<Lesson> parse_lessons(const std::string &text, std::string &err)
                 }
             }
             out.back().steps.push_back(std::move(s));
-        } else // try, listen, show: not in this build; never shown as a plain text step
+        } else
             return fail(n, "unknown step kind '" + kind + "'");
     }
     if (no_steps()) {

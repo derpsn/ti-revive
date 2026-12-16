@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 (Sound School: user test "everything working", E670). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-16 (Sound School phase 3: Try, Show me, Listen). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
 phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
@@ -22,13 +22,11 @@ START HERE next session: `git pull` on round-0.8.47; then
 (3) then rc9 (tag + CI; Sound School in), install Linux + win11 silent + Mac push; round test (risk.py --round
     0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub notice, Mac) and the release
     routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) **Sound School** (user 12-15; was "TI Pro"; texts from work/kb/ti-pro-guide.md; concept artifact "Sound School
-    concept"): native/src/editor/soundschool.h/.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_set/restore.
-    Phase 1 (Read steps, frames, page, part lock + pause) and 2 (Set = Randomize path, one dump + one undo step; copy
-    at start, "Put my sound back / Keep this sound"; locked sections reported) DONE, reviewed, mutation 94 %. 2
-    lessons (osc 9 steps, filters 5). Phase 3 next: Try (wait for the knob's range), Listen (Before/After), Show me
-    (slow knob turn, bounded rate), "Hold a note" (new note path via the audio thread: plan it, TI2 test with the user
-    first, rule 2). Later: more lessons from the guide, ROM Tutorial 1/2 load (location unverified), German.
+(4) **Sound School** (user 12-15; texts from work/kb/ti-pro-guide.md): native/src/editor/soundschool.h/.cpp,
+    soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. ALL PHASES DONE 12-16: Read, Set
+    (school_dump, E668/E670), Try (range bar, SchoolTry), Show me (3 s knob turn, 1 msg/50 ms tick), Listen ("Listen
+    for" box + Hear it before/after, lesson_hear, no undo), Play a note (E669). 70 lessons / 19 topics, 18 new
+    try/show/listen lines. Not heard: Try/Show/Listen on the TI2. Left out: ROM tutorial load, German.
 
 ## Where things stand
 

@@ -3317,6 +3317,27 @@ bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, con
     return true;
 }
 
+bool VirusPlugin::lesson_hear(int part, const std::vector<uint8_t> &copy)
+{
+    if (part < 0 || part > 15 || copy.size() != 524)
+        return false;
+    end_compare(part);
+    {
+        NoUndo g;
+        t_keep_reference++; // as lesson_restore: Compare keeps the loaded patch
+        load_dump(copy, part);
+        t_keep_reference--;
+    }
+    ui_dirty_ = true;
+    return true;
+}
+
+void VirusPlugin::lesson_turn(int part, const std::string &path, int value)
+{
+    NoUndo g; // the lesson's end offers the sound from before it back
+    ui_set(path, part, value);
+}
+
 void VirusPlugin::end_compare(int part)
 {
     std::vector<uint8_t> edited;

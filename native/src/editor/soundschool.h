@@ -4,7 +4,10 @@
 // A lesson stays on the part it started on: while the editor shows another part it pauses and offers the way back.
 // Read steps explain; Set steps put values into the part's edit buffer on a click, as one single dump and one undo
 // step (VirusPlugin::lesson_set, the Randomize path: known writes, nothing stored, AGENTS.md rule 2). A copy of the
-// part's sound taken when the lesson starts can be put back when it ends. Try, Listen and Show me follow. Lessons are text (soundschool.cpp, own words from work/kb/ti-pro-guide.md, rule 1).
+// part's sound taken when the lesson starts can be put back when it ends. Try steps wait for the user to turn the
+// control through its range; Show steps turn it slowly themselves (the knob path, about 20 messages a second);
+// a step can say what to listen for, and after a Set the sound before it can be heard again. Lessons are text
+// (soundschool_lessons.cpp, own words from work/kb/ti-pro-guide.md, rule 1).
 // Header only but the parser and the texts; no drawing (the editor draws, viruseditor.cpp).
 #pragma once
 #include "editor/settingspage.h" // SetRect, kEditorW / kEditorH
@@ -17,9 +20,12 @@
 namespace vti {
 
 struct Step {
+    enum Kind { Read, Set, Try, Show } kind = Read;
     std::vector<std::string> params; // the controls it is about ("Oscillator 1/Shape"), framed in the editor
     std::string title, text;
     std::vector<std::pair<std::string, int>> sets; // a Set step: the raw values its button puts in (also in params)
+    int show_from = 0, show_to = 0;                // a Show step: params[0] turned from .. to
+    std::string listen;                            // what to listen for (empty: nothing said)
 };
 
 struct Lesson {
@@ -31,6 +37,9 @@ struct Lesson {
 //   lesson <id> | <section> | <title>
 //   read <control>[, <control>...] or - | <title> | <text>
 //   set <control> = <raw value>[, <control> = <raw value>...] | <title> | <text>
+//   try <control> | <title> | <text>                      the user turns it through its range
+//   show <control> = <from> > <to> | <title> | <text>     "Show me" turns it slowly from one raw value to the other
+//   listen <text>                                         what to listen for, to the step before it
 // Any line it cannot read gives no lessons at all and `err` names the line: half a lesson is never shown.
 std::vector<Lesson> parse_lessons(const std::string &text, std::string &err);
 
@@ -125,6 +134,28 @@ inline constexpr int kSchoolRows = (kSchoolFootY - 8 - kSchoolBodyY - kSchoolHea
 inline constexpr int kSchoolTiles = kSchoolTileCols * kSchoolTileRows; // topics on the index
 inline constexpr int kSchoolGap = 8; // between the editor and the window beside it (native units)
 
+// A Try step: the lowest and highest value the control had while the step was shown; done at half its range
+struct SchoolTry {
+    int lo = 1 << 30, hi = -(1 << 30);
+    void see(int v) { lo = std::min(lo, v), hi = std::max(hi, v); }
+    double part(int min, int max) const
+    {
+        return max > min && hi > lo ? std::min(1.0, (double)(hi - lo) / (max - min)) : 0.0;
+    }
+    bool done(int min, int max) const { return part(min, max) >= 0.5; }
+};
+
+// A Show step's value `ms` after "Show me": from .. to in kSchoolShowMs, -1 after it. At the editor's 50 ms timer one
+// message a tick at most, so the Virus gets a knob turn, not a flood (rule 2)
+inline constexpr int kSchoolShowMs = 3000;
+inline int school_show_value(int from, int to, long long ms)
+{
+    if (ms > kSchoolShowMs)
+        return -1;
+    ms = std::max(0LL, ms);
+    return from + (int)((to - from) * ms / kSchoolShowMs);
+}
+
 // the window of w x h beside the editor `ed` on the monitor's work area: right of it, else left of it, else at the
 // work area's right edge (over the editor, only on a monitor too narrow for both); top with the editor's, moved up
 // or down onto the work area
@@ -146,7 +177,7 @@ inline void school_clamp(int &x, int &y)
 }
 
 // what the lesson part of the window shows: a Read step, a Set step (its button), the question at the end
-enum class SchoolView { Read, Set, Ending };
+enum class SchoolView { Read, Set, Try, Show, Ending };
 
 struct SchoolLayout {
     SetRect window, title, close, body;
@@ -154,6 +185,7 @@ struct SchoolLayout {
                                          // the way back to the topics at the foot
     SetRect action;                      // a Set step's "Set it for me", at the body's foot (the text ends above it)
     SetRect note;                        // "Play a note" beside it (the Virus may have no keys, user 2026-12-16)
+    SetRect extra;                       // the row above: a Try step's progress, a Set step's Before / After
     SetRect restore, keep;               // the question at the end
     std::vector<SetRect> rows;           // the index: one per topic or lesson
 };
@@ -199,14 +231,17 @@ inline SchoolLayout school_layout(int x, int y, bool index, bool paused, int row
     l.next = {x + kSchoolW - kSchoolPad - 80, fy, 80, kSchoolButtonH};
     l.back = {l.next.x - 6 - 64, fy, 64, kSchoolButtonH};
     const int ay = l.body.y + l.body.h - kSchoolActionH;
-    if (view == SchoolView::Set)
+    const bool action = view == SchoolView::Set || view == SchoolView::Show; // "Set it for me" / "Show me"
+    if (action)
         l.action = {l.body.x, ay, 150, kSchoolActionH};
-    l.note = {view == SchoolView::Set ? l.body.x + 158 : l.body.x, ay, 140, kSchoolActionH};
+    l.note = {action ? l.body.x + 158 : l.body.x, ay, 140, kSchoolActionH};
+    if (view == SchoolView::Set || view == SchoolView::Try)
+        l.extra = {l.body.x, ay - kSchoolActionH - 8, view == SchoolView::Try ? l.body.w : 150, kSchoolActionH};
     return l;
 }
 
 struct SchoolHit {
-    enum What { Outside, Inside, Title, Close, Back, Next, Lessons, Resume, Row, Set, Restore, Keep, Note } what = Outside;
+    enum What { Outside, Inside, Title, Close, Back, Next, Lessons, Resume, Row, Set, Restore, Keep, Note, Extra } what = Outside;
     int row = -1;
 };
 
@@ -222,7 +257,7 @@ inline SchoolHit school_hit(const SchoolLayout &l, int x, int y)
     const std::pair<const SetRect *, SchoolHit::What> buttons[] = {
         {&l.back, SchoolHit::Back}, {&l.next, SchoolHit::Next}, {&l.lessons, SchoolHit::Lessons},
         {&l.resume, SchoolHit::Resume}, {&l.action, SchoolHit::Set}, {&l.restore, SchoolHit::Restore},
-        {&l.keep, SchoolHit::Keep}, {&l.note, SchoolHit::Note}};
+        {&l.keep, SchoolHit::Keep}, {&l.note, SchoolHit::Note}, {&l.extra, SchoolHit::Extra}};
     for (const auto &b : buttons)
         if (b.first->w > 0 && b.first->has(x, y))
             return {b.second};

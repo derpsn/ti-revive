@@ -54,7 +54,7 @@ TEST(school_parser_refuses_bad_lines_with_their_number)
 {
     std::string err;
     CHECK(parse_lessons("read - | T | x\n", err).empty() && err.find("line 1") != std::string::npos); // no lesson yet
-    CHECK(parse_lessons("lesson a | S | T\ntry Oscillator 1/Shape | T | x\n", err).empty() &&
+    CHECK(parse_lessons("lesson a | S | T\nhum Oscillator 1/Shape | T | x\n", err).empty() &&
           err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S | T\nread - | only a title\n", err).empty() && err.find("line 2") != std::string::npos);
     CHECK(parse_lessons("lesson a | S\n", err).empty() && err.find("line 1") != std::string::npos);
@@ -336,4 +336,91 @@ TEST(school_note_button_on_steps_only)
     CHECK(school_layout(100, 50, false, true, 2, SchoolView::Set).note.w == 0);
     CHECK(school_layout(100, 50, false, false, 2, SchoolView::Ending).note.w == 0);
     CHECK(school_layout(100, 50, true, false, 2).note.w == 0);
+}
+
+// phase 3: Try (the user turns the control), Show (the plug-in turns it slowly), Listen (what to listen for)
+TEST(school_parser_reads_try_show_and_listen)
+{
+    std::string err;
+    auto ls = parse_lessons("lesson a | S | T\n"
+                            "try Filter 1/Cutoff | Turn it | x\n"
+                            "listen darker when down\n"
+                            "show Filter 1/Resonance = 10 > 110 | Watch it | y\n"
+                            "set Filter 1/Cutoff = 40 | Set | z\n"
+                            "listen a dull sound\n",
+                            err);
+    CHECK(err.empty());
+    CHECK(ls.size() == 1 && ls[0].steps.size() == 3);
+    if (ls.size() != 1 || ls[0].steps.size() != 3)
+        return;
+    const Step &t = ls[0].steps[0], &sh = ls[0].steps[1], &st = ls[0].steps[2];
+    CHECK(t.kind == Step::Try && t.params == std::vector<std::string>{"Filter 1/Cutoff"} && t.sets.empty());
+    CHECK(t.listen == "darker when down");
+    CHECK(sh.kind == Step::Show && sh.params == std::vector<std::string>{"Filter 1/Resonance"} && sh.sets.empty());
+    CHECK(sh.show_from == 10 && sh.show_to == 110 && sh.listen.empty());
+    CHECK(st.kind == Step::Set && st.listen == "a dull sound");
+}
+
+TEST(school_parser_refuses_bad_try_show_and_listen)
+{
+    std::string err;
+    for (const char *bad : {"try - | T | x\n", "try A/b, C/d | T | x\n", "show A/b = 10 | T | x\n",
+                            "show A/b = 10 > | T | x\n", "show A/b = x > 5 | T | x\n", "show A/b = 5 > 5 | T | x\n",
+                            "show - | T | x\n"})
+        CHECK(parse_lessons(std::string("lesson a | S | T\n") + bad, err).empty() && err.find("line 2") != std::string::npos);
+    // listen belongs to a step: not first in a lesson, not empty, not twice
+    CHECK(parse_lessons("lesson a | S | T\nlisten x\nread - | T | x\n", err).empty() && err.find("line 2") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S | T\nread - | T | x\nlisten\n", err).empty() && err.find("line 3") != std::string::npos);
+    CHECK(parse_lessons("lesson a | S | T\nread - | T | x\nlisten a\nlisten b\n", err).empty() &&
+          err.find("line 4") != std::string::npos);
+}
+
+// Try counts how much of the control's range the user went through; half of it is done. A value only seen once
+// (where it stood) is no progress
+TEST(school_try_counts_the_range_turned)
+{
+    SchoolTry t;
+    CHECK(t.part(0, 127) == 0.0 && !t.done(0, 127));
+    t.see(64);
+    CHECK(t.part(0, 127) == 0.0);
+    t.see(90);
+    CHECK(t.part(0, 127) > 0.2 && t.part(0, 127) < 0.21 && !t.done(0, 127));
+    t.see(20);
+    CHECK(t.done(0, 127) && t.part(0, 127) < 0.56);
+    t.see(127), t.see(0);
+    CHECK(t.part(0, 127) == 1.0);
+    SchoolTry sw; // a switch of 0..1: one flip is all of it
+    sw.see(0), sw.see(1);
+    CHECK(sw.done(0, 1));
+    CHECK(!SchoolTry().done(5, 5)); // no range: never done, never a division by zero
+}
+
+// Show turns from `from` to `to` in kSchoolShowMs, then stops (-1); values in between, never past the end
+TEST(school_show_turns_slowly_and_stops)
+{
+    CHECK(school_show_value(10, 110, 0) == 10);
+    CHECK(school_show_value(10, 110, kSchoolShowMs / 2) == 60);
+    CHECK(school_show_value(10, 110, kSchoolShowMs) == 110);
+    CHECK(school_show_value(10, 110, kSchoolShowMs + 1) == -1);
+    CHECK(school_show_value(110, 10, kSchoolShowMs / 4) == 85); // downwards too
+    CHECK(school_show_value(10, 110, -5) == 10);
+    // bounded rate (rule 2): at the editor's 50 ms timer one message per tick at most, about 20 a second
+    CHECK(kSchoolShowMs >= 2000 && kSchoolShowMs <= 6000);
+}
+
+// Try and Set steps get a second row above the action row: Try's progress, Set's Before/After
+TEST(school_extra_row_for_try_and_listen)
+{
+    for (SchoolView v : {SchoolView::Try, SchoolView::Set}) {
+        const SchoolLayout l = school_layout(100, 50, false, false, 2, v);
+        CHECK(l.extra.w > 0 && inside(l.body, l.extra));
+        for (const SetRect *r : {&l.action, &l.note, &l.next, &l.back})
+            CHECK(!l.extra.meets(*r));
+        CHECK(school_hit(l, l.extra.x + 5, l.extra.y + 5).what == SchoolHit::Extra);
+    }
+    CHECK(school_layout(100, 50, false, false, 2, SchoolView::Show).action.w > 0); // "Show me"
+    CHECK(school_layout(100, 50, false, false, 2, SchoolView::Show).extra.w == 0);
+    CHECK(school_layout(100, 50, false, false, 2, SchoolView::Try).action.w == 0);
+    CHECK(school_layout(100, 50, false, false, 2, SchoolView::Read).extra.w == 0);
+    CHECK(school_layout(100, 50, false, true, 2, SchoolView::Try).extra.w == 0); // paused
 }

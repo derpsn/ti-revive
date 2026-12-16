@@ -2330,9 +2330,12 @@ private:
     {
         const bool paused = school_s_.paused(plugin_->selected_part());
         const vti::Step *s = school_step();
-        const vti::SchoolView view = school_s_.ending                   ? vti::SchoolView::Ending
-                                     : s && !s->sets.empty() && !paused ? vti::SchoolView::Set
-                                                                        : vti::SchoolView::Read;
+        const vti::SchoolView view = school_s_.ending ? vti::SchoolView::Ending
+                                     : !s || paused   ? vti::SchoolView::Read
+                                     : s->kind == vti::Step::Set  ? vti::SchoolView::Set
+                                     : s->kind == vti::Step::Try  ? vti::SchoolView::Try
+                                     : s->kind == vti::Step::Show ? vti::SchoolView::Show
+                                                                  : vti::SchoolView::Read;
         const bool index = !school_s_.in_lesson(), topics = school_s_.section < 0;
         const int rows = !index ? 0 : topics ? (int)school_secs_.size() : (int)school_section_lessons().size();
         return vti::school_layout(school_float_ ? 0 : school_x_, school_float_ ? 0 : school_y_, index, paused, rows, view,
@@ -2514,6 +2517,7 @@ private:
             school_note_off();
         if (!school_note_)
             school_restart_at_ = 0;
+        tick_school_steps();
         // after a Set step: the note again once the dump is written (2 s at most, a busy queue never holds it back)
         if (school_restart_at_ && (plugin_->lesson_settled() || now_ms() - school_restart_at_ > 2000)) {
             school_restart_at_ = 0;
@@ -2563,6 +2567,63 @@ private:
     // cannot go on with it (the list, another part shown, the window closed, the editor gone)
     bool school_note_ = false;
     int64_t school_restart_at_ = 0; // a Set step's dump is on its way: our note starts again when it is written
+    // phase 3, per shown step (reset when another step is shown, school_step_changed): Try's range seen, Show's turn,
+    // Listen's sounds before and after the step's first Set
+    std::pair<int, int> school_step_at_{-1, -1};
+    vti::SchoolTry school_try_;
+    int school_try_pct_ = -1; // the progress drawn last (a repaint when it moves)
+    int64_t school_show_at_ = 0;
+    int school_show_last_ = -1;
+    std::vector<uint8_t> school_before_, school_after_;
+    bool school_hearing_before_ = false;
+    void school_step_changed()
+    {
+        if (school_hearing_before_) // the lesson goes on from the step's sound, not the one before it
+            plugin_->lesson_hear(school_s_.part, school_after_);
+        school_hearing_before_ = false;
+        school_before_.clear(), school_after_.clear();
+        school_try_ = {};
+        school_try_pct_ = -1;
+        school_show_at_ = 0;
+    }
+    std::pair<int, int> school_range(const std::string &path) const
+    {
+        const Parameter *p = plugin_->device().find(path);
+        return p ? std::make_pair(p->min, p->max) : std::make_pair(0, 127);
+    }
+    // Try, Show and Listen, from the 50 ms timer
+    void tick_school_steps()
+    {
+        const auto at = school_s_.in_lesson() && !school_s_.ending ? std::make_pair(school_s_.lesson, school_s_.step)
+                                                                   : std::make_pair(-1, -1);
+        if (at != school_step_at_) {
+            school_step_changed();
+            school_step_at_ = at;
+        }
+        const vti::Step *st = school_step();
+        if (!st || school_s_.ending || school_s_.paused(plugin_->selected_part())) {
+            school_show_at_ = 0; // Show stops with a pause
+            return;
+        }
+        if (st->kind == vti::Step::Try && !st->params.empty()) {
+            const auto r = school_range(st->params[0]);
+            school_try_.see(plugin_->ui_value(st->params[0], school_s_.part));
+            if (const int pct = (int)(school_try_.part(r.first, r.second) * 100); pct != school_try_pct_) {
+                school_try_pct_ = pct;
+                school_repaint();
+            }
+        }
+        if (school_show_at_ && st->kind == vti::Step::Show && !st->params.empty()) {
+            const int v = vti::school_show_value(st->show_from, st->show_to, now_ms() - school_show_at_);
+            if (v < 0) {
+                school_show_at_ = 0;
+                school_repaint();
+            } else if (v != school_show_last_) { // one message a tick at most (rule 2)
+                school_show_last_ = v;
+                plugin_->lesson_turn(school_s_.part, st->params[0], v);
+            }
+        }
+    }
     void school_note_off()
     {
         if (school_note_)
@@ -2599,7 +2660,15 @@ private:
                 school_leave(false);
             break;
         case vti::SchoolHit::Set:
+            if (const vti::Step *st = school_step(); st && st->kind == vti::Step::Show) { // "Show me" (again)
+                school_show_at_ = now_ms();
+                school_show_last_ = -1;
+                school_s_.changed = true; // the turn changed the sound: the end asks
+                school_repaint();
+                return;
+            }
             if (const vti::Step *st = school_step(); st && !st->sets.empty()) {
+                const std::vector<uint8_t> before = plugin_->lesson_copy(school_s_.part);
                 bool changed = false;
                 int total = 0; // the lesson's sound up to this step, from the init patch (soundschool.h school_values)
                 const int have =
@@ -2610,6 +2679,10 @@ private:
                     school_set_at_ = {school_s_.lesson, school_s_.step};
                     school_set_kept_ = total - have;
                     school_set_total_ = total;
+                    if (school_before_.empty()) // Listen: the sound before this step's first Set
+                        school_before_ = before;
+                    school_after_ = plugin_->lesson_copy(school_s_.part);
+                    school_hearing_before_ = false;
                     // a dump to the edit buffer reaches new notes only: a sounding note keeps its old voice until it
                     // starts again (user 2026-12-16 on the TI2, E669), while a knob's parameter message changes it
                     // live. Our own note starts again once the dump is written (tick_school): sent at once it went
@@ -2621,6 +2694,15 @@ private:
                     plugin_->lcd_message("Sound School", "not set (see the log)");
             }
             break;
+        case vti::SchoolHit::Extra: // Before / After of a Set step (Try's row is no button)
+            if (const vti::Step *st = school_step(); st && st->kind == vti::Step::Set && !school_before_.empty()) {
+                school_hearing_before_ = !school_hearing_before_;
+                plugin_->lesson_hear(school_s_.part, school_hearing_before_ ? school_before_ : school_after_);
+                if (school_note_) // a dump reaches new notes only (E669)
+                    school_restart_at_ = now_ms();
+            }
+            school_repaint();
+            return;
         case vti::SchoolHit::Note:
             if (school_note_)
                 school_note_off();
@@ -2837,6 +2919,8 @@ public:
                                      : "Partly done: " + std::to_string(school_set_kept_) +
                                            " of these values are in locked sections and stayed as they were.",
                                  true});
+            if (!step->listen.empty())
+                paras.push_back({"Listen for: " + step->listen, false});
             if (!step->params.empty() && !on_page)
                 paras.push_back({"This control is not shown now: the sound's settings hide it (for example another "
                                  "oscillator model).", true});
@@ -2865,7 +2949,10 @@ public:
         ctx->drawString(sub.c_str(), CRect(tx, body.top + 24, body.right, body.top + 40), kLeftText);
         // the largest size whose text fits (as the Options window's note), above a Set step's button
         const double top = body.top + vti::kSchoolBadge + 12,
-                     bottom = l.action.w > 0 ? l.action.y - 10 : l.note.w > 0 ? l.note.y - 10 : body.bottom;
+                     bottom = l.extra.w > 0    ? l.extra.y - 10
+                              : l.action.w > 0 ? l.action.y - 10
+                              : l.note.w > 0   ? l.note.y - 10
+                                               : body.bottom;
         double size = 13.5;
         std::vector<std::vector<std::string>> lines;
         for (; size >= 8; size -= 0.5) {
@@ -2882,7 +2969,15 @@ public:
         }
         double y = top;
         for (size_t i = 0; i < paras.size(); i++) {
-            ctx->setFontColor(paras[i].second ? c.dim : CColor(0x2f, 0x37, 0x47, 255));
+            const bool listen = paras[i].first.rfind("Listen for: ", 0) == 0; // design B's tinted box
+            if (listen) {
+                const double h = lines[i].size() * (size * 1.45);
+                ctx->setFillColor(c.tint);
+                ctx->drawRect(CRect(body.left - 6, y - 3, body.right, std::min(y + h + 3, bottom)), kDrawFilled);
+                ctx->setFillColor(c.accent);
+                ctx->drawRect(CRect(body.left - 6, y - 3, body.left - 3, std::min(y + h + 3, bottom)), kDrawFilled);
+            }
+            ctx->setFontColor(listen ? c.accent : paras[i].second ? c.dim : CColor(0x2f, 0x37, 0x47, 255));
             for (const std::string &t : lines[i]) {
                 if (y + size * 1.45 <= bottom + 1)
                     ctx->drawString(t.c_str(), CRect(body.left, y, body.right, y + size * 1.45), kLeftText);
@@ -2895,10 +2990,33 @@ public:
             school_button(ctx, l.keep, "Keep this sound", SchoolBtn::Outline, true, button);
             return;
         }
-        if (l.action.w > 0)
+        if (l.action.w > 0 && step && step->kind == vti::Step::Show)
+            school_button(ctx, l.action, school_show_at_ ? "Turning..." : "Show me", SchoolBtn::Primary, !school_show_at_,
+                          face(13, true));
+        else if (l.action.w > 0)
             school_button(ctx, l.action,
                           school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step) ? "Set it again" : "Set it for me",
                           SchoolBtn::Primary, true, face(13, true));
+        if (l.extra.w > 0 && step && step->kind == vti::Step::Set)
+            school_button(ctx, l.extra, school_hearing_before_ ? "Hear it after" : "Hear it before",
+                          school_hearing_before_ ? SchoolBtn::Dark : SchoolBtn::Outline, !school_before_.empty(),
+                          face(13, true));
+        if (l.extra.w > 0 && step && step->kind == vti::Step::Try && !step->params.empty()) { // the range turned
+            const auto r = school_range(step->params[0]);
+            const double part_done = school_try_.part(r.first, r.second);
+            const bool done = school_try_.done(r.first, r.second);
+            const CRect bar(l.extra.x, l.extra.y + l.extra.h - 8, l.extra.x + l.extra.w, l.extra.y + l.extra.h - 2);
+            ctx->setFillColor(c.bar);
+            ctx->drawRect(bar, kDrawFilled);
+            ctx->setFillColor(done ? CColor(0x15, 0x80, 0x3d, 255) : c.accent);
+            ctx->drawRect(CRect(bar.left, bar.top, bar.left + bar.getWidth() * part_done, bar.bottom), kDrawFilled);
+            ctx->setFont(face(12, true));
+            ctx->setFontColor(done ? CColor(0x15, 0x80, 0x3d, 255) : c.ink);
+            const std::string say = done ? "Done: you turned it through its range."
+                                         : "Turn it yourself: " + std::to_string((int)(part_done * 100)) +
+                                               " % of its range so far";
+            ctx->drawString(say.c_str(), CRect(l.extra.x, l.extra.y, l.extra.x + l.extra.w, bar.top - 2), kLeftText);
+        }
         if (l.note.w > 0)
             school_button(ctx, l.note, school_note_ ? "Stop the note" : "Play a note",
                           school_note_ ? SchoolBtn::Dark : SchoolBtn::Outline, true, face(13, true));
