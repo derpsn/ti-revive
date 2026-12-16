@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-15 end of session. Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-16 (#68/#69 closed). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
 phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
@@ -18,8 +18,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     Sound School step back (REAPER, Bitwig), "Put my sound back" restores exactly, Osc Balance 0 = Osc 1 only (by
     ear), a locked section gives "Partly done", pause on another part + Back to Part N. Record results in the log.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
-(2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #68/#69 reach 7 days on 12-16 (quiet-issue
-    close in the joint check), #67 on 12-17. #63 closed as solved 12-15.
+(2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
+    close in the joint check). #68/#69 closed (quiet) 12-16, #63 closed as solved 12-15.
 (3) then rc9 (tag + CI; Sound School in), install Linux + win11 silent + Mac push; round test (risk.py --round
     0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub notice, Mac) and the release
     routine for 0.8.47. Cubase cannot be tested any more (user).
@@ -70,13 +70,11 @@ START HERE next session: `git pull` on round-0.8.47; then
 | #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
-| #69 | ericsmith83, macOS 26.6.2, Logic 11.2.2, behind a hub: Core Audio start fails (EAGAIN), USB drops = USB path (E644); tests a direct USB-B to USB-C cable | reporter | 2026-12-09 |
-| #68 | DerWhistler, Windows, REAPER, 0.8.45: Virus stopped answering mid-session (E641); power cycle + direct USB advised | reporter | 2026-12-09 |
 | #67 | swestphal-noise, Win11, Cubase 15, Polar: own keys silent in a session (E392/E520); pointed to the preview ports. README:471 "not yet with a Virus that has keys" is stale | reporter | 2026-12-10 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
-(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662).
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16).
 
 ## Round 0.8.47: open tasks
 
