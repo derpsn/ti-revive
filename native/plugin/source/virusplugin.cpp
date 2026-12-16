@@ -3240,12 +3240,12 @@ bool VirusPlugin::randomize(int part, int amount)
 }
 
 int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label,
-                            bool &changed)
+                            bool &changed, int &total)
 {
     changed = false;
+    total = 0;
     if (part < 0 || part > 15 || !single_template_ || values.empty())
         return -1;
-    std::map<std::string, int> v;
     for (const auto &kv : values) { // a lesson's value outside the parameter list goes nowhere (test_access checks ours)
         const Parameter *p = dev_.find(kv.first);
         if (!p || !dump_paths_.count(kv.first) || kv.second < p->min || kv.second > p->max) {
@@ -3253,26 +3253,46 @@ int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, i
                 out_->log("Virus TI native: sound school: %s = %d refused\n", kv.first.c_str(), kv.second);
             return -1;
         }
-        v[kv.first] = kv.second;
     }
-    std::vector<uint8_t> d = part_dump(part);
+    std::vector<uint8_t> d = init_single_.size() == 524 ? init_single_ : part_dump(part);
     if (d.size() != 524)
         return -1;
-    const std::vector<uint8_t> before = d;
-    dev_.update_dump(*single_template_, d, v);
+    const std::vector<uint8_t> before = part_dump(part);
+    for (const auto &kv : values) // in order: Shape, HyperSaw Density and Wavetable Index are one byte
+        dev_.update_dump(*single_template_, d, {{kv.first, kv.second}});
+    std::map<std::string, int> built, got;
+    std::string err;
+    const bool known = dev_.decode_dump(*single_template_, d, built, err);
     if (!lesson_restore(part, d, label))
         return -1;
     // locked sections keep their values (load_dump merges them): count what the part really has now
     const std::vector<uint8_t> now = part_dump(part);
     changed = now != before;
-    std::map<std::string, int> got;
-    std::string err;
-    if (!dev_.decode_dump(*single_template_, now, got, err))
-        return (int)v.size();
+    if (!known || !dev_.decode_dump(*single_template_, now, got, err))
+        return total = (int)values.size();
     int have = 0;
-    for (const auto &kv : v)
-        have += got.count(kv.first) && got[kv.first] == kv.second;
+    for (const auto &kv : values)
+        if (built.count(kv.first) && built[kv.first] == kv.second) { // not replaced by a later value
+            total++;
+            have += got.count(kv.first) && got[kv.first] == kv.second;
+        }
     return have;
+}
+
+bool VirusPlugin::lesson_note(int part, bool on)
+{
+    if (!out_ || !out_->connected() || part < 0 || part > 15)
+        return false;
+    static constexpr uint8_t kNote = 48, kVelocity = 100; // C3: low enough for basses, high enough for leads
+    if (lesson_note_ch_ >= 0) { // one note at most
+        out_->send({(uint8_t)(0x80 | lesson_note_ch_), kNote, 0});
+        lesson_note_ch_ = -1;
+    }
+    if (on) {
+        out_->send({(uint8_t)(0x90 | part), kNote, kVelocity});
+        lesson_note_ch_ = part;
+    }
+    return true;
 }
 
 bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)

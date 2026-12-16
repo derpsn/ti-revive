@@ -303,3 +303,37 @@ TEST(school_builtin_lessons_fit_the_index)
             std::fprintf(stderr, "  section %s: %d lessons\n", s.c_str(), n);
     }
 }
+
+// a Set step brings the lesson's whole sound so far, not just its own values: every Set step up to it, the later value
+// over the earlier one; Read steps and later steps add nothing
+TEST(school_values_build_the_lesson_sound_up_to_the_step)
+{
+    std::string err;
+    const auto ls = parse_lessons("lesson a | S | T\n"
+                                  "set A/x = 1, A/y = 2 | one | t\n"
+                                  "read A/z | two | t\n"
+                                  "set A/y = 5, A/w = 7 | three | t\n"
+                                  "set A/x = 9 | four | t\n",
+                                  err);
+    CHECK(err.empty() && ls.size() == 1);
+    using V = std::vector<std::pair<std::string, int>>;
+    CHECK((school_values(ls[0], 0) == V{{"A/x", 1}, {"A/y", 2}}));
+    CHECK((school_values(ls[0], 1) == V{{"A/x", 1}, {"A/y", 2}}));
+    CHECK((school_values(ls[0], 2) == V{{"A/x", 1}, {"A/y", 5}, {"A/w", 7}}));
+    CHECK((school_values(ls[0], 3) == V{{"A/y", 5}, {"A/w", 7}, {"A/x", 9}})); // in the order they are put in
+    CHECK((school_values(ls[0], 99) == school_values(ls[0], 3)));
+}
+
+// "Play a note" on every step that moves on (Read and Set), beside a Set step's button; not while paused or asking
+TEST(school_note_button_on_steps_only)
+{
+    for (SchoolView v : {SchoolView::Read, SchoolView::Set}) {
+        const SchoolLayout l = school_layout(100, 50, false, false, 2, v);
+        CHECK(l.note.w > 0 && inside(l.body, l.note) && !l.note.meets(l.action) && !l.note.meets(l.next));
+        const SchoolHit h = school_hit(l, l.note.x + 5, l.note.y + 5);
+        CHECK(h.what == SchoolHit::Note);
+    }
+    CHECK(school_layout(100, 50, false, true, 2, SchoolView::Set).note.w == 0);
+    CHECK(school_layout(100, 50, false, false, 2, SchoolView::Ending).note.w == 0);
+    CHECK(school_layout(100, 50, true, false, 2).note.w == 0);
+}

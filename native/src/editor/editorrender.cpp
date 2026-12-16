@@ -1,6 +1,7 @@
 // editorrender.cpp - see editorrender.h.
 #include "editorrender.h"
 #include "model/utf8.h"
+#include <set>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -646,6 +647,86 @@ std::vector<std::string> EditorRenderer::inactive_inputs(const std::string &para
         return {"Soft Knobs/Destination " + param.substr(19)};
     const Parameter *p = cond_.find(param);
     return p ? cond_.inputs(p->condition) : std::vector<std::string>();
+}
+
+std::vector<std::string> EditorRenderer::shown_inputs(const std::string &param) const
+{
+    std::vector<std::string> out;
+    std::vector<const Element *> path;
+    std::function<void(const Element &)> walk = [&](const Element &e) {
+        path.push_back(&e);
+        if (e.get("Parameter") == param)
+            for (const Element *a : path)
+                for (const std::string &in : cond_.inputs(a->get("Condition")))
+                    if (std::find(out.begin(), out.end(), in) == out.end())
+                        out.push_back(in);
+        for (auto &ch : e.children)
+            walk(ch);
+        path.pop_back();
+    };
+    for (auto &e : layout_.elements)
+        walk(e);
+    return out;
+}
+
+std::map<std::string, int> EditorRenderer::best_view(const std::vector<std::string> &params,
+                                                     const std::function<bool(const std::string &)> &switchable,
+                                                     int &shown)
+{
+    std::vector<std::string> sw;
+    for (const std::string &p : params)
+        for (const std::string &in : shown_inputs(p))
+            if (switchable(in) && std::find(sw.begin(), sw.end(), in) == sw.end())
+                sw.push_back(in);
+    const ValueFn keep = values;
+    std::map<std::string, int> now, cur;
+    std::vector<int> lo, hi, v;
+    for (const std::string &s : sw) {
+        now[s] = keep(s, part);
+        const Parameter *q = cond_.find(s);
+        lo.push_back(q ? q->min : 0);
+        hi.push_back(q ? std::min(q->max, q->min + 63) : 0);
+    }
+    v = lo;
+    cur = now;
+    auto count = [&]() {
+        std::set<std::string> seen;
+        for (const Hit &h : visible_controls(true))
+            if (std::find(params.begin(), params.end(), h.element->get("Parameter")) != params.end())
+                seen.insert(h.element->get("Parameter"));
+        return (int)seen.size();
+    };
+    shown = count();
+    std::map<std::string, int> best = now;
+    int best_changes = 0;
+    values = [&](const std::string &path, int pt) {
+        auto it = cur.find(path);
+        return it != cur.end() ? it->second : keep(path, pt);
+    };
+    for (int tried = 0; !sw.empty() && tried < 512; tried++) { // every combination of the switches' values
+        int changes = 0;
+        for (size_t i = 0; i < sw.size(); i++) {
+            cur[sw[i]] = v[i];
+            changes += v[i] != now[sw[i]];
+        }
+        const int n = count();
+        if (n > shown || (n == shown && changes < best_changes))
+            best = cur, shown = n, best_changes = changes;
+        size_t i = 0;
+        for (; i < sw.size(); i++) {
+            if (++v[i] <= hi[i])
+                break;
+            v[i] = lo[i];
+        }
+        if (i == sw.size())
+            break;
+    }
+    values = keep;
+    std::map<std::string, int> out;
+    for (const auto &kv : best)
+        if (kv.second != now[kv.first])
+            out.insert(kv);
+    return out;
 }
 
 // an element's own part: controls with Part >= 0 are bound to that part (the part strips: Part 0..15); containers'

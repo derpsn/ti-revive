@@ -564,13 +564,21 @@ public:
     // Randomize (randomizer.h): the part's unlocked sections by Randomizer::kAmounts[amount], one dump, one undo step
     bool randomize(int part, int amount);
     // Sound School (editor/soundschool.h), the Randomize path: the part's sound as it is now (the copy a lesson can
-    // put back), raw values put into its single dump, and a copy put back - each one dump to the part's edit buffer
-    // and one undo step named `label`. lesson_set: how many of the values the part has now (fewer: locked sections
-    // kept theirs), -1 = nothing sent (a value that is not a dump parameter or out of its range); `changed`: the sound
-    // is different from before.
+    // put back), raw values put into a single dump, and a copy put back - each one dump to the part's edit buffer and
+    // one undo step named `label`. lesson_set puts the values onto the init patch (not the part's sound: a step sounds
+    // the same whatever the part held, user 2026-12-16), one by one in their order (a later value on the same byte
+    // wins); returns how many of the values in the result the part has now (fewer than `total`: locked sections kept
+    // theirs; `total` leaves out an earlier value a later one replaced), -1 = nothing sent (a value that is not a dump
+    // parameter or out of its range); `changed`: the sound is different from before.
     std::vector<uint8_t> lesson_copy(int part) { return part_dump(part); }
     int lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label,
-                   bool &changed);
+                   bool &changed, int &total);
+    // Sound School's "Play a note" (the Virus may have no keys): a note on / off on the part's channel (part n listens
+    // on channel n), sent as the editor's queued messages like Panic. One note at most: a new one ends the last;
+    // false when no Virus is connected.
+    bool lesson_note(int part, bool on);
+    // a parameter of the part's single dump (the rest are the editor's own values: page, tabs)
+    bool patch_param(const std::string &path) const { return dump_paths_.count(path) > 0; }
     bool lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label);
     int selected_part() { return ui_value(layout_.frame_parameter, -1); }
     bool has_init_patch() const { return init_single_.size() == 524; } // set once in initialize()
@@ -1127,6 +1135,7 @@ private:
     ClampWatch clamp_watch_;  // audio thread: reads pulled back in every block for a second -> new timeline (E472)
     bool device_seen_ = false; // the Virus was present once (worker thread)
     std::set<std::string> dump_paths_; // parameters stored in a part's single dump (the rest: single messages)
+    int lesson_note_ch_ = -1; // the channel of Sound School's note while it sounds (lesson_note)
     std::unordered_map<std::string, size_t> state_index_; // "path#part" -> state record (state_mu_)
     const std::vector<uint8_t> *state_index_data_ = nullptr;
     size_t state_index_size_ = 0;

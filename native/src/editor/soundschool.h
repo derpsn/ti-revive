@@ -32,6 +32,23 @@ struct Lesson {
 //   set <control> = <raw value>[, <control> = <raw value>...] | <title> | <text>
 // Any line it cannot read gives no lessons at all and `err` names the line: half a lesson is never shown.
 std::vector<Lesson> parse_lessons(const std::string &text, std::string &err);
+
+// What a Set step puts in: the values of every Set step of the lesson up to and including `step`, in order, a later
+// value over an earlier one, put onto the init patch one by one (VirusPlugin::lesson_set): the step sounds the same whatever the part held
+// or the user turned before (user 2026-12-16). test_access checks each step's sound on the real parameter list.
+inline std::vector<std::pair<std::string, int>> school_values(const Lesson &l, int step)
+{
+    std::vector<std::pair<std::string, int>> out;
+    for (int i = 0; i <= step && i < (int)l.steps.size(); i++)
+        for (const auto &v : l.steps[(size_t)i].sets) {
+            // a value set again moves to the end: values are put in in this order, and a later step's value must
+            // win over one on the same byte (Shape and HyperSaw Density are one byte)
+            out.erase(std::remove_if(out.begin(), out.end(), [&](const auto &o) { return o.first == v.first; }),
+                      out.end());
+            out.push_back(v);
+        }
+    return out;
+}
 const char *builtin_lessons(); // the lessons shipped with the plug-in
 
 // the index: the sections in the order their first lesson comes, and a section's lessons (their indexes)
@@ -118,6 +135,7 @@ struct SchoolLayout {
     SetRect back, next, lessons, resume; // w == 0: not there. lessons: the topic in the title bar, on a topic's list
                                          // the way back to the topics at the foot
     SetRect action;                      // a Set step's "Set it for me", at the body's foot (the text ends above it)
+    SetRect note;                        // "Play a note" beside it (the Virus may have no keys, user 2026-12-16)
     SetRect restore, keep;               // the question at the end
     std::vector<SetRect> rows;           // the index: one per topic or lesson
 };
@@ -162,13 +180,15 @@ inline SchoolLayout school_layout(int x, int y, bool index, bool paused, int row
     }
     l.next = {x + kSchoolW - kSchoolPad - 80, fy, 80, kSchoolButtonH};
     l.back = {l.next.x - 6 - 64, fy, 64, kSchoolButtonH};
+    const int ay = l.body.y + l.body.h - kSchoolActionH;
     if (view == SchoolView::Set)
-        l.action = {l.body.x, l.body.y + l.body.h - kSchoolActionH, 150, kSchoolActionH};
+        l.action = {l.body.x, ay, 150, kSchoolActionH};
+    l.note = {view == SchoolView::Set ? l.body.x + 158 : l.body.x, ay, 140, kSchoolActionH};
     return l;
 }
 
 struct SchoolHit {
-    enum What { Outside, Inside, Title, Close, Back, Next, Lessons, Resume, Row, Set, Restore, Keep } what = Outside;
+    enum What { Outside, Inside, Title, Close, Back, Next, Lessons, Resume, Row, Set, Restore, Keep, Note } what = Outside;
     int row = -1;
 };
 
@@ -184,7 +204,7 @@ inline SchoolHit school_hit(const SchoolLayout &l, int x, int y)
     const std::pair<const SetRect *, SchoolHit::What> buttons[] = {
         {&l.back, SchoolHit::Back}, {&l.next, SchoolHit::Next}, {&l.lessons, SchoolHit::Lessons},
         {&l.resume, SchoolHit::Resume}, {&l.action, SchoolHit::Set}, {&l.restore, SchoolHit::Restore},
-        {&l.keep, SchoolHit::Keep}};
+        {&l.keep, SchoolHit::Keep}, {&l.note, SchoolHit::Note}};
     for (const auto &b : buttons)
         if (b.first->w > 0 && b.first->has(x, y))
             return {b.second};

@@ -139,6 +139,14 @@ public:
     static int remote_entry(const Hit &h, int x, int y);
     // every visible control with a parameter (absolute position, effective part), in drawing order (help mode)
     std::vector<Hit> visible_controls(bool include_disabled = false) const;
+    // the parameters the conditions on the way to `param`'s controls test (each control's own and its containers'),
+    // once each: what decides whether a control of it is drawn at all (Sound School looks for its page and tabs)
+    std::vector<std::string> shown_inputs(const std::string &param) const;
+    // the editor's own switches (page and tabs: the inputs of shown_inputs that `switchable` accepts) set so that the
+    // most of `params` are shown, ties to the fewest switches changed; only the switches that change (empty: the view
+    // shown is as good as any). `shown`: how many of `params` that view shows. At most 512 views are tried.
+    std::map<std::string, int> best_view(const std::vector<std::string> &params,
+                                         const std::function<bool(const std::string &)> &switchable, int &shown);
     // false for inactive controls (the parameter's own condition is false; soft knobs without destination): they are
     // drawn translucent and ignore the mouse
     bool param_active(const std::string &param, int part) const;

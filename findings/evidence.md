@@ -8020,3 +8020,22 @@ Not checked: sliders and other control classes (likely the same CControl check),
 - **Method:** static analysis (REA subagent), no run
 - **Confidence:** HIGH (Ctrl+click, XML defaultValue as source) / MED (lands on 127 for Shape)
 - **Hardware:** no
+
+### E668
+
+Several single-patch parameter names are one byte of the single dump, read differently by the oscillator model (and
+other modes): Oscillator 1/Shape, Oscillator 1 HyperSaw/Density and Oscillator 1 Wavetable/WaveTableIndex share
+control 17 (cc page); likewise the Filter Bank's Frequency / Filter Frequency / Vowel Frequency / Comb Frequency
+(Bank C ctl 21) and Shape L / Filter Type / Poles (ctl 23). Putting several of them into one dump at once (a
+std::map, alphabetical) let the wrong one win: Sound School's "Set it for me" gave Shape 79 instead of 64 after an
+earlier step's Wavetable value (test access_sound_school_steps_land_and_show, before the fix). Since 2026-12-16
+lesson_set puts the values in one by one in the lesson's order onto the init patch, so the later step wins, and the
+test checks every step of the shipped lessons (171 Set steps) on the real parameter list: each own value lands, each
+earlier one lands unless a later value on the same byte replaced it, and the step's controls are shown (with page
+and tab switched, e.g. Env 3 behind the Envelope/Select tab).
+
+- **Date:** 2026-12-16
+- **Pointer:** `vtimodel params` (ctl column); native/src/editor/soundschool.h school_values; VirusPlugin::lesson_set; native/tests/test_access.cpp
+- **Method:** the user's own Access parameter list (remotedevice.xml via vtimodel), unit test on it
+- **Confidence:** HIGH
+- **Hardware:** no (the TI2 run of the lessons is open)

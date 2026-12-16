@@ -1295,6 +1295,7 @@ public:
     }
     bool removed(CView *parent) override
     {
+        school_note_off();
         school_window_hide(); // the window stays hidden (a skin switch drops the lesson, see school_); it goes at close
         if (auto *f = getFrame()) {
             f->unregisterKeyboardHook(this);
@@ -2311,6 +2312,7 @@ private:
     std::vector<uint8_t> school_copy_; // the lesson's part as it sounded when the lesson started
     std::pair<int, int> school_set_at_{-1, -1}; // lesson and step whose values were just set (the window says so)
     int school_set_kept_ = 0;                   // of those, how many a locked section kept as they were
+    int school_set_total_ = 0;                  // of how many
     bool school_close_after_ = false;  // the question at the end came from closing the window
     bool school_float_ = false;        // the panel is a window of its own (school_window_show), not drawn here
     std::vector<std::string> school_secs_; // the index's topics (the lessons' sections)
@@ -2391,6 +2393,7 @@ private:
     }
     void close_school() // the sound stays as it is (school_leave asks first)
     {
+        school_note_off();
         school_ = false;
         school_grab_ = false;
         school_window_hide();
@@ -2505,6 +2508,10 @@ private:
     // changed by the editor (another part shown pauses the lesson, a page switch shows the step's controls)
     void tick_school()
     {
+        // the note ends with what it was for: the lesson left, another part shown, the question at the end
+        if (school_note_ && (!school_ || !school_s_.in_lesson() || school_s_.ending ||
+                             school_s_.paused(plugin_->selected_part())))
+            school_note_off();
         if (!school_ || !school_float_)
             return;
         school_drag_move();
@@ -2525,29 +2532,34 @@ private:
                 seen.insert(c.element->get("Parameter"));
         return (int)seen.size();
     }
-    // the step's controls on screen: the page that shows the most of them, the one shown on a tie (as a click on its
-    // tab; a step setting the oscillators and the filter cutoff belongs on OSC, though EASY has the cutoff too). A
-    // control hidden by the sound itself (Shape in the HyperSaw model) is on no page: the window says so instead.
+    // the step's controls on screen: the page and tabs that show the most of them, the ones shown on a tie (as a click
+    // on a tab; a step setting the oscillators and the filter cutoff belongs on OSC, though EASY has the cutoff too;
+    // Env 3 needs the envelope tab, EditorRenderer::best_view). A control the sound itself hides (Shape in the
+    // HyperSaw model) is on no page: the window says so instead.
     void school_show_step()
     {
         // the part a click just selected ("Back to Part N"): the renderer learns it only at the next draw
         renderer_.part = plugin_->selected_part();
-        const vti::Step *s = school_step();
-        int best = s ? school_on_page(*s) : 0;
-        if (s && best < (int)s->params.size()) {
-            static const std::string page = "VirusControl/SelectedPage";
-            const vti::ValueFn keep = renderer_.values;
-            int found = -1;
-            for (int pg = 0; pg < 32; pg++) {
-                renderer_.values = [&keep, pg](const std::string &p, int part) { return p == page ? pg : keep(p, part); };
-                if (const int n = school_on_page(*s); n > best)
-                    best = n, found = pg;
-            }
-            renderer_.values = keep;
-            if (found >= 0)
-                plugin_->ui_set(page, -1, found);
+        if (const vti::Step *s = school_step(); s && !s->params.empty()) {
+            int shown = 0;
+            const auto view = renderer_.best_view(s->params, [this](const std::string &p) {
+                // the editor's own switches only: never the patch, nor status values
+                return !plugin_->patch_param(p) && p.rfind("SystemStatus/", 0) != 0 &&
+                       p.rfind("Internal System Info/", 0) != 0 && p.find("Progress") == std::string::npos;
+            }, shown);
+            for (const auto &kv : view)
+                plugin_->ui_set(kv.first, -1, kv.second);
         }
         school_repaint();
+    }
+    // Sound School's note (VirusPlugin::lesson_note): sounds until pressed again, and stops whenever the lesson
+    // cannot go on with it (the list, another part shown, the window closed, the editor gone)
+    bool school_note_ = false;
+    void school_note_off()
+    {
+        if (school_note_)
+            plugin_->lesson_note(school_s_.part, false);
+        school_note_ = false;
     }
     void school_click(const vti::SchoolHit &h, const CPoint &at)
     {
@@ -2581,16 +2593,29 @@ private:
         case vti::SchoolHit::Set:
             if (const vti::Step *st = school_step(); st && !st->sets.empty()) {
                 bool changed = false;
-                const int have = plugin_->lesson_set(school_s_.part, st->sets, school_label(st->title), changed);
+                int total = 0; // the lesson's sound up to this step, from the init patch (soundschool.h school_values)
+                const int have =
+                    plugin_->lesson_set(school_s_.part, vti::school_values(lessons_[(size_t)school_s_.lesson], school_s_.step),
+                                        school_label(st->title), changed, total);
                 if (have >= 0) {
                     school_s_.changed = school_s_.changed || changed; // nothing new: no question at the end
                     school_set_at_ = {school_s_.lesson, school_s_.step};
-                    school_set_kept_ = (int)st->sets.size() - have;
+                    school_set_kept_ = total - have;
+                    school_set_total_ = total;
                 }
                 else
                     plugin_->lcd_message("Sound School", "not set (see the log)");
             }
             break;
+        case vti::SchoolHit::Note:
+            if (school_note_)
+                school_note_off();
+            else if (plugin_->lesson_note(school_s_.part, true))
+                school_note_ = true;
+            else
+                plugin_->lcd_message("Sound School", "no Virus to play on");
+            school_repaint();
+            return;
         case vti::SchoolHit::Restore:
             school_answer(true, false);
             return;
@@ -2792,8 +2817,8 @@ public:
             sub = "Step " + std::to_string(school_s_.step + 1) + " of " + std::to_string(n) + " on Part " + part;
             paras = {{step->text, false}};
             if (school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step))
-                paras.push_back({school_set_kept_ <= 0 ? "Done: the values are set. Hold a note to hear them."
-                                 : school_set_kept_ == (int)step->sets.size()
+                paras.push_back({school_set_kept_ <= 0 ? "Done: the lesson's sound so far is set, from a plain start sound."
+                                 : school_set_kept_ == school_set_total_
                                      ? "Nothing changed: these controls are in locked sections. Unlock them to try this step."
                                      : "Partly done: " + std::to_string(school_set_kept_) +
                                            " of these values are in locked sections and stayed as they were.",
@@ -2825,7 +2850,8 @@ public:
         ctx->setFontColor(c.dim);
         ctx->drawString(sub.c_str(), CRect(tx, body.top + 24, body.right, body.top + 40), kLeftText);
         // the largest size whose text fits (as the Options window's note), above a Set step's button
-        const double top = body.top + vti::kSchoolBadge + 12, bottom = l.action.w > 0 ? l.action.y - 10 : body.bottom;
+        const double top = body.top + vti::kSchoolBadge + 12,
+                     bottom = l.action.w > 0 ? l.action.y - 10 : l.note.w > 0 ? l.note.y - 10 : body.bottom;
         double size = 13.5;
         std::vector<std::vector<std::string>> lines;
         for (; size >= 8; size -= 0.5) {
@@ -2859,6 +2885,9 @@ public:
             school_button(ctx, l.action,
                           school_set_at_ == std::make_pair(school_s_.lesson, school_s_.step) ? "Set it again" : "Set it for me",
                           SchoolBtn::Primary, true, face(13, true));
+        if (l.note.w > 0)
+            school_button(ctx, l.note, school_note_ ? "Stop the note" : "Play a note",
+                          school_note_ ? SchoolBtn::Dark : SchoolBtn::Outline, true, face(13, true));
         if (l.resume.w > 0)
             school_button(ctx, l.resume, "Back to Part " + part, SchoolBtn::Primary, true, button);
         if (l.next.w == 0)

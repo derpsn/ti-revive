@@ -5,19 +5,18 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 (Sound School window + all lessons). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-16 (Sound School: init baseline, note button). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
 phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
 - ASIO buffer menu 64..2048 (E664), ASIO 2048 chop fix (unit-tested only), envelope displays with Access's geometry
   (E657), Modern skin font/browser fixes, hub notice (#77), library folders (#76). Details: log 12-14.
 START HERE next session: `git pull` on round-0.8.47; then
-(0) Sound School on the TI2: phases 1+2 checked by the user 12-16 ("the lessons work"). NEW, installed on Linux
-    (~/.vst3, rc7 in .bak-rc7), NOT yet seen by the user: own floating window beside the editor (popupwindow.h
-    Kind::Panel; X11 transient utility window, Win owned non-topmost, mac floating panel hiding on deactivate,
-    Wayland falls back to inline), design B from the canvas "Sound School window designs" (user's pick), topic
-    index (19 topics as tiles, a topic's lessons as a list), 70 lessons / 171 set steps for the whole KB
-    (soundschool_lessons.cpp). User checks: window placement + drag, focus stays in the DAW, look, lessons.
+(0) Sound School on the TI2: user 12-16: window + look "great" (design B). NEW, installed on Linux (~/.vst3, rc7
+    in .bak-rc7), not yet seen: "Set it for me" = the lesson's sound so far on the init patch, values in step order
+    (E668; test checks all 171 Set steps land and show); page AND tab switching (best_view); "Play a note" button
+    (note 48 on the part's channel, toggles, stops on leave/part change/close; VirusPlugin::lesson_note, the Panic
+    path). User checks on the TI2: note on/off (no hanging note), a few Set steps by ear, Env 3 tab switches.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
     close in the joint check). #68/#69 closed (quiet) 12-16, #63 closed as solved 12-15.

@@ -525,3 +525,106 @@ TEST(access_sound_school_sets_real_dump_values)
             }
     CHECK(sets > 0);
 }
+
+// Each Set step's sound as "Set it for me" makes it (soundschool.h school_values, put onto the init patch one by one
+// in their order, as VirusPlugin::lesson_set): the step's own values land in the dump as set, and an earlier step's
+// value either lands or a later value on the same byte took its place (Shape, HyperSaw Density and Wavetable Index
+// are one byte); a value the dump cannot hold would come back different. And the controls a step is about are shown
+// with that sound once the editor switched page and tabs as Sound School does (EditorRenderer::best_view): each
+// control a Set step sets, at least one a Read step names (a knob with two jobs shows one of them). Read steps
+// before a lesson's first Set step are about the user's own sound: nothing to know there.
+TEST(access_sound_school_steps_land_and_show)
+{
+    AccessFiles *a = files();
+    const RemoteDevice &d = dev();
+    static RemoteDevice ed;
+    std::string err;
+    CHECK(ed.load(a->get("editordevice.xml"), err));
+    EditorLayout layout;
+    CHECK(layout.load(a->get("editor.xml"), err));
+    Conditions cond(d, ed);
+    EditorRenderer r(layout, cond, d, ed);
+    const MidiMessage *t = d.message("VirusTI_Singledump");
+    Bytes init = a->init_single();
+    RemoteDevice::upgrade_single(init);
+    std::map<std::string, int> sound;
+    CHECK(d.decode_dump(*t, init, sound, err));
+    std::set<std::string> in_dump;
+    for (const auto &kv : sound)
+        in_dump.insert(kv.first);
+    auto apply = [&](const std::vector<std::pair<std::string, int>> &vals) {
+        Bytes dump = init;
+        for (const auto &kv : vals)
+            d.update_dump(*t, dump, {{kv.first, kv.second}});
+        std::map<std::string, int> out;
+        CHECK(d.decode_dump(*t, dump, out, err));
+        return out;
+    };
+    r.values = [&](const std::string &p, int) {
+        if (p == "VirusControl/InitialSyncProgress" || p == "VirusControl/RecallProgress")
+            return 127;
+        if (auto it = sound.find(p); it != sound.end())
+            return it->second;
+        const Parameter *q = cond.find(p);
+        return q ? q->def : 0;
+    };
+    // the switches the editor may turn: its own values, not the patch's nor status
+    auto switchable = [&](const std::string &p) {
+        return !in_dump.count(p) && p.rfind("SystemStatus/", 0) != 0 && p.rfind("Internal System Info/", 0) != 0 &&
+               p.find("Progress") == std::string::npos;
+    };
+    int checked = 0, bad = 0;
+    for (const Lesson &l : parse_lessons(builtin_lessons(), err)) {
+        bool built = false;
+        for (int s = 0; s < (int)l.steps.size(); s++) {
+            const Step &st = l.steps[(size_t)s];
+            if (!st.sets.empty()) {
+                const auto vals = school_values(l, s);
+                sound = apply(vals);
+                for (size_t i = 0; i < vals.size(); i++) {
+                    const auto &kv = vals[i];
+                    if (sound.count(kv.first) && sound[kv.first] == kv.second)
+                        continue;
+                    const bool own = std::any_of(st.sets.begin(), st.sets.end(),
+                                                 [&](const auto &o) { return o.first == kv.first; });
+                    // an earlier value is fine if it lands without the values after it (a later one replaced it)
+                    if (!own) {
+                        auto alone = apply({vals.begin(), vals.begin() + (long)i + 1});
+                        if (alone.count(kv.first) && alone[kv.first] == kv.second)
+                            continue;
+                    }
+                    bad++;
+                    std::fprintf(stderr, "  %s step %d: %s = %d comes back %d\n", l.id.c_str(), s + 1,
+                                 kv.first.c_str(), kv.second, sound.count(kv.first) ? sound[kv.first] : -1);
+                }
+                built = true;
+            }
+            if (!built || st.params.empty())
+                continue;
+            const std::vector<std::string> must =
+                st.sets.empty() ? std::vector<std::string>{} : std::vector<std::string>(st.params);
+            for (const std::string &p : must) { // each one, in the view that shows it
+                checked++;
+                int n = 0;
+                r.best_view({p}, switchable, n);
+                if (n == 0) {
+                    bad++;
+                    std::fprintf(stderr, "  %s step %d (%s): %s not shown\n", l.id.c_str(), s + 1, st.title.c_str(),
+                                 p.c_str());
+                    for (const std::string &in : r.shown_inputs(p))
+                        std::fprintf(stderr, "    gated by %s = %d\n", in.c_str(), r.values(in, 0));
+                }
+            }
+            int n = 0;
+            r.best_view(st.params, switchable, n);
+            checked++;
+            if (n == 0) {
+                bad++;
+                std::fprintf(stderr, "  %s step %d (%s): none of its controls shown\n", l.id.c_str(), s + 1,
+                             st.title.c_str());
+            }
+        }
+    }
+    CHECK(checked > 0);
+    CHECK_EQ(bad, 0);
+}
