@@ -23,8 +23,7 @@ findings 1-3 fixed in 0afb7bda (Show ends on its value, editor close brings "aft
 NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (location unverified), German.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) optional short TI2 check of 0afb7bda: Show me ends fully open (Filters > First steps), Hear it before + close
-    the editor -> "after" sound back, Hear it after keeps a turned knob.
+(0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
 (1) GitHub with the user: #67 reaches 7 days on 12-17 (quiet-issue close in the joint check); #37 (packman83:
     macOS resize handle, task 8).
 (2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
