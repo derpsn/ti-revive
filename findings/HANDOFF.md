@@ -18,7 +18,9 @@ START HERE next session: `git pull` on round-0.8.47; then
     (note 48 on the part's channel, toggles, stops on leave/part change/close; VirusPlugin::lesson_note, the Panic
     path). User 12-16: Set during a held note needed a new note (E669: a dump reaches new notes only); the first fix
     (restart at once) failed: queued notes go between a dump's pieces (R12-8); now the restart waits for
-    lesson_settled() (dump written, queue empty; 2 s cap). User checks: Set during the note, no hanging note, Env 3 tab switches.
+    lesson_settled() (dump written, queue empty; 2 s cap).
+    User: arp/effects/vibrato values from Set did not take effect (E670); now every value also goes out as its own
+    parameter message behind the dump (all Set buttons); arp-further switches the arp on. Not heard yet. User checks: Set during the note, no hanging note, Env 3 tab switches.
 (1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
     close in the joint check). #68/#69 closed (quiet) 12-16, #63 closed as solved 12-15.

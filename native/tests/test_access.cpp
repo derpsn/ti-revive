@@ -598,6 +598,18 @@ TEST(access_sound_school_steps_land_and_show)
                                  kv.first.c_str(), kv.second, sound.count(kv.first) ? sound[kv.first] : -1);
                 }
                 built = true;
+                // lesson_set also sends each value as the editor's message (E670): one must exist for every value
+                for (const auto &kv : vals)
+                    if (d.encode(kv.first, kv.second, 0).empty()) {
+                        bad++;
+                        std::fprintf(stderr, "  %s step %d: %s has no message\n", l.id.c_str(), s + 1, kv.first.c_str());
+                    }
+                // each lesson starts from the init patch (arp off): an arp lesson must switch it on itself, or its
+                // every Set turned the arp off (user 2026-12-16, arp-further)
+                if (l.section == "Arpeggiator" && sound["Arpeggiator/Mode"] == 0) {
+                    bad++;
+                    std::fprintf(stderr, "  %s step %d: the arp is off in the lesson's sound\n", l.id.c_str(), s + 1);
+                }
             }
             if (!built || st.params.empty())
                 continue;

@@ -3274,7 +3274,15 @@ int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, i
     for (const auto &kv : values)
         if (built.count(kv.first) && built[kv.first] == kv.second) { // not replaced by a later value
             total++;
-            have += got.count(kv.first) && got[kv.first] == kv.second;
+            if (got.count(kv.first) && got[kv.first] == kv.second) {
+                have++;
+                // the dump lands in the edit buffer, but some values in it did not take effect (arp Mode, effects,
+                // LFO vibrato; user 2026-12-16, E670) while the editor's own message for a value does: each value
+                // the part now has goes out that way as well, behind the dump (a lesson's sound is at most 26)
+                if (out_)
+                    if (auto msg = dev_.encode(kv.first, kv.second, part); !msg.empty())
+                        out_->send(msg);
+            }
         }
     return have;
 }

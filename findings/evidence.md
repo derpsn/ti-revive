@@ -8056,3 +8056,21 @@ the dump's pieces, R12-8, and the user still heard the old sound; viruseditor.cp
 - **Method:** user observation by ear on hardware
 - **Confidence:** MED (one user, by ear, one patch path)
 - **Hardware:** yes (TI2 Desktop)
+
+### E670
+
+Some values sent inside a single dump to a part's edit buffer did not take effect on the TI2, while the same values
+sent as the editor's own parameter message did (user, TI2 Desktop, Linux, REAPER, 2026-12-16, Sound School "Set it
+for me" against turning the control): the Arpeggiator Mode (the arp did not start; switching it on in the editor
+worked), effect values and LFO vibrato ("the value is not set"). Which parameters exactly, and whether the Virus
+stored them but did not apply them (E174 read back Arpeggiator Mode from a version-12 dump as stored) or dropped
+them, was not measured; by ear only. Part of the arp report was a lesson fault (arp-further started from the init
+patch with the arp off; test access_sound_school_steps_land_and_show now checks it). TI Revive: lesson_set sends,
+behind the dump, each value the part now has as its own parameter message (dev_.encode, the knob path; at most 26
+per click, one user action), and the test checks that every lesson value has such a message.
+
+- **Date:** 2026-12-16
+- **Pointer:** native/plugin/source/virusplugin.cpp VirusPlugin::lesson_set; native/tests/test_access.cpp
+- **Method:** user observation by ear on hardware
+- **Confidence:** LOW (by ear, which parameters not separated, cause open)
+- **Hardware:** yes (TI2 Desktop)
