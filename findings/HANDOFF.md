@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 (Sound School: init baseline, note button). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-16 (Sound School: arp Set confirmed on the TI2, E670). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
 phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
