@@ -553,9 +553,7 @@ TEST(access_sound_school_steps_land_and_show)
     for (const auto &kv : sound)
         in_dump.insert(kv.first);
     auto apply = [&](const std::vector<std::pair<std::string, int>> &vals) {
-        Bytes dump = school_base(init, 0);
-        for (const auto &kv : vals)
-            d.update_dump(*t, dump, {{kv.first, kv.second}});
+        Bytes dump = school_dump(d, *t, init, 0, vals); // what lesson_set sends
         dump[7] = 0, dump[8] = 0; // as VirusPlugin::load_dump sends it: addressed to the edit buffer, upgraded
         RemoteDevice::upgrade_single(dump);
         std::map<std::string, int> out;

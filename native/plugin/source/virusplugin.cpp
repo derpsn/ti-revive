@@ -1,6 +1,6 @@
 // virusplugin.cpp - see virusplugin.h.
 #include "virusplugin.h"
-#include "editor/soundschool.h" // school_base
+#include "editor/soundschool.h" // school_dump
 #include "model/utf8.h"
 #include "model/devicestatus.h"
 #include <cstdarg>
@@ -3255,12 +3255,11 @@ int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, i
             return -1;
         }
     }
-    std::vector<uint8_t> d = init_single_.size() == 524 ? vti::school_base(init_single_, part) : part_dump(part);
+    const std::vector<uint8_t> before = part_dump(part);
+    const std::vector<uint8_t> d =
+        vti::school_dump(dev_, *single_template_, init_single_.size() == 524 ? init_single_ : before, part, values);
     if (d.size() != 524)
         return -1;
-    const std::vector<uint8_t> before = part_dump(part);
-    for (const auto &kv : values) // in order: Shape, HyperSaw Density and Wavetable Index are one byte
-        dev_.update_dump(*single_template_, d, {{kv.first, kv.second}});
     std::map<std::string, int> built, got;
     std::string err;
     const bool known = dev_.decode_dump(*single_template_, d, built, err);
@@ -3298,7 +3297,6 @@ bool VirusPlugin::lesson_note(int part, bool on)
 
 bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)
 {
-
     if (part < 0 || part > 15 || copy.size() != 524)
         return false;
     end_compare(part); // as Randomize: while the part compares, what plays changes; the edit stays an undo step

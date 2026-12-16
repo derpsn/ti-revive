@@ -8066,13 +8066,13 @@ it, and load_dump then addressed it to the edit buffer and upgraded it to versio
 sets the fields added since version 9 to their defaults - over the values just written. Found from diag.log: the
 Arpeggiator Mode never came back from the part's dump, and access_sound_school_steps_land_and_show, run through
 load_dump's addressing + upgrade, showed 69 such faults (Arpeggiator Mode, Envelope 3, Ring Modulator Volume,
-Unison Pan Spread, ...). Fix: soundschool.h school_base() addresses and upgrades the init patch first, then the
-values go in; the test now takes the same path (0 faults). A first guess (send each value again as its own
+Unison Pan Spread, ...). Fix: soundschool.h school_dump() addresses and upgrades the init patch first, then the
+values go in; lesson_set and the test both build the dump with school_dump (0 faults; without the upgrade 69). A first guess (send each value again as its own
 parameter message, the Virus ignoring dump values) was wrong and is removed. Randomize and edits work on the part's
 own dump, already at version 12: not affected.
 
 - **Date:** 2026-12-16
-- **Pointer:** native/src/editor/soundschool.h school_base; VirusPlugin::lesson_set / load_dump; RemoteDevice::upgrade_single; native/tests/test_access.cpp
+- **Pointer:** native/src/editor/soundschool.h school_dump; VirusPlugin::lesson_set / load_dump; RemoteDevice::upgrade_single; native/tests/test_access.cpp
 - **Method:** diag.log of the user's run, unit test on the user's own Access files
 - **Confidence:** HIGH (cause and fix in the test); the fix not yet heard on the TI2
 - **Hardware:** yes (the symptom, TI2 Desktop); the fix: no
