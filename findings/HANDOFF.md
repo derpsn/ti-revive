@@ -5,49 +5,53 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 (Sound School phase 3: Try, Show me, Listen). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
-working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release **v0.8.47-rc8** (tag on
-0371cb69, CI 49361608965 green 11/11), NOT installed anywhere (Linux still rc7). After rc8 on the branch: Sound School
-phases 1+2 (2b0c20b4). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). rc8 has:
-- ASIO buffer menu 64..2048 (E664), ASIO 2048 chop fix (unit-tested only), envelope displays with Access's geometry
-  (E657), Modern skin font/browser fixes, hub notice (#77), library folders (#76). Details: log 12-14.
+Last update: 2026-12-16 evening (Sound School complete, session end). Round **0.8.47** on branch round-0.8.47
+(VERSION 0.8.47), all pushed (last work commit 0afb7bda), working tree clean. TI2 on Linux, broker socket on, all VMs
+off. Newest pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere. Linux
+~/.vst3 = local build of 0afb7bda (rc7 kept in ~/.vst3/TI Revive.vst3.bak-rc7). rc8 has: ASIO buffer menu 64..2048
+(E664), ASIO 2048 chop fix (unit-tested only), envelope displays (E657), Modern skin fixes, hub notice (#77), library
+folders (#76). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..16.
+
+**Sound School is feature-complete** (user 12-15/16; texts own words from work/kb/ti-pro-guide.md, rule 1):
+native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*.
+Own floating window beside the editor (X11/Win32/Cocoa panel, design B), 70 lessons / 19 topics; Read, Set
+(school_dump: init patch upgraded to edit-buffer format first, values in step order; E668, E670), Try (range bar),
+Show me (3 s knob turn, 1 msg per 50 ms tick), Listen ("Listen for" box, Hear it before/after without undo), Play a
+note (note restarts after a Set's dump, E669), page + tab switching (best_view). test_access checks every step on
+the user's Access files. User on the TI2: Set "everything working", phase 3 "works awesome" (d9a208ff). Review
+findings 1-3 fixed in 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits):
+NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (location unverified), German.
+
 START HERE next session: `git pull` on round-0.8.47; then
-(0) Sound School on the TI2 (user 12-16: window + design B "great"). Installed on Linux (~/.vst3, rc7 in .bak-rc7),
-    Set WORKS: arp, then "everything" as far as the user could tell (12-16, build ed771896). Set = lesson sound on the init patch, upgraded to the edit-buffer format FIRST (E670: the upgrade
-    in load_dump reset arp Mode, Env 3, Ring Mod... - 69 faults, now 0; school_dump shared with the test), step order (E668); note restarts
-    once the dump is written (E669); page + tab switching; "Play a note". Not listed which steps were tried.
-(1) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig VTI_NATIVE_NO_HOVER_POLL=1 (E656).
-(2) GitHub with the user: #37 (packman83: macOS resize handle, task 8); #67 reaches 7 days on 12-17 (quiet-issue
-    close in the joint check). #68/#69 closed (quiet) 12-16, #63 closed as solved 12-15.
-(3) then rc9 (tag + CI; Sound School in), install Linux + win11 silent + Mac push; round test (risk.py --round
-    0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub notice, Mac) and the release
-    routine for 0.8.47. Cubase cannot be tested any more (user).
-(4) **Sound School** (user 12-15; texts from work/kb/ti-pro-guide.md): native/src/editor/soundschool.h/.cpp,
-    soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. ALL PHASES DONE 12-16: Read, Set
-    (school_dump, E668/E670), Try (range bar, SchoolTry), Show me (3 s knob turn, 1 msg/50 ms tick), Listen ("Listen
-    for" box + Hear it before/after, lesson_hear, no undo), Play a note (E669). 70 lessons / 19 topics, 18 new
-    try/show/listen lines. User on the TI2 (d9a208ff): "works awesome". Review findings 1-3 fixed (Show ends on
-    `to`, editor close brings "after" back, "after" re-copied before "before"); fixes not heard on the TI2.
-    Left out: ROM tutorial load, German.
+(0) optional short TI2 check of 0afb7bda: Show me ends fully open (Filters > First steps), Hear it before + close
+    the editor -> "after" sound back, Hear it after keeps a turned knob.
+(1) GitHub with the user: #67 reaches 7 days on 12-17 (quiet-issue close in the joint check); #37 (packman83:
+    macOS resize handle, task 8).
+(2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
+    kind); install Linux + win11 silent + Mac push; Sound School on Windows and macOS (floating window placement,
+    drag, close).
+(3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
+    VTI_NATIVE_NO_HOVER_POLL=1 (E656).
+(4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
+    notice, Mac) and the release routine for 0.8.47 (release text in build.yml: Sound School, Options window, Modern
+    skin alpha, ASIO buffers). Cubase cannot be tested any more (user).
 
 ## Where things stand
 
 - **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
-- **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select, re-seen in
-  win10ref). Reddit user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter. In work:
-  Sound School lessons come from work/kb/ti-pro-guide.md (plain-language, 284 tips, own words, rule 1).
-- **0.8.47-rc2..rc7** (2026-12-12..14, details in the log): rc2 Modern skin alpha + Options window + #74/#75; rc3-rc7
-  hub notice and library folders (#76). Native Wayland NOT in release builds (user decision). The mac CI job got
-  cancelled in rc5/rc7 without a failing step: `gh run rerun --failed` fixed both.
-- Installed: rc7 on Linux (install.sh); win11 VM has the CI test build 49284643218 (after rc7). Mac: unreachable 2026-12-14 (asleep); download the
-  rc7 mac zip, `scripts/mac.sh push <unpacked folder> Downloads/`; user installs (sudo).
+- **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
+  user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
+- **0.8.47-rc2..rc8** (12-12..14, log): Modern skin alpha, Options window, #74-#77. Native Wayland NOT in release
+  builds (user). Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
+- Installed: Linux plug-in = local 0afb7bda build (rest of the rc7 install.sh); win11 VM: CI test build 49284643218.
+  Mac: unreachable 2026-12-14; next build via `scripts/mac.sh push <unpacked folder> Downloads/`, user installs.
 
 ## Machines
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** rc7 installed 2026-12-14 (CI artifact, install.sh; ~/.vst3 plug-in has 49c565cc); the round 6 build in
-  TI Revive.vst3.bak-round6, rc2 in .bak-rc2, 0.8.46 in .bak-0.8.46. Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
+- **Linux (this PC):** rc7 install.sh 2026-12-14, ~/.vst3 plug-in = local build 0afb7bda (rc7 in .bak-rc7, rc2 in
+  .bak-rc2, 0.8.46 in .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
