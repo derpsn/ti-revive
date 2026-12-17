@@ -5,34 +5,35 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-17 (#67 closed, #65 answered, resize grip for #37, rc9). Round **0.8.47** on branch round-0.8.47
-(VERSION 0.8.47), all pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release
-**v0.8.47-rc9** (tag on 4dde625d: Sound School + resize grip, CI 50128478219 green, first Windows/macOS compile of
-both), installed on Linux and win11; Mac folder ready in ~/Downloads/TI-Revive-0.8.47-rc9-mac, NOT pushed (Mac
-asleep at first, pushed later 2026-12-17, user installs). Since rc8: ASIO buffer menu 64..2048
-(E664), ASIO 2048 chop fix (unit-tested only), envelope displays (E657), Modern skin fixes, hub notice (#77), library
-folders (#76). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..16.
+Last update: 2026-12-17 evening (session end). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+working tree clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on,
+all VMs off. Newest pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219 green, 8 assets), INSTALLED on
+Linux, win11 VM and our Mac (user). rc9 = rc8 (ASIO buffer menu E664, ASIO 2048 chop fix unit-tested only, envelope
+displays E657, Modern skin fixes, hub notice #77, library folders #76) + Sound School + resize grip. E667 (Ctrl+click
+resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..17.
 
-**Sound School is feature-complete** (user 12-15/16; texts own words from work/kb/ti-pro-guide.md, rule 1):
-native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*.
-Own floating window beside the editor (X11/Win32/Cocoa panel, design B), 70 lessons / 19 topics; Read, Set
-(school_dump: init patch upgraded to edit-buffer format first, values in step order; E668, E670), Try (range bar),
-Show me (3 s knob turn, 1 msg per 50 ms tick), Listen ("Listen for" box, Hear it before/after without undo), Play a
-note (note restarts after a Set's dump, E669), page + tab switching (best_view). test_access checks every step on
-the user's Access files. User on the TI2: Set "everything working", phase 3 "works awesome" (d9a208ff). Review
-findings 1-3 fixed in 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits):
-NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (location unverified), German.
+**Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
+native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
+floating window (X11/Win32/Cocoa panel), 70 lessons / 19 topics; Read, Set (school_dump, E668, E670), Try, Show me,
+Listen (Hear it before/after), Play a note (E669). test_access checks every step on the user's Access files. Review
+fixes of 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits) are in rc9,
+not checked one by one. Windows not seen. Left out on purpose: ROM tutorial load (location unverified), German.
+
+**Resize grip (#37, E671): done.** Logic does not resize an AU view from its window corner, so both looks have a grip
+in the editor's bottom-right corner (editorsize.h in_resize_grip/grip_fit, VirusEditor::grip_*, gui_test.sh grip).
+User 12-17: works in Logic and Live on our Mac. Windows not seen.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
-(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: rc9 grip posted 12-17 (-7817235265), waits on packman83 (Logic 10.6.3).
-(2) rc9 out: Mac folder pushed to ~/Downloads/TI-Revive-0.8.47-rc9-mac (sha256 f9c0478b...), user
-    installed by the user; grip works in Logic + Live, Sound School "working on mac" (user 12-17); Windows unseen.
+(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
+    reply 12-17); #37 waits on packman83 (grip in Logic 10.6.3, reply 12-17 -7817235265; also still the Access AU
+    project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
+(2) Windows check of rc9 (win11 VM or bare metal): Sound School window (placement, drag, close) and the grip.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
-    notice, Mac) and the release routine for 0.8.47 (release text in build.yml: Sound School, Options window, Modern
-    skin alpha, ASIO buffers). Cubase cannot be tested any more (user).
+    notice, Mac) and the release routine for 0.8.47. Release text in build.yml: rewrite the test notes (Sound School
+    says "Windows and macOS not yet looked at", the grip "Logic and Windows not yet": macOS is done now). Cubase
+    cannot be tested any more (user). Run tirevive-site-check before the release.
 
 ## Where things stand
 
@@ -41,8 +42,8 @@ START HERE next session: `git pull` on round-0.8.47; then
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
 - **0.8.47-rc2..rc8** (12-12..14, log): Modern skin alpha, Options window, #74-#77. Native Wayland NOT in release
   builds (user). Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
-- Installed: rc9 on Linux (install.sh 2026-12-17) and win11 (setup.exe /quiet, exit 0, hash 4dde625d).
-  Mac: unreachable 2026-12-14; next build via `scripts/mac.sh push <unpacked folder> Downloads/`, user installs.
+- Installed: rc9 everywhere (Linux install.sh, win11 setup.exe /quiet, Mac pkg by the user; 2026-12-17). Mac
+  pushes: `scripts/mac.sh push <unpacked folder> Downloads/` (the Mac sleeps often), user installs.
 
 ## Machines
 
@@ -60,8 +61,8 @@ START HERE next session: `git pull` on round-0.8.47; then
   in C:\vti\audit (copies in work/vm-audit-20261202). win10 VM: snapshot `pre-i36` only.
 - **Windows bare metal (this PC dual-booted, 2026-12-06):** bootstrap done (round-0.8.46 checkout, Python 3.13,
   hooks, memory); rc14 installed there, Live 12, Microsoft's preview MIDI Tools, midi-preview on. Pull first next time.
-- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** 0.8.46 waiting for the user's install
-  (see above). Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
+- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** rc9 installed (user 2026-12-17).
+  Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
 ## Open issues (checked with the user 2026-12-14; check GitHub only together with the user)
@@ -105,10 +106,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
-8. **#37 resize in Logic: grip DONE 2026-12-17 (E671)**: Logic does not resize an AU view from its window corner
-   (old reports, LOW), so both looks have a grip in the bottom-right corner (editorsize.h, gui_test.sh grip, both
-   looks 907x513 -> 1363x771 in nativehost). User 12-17: works in Logic and Live on our Mac (rc9); Windows unseen. Open from the same report: Modern
-   fonts look unevenly transparent on his old Mac (screenshots in #37).
+8. **#37:** grip done (see top, E671); open: Modern fonts unevenly transparent on his old Mac (screenshots in #37).
 7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
    comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 
