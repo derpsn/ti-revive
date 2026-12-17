@@ -6,9 +6,10 @@ how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); o
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
 Last update: 2026-12-17 (#67 closed, #65 answered, resize grip for #37, rc9). Round **0.8.47** on branch round-0.8.47
-(VERSION 0.8.47), all pushed (last work commit 0afb7bda), working tree clean. TI2 on Linux, broker socket on, all VMs
-off. Newest pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere. Linux
-~/.vst3 = local build of 0afb7bda (rc7 kept in ~/.vst3/TI Revive.vst3.bak-rc7). rc8 has: ASIO buffer menu 64..2048
+(VERSION 0.8.47), all pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release
+**v0.8.47-rc9** (tag on 4dde625d: Sound School + resize grip, CI 50128478219 green, first Windows/macOS compile of
+both), installed on Linux and win11; Mac folder ready in ~/Downloads/TI-Revive-0.8.47-rc9-mac, NOT pushed (Mac
+asleep 2026-12-17). Since rc8: ASIO buffer menu 64..2048
 (E664), ASIO 2048 chop fix (unit-tested only), envelope displays (E657), Modern skin fixes, hub notice (#77), library
 folders (#76). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..16.
 
@@ -25,9 +26,8 @@ NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (loca
 START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
 (1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: tell packman83 about the resize grip once rc9 is out (task 8).
-(2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
-    kind); install Linux + win11 silent + Mac push; Sound School on Windows and macOS (floating window placement,
-    drag, close).
+(2) rc9 out: push the Mac folder (`scripts/mac.sh push ~/Downloads/TI-Revive-0.8.47-rc9-mac Downloads/`), user
+    installs; Sound School on Windows and macOS (floating window placement, drag, close); resize grip in Logic.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
@@ -41,19 +41,19 @@ START HERE next session: `git pull` on round-0.8.47; then
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
 - **0.8.47-rc2..rc8** (12-12..14, log): Modern skin alpha, Options window, #74-#77. Native Wayland NOT in release
   builds (user). Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
-- Installed: Linux plug-in = local 0afb7bda build (rest of the rc7 install.sh); win11 VM: CI test build 49284643218.
+- Installed: rc9 on Linux (install.sh 2026-12-17) and win11 (setup.exe /quiet, exit 0, hash 4dde625d).
   Mac: unreachable 2026-12-14; next build via `scripts/mac.sh push <unpacked folder> Downloads/`, user installs.
 
 ## Machines
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** rc7 install.sh 2026-12-14, ~/.vst3 plug-in = local build 0afb7bda (rc7 in .bak-rc7, rc2 in
-  .bak-rc2, 0.8.46 in .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
+- **Linux (this PC):** rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+  .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** 0.8.47 CI test build 49284643218 installed (ASIO menu, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** rc9 installed 2026-12-17 (before: CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
