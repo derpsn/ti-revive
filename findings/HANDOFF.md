@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-17 evening (session end). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-17 late (session end; steps 2+3 done, VM off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on,
 all VMs off. Newest pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219 green, 8 assets), INSTALLED on
 Linux, win11 VM and our Mac (user). rc9 = rc8 (ASIO buffer menu E664, ASIO 2048 chop fix unit-tested only, envelope
