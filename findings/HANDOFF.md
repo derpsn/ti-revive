@@ -27,7 +27,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
 (1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: tell packman83 about the resize grip once rc9 is out (task 8).
 (2) rc9 out: Mac folder pushed to ~/Downloads/TI-Revive-0.8.47-rc9-mac (sha256 f9c0478b...), user
-    installs; Sound School on Windows and macOS (floating window placement, drag, close); resize grip in Logic.
+    installed by the user; grip works in Logic + Live (user); Sound School on Windows and macOS still unseen.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
@@ -107,7 +107,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    the rc25 run, drift-only fails there).
 8. **#37 resize in Logic: grip DONE 2026-12-17 (E671)**: Logic does not resize an AU view from its window corner
    (old reports, LOW), so both looks have a grip in the bottom-right corner (editorsize.h, gui_test.sh grip, both
-   looks 907x513 -> 1363x771 in nativehost). Not seen in Logic/Windows/macOS yet. Open from the same report: Modern
+   looks 907x513 -> 1363x771 in nativehost). User 12-17: works in Logic and Live on our Mac (rc9); Windows unseen. Open from the same report: Modern
    fonts look unevenly transparent on his old Mac (screenshots in #37).
 7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
    comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).

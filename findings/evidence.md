@@ -8094,4 +8094,4 @@ so Logic only has to follow the view's frame.
 - **Pointer:** #37 (comment of 2026-12-15); native/external/vst3sdk/public.sdk/source/vst/auwrapper/aucocoaview.mm (AUPlugFrame::resizeView, setFrame); native/src/editor/editorsize.h; native/plugin/source/viruseditor.cpp; native/tests/test_editorsize.cpp, gui_test.sh grip; lists.apple.com/archives/coreaudio-api/2010/Dec/msg00184.html, 2011/Jan/msg00004.html
 - **Method:** SDK source reading, public mailing-list reports, unit tests, nativehost drag under Xvfb (both looks: 907x513 -> 1363x771 step by step)
 - **Confidence:** LOW (that Logic 10.6.3 / 13 never resizes the view from its window corner: old third-party reports, not seen by us) / HIGH (the grip asks the host for the size: GUI test on Linux)
-- **Hardware:** no (editor only, no Virus needed; not yet run in Logic, Windows or macOS)
+- **Hardware:** yes for the editor on macOS (user 2026-12-17, rc9 4dde625d on our Mac, macOS 27.2.1: "the grip works in Logic and ableton"; Logic version and looks not named); not seen: Logic 10.6.3 on Catalina (the reporter), Windows

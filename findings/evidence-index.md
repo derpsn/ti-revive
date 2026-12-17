@@ -1501,7 +1501,7 @@ Entries: 668. Marks after an entry: its lowest confidence level when below HIGH,
 - [E665](evidence.md#e665) Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting ... (MED; open)
 - [E667](evidence.md#e667) How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: ... (MED; not on hardware)
 - [E668](evidence.md#e668) Several single-patch parameter names are one byte of the single dump, read differently by the oscillator ... (not on hardware)
-- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW; not on hardware)
+- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 
 ## Windows (219)
 
@@ -1999,7 +1999,7 @@ Entries: 668. Marks after an entry: its lowest confidence level when below HIGH,
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E667](evidence.md#e667) How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: ... (MED; not on hardware)
-- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW; not on hardware)
+- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 
 ## Linux (272)
 
@@ -2895,7 +2895,7 @@ Entries: 668. Marks after an entry: its lowest confidence level when below HIGH,
 - [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E664](evidence.md#e664) Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed ...
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
-- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW; not on hardware)
+- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 
 ## User reports (GitHub issues, forums) (213)
 
@@ -3111,7 +3111,7 @@ Entries: 668. Marks after an entry: its lowest confidence level when below HIGH,
 - [E661](evidence.md#e661) TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, ... (LOW)
 - [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
-- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW; not on hardware)
+- [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 
 ## Safety (rule 2): sends that can hurt the Virus (76)
 
