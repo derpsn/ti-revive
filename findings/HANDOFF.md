@@ -27,7 +27,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
 (1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: rc9 grip posted 12-17 (-7817235265), waits on packman83 (Logic 10.6.3).
 (2) rc9 out: Mac folder pushed to ~/Downloads/TI-Revive-0.8.47-rc9-mac (sha256 f9c0478b...), user
-    installed by the user; grip works in Logic + Live (user); Sound School on Windows and macOS still unseen.
+    installed by the user; grip works in Logic + Live, Sound School "working on mac" (user 12-17); Windows unseen.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
