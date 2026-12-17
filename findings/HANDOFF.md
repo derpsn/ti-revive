@@ -29,8 +29,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
 (2) Windows check of rc9: DONE 12-17 late in the win11 VM without a Virus (log): Sound School placement, drag,
     lesson framing, Set, close + put back; Modern grip grows/shrinks (min 100 %). Left: Classic grip, sound with TI2.
-(3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
-    VTI_NATIVE_NO_HOVER_POLL=1 (E656).
+(3) user smoke test REAPER/Bitwig: DONE 12-17 ("all works": hover at sizes != 100 %, skin switch, both looks,
+    Bitwig with and without VTI_NATIVE_NO_HOVER_POLL=1).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
     notice, Mac) and the release routine for 0.8.47. Release text in build.yml: rewrite the test notes (Sound School
     says "Windows and macOS not yet looked at", the grip "Logic and Windows not yet": macOS is done now). Cubase
