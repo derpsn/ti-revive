@@ -9,7 +9,7 @@ Last update: 2026-12-17 (#67 closed, #65 answered, resize grip for #37, rc9). Ro
 (VERSION 0.8.47), all pushed, working tree clean. TI2 on Linux, broker socket on, all VMs off. Newest pre-release
 **v0.8.47-rc9** (tag on 4dde625d: Sound School + resize grip, CI 50128478219 green, first Windows/macOS compile of
 both), installed on Linux and win11; Mac folder ready in ~/Downloads/TI-Revive-0.8.47-rc9-mac, NOT pushed (Mac
-asleep 2026-12-17). Since rc8: ASIO buffer menu 64..2048
+asleep at first, pushed later 2026-12-17, user installs). Since rc8: ASIO buffer menu 64..2048
 (E664), ASIO 2048 chop fix (unit-tested only), envelope displays (E657), Modern skin fixes, hub notice (#77), library
 folders (#76). E667 (Ctrl+click resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..16.
 
@@ -26,7 +26,7 @@ NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (loca
 START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
 (1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: tell packman83 about the resize grip once rc9 is out (task 8).
-(2) rc9 out: push the Mac folder (`scripts/mac.sh push ~/Downloads/TI-Revive-0.8.47-rc9-mac Downloads/`), user
+(2) rc9 out: Mac folder pushed to ~/Downloads/TI-Revive-0.8.47-rc9-mac (sha256 f9c0478b...), user
     installs; Sound School on Windows and macOS (floating window placement, drag, close); resize grip in Logic.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
