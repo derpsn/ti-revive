@@ -24,8 +24,7 @@ NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (loca
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
-(1) GitHub with the user: #65 reply (draft below in the table: option exists since 0.8.46, ask him to switch it on
-    and test with his keys); #37 (packman83: macOS resize handle, task 8).
+(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37 (packman83: macOS resize handle, task 8).
 (2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
     kind); install Linux + win11 silent + Mac push; Sound School on Windows and macOS (floating window placement,
     drag, close).
@@ -70,7 +69,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
-| #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply not posted yet: switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | us (reply), then him | 2026-12-11 |
+| #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
