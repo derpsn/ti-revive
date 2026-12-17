@@ -8076,3 +8076,22 @@ own dump, already at version 12: not affected.
 - **Method:** diag.log of the user's run, unit test on the user's own Access files
 - **Confidence:** HIGH (cause and fix in the test; the fix confirmed by the user on the TI2)
 - **Hardware:** yes (TI2 Desktop, Linux, REAPER: the symptom, and the fix of ed771896 on the arp lesson "works", then "as far as I could tell everything was working", user 2026-12-16; which lessons and steps were tried not listed)
+
+### E671
+
+#37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's
+bottom-right corner does not change the editor's size. In Logic the Audio Unit's editor is the VST3 SDK AU wrapper's
+Cocoa view (aucocoaview.mm, SMTG_AUView): it passes a frame change of its NSView to the editor's onSize, and the
+editor's own resize request (IPlugFrame::resizeView) sets that frame, which Logic follows. It never answers a
+window drag by itself; whether Logic resizes the view from its own window corner is up to Logic. Public reports on
+Apple's Core Audio list (2010/2011: "in Logic I can't drag the border of a window to resize the plugin"; the window
+grows by about 40 px while the view keeps its size) describe exactly the symptom. Change: a resize grip in the
+editor's bottom-right corner in both looks (editorsize.h in_resize_grip / grip_fit, VirusEditor::grip_start /
+grip_move): the drag computes the size in window units and asks the host through the same path as the size menu,
+so Logic only has to follow the view's frame.
+
+- **Date:** 2026-12-17
+- **Pointer:** #37 (comment of 2026-12-15); native/external/vst3sdk/public.sdk/source/vst/auwrapper/aucocoaview.mm (AUPlugFrame::resizeView, setFrame); native/src/editor/editorsize.h; native/plugin/source/viruseditor.cpp; native/tests/test_editorsize.cpp, gui_test.sh grip; lists.apple.com/archives/coreaudio-api/2010/Dec/msg00184.html, 2011/Jan/msg00004.html
+- **Method:** SDK source reading, public mailing-list reports, unit tests, nativehost drag under Xvfb (both looks: 907x513 -> 1363x771 step by step)
+- **Confidence:** LOW (that Logic 10.6.3 / 13 never resizes the view from its window corner: old third-party reports, not seen by us) / HIGH (the grip asks the host for the size: GUI test on Linux)
+- **Hardware:** no (editor only, no Virus needed; not yet run in Logic, Windows or macOS)

@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-17 (issue check: #67 closed, #65 answered by Funkmastabuzz). Round **0.8.47** on branch round-0.8.47
+Last update: 2026-12-17 (#67 closed, #65 answered, resize grip for #37, rc9). Round **0.8.47** on branch round-0.8.47
 (VERSION 0.8.47), all pushed (last work commit 0afb7bda), working tree clean. TI2 on Linux, broker socket on, all VMs
 off. Newest pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere. Linux
 ~/.vst3 = local build of 0afb7bda (rc7 kept in ~/.vst3/TI Revive.vst3.bak-rc7). rc8 has: ASIO buffer menu 64..2048
@@ -24,7 +24,7 @@ NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (loca
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
-(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37 (packman83: macOS resize handle, task 8).
+(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with keys, reply 12-17); #37: tell packman83 about the resize grip once rc9 is out (task 8).
 (2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
     kind); install Linux + win11 silent + Mac push; Sound School on Windows and macOS (floating window placement,
     drag, close).
@@ -105,8 +105,10 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
-8. **Modern skin resize handle does nothing on macOS** (#37, Catalina, 0.8.47 rc; tested on Linux only, Windows
-   unseen). Same report: Modern fonts look unevenly transparent on his old Mac (screenshots in #37).
+8. **#37 resize in Logic: grip DONE 2026-12-17 (E671)**: Logic does not resize an AU view from its window corner
+   (old reports, LOW), so both looks have a grip in the bottom-right corner (editorsize.h, gui_test.sh grip, both
+   looks 907x513 -> 1363x771 in nativehost). Not seen in Logic/Windows/macOS yet. Open from the same report: Modern
+   fonts look unevenly transparent on his old Mac (screenshots in #37).
 7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
    comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 

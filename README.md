@@ -473,8 +473,10 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
 - **The LCD shows the control under the mouse** (since 0.8.34), as in the original: its name, its value, the value stored in the patch in brackets, and the part.
 - **The original's start-up page**: "Starting up" with its filling ring while a project opens; "Syncing memory with
   Virus" only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 "Starting up" goes straight to "Syncing memory with Virus" when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).
-- **Editor size:** right-click on an empty spot of the editor (or of the Control Center's Access look; there also
-  *View > Size*) and choose 100 % to 200 %; the plug-in also follows Windows' display scaling. The original images
+- **Editor size:** drag the grip in the editor's bottom-right corner (since 0.8.47, both looks; in Logic and
+  GarageBand the only way, as they do not resize a plug-in from their own window corner, #37) or the window's edge
+  where the DAW allows it, from 100 % to 300 %; right-click on an empty spot > *Editor Back to 100 % Size* goes back
+  (the Control Center's Access look: *View > Size*). The plug-in also follows Windows' display scaling. The original images
   are made for 100 %: at larger sizes and on high-resolution screens (Retina) the system scales them (since 0.8.46),
   and each plug-in keeps its decoded images while it is loaded, so its window reopens fast. The Control Center's
   Access look stretches them too.

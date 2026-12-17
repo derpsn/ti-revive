@@ -7,6 +7,7 @@
 #   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
 #   gui_test.sh wayland NATIVEHOST PLUGIN.vst3     the editor offers Wayland only with the option and a Wayland host
 #   gui_test.sh skin NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the skin switched live in the Options window and back
+#   gui_test.sh grip NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the resize grip asks the host for the size, both skins (#37)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -125,6 +126,36 @@ pages)
     [ $rc -eq 77 ] && { cat "$out"; exit 77; }
     isolated
     [ $rc -eq 0 ] || fail "a page tab did not switch the page after a resize"
+    ;;
+grip)
+    # #37: Logic never resizes an AU view from its own window corner, so the editor's grip asks the host itself
+    # (resizeView, what the AU wrapper's frame passes to Logic). A drag from 100 % to about 150 %: the last size asked
+    # must be near 1361 x 770 in both skins. $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    for modern in 0 1; do
+        xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+            XDG_RUNTIME_DIR="$5" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=$6 VTI_NO_SETUP_TIPS=1 \
+                "$1" "$2" --editor --seconds 14 >"$4" 2>&1 &
+            sleep 8
+            python3 -I "$3" grip >>"$4.py" 2>&1
+            rc=$?
+            wait
+            cat "$4.py" >>"$4"; rm -f "$4.py"
+            exit $rc' sh "$1" "$plugin" "$3" "$out" "$norun" "$modern"
+        rc=$?
+        if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+            cat "$out"
+            echo "no Access files (the editor needs them, e.g. CI): skipped"
+            exit 77
+        fi
+        [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+        isolated
+        [ $rc -eq 0 ] || fail "the grip drag did not run (skin modern=$modern)"
+        last=$(grep -o "^resizeView [0-9]*x[0-9]*" "$out" | tail -1 | cut -d' ' -f2)
+        w=${last%x*}
+        [ -n "$w" ] && [ "$w" -ge 1340 ] && [ "$w" -le 1380 ] || fail "skin modern=$modern: last size asked '$last', not ~1361 wide"
+        echo "skin modern=$modern: grip drag asked for $last"
+    done
     ;;
 skin)
     # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in

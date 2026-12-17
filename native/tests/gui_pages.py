@@ -3,6 +3,7 @@
 #   gui_pages.py ZOOM
 #   gui_pages.py skin   the skin switched live in the Options window and back (gui_test.sh skin; editor at 100 %)
 #   gui_pages.py look original|modern   the look the editor shows now
+#   gui_pages.py grip   the resize grip dragged from the corner of the editor at 100 % to 1359/769 (gui_test.sh grip)
 # Exit 0: every click switched the page; 1: a click did not; 77: no Pillow (skipped).
 import ctypes, sys, time
 from ctypes import c_int, c_long, c_uint, c_ulong, c_void_p, byref, POINTER, Structure, Union
@@ -37,16 +38,26 @@ dpy = X.XOpenDisplay(None)
 root = X.XDefaultRootWindow(dpy)
 
 
-def click(x, y):
-    """A left click on the deepest window at the root position."""
+def deepest(x, y):
+    """The deepest window at the root position and the position in it."""
     w = root
     while True:
         child, nx, ny = c_ulong(0), c_int(), c_int()
         X.XTranslateCoordinates(dpy, root, w, x, y, byref(nx), byref(ny), byref(child))
         if not child.value:
-            break
+            return w, nx, ny
         w = child.value
-    for typ, state, mask in ((4, 0, 0x4), (5, 0x100, 0x8)):  # ButtonPress, ButtonRelease
+
+
+def click(x, y, steps=((4, 0, 0x4), (5, 0x100, 0x8)), w=None):
+    """A left click on the deepest window at the root position (`steps`: the events, type, state, mask; `w`: this
+    window instead, as the one holding the pointer grab gets a drag's events outside it)."""
+    if w is None:
+        w, nx, ny = deepest(x, y)
+    else:
+        nx, ny, child = c_int(), c_int(), c_ulong(0)
+        X.XTranslateCoordinates(dpy, root, w, x, y, byref(nx), byref(ny), byref(child))
+    for typ, state, mask in steps:  # ButtonPress, ButtonRelease; MotionNotify with button 1 held (grip)
         e = XEvent()
         b = e.xbutton
         b.type, b.display, b.window, b.root, b.x, b.y = typ, dpy, w, root, nx.value, ny.value
@@ -84,6 +95,19 @@ def skin_switch():
             sys.exit(1)
 
 
+def grip():
+    """Press in the grip, move in steps with the button held, release: the window grows with the mouse."""
+    w = deepest(905, 511)[0]
+    click(905, 511, ((4, 0, 0x4),), w)
+    for i in range(1, 11):
+        click(int(905 + 45.4 * i), int(511 + 25.8 * i), ((6, 0x100, 0x40 | 0x100 | 0x2000),), w)
+        time.sleep(0.1)
+    click(1359, 769, ((5, 0x100, 0x8),), w)
+
+
+if sys.argv[1] == "grip":
+    grip()
+    sys.exit(0)
 if sys.argv[1] == "skin":
     skin_switch()
     sys.exit(0)

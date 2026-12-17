@@ -70,8 +70,10 @@ inline const std::vector<ChangeNote> &changelog()
           "CONFIG page shows only the original's controls again.",
           "Sound School (first version): ? > Sound School... opens short lessons in a window you can drag over the "
           "editor. Each step explains a control, frames it and opens its page; \"Set it for me\" puts in the "
-          "values a step talks about (one undo step each), and at the end you can have your own sound back. "
-          "Lessons for the oscillators and the filters so far.",
+          "values a step talks about (one undo step each), Show me turns the knob, Listen says what to listen for, "
+          "and at the end you can have your own sound back. 70 lessons in 19 topics.",
+          "Resize grip (#37): drag the small grip in the editor's bottom-right corner to change its size, in both "
+          "looks; in Logic and GarageBand it is the way to resize the plug-in.",
           "Sound in hosts that pass only the first output, such as Maschine (#74).",
           "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75).",
           "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "

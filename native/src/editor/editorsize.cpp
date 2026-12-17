@@ -18,4 +18,12 @@ EditorFit fit_editor(int w, int h, int cur_w, int cur_h, int base_w, int base_h,
     return {zoom, (int)std::lround(bw * zoom), (int)std::lround(bh * zoom)};
 }
 
+EditorFit grip_fit(double mx, double my, double zoom, double off_x, double off_y, int cur_w, int cur_h, int base_w,
+                   int base_h, double display_scale)
+{
+    // in window units: the layout position moves with every zoom step, the mouse on the screen does not
+    return fit_editor((int)std::lround(mx * zoom + off_x), (int)std::lround(my * zoom + off_y), cur_w, cur_h, base_w,
+                      base_h, display_scale);
+}
+
 } // namespace vti

@@ -44,6 +44,9 @@ public:
     double user_zoom() const { return user_zoom_; }
     void reset_zoom(); // back to 100 % (the right-click menu): asks the host; a refusal keeps the size
     bool resize_settling() const; // a host resize within the last 300 ms: the user is still dragging
+    // the resize grip (editorsize.h, #37): a press at layout `mx`/`my` in the corner, then each drag step
+    void grip_start(double mx, double my);
+    void grip_move(double mx, double my);
     // the skin changed (Options window): a new view for the plug-in's current layout (called by the old view's
     // timers); `options`: with that window open again, so the choice can be taken back at once
     void rebuild_view(bool options);
@@ -58,7 +61,9 @@ private:
     bool resizing_ = false; // inside our own resize request
     double saved_zoom_ = 1.0; // what the ui-zoom file holds
     std::chrono::steady_clock::time_point last_resize_{};
+    double grip_off_x_ = 0, grip_off_y_ = 0; // the window's corner minus the mouse at the grip's press
     void save_zoom();
+    void set_zoom(double z); // asks the host; a refusal keeps the size
     EditorFit fit(const Steinberg::ViewRect &r) const;
     double zoom() const { return user_zoom_ * content_scale_; }
     void apply_zoom();

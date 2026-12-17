@@ -1542,6 +1542,8 @@ public:
                 renderer_.status_text(canvas_, "FNT_LCD_5x7_Rot.png", lines[i], canvas_.modern ? vti::DIAG_X + 9 : 529,
                                       y + pitch * (int)i, 351, 12);
         }
+        if (r.right > plugin_->layout().width - vti::kGripSize && r.bottom > plugin_->layout().height - vti::kGripSize)
+            draw_grip(ctx);
         if (help_)
             draw_help(ctx);
         if (school_) { // the step's controls framed in the editor; the panel here only without a window of its own
@@ -1628,6 +1630,15 @@ public:
                 event.consumed = true;
                 return;
             }
+        }
+        if (event.buttonState.isLeft() && vti::in_resize_grip(event.mousePosition.x, event.mousePosition.y,
+                                                              plugin_->layout().width, plugin_->layout().height)) {
+            grip_ = true; // the resize grip (#37): the window's corner follows the mouse until the release
+            editor_->grip_start(event.mousePosition.x, event.mousePosition.y);
+            if (auto *f = getFrame())
+                f->setCursor(kCursorNWSESize);
+            event.consumed = true;
+            return;
         }
         Hit h = renderer_.hit_test((int)event.mousePosition.x, (int)event.mousePosition.y);
         // a handle of a filter / envelope display wins over the control drawn above it (the cutoff knob, #19)
@@ -1893,6 +1904,12 @@ public:
 
     void onMouseMoveEvent(MouseMoveEvent &event) override
     {
+        if (grip_) {
+            if (event.buttonState.isLeft())
+                editor_->grip_move(event.mousePosition.x, event.mousePosition.y);
+            event.consumed = true;
+            return;
+        }
         if (school_grab_ && event.buttonState.isLeft()) { // Sound School's window by its title bar
             int x = (int)(event.mousePosition.x - school_dx_), y = (int)(event.mousePosition.y - school_dy_);
             vti::school_clamp(x, y);
@@ -2023,6 +2040,7 @@ public:
     {
         info_grab_ = -1;
         school_grab_ = false;
+        end_grip();
         if (dnd_ && drag_.element) // the copy hand of a drop that never comes goes back, as at mouse up
             if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
                 f->setCursor(kCursorDefault);
@@ -2044,6 +2062,11 @@ public:
     {
         info_grab_ = -1;
         school_grab_ = false;
+        if (grip_) {
+            end_grip();
+            event.consumed = true;
+            return;
+        }
         const bool dragged = dnd_;
         if (dnd_ && drag_.element) { // dropped: onto a part strip (the part panel, its width) or a browser slot?
             // the cursor goes back after this event: X11 VSTGUI still holds the pointer grab here and releases it
@@ -2309,6 +2332,29 @@ private:
     std::vector<vti::Lesson> lessons_;
     int school_x_ = vti::school_default_x(), school_y_ = vti::school_default_y();
     bool school_grab_ = false;
+    bool grip_ = false; // the resize grip is held (#37)
+    void end_grip()
+    {
+        if (!grip_)
+            return;
+        grip_ = false; // the cursor goes back after this event, as the drop's copy hand (X11 pointer grab)
+        if (auto *f = getFrame(); f && !f->doAfterEventProcessing([f]() { f->setCursor(kCursorDefault); }))
+            f->setCursor(kCursorDefault);
+    }
+    // the resize grip's marks in the bottom-right corner (editorsize.h): three short diagonals, each a dark and a
+    // light line, readable on the original's dark frame and on the Modern skin's panels
+    void draw_grip(CDrawContext *ctx)
+    {
+        const double w = plugin_->layout().width, h = plugin_->layout().height;
+        ctx->setLineWidth(1);
+        ctx->setDrawMode(kAntiAliasing);
+        for (int i : {3, 7, 11})
+            for (int light = 0; light < 2; light++) {
+                ctx->setFrameColor(light ? CColor(200, 200, 200, 170) : CColor(0, 0, 0, 150));
+                const double d = i + light;
+                ctx->drawLine(CPoint(w - d, h - 1), CPoint(w - 1, h - d));
+            }
+    }
     double school_dx_ = 0, school_dy_ = 0;
     std::vector<uint8_t> school_copy_; // the lesson's part as it sounded when the lesson started
     std::pair<int, int> school_set_at_{-1, -1}; // lesson and step whose values were just set (the window says so)
@@ -4584,15 +4630,31 @@ Steinberg::tresult PLUGIN_API VirusEditor::setContentScaleFactor(ScaleFactor fac
     return Steinberg::kResultTrue;
 }
 
-void VirusEditor::reset_zoom()
+void VirusEditor::reset_zoom() { set_zoom(1.0); }
+
+void VirusEditor::set_zoom(double z)
 {
     const double was = user_zoom_;
-    user_zoom_ = 1.0;
+    user_zoom_ = z;
     if (!frame)
         return apply_zoom();
+    last_resize_ = std::chrono::steady_clock::now(); // a grip drag: the static layers wait for its end
     // the new size goes to the host through beforeSizeChange (resizeView); a host that refuses keeps the old one
     if (!frame->setZoom(zoom()))
         user_zoom_ = was;
+}
+
+void VirusEditor::grip_start(double mx, double my)
+{
+    grip_off_x_ = rect.getWidth() - mx * zoom(), grip_off_y_ = rect.getHeight() - my * zoom();
+}
+
+void VirusEditor::grip_move(double mx, double my)
+{
+    const vti::EditorFit f = vti::grip_fit(mx, my, zoom(), grip_off_x_, grip_off_y_, rect.getWidth(), rect.getHeight(),
+                                           plugin_->layout().width, plugin_->layout().height, content_scale_);
+    if (f.zoom != user_zoom_)
+        set_zoom(f.zoom);
 }
 
 // the size the user left the window at, for the next editor (written when the editor closes, not per drag step)
