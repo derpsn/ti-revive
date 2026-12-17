@@ -17,17 +17,18 @@ native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp s
 floating window (X11/Win32/Cocoa panel), 70 lessons / 19 topics; Read, Set (school_dump, E668, E670), Try, Show me,
 Listen (Hear it before/after), Play a note (E669). test_access checks every step on the user's Access files. Review
 fixes of 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits) are in rc9,
-not checked one by one. Windows not seen. Left out on purpose: ROM tutorial load (location unverified), German.
+not checked one by one. Windows: window parts fine (VM, 12-17). Left out on purpose: ROM tutorial load (location unverified), German.
 
 **Resize grip (#37, E671): done.** Logic does not resize an AU view from its window corner, so both looks have a grip
 in the editor's bottom-right corner (editorsize.h in_resize_grip/grip_fit, VirusEditor::grip_*, gui_test.sh grip).
-User 12-17: works in Logic and Live on our Mac. Windows not seen.
+User 12-17: works in Logic and Live on our Mac. Windows REAPER (VM): Modern grip works.
 
 START HERE next session: `git pull` on round-0.8.47; then
 (1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
     reply 12-17); #37 waits on packman83 (grip in Logic 10.6.3, reply 12-17 -7817235265; also still the Access AU
     project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
-(2) Windows check of rc9 (win11 VM or bare metal): Sound School window (placement, drag, close) and the grip.
+(2) Windows check of rc9: DONE 12-17 late in the win11 VM without a Virus (log): Sound School placement, drag,
+    lesson framing, Set, close + put back; Modern grip grows/shrinks (min 100 %). Left: Classic grip, sound with TI2.
 (3) user smoke test REAPER/Bitwig: hover at sizes != 100 %, skin switch, both looks; Bitwig
     VTI_NATIVE_NO_HOVER_POLL=1 (E656).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
