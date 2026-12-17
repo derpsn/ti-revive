@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-16 evening (Sound School complete, session end). Round **0.8.47** on branch round-0.8.47
+Last update: 2026-12-17 (issue check: #67 closed, #65 answered by Funkmastabuzz). Round **0.8.47** on branch round-0.8.47
 (VERSION 0.8.47), all pushed (last work commit 0afb7bda), working tree clean. TI2 on Linux, broker socket on, all VMs
 off. Newest pre-release **v0.8.47-rc8** (tag on 0371cb69, CI 49361608965 green 11/11), NOT installed anywhere. Linux
 ~/.vst3 = local build of 0afb7bda (rc7 kept in ~/.vst3/TI Revive.vst3.bak-rc7). rc8 has: ASIO buffer menu 64..2048
@@ -24,8 +24,8 @@ NOT heard yet. Only built on Linux. Left out on purpose: ROM tutorial load (loca
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) optional TI2 check of 0afb7bda: Show me ends fully open, Hear it before + close editor -> "after", hand edits kept.
-(1) GitHub with the user: #67 reaches 7 days on 12-17 (quiet-issue close in the joint check); #37 (packman83:
-    macOS resize handle, task 8).
+(1) GitHub with the user: #65 reply (draft below in the table: option exists since 0.8.46, ask him to switch it on
+    and test with his keys); #37 (packman83: macOS resize handle, task 8).
 (2) rc9: tag + CI (first Windows/macOS compile of the Sound School panel window code: popupwindow_win/mac Panel
     kind); install Linux + win11 silent + Mac push; Sound School on Windows and macOS (floating window placement,
     drag, close).
@@ -70,13 +70,12 @@ START HERE next session: `git pull` on round-0.8.47; then
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
-| #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz: ports work (rc17); free-midi-in in 0.8.46 = what he asked for, keys untested by us | testers with keys; Windows shipping the API | 2026-12-11 |
+| #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply not posted yet: switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | us (reply), then him | 2026-12-11 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU | packman83 | 2026-12-13 |
-| #67 | swestphal-noise, Win11, Cubase 15, Polar: own keys silent in a session (E392/E520); pointed to the preview ports. README:471 "not yet with a Virus that has keys" is stale | reporter | 2026-12-10 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
-(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16).
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16; #69 reporter then wrote it works now, our question 12-17 open; #67 closed quiet 2026-12-17).
 
 ## Round 0.8.47: open tasks
 
