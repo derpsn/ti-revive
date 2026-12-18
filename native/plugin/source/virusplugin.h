@@ -298,8 +298,8 @@ public:
     bool flash_read() const { return flash_read_.load(); }
 
 private:
-    std::atomic<int> rate_req_{0};                       // a rate request for the worker (0 = none)
-    std::atomic<unsigned> rate_req_seq_{0}, rate_done_seq_{0}; // requests made / handled
+    std::atomic<uint64_t> rate_req_{0}; // a rate request for the worker: its number << 32 | the rate (0 = none)
+    std::atomic<unsigned> rate_req_seq_{0}, rate_done_seq_{0}; // the last request's number / the last one handled
     mutable std::mutex info_mu_;
     std::string tios_;
     std::vector<uint8_t> flash_;

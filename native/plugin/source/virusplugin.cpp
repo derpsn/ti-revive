@@ -719,7 +719,7 @@ bool DeviceOut::request_rate(int want, int timeout_ms)
     if (rate.load() == want)
         return true;
     const unsigned seq = rate_req_seq_.fetch_add(1) + 1;
-    rate_req_ = want;
+    rate_req_ = (uint64_t)seq << 32 | (uint32_t)want;
     cv_.notify_one();
     for (int t = 0; t < timeout_ms && rate_done_seq_.load(std::memory_order_acquire) < seq && !stop_; t += 5)
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -1116,8 +1116,9 @@ void DeviceOut::run()
 #endif
         // setActive asked for another Virus rate (request_rate, design-rate.md step 5): Linux/Windows through the
         // broker (it switches in the driver's order, debounced, the owner only), macOS on the Core Audio device
-        bool req_handled = false;
-        if (int req = rate_req_.exchange(0); req) {
+        unsigned req_handled = 0;
+        if (const uint64_t asked = rate_req_.exchange(0); asked) {
+            const int req = (int)(uint32_t)asked;
             if (audio_ok()) {
 #ifdef __APPLE__
                 if (!audio_.broker_ring()) {
@@ -1132,7 +1133,7 @@ void DeviceOut::run()
                 log("Virus TI native: %d Hz asked from the broker -> %d, ring %d Hz\n", req, r, audio_.rate());
 #endif
             }
-            req_handled = true;
+            req_handled = (unsigned)(asked >> 32);
         }
         // the Virus' rate changed (our request above, or the broker / another program): the stream starts again at the
         // new rate - a new timeline and sync ping, as after a reconnect; process() switches its converters (both are
@@ -1146,7 +1147,8 @@ void DeviceOut::run()
             generation++;
         }
         if (req_handled)
-            rate_done_seq_.fetch_add(1, std::memory_order_release);
+            rate_done_seq_.store(req_handled, std::memory_order_release); // counted, it stayed behind for good after one
+                                                                          // request that another one replaced
         check_presence();
         if ((env_stats() || diag_on_.load(std::memory_order_acquire)) && std::chrono::steady_clock::now() >= stats_next_) { // endurance tests
             stats_next_ = std::chrono::steady_clock::now() + std::chrono::seconds(10);
