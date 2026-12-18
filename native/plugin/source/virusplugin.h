@@ -887,7 +887,11 @@ private:
     std::vector<std::vector<uint8_t>> results_;             // all search results (banks_mu_)
     int results_page_ = 0;
     void show_results_page();
-    std::map<std::pair<int, int>, std::array<int, 3>> cat_cache_; // (bank, program) -> checksum, category 1, 2
+    struct PatchCategories {
+        size_t print = 0; // hash of the dump they were decoded from
+        int first = 0, second = 0;
+    };
+    std::map<std::pair<int, int>, PatchCategories> cat_cache_; // (bank, program)
     std::atomic<bool> ui_dirty_{true}, lcd_dirty_{false};
     std::atomic<int> meter_[16] = {};
     int meter_shown_[16] = {}; // editor thread

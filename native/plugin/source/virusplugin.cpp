@@ -5719,19 +5719,22 @@ bool VirusPlugin::patch_matches(int bank, int program, int cat, const std::strin
     }
     if (d.size() != 524)
         return false;
-    if (cat && single_template_) { // categories of a stored patch, decoded once per dump (checksum)
-        std::array<int, 3> c{-1, 0, 0};
+    if (cat && single_template_) { // categories of a stored patch, decoded once per dump (by its content: the dump's
+        // own 7-bit checksum is the same for one in 128 other patches)
+        const size_t print = std::hash<std::string_view>{}({(const char *)d.data(), d.size()});
+        PatchCategories c;
+        bool known = false;
         {
             std::lock_guard<std::mutex> lk(values_mu_);
             auto it = cat_cache_.find({bank, program});
-            if (it != cat_cache_.end() && it->second[0] == d[522])
-                c = it->second;
+            if (it != cat_cache_.end() && it->second.print == print)
+                c = it->second, known = true;
         }
-        if (c[0] < 0) {
+        if (!known) {
             std::map<std::string, int> v;
             std::string err;
             dev_.decode_dump(*single_template_, d, v, err);
-            c = {d[522], v["Categories/Category 1"], v["Categories/Category 2"]};
+            c = {print, v["Categories/Category 1"], v["Categories/Category 2"]};
             std::lock_guard<std::mutex> lk(values_mu_);
             cat_cache_[{bank, program}] = c;
         }
@@ -5742,16 +5745,11 @@ bool VirusPlugin::patch_matches(int bank, int program, int cat, const std::strin
             for (auto &en : vl->second.entries)
                 if (en.index == cat && en.value >= 0)
                     want = en.value;
-        if (c[1] != want && c[2] != want)
+        if (c.first != want && c.second != want)
             return false;
     }
     if (!q.empty()) {
-        std::string name(d.begin() + 249, d.begin() + 259), a = name, b = q;
-        for (auto &ch : a)
-            ch = (char)tolower(ch);
-        for (auto &ch : b)
-            ch = (char)tolower(ch);
-        if (a.find(b) == std::string::npos)
+        if (ascii_lower(std::string(d.begin() + 249, d.begin() + 259)).find(ascii_lower(q)) == std::string::npos)
             return false;
     }
     return true;
