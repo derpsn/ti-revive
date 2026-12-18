@@ -78,12 +78,17 @@ struct Randomizer {
                 Target t;
                 t.path = c, t.min = p->min, t.max = p->max;
                 if (auto vl = dev.valuelists.find(p->valuelist); !p->valuelist.empty() && vl != dev.valuelists.end()) {
-                    bool menu = false; // names (filter modes, wavetables); numbers only display the range
+                    // names (filter modes, wavetables); numbers only display the range, and so does any plain list over
+                    // a whole knob ("Off", 1..127; "-16 dB"..): only a mapped one (matrix targets) is a menu at 0..127
+                    bool menu = false;
+                    if (vl->second.mapped || p->min > 0 || p->max < 127)
+                        for (auto &e : vl->second.entries)
+                            menu = menu || !number_text(e.text);
+                    // min/max limit the menu position, not the value, as in EditorRenderer::menu_entries (E309): the
+                    // "-reserved-" matrix targets sit behind max, real ones have values above it
                     for (auto &e : vl->second.entries)
-                        menu = menu || !number_text(e.text);
-                    for (auto &e : vl->second.entries)
-                        if (int v = vl->second.value_of(e); menu && v >= p->min && v <= p->max)
-                            t.choices.push_back(v);
+                        if (menu && e.index >= p->min && e.index <= p->max && !e.text.empty())
+                            t.choices.push_back(vl->second.value_of(e));
                 }
                 out.push_back(t);
             }
@@ -108,8 +113,9 @@ struct Randomizer {
             } else {
                 const double span = (double)(t.max - t.min) * amount;
                 v = (int)std::lround((double)v + (2.0 * rnd() - 1.0) * span);
+                v = std::max(t.min, std::min(t.max, v));
             }
-            out[t.path] = std::max(t.min, std::min(t.max, v));
+            out[t.path] = v; // a list value is not clamped: max counts menu positions there
         }
         return out;
     }
