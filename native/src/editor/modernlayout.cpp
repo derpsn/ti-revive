@@ -578,7 +578,8 @@ const std::vector<LayoutPatch> &modern_patches()
     static const std::string R = "BG_Page_Remote.png";
     static const std::string C = "BG_Osc_Classic.png"; // a classic or HyperSaw oscillator's lower group
     static const std::string W = "DSP_BG_LFO_Wave.png"; // an LFO's shape display (named so by a patch below)
-    static const std::vector<LayoutPatch> p = {
+    static const std::vector<LayoutPatch> p = [] {
+    std::vector<LayoutPatch> t = {
         // (round 6k, user: on the Easy page every card's content, controls to names, stands in the middle of the
         // card's whole height, the header counted in; each card on its own - the skin's check_layout measures it)
         {E, "MaskedKnob", "Oscillators/Volume+Saturation", 21, 72, 80, 80, "KNB_Easy_Vol.png"},
@@ -950,49 +951,8 @@ const std::vector<LayoutPatch> &modern_patches()
         {L, "Menu", "LFO 3/Dest Assign Target", 538, 352, 142, 23, ""},
         // Matrix (round 6l, user): the source menu on top of the three destination menus, as wide as they, one stack
         // of four rows 26 px apart, TITLE_GAP under the title (the card has no room for it in the middle); per row the amount slider, then its destination menu (the
-        // original's order: round 2, user "sliders first and then combobox"); the block in the middle of the card
-        {M, "Menu", "Assign Slot 1/Source", 178, 27, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 1/Amount 1", 48, 53, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 1/Destination 1", 178, 53, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 1/Amount 2", 48, 79, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 1/Destination 2", 178, 79, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 1/Amount 3", 48, 105, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 1/Destination 3", 178, 105, 160, 23, ""},
-        {M, "Menu", "Assign Slot 2/Source", 178, 169, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 2/Amount 1", 48, 195, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 2/Destination 1", 178, 195, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 2/Amount 2", 48, 221, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 2/Destination 2", 178, 221, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 2/Amount 3", 48, 247, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 2/Destination 3", 178, 247, 160, 23, ""},
-        {M, "Menu", "Assign Slot 3/Source", 178, 311, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 3/Amount 1", 48, 337, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 3/Destination 1", 178, 337, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 3/Amount 2", 48, 363, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 3/Destination 2", 178, 363, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 3/Amount 3", 48, 389, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 3/Destination 3", 178, 389, 160, 23, ""},
-        {M, "Menu", "Assign Slot 4/Source", 524, 27, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 4/Amount 1", 394, 53, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 4/Destination 1", 524, 53, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 4/Amount 2", 394, 79, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 4/Destination 2", 524, 79, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 4/Amount 3", 394, 105, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 4/Destination 3", 524, 105, 160, 23, ""},
-        {M, "Menu", "Assign Slot 5/Source", 524, 169, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 5/Amount 1", 394, 195, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 5/Destination 1", 524, 195, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 5/Amount 2", 394, 221, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 5/Destination 2", 524, 221, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 5/Amount 3", 394, 247, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 5/Destination 3", 524, 247, 160, 23, ""},
-        {M, "Menu", "Assign Slot 6/Source", 524, 311, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 6/Amount 1", 394, 337, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 6/Destination 1", 524, 337, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 6/Amount 2", 394, 363, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 6/Destination 2", 524, 363, 160, 23, ""},
-        {M, "HorizontalSlider", "Assign Slot 6/Amount 3", 394, 389, 120, 22, "FDR_Matrix_Bip.png"},
-        {M, "Menu", "Assign Slot 6/Destination 3", 524, 389, 160, 23, ""},
+        // original's order: round 2, user "sliders first and then combobox"); the block in the middle of the card (the rows
+        // are added below the table)
         // Arp: the pattern editor below its title - velocity knobs, step keys, bars, the length slider, the length
         // knobs - and its keys (shift, randomize) in a row at the bottom (round 2: the user wants them there); the
         // editor's own background gets a name of its own (the layout shares one bitmap with the "switch to
@@ -1019,102 +979,6 @@ const std::vector<LayoutPatch> &modern_patches()
         {A, "Knob", "Arpeggiator/Swing", 586, 26, 43, 43, ""},
         {A, "ArpEdit", "Arpeggiator User Pattern/Step 1 Velocity", 14, 92, 640, 118, ""},
         {A, "HorizontalSlider", "Arpeggiator/UserPatternLength", 14, 216, 640, 11, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 1 Velocity", 12, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 1 Bitfield", 14, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 1 Length", 12, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 2 Velocity", 32, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 2 Bitfield", 35, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 2 Length", 32, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 3 Velocity", 52, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 3 Bitfield", 55, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 3 Length", 52, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 4 Velocity", 72, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 4 Bitfield", 75, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 4 Length", 72, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 5 Velocity", 92, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 5 Bitfield", 95, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 5 Length", 92, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 6 Velocity", 112, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 6 Bitfield", 115, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 6 Length", 112, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 7 Velocity", 132, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 7 Bitfield", 135, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 7 Length", 132, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 8 Velocity", 152, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 8 Bitfield", 155, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 8 Length", 152, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 9 Velocity", 172, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 9 Bitfield", 175, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 9 Length", 172, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 10 Velocity", 192, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 10 Bitfield", 195, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 10 Length", 192, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 11 Velocity", 212, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 11 Bitfield", 215, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 11 Length", 212, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 12 Velocity", 232, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 12 Bitfield", 235, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 12 Length", 232, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 13 Velocity", 252, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 13 Bitfield", 255, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 13 Length", 252, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 14 Velocity", 272, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 14 Bitfield", 275, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 14 Length", 272, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 15 Velocity", 292, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 15 Bitfield", 295, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 15 Length", 292, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 16 Velocity", 312, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 16 Bitfield", 315, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 16 Length", 312, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 17 Velocity", 332, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 17 Bitfield", 335, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 17 Length", 332, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 18 Velocity", 352, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 18 Bitfield", 355, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 18 Length", 352, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 19 Velocity", 372, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 19 Bitfield", 375, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 19 Length", 372, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 20 Velocity", 392, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 20 Bitfield", 395, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 20 Length", 392, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 21 Velocity", 412, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 21 Bitfield", 415, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 21 Length", 412, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 22 Velocity", 432, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 22 Bitfield", 435, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 22 Length", 432, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 23 Velocity", 452, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 23 Bitfield", 455, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 23 Length", 452, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 24 Velocity", 472, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 24 Bitfield", 475, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 24 Length", 472, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 25 Velocity", 492, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 25 Bitfield", 495, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 25 Length", 492, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 26 Velocity", 512, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 26 Bitfield", 515, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 26 Length", 512, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 27 Velocity", 532, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 27 Bitfield", 535, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 27 Length", 532, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 28 Velocity", 552, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 28 Bitfield", 555, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 28 Length", 552, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 29 Velocity", 572, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 29 Bitfield", 575, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 29 Length", 572, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 30 Velocity", 592, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 30 Bitfield", 595, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 30 Length", 592, 260, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 31 Velocity", 612, 18, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 31 Bitfield", 615, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 31 Length", 612, 234, 24, 24, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 32 Velocity", 632, 44, 24, 24, ""},
-        {A, "Button", "Arpeggiator User Pattern/Step 32 Bitfield", 635, 74, 19, 15, ""},
-        {A, "Knob", "Arpeggiator User Pattern/Step 32 Length", 632, 260, 24, 24, ""},
         // FX 1 (round 1): the two "intensity" containers in one place and the inactive tone knob on its twins'
         // (their labels were drawn twice, 1-2 px apart), a wider Slow / Fast switch, the input menus higher
         // (user 2026-12-11) Distortion: the type menu beside the card's title; below it one row - mix, the first
@@ -1285,6 +1149,27 @@ const std::vector<LayoutPatch> &modern_patches()
         {"BG_Page_FX_FreqShifters_XFade.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
         {"BG_Page_FX_FreqShifters_Varislope.png", "Knob", "Filter Bank/Resonance", 68, 20, 43, 43, ""},
     };
+    // Matrix: two columns of three slots (see above)
+    for (int slot = 0; slot < 6; slot++) {
+        const std::string n = "Assign Slot " + std::to_string(slot + 1) + "/";
+        const int x = 48 + slot / 3 * 346, y = 27 + slot % 3 * 142;
+        t.push_back({M, "Menu", n + "Source", x + 130, y, 160, 23, ""});
+        for (int d = 1; d <= 3; d++) {
+            const std::string k = std::to_string(d);
+            t.push_back({M, "HorizontalSlider", n + "Amount " + k, x, y + 26 * d, 120, 22, "FDR_Matrix_Bip.png"});
+            t.push_back({M, "Menu", n + "Destination " + k, x + 130, y + 26 * d, 160, 23, ""});
+        }
+    }
+    // Arp: 32 steps 20 px apart, the knobs of every second one lower
+    for (int i = 0; i < 32; i++) {
+        const std::string n = "Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " ";
+        const int x = 12 + 20 * i, low = i % 2 * 26;
+        t.push_back({A, "Knob", n + "Velocity", x, 18 + low, 24, 24, ""});
+        t.push_back({A, "Button", n + "Bitfield", i ? x + 3 : 14, 74, 19, 15, ""}); // (step 1: the bars' left edge)
+        t.push_back({A, "Knob", n + "Length", x, 234 + low, 24, 24, ""});
+    }
+    return t;
+    }();
     return p;
 }
 
