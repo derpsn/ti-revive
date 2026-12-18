@@ -179,6 +179,24 @@ class Rules(Base):
         self.assertEqual(self.run_hook("--git", "pre-commit", env_extra={"PRIVATE_DATA_OK": "1"}).returncode, 0)
 
 
+    # security review 2026-12-18 H4: the diff reader found no "+++ b/NAME" line and skipped the whole file
+    @unittest.skipIf(sys.platform == "win32", "Windows allows no quote in a file name")
+    def test_file_names_git_quotes_are_scanned(self):
+        for name in ("\u00fcber.txt", 'a "quoted" name.txt'):
+            self.write(name, "/home/alice/x\n")
+            self.git("add", name)
+            self.assertEqual(self.run_hook("--git", "pre-commit").returncode, 1, name)
+            self.git("rm", "-q", "--cached", name)
+
+    def test_diff_prefix_settings_do_not_hide_files(self):
+        self.write("b.txt", "/home/alice/x\n")
+        self.git("add", "b.txt")
+        for key in ("diff.noprefix", "diff.mnemonicPrefix"):
+            self.git("config", key, "true")
+            self.assertEqual(self.run_hook("--git", "pre-commit").returncode, 1, key)
+            self.git("config", "--unset", key)
+
+
 class GitHooks(Base):
     def test_commit_msg_blocks(self):
         msg = os.path.join(self.tmp.name, "MSG")
@@ -199,6 +217,13 @@ class GitHooks(Base):
                           stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("d.txt", r.stderr)
+
+    def test_pre_push_scans_file_names_git_quotes(self):  # security review 2026-12-18 H4
+        base = self.git("rev-parse", "HEAD")
+        head = self.commit("\u00fcber.txt", "path /home/alice/x\n", "add a file")
+        r = self.run_hook("--git", "pre-push", "origin", "url",
+                          stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
+        self.assertEqual(r.returncode, 1)
 
     def test_pre_push_scans_commit_messages(self):
         base = self.git("rev-parse", "HEAD")
@@ -367,6 +392,121 @@ class ClaudeHook(Base):
     def test_wrapped_clean_commands_pass(self):
         self.assertEqual(self.bash('flock /tmp/l git commit -m "tools: fix (audit 1)"').returncode, 0)
         self.assertEqual(self.bash("timeout 30 gh issue view 41").returncode, 0)
+
+    # security review 2026-12-18 H1: every command the shell would run is looked at, wherever it stands
+    def test_commands_anywhere_in_the_script_are_scanned(self):
+        post = 'gh issue comment 1 --body "from secretname"'
+        for cmd in ("cd /tmp\n" + post,
+                    "echo hi # a note\n" + post,
+                    "echo a#b; " + post,
+                    f"if true; then {post}; fi",
+                    f"for i in 1 2; do {post}; done",
+                    f"if ! {post}; then echo failed; fi",
+                    "{ " + post + "; }",
+                    f"case $x in a) {post};; esac",
+                    f"echo $(case $x in a) {post};; esac)",
+                    "/usr/bin/" + post,
+                    "\\" + post,
+                    f'url="$({post})"',
+                    f"bash -lc '{post}'",
+                    f"bash <<'EOF'\n{post}\nEOF",
+                    f"echo 1 | xargs -n 1 {post}",
+                    f"stdbuf -o0 {post}",
+                    'gh issue comment 1 2>&1 --body "from secretname"',
+                    "gh issue comment 1 --body $'see\\nsecretname'",
+                    "cat <<'EOF' > /tmp/x\nit's a note\nEOF\n" + post):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+            self.assertIn("secretname", r.stderr, cmd)
+
+    def test_heredoc_body_with_an_apostrophe_is_scanned(self):
+        r = self.bash("gh issue comment 1 -F - <<'EOF'\nit's from secretname\nEOF")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("secretname", r.stderr)
+        self.assertEqual(self.bash("gh issue comment 1 -F - <<'EOF'\nit's fixed in rc3 (really)\nEOF").returncode, 0)
+
+    def test_only_the_heredoc_gh_reads_counts(self):
+        cmd = "python3 - <<'EOF'\nprint('secretname')\nEOF\ngh issue comment 1 -F - <<'EOF'\nrc3 is out\nEOF"
+        self.assertEqual(self.bash(cmd).returncode, 0)
+        self.assertEqual(self.bash("cat <<'EOF' | gh issue comment 1 -F -\nrc3 is out\nEOF").returncode, 0)
+        self.assertEqual(self.bash("cat <<'EOF' | gh issue comment 1 -F -\nfrom secretname\nEOF").returncode, 2)
+
+    def test_heredoc_the_shell_fills_in_is_refused(self):  # <<EOF without quotes runs $(...) in the text
+        r = self.bash("gh issue comment 1 -F - <<EOF\n$(cat reply.md)\nEOF")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("cannot read", r.stderr)
+
+    def test_skipping_the_git_hooks_is_refused_anywhere(self):
+        for cmd in ("git add -A\ngit commit --no-verify -m x",
+                    "if true; then git push --no-verify; fi",
+                    "/usr/bin/git commit --no-verify -m x",
+                    "git -c core.hooksPath=/dev/null commit -m x",
+                    "git -C /tmp/r -c core.hookspath= push origin b",
+                    "git --config-env=core.hooksPath=NOTHING commit -m x"):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+            self.assertIn("skips the private-data git hooks", r.stderr, cmd)
+
+    def test_unparsable_gh_or_commit_is_refused(self):
+        for cmd in ('gh issue comment 1 --body "open', "git commit -m 'open", "git push origin 'b",
+                    "gh issue comment 1 -F - <<'EOF'\nno end"):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+            self.assertIn("cannot be parsed", r.stderr, cmd)
+
+    def test_unparsable_other_commands_pass(self):  # the shell complains, nothing goes public
+        self.assertEqual(self.bash("git status 'open").returncode, 0)
+
+    def test_gh_reads_next_to_a_substitution_pass(self):
+        for cmd in ('gh issue list --limit 5; grep -n "$(date +%Y)" notes.txt',
+                    'gh api repos/o/r/issues --paginate | head -n $(cat count)',
+                    'gh issue view "$(cat /home/alice/nr)" --json body',
+                    'gh run view $(gh run list --limit 1 --json databaseId -q ".[0].databaseId") --log',
+                    'for i in $(seq 76 78); do gh issue view $i; done; test -f "$(pwd)/x"',
+                    'gh api -X GET search/issues -f q="repo:o/r $(cat words)"',
+                    'gh issue view 78 > /home/alice/issue.txt'):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 0, cmd + r.stderr)
+
+    def test_heredoc_for_sh_c_is_input_not_a_script(self):  # used with flock in the audits; the message had an apostrophe
+        cmd = "flock /tmp/l sh -c \"git add a && git commit -q -F - -- a\" <<'EOF'\nthe branch's removal\nEOF"
+        r = self.bash(cmd)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.bash("sh -c 'gh issue comment 1 -F -' <<'EOF'\nfrom secretname\nEOF")
+        self.assertEqual(r.returncode, 2)
+
+    def test_gh_text_from_a_substitution_blocks_in_every_form(self):
+        for cmd in ('echo "$(gh issue comment 5 --body "$(cat reply.md)")"',
+                    'cd /tmp\ngh issue comment 5 --title x --body="$(cat reply.md)"',
+                    'gh api repos/o/r/issues/5/comments -f body="$(cat reply.md)"',
+                    'gh api repos/o/r/issues/5/comments -F body="$(cat reply.md)"'):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+            self.assertIn("$(...)", r.stderr, cmd)
+
+    def test_gh_text_from_a_variable_blocks(self):  # the check sees the name, not the text
+        for cmd in ('B=$(cat reply.md); gh issue comment 5 --body "$B"',
+                    'gh issue comment 5 --body "see ${B}"',
+                    'gh api repos/o/r/issues/5/comments -f body="$B"',
+                    'gh issue comment 5 -F - <<EOF\n$B\nEOF'):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+            self.assertIn("variable", r.stderr, cmd)
+        for cmd in ("gh issue comment 5 --body 'set $B to 1'", 'gh issue view "$n" --json body',
+                    'gh workflow run build.yml --ref "$b" -f version="$v"', 'gh run download "$id" -n "$name"',
+                    'gh api -X GET search/issues -f q="$q"', 'git commit -m "$m"'):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 0, cmd + r.stderr)
+
+    def test_ordinary_shell_text_next_to_gh_passes(self):
+        for cmd in ("gh issue view 78 2>&1 | sed 's/a/b/' # it's read only",
+                    "n=$((1 + 2)); gh issue view $n",
+                    "gh issue list --json title -q '.[] | select(.title | test(\"x\"))' 2>/dev/null",
+                    "cat <<-'EOF' > /tmp/x\n\tit's a note\n\tEOF\ngh issue list",
+                    'git commit -m "it\'s done" && git push origin HEAD:refs/heads/x',
+                    "a=${b#x}; gh issue view ${#a}"):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 0, cmd + r.stderr)
 
     def test_bad_json_passes(self):
         self.assertEqual(self.run_hook(stdin="not json").returncode, 0)
