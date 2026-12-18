@@ -23,9 +23,9 @@ and in REAPER on Windows (VM, Modern look).
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
-    summaries in work/audit-fixes-2026-12-18.md (git-ignored). One agent fixes, one local commit per item, not pushed; the
-    main session checks and ticks. After a /clear: go on at the first open item. Tries by hand for rc10: the "to try" notes in the list. All 87 done 12-18 (78: Options opens the page; 87: vtiflash.c deleted).
-(1) **rc10** (user 12-18: go): local Linux build of 26e96a71 installed 12-18 (rc9 in .bak-rc9); WAITS on the user's smoke test, then push and the CI
+    summaries in work/audit-fixes-2026-12-18.md (git-ignored). One commit per item, pushed 12-18.
+    Tries by hand for rc10: the "to try" notes in the list. All 87 done 12-18 (78: Options opens the page; 87: vtiflash.c deleted).
+(1) **rc10** (user 12-18: go): local Linux build of 26e96a71 installed 12-18 (rc9 in .bak-rc9); smoke test OK (user, TI2, REAPER), pushed; CI test build 50300496140 (dispatch, no tag) runs: when green the CI
     build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
     change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in helper start and log to
