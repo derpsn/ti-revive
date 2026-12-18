@@ -352,7 +352,7 @@ static void obs_traffic(uint8_t kind, uint8_t ep, const void *a, int alen, const
     uint8_t hdr[6], body[VTIMSG_MAX];
     const int n = vti_trafrec(hdr, body, (int)sizeof body, kind, ep, uptime_ms(), a, alen, b, blen);
     pthread_mutex_lock(&g_cs_pre);
-    vti_trafring_push(&g_pre, hdr, body, n, NULL, 0);
+    vti_trafring_push(&g_pre, hdr, body, n);
     if (__atomic_load_n(&g_obs_count, __ATOMIC_RELAXED))
         obs_push(VTIMSG_OBS_TRAFFIC, hdr, 6, body, n);
     pthread_mutex_unlock(&g_cs_pre);

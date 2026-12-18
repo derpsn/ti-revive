@@ -62,7 +62,8 @@ static inline int vti_hub_text(const vti_hub *hubs, int n, char *buf, int cap)
     return o;
 }
 
-// the INFO text: "version=..." and, behind a hub, "\thub=<vti_hub_text>" (older plug-ins read only version=)
+// the INFO text, "key=value" fields separated by tabs: "version=..." and, behind a hub, "\thub=<vti_hub_text>" (older
+// plug-ins read only version=). Returns its length in `buf` (n > 0), cut to fit: it is sent as is
 static inline int vti_info_text_hubs(char *buf, int n, const char *hubs)
 {
     const int r = hubs && hubs[0] ? snprintf(buf, (size_t)n, "version=%s\thub=%s", TIREVIVE_VERSION, hubs)

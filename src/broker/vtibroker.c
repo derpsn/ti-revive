@@ -494,7 +494,7 @@ static void obs_traffic(uint8_t kind, uint8_t ep, const void *a, int alen, const
     uint8_t hdr[6], body[VTIMSG_MAX];
     const int n = vti_trafrec(hdr, body, (int)sizeof body, kind, ep, (uint32_t)(GetTickCount64() - g_t0), a, alen, b, blen);
     EnterCriticalSection(&g_cs_pre);
-    vti_trafring_push(&g_pre, hdr, body, n, NULL, 0);
+    vti_trafring_push(&g_pre, hdr, body, n);
     if (g_obs_count)
         obs_send(VTIMSG_OBS_TRAFFIC, hdr, 6, body, n);
     LeaveCriticalSection(&g_cs_pre);

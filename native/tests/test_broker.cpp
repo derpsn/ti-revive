@@ -16,7 +16,7 @@ extern "C" {
 #include <cstdlib>
 #include <functional>
 #include "../../src/broker/vtiproto.h"
-#include "../../src/broker/brokerinfo.h"
+#include "../../src/broker/hubpath.h"
 #include "../../src/broker/flashinfo.h"
 #include <algorithm>
 #include <atomic>
@@ -63,11 +63,11 @@ TEST(broker_info_version)
     CHECK(eventually([&] { return b.broker_version() == "0.8.21"; }));
     b.close();
     char buf[64];
-    CHECK(vti_info_text(buf, sizeof buf) > 0 && std::string(buf).rfind("version=", 0) == 0);
+    CHECK(vti_info_text_hubs(buf, sizeof buf, "") > 0 && std::string(buf).rfind("version=", 0) == 0);
     // what is in the buffer, never snprintf's would-be length (B7); the size is volatile so GCC's -O3 fortify check
     // (CI, -Werror) does not reject the truncation this test makes on purpose
     volatile int small = 4;
-    CHECK_EQ(vti_info_text(buf, small), 3);
+    CHECK_EQ(vti_info_text_hubs(buf, small, ""), 3);
 }
 
 // INFO also says which USB hubs sit between the Virus and the computer (hubpath.h, E660); every INFO carries the whole

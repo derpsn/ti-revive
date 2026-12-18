@@ -11,6 +11,7 @@
 #include "rxqueue.h"   // 8 reads pending per MIDI endpoint, the callback only queues (E521)
 #include "hubpath.h"   // the hubs between the Virus and the computer (E660)
 #include "idlepace.h"  // the Snow's idle reads on EP 0x85 paced to 1 ms (#42, E547)
+#include "settingsline.h" // the options snow-idle-slow and free-midi-in
 #include "devslot.h"   // which Virus when several are connected (#45)
 #include <errno.h>
 #include <sys/time.h>
