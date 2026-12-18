@@ -7,7 +7,7 @@ SRC_MIDI = vticore_midi.c
 # every target rebuilds when any header changes (the explicit lists went stale)
 H = $(wildcard *.h)
 
-all: $(OUT)/linux/vtiprobe $(OUT)/linux/tirevive-broker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe $(OUT)/vtiflash.exe $(OUT)/tirevive-broker.exe
+all: $(OUT)/linux/vtiprobe $(OUT)/linux/tirevive-broker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe $(OUT)/tirevive-broker.exe
 
 $(OUT)/linux/vtiprobe: vtiprobe.c vticore.c $(SRC_MIDI) $(H)
 	mkdir -p $(OUT)/linux
@@ -37,10 +37,6 @@ $(OUT)/vtisend.exe: vtisend.c vticore_winusb.c $(SRC_MIDI) $(H)
 	mkdir -p $(OUT)
 	x86_64-w64-mingw32-gcc $(CFLAGS) -o $@ vtisend.c vticore_winusb.c $(SRC_MIDI) -lwinusb -lsetupapi -static -lpthread
 
-$(OUT)/vtiflash.exe: vtiflash.c vticore_winusb.c $(SRC_MIDI) $(H)
-	mkdir -p $(OUT)
-	x86_64-w64-mingw32-gcc $(CFLAGS) -o $@ vtiflash.c vticore_winusb.c $(SRC_MIDI) -lwinusb -lsetupapi -static -lpthread
-
 # Broker (owns WinUSB)
 $(OUT)/tirevive-broker.exe: vtibroker.c vticore_winusb.c $(SRC_MIDI) vtiusbaudio.c vtikeyport_win.c $(H)
 	mkdir -p $(OUT)
@@ -48,7 +44,7 @@ $(OUT)/tirevive-broker.exe: vtibroker.c vticore_winusb.c $(SRC_MIDI) vtiusbaudio
 
 clean:
 	rm -f $(OUT)/linux/vtiprobe $(OUT)/linux/tirevive-broker $(OUT)/linux/vtiaudiotest $(OUT)/vtiprobe.exe $(OUT)/vtisend.exe \
-		$(OUT)/vtiflash.exe $(OUT)/tirevive-broker.exe $(OUT)/mac/tirevive-broker
+		$(OUT)/tirevive-broker.exe $(OUT)/mac/tirevive-broker
 
 
 # macOS (run on the Mac): native broker; libusb from Homebrew (brew install libusb pkg-config)

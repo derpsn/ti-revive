@@ -830,7 +830,7 @@ workflow (job `native-linux`). Details: [`native/README.md`](native/README.md).
 **Broker and Windows tools.** Cross-compiled on Linux with mingw-w64 (the Linux broker with gcc and libusb):
 
 ```sh
-make -C src/broker      # tirevive-broker.exe + test tools (vtiprobe, vtisend, vtiflash), Linux broker / libusb probe
+make -C src/broker      # tirevive-broker.exe + test tools (vtiprobe, vtisend), Linux broker / libusb probe
 make -C src/wrapper     # the 0.7.x wrapper for the original under Wine + the test host vtihost (measurements only)
 make -C src/vtihook     # research tools: IOCTL tracer, injector
 ```

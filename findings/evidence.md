@@ -379,7 +379,7 @@ Vendor control requests through WinUSB: interface-recipient requests (0x41/0xC1)
 
 - **Date:** 2026-10-10
 - **Pointer:** captures/p3-winusb-flash.pcapng (setup packets), vtiflash output
-- **Method:** src/broker/vtiflash.c, usbmon
+- **Method:** src/broker/vtiflash.c (removed 2026-12-18, in git before that; flashinfo.h reads the same), usbmon
 - **Confidence:** HIGH
 
 ### E041
