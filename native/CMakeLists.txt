@@ -60,7 +60,9 @@ smtg_enable_vst3_sdk()
 
 # pugixml (MIT) for the Access XML files
 include(FetchContent)
-FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml.git GIT_TAG v1.15 GIT_SHALLOW TRUE)
+# v1.15, as its commit: a tag can be moved to other code
+FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml.git
+                     GIT_TAG ee86beb30e4973f5feffe3ce63bfa4fbadf72f38 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(pugixml)
 
 # core library: Access files + device model (no Access material in this repo; loaded at runtime)
@@ -119,7 +121,7 @@ endif()
 if(APPLE AND VTI_NATIVE_AU)
     include(FetchContent)
     FetchContent_Declare(audiounitsdk GIT_REPOSITORY https://github.com/apple/AudioUnitSDK.git
-                         GIT_TAG AudioUnitSDK-1.4.0 GIT_SHALLOW TRUE)
+                         GIT_TAG bd98b31feff57a15989fcfab4cd86dc63382b1ac GIT_SHALLOW TRUE) # AudioUnitSDK-1.4.0
     FetchContent_GetProperties(audiounitsdk)
     if(NOT audiounitsdk_POPULATED)
         FetchContent_Populate(audiounitsdk)

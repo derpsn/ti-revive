@@ -37,6 +37,12 @@ class Workflows(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 self.assertRegex(f.read(), r"(?m)^permissions:", os.path.basename(path))
 
+    def test_only_the_deploy_job_may_publish_the_site(self):  # security review 2026-12-18 C8; only the text shows it
+        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "site.yml"), encoding="utf-8") as f:
+            before, deploy = f.read().split("\n  deploy:\n", 1)
+        self.assertNotRegex(before, r":\s*write\b")
+        self.assertEqual(re.findall(r"(?m)^ +([a-z-]+): write$", deploy), ["pages", "id-token"])
+
     def test_no_version_written_into_a_workflow(self):  # audit #34: dev-mac built "0.8.18-dev" for months
         for where, line in lines():
             self.assertNotRegex(line, r"\b\d+\.\d+\.\d+-dev\b", where)

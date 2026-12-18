@@ -15,8 +15,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency: # one deploy at a time; a newer run replaces a waiting one
   group: pages
@@ -40,6 +38,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    permissions: # only here: the build job runs the repository's scripts
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
