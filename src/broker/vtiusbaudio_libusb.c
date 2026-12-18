@@ -59,7 +59,7 @@ static struct {
     int diag;
     uint64_t d_pk, d_ok, d_bad, d_bytes, d_nonzero, d_next;
     uint8_t d_head[16];
-    int16_t pcm[(NP + 5000) * 49 * IN_CH]; // one transfer, or a filled gap of up to 5 s
+    int16_t pcm[NP * 49 * IN_CH]; // one transfer; a filled gap goes out in pieces of that size
 } S;
 
 static double now_ms(void)
