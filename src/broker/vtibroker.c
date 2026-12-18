@@ -96,6 +96,10 @@ static client *g_clients[MAX_CLIENTS];
 static client *g_plugin_owner; // g_cs_clients
 static int is_plugin(const client *c) { return vti_is_plugin(c->name); }
 static int plugin_waits(const client *c) { return vti_client_waits(is_plugin(c), c == g_plugin_owner); } // g_cs_clients held
+static uint32_t state_of(const client *c, int dev_open) // g_cs_clients held
+{
+    return vti_client_state(dev_open, is_plugin(c), c == g_plugin_owner);
+}
 static uint64_t g_hellos; // g_cs_clients: counts plug-in HELLOs, gives each its `since`
 static client *next_plugin_owner(void) // g_cs_clients held, no owner: the longest waiting plug-in (another program) takes over
 {
@@ -445,7 +449,7 @@ static void broadcast(uint16_t type, const void *a, int alen, const void *b, int
             continue;
         if (plugin_waits(c)) { // a waiting plug-in: "another program has it" (2) while the Virus is open, no traffic
             if (type == VTIMSG_STATE) {
-                uint32_t st = alen >= 4 && *(const uint32_t *)a ? 2 : 0;
+                const uint32_t st = state_of(c, alen >= 4 && *(const uint32_t *)a);
                 send_msg(c, type, &st, 4, NULL, 0);
             }
             continue;
@@ -804,11 +808,10 @@ int vti_port_write(const uint8_t *packets, int len)
 static void send_state(client *c)
 {
     EnterCriticalSection(&g_cs_dev);
-    uint32_t st = g_dev != NULL;
+    const int open = g_dev != NULL;
     LeaveCriticalSection(&g_cs_dev);
     EnterCriticalSection(&g_cs_clients);
-    if (st && plugin_waits(c))
-        st = 2;
+    const uint32_t st = state_of(c, open);
     LeaveCriticalSection(&g_cs_clients);
     send_msg(c, VTIMSG_STATE, &st, 4, NULL, 0);
 }
