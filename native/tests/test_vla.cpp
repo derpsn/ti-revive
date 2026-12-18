@@ -3,6 +3,7 @@
 // Own binary (vlatests): the stubs replace libusb's functions, nothing else may link the real library.
 #include "check.h"
 #include <libusb.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
@@ -33,6 +34,22 @@ void record_in(const int16_t *, uint32_t frames, void *)
 {
     std::lock_guard<std::mutex> lk(mu);
     deliveries.push_back(frames);
+}
+
+// the OUT source, slow: how often it was asked before the first IN delivery, and by two threads at once
+std::atomic<int> outs_asked{0}, outs_before_in{-1}, outs_inside{0};
+std::atomic<bool> outs_overlap{false}, at_once{false}; // at_once: an IN transfer comes back as soon as it is queued
+void slow_out(int16_t *, uint32_t, void *)
+{
+    outs_overlap = outs_overlap || ++outs_inside > 1;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    outs_asked++;
+    outs_inside--;
+}
+void first_in(const int16_t *, uint32_t, void *)
+{
+    int none = -1;
+    outs_before_in.compare_exchange_strong(none, outs_asked);
 }
 
 void hand_back(libusb_transfer *t, libusb_transfer_status st) // mu held
@@ -86,6 +103,8 @@ int LIBUSB_CALL libusb_submit_transfer(struct libusb_transfer *t)
         return LIBUSB_ERROR_IO;
     std::lock_guard<std::mutex> lk(mu);
     submitted.push_back(t);
+    if (at_once && t->endpoint == 0x82)
+        hand_back(t, LIBUSB_TRANSFER_COMPLETED);
     return 0;
 }
 int LIBUSB_CALL libusb_cancel_transfer(struct libusb_transfer *t)
@@ -202,6 +221,25 @@ TEST(vla_transfer_alloc_failure_is_an_error)
     vla_stop();
     std::lock_guard<std::mutex> lk(mu);
     CHECK(submitted.empty());
+}
+
+// review item 56: the first IN transfer came back while the OUT lead-in was still being queued
+TEST(vla_out_lead_in_is_done_before_the_first_in_transfer)
+{
+    auto *h = reinterpret_cast<libusb_device_handle *>(0x6);
+    at_once = true;
+    CHECK_EQ(vla_start(nullptr, h, 44100, first_in, slow_out, nullptr), 0);
+    for (int i = 0; i < 2000 && outs_before_in < 0; i++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    at_once = false;
+    for (int i = 0, queued = 0; i < 2000 && queued < VTI_AUDIO_NR; i++) { // all queued again: the stub's cancel knows
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));        // only those, a later one never came back
+        std::lock_guard<std::mutex> lk(mu);
+        queued = (int)std::count_if(submitted.begin(), submitted.end(), [](auto *t) { return t->endpoint == 0x82; });
+    }
+    vla_stop();
+    CHECK_EQ(outs_before_in.load(), 12 + VTI_AUDIO_NP); // the lead-in's packets, then the first IN transfer's mirror
+    CHECK(!outs_overlap);
 }
 
 TEST(vla_delivers_4_ms_pieces_with_80_ms_in_flight)
