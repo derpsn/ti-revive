@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-17 late (session end; steps 2+3 done, VM off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-18 (GitHub check, #78 answered; before: steps 2+3 done, VM off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on,
 all VMs off. Newest pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219 green, 8 assets), INSTALLED on
 Linux, win11 VM and our Mac (user). rc9 = rc8 (ASIO buffer menu E664, ASIO 2048 chop fix unit-tested only, envelope
@@ -24,7 +24,7 @@ in the editor's bottom-right corner (editorsize.h in_resize_grip/grip_fit, Virus
 User 12-17: works in Logic and Live on our Mac. Windows REAPER (VM): Modern grip works.
 
 START HERE next session: `git pull` on round-0.8.47; then
-(1) GitHub with the user: #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
+(1) GitHub with the user: #78 waits on emphazer (reply 12-18); #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
     reply 12-17); #37 waits on packman83 (grip in Logic 10.6.3, reply 12-17 -7817235265; also still the Access AU
     project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
 (2) Windows check of rc9: DONE 12-17 late in the win11 VM without a Virus (log): Sound School placement, drag,
@@ -66,17 +66,17 @@ START HERE next session: `git pull` on round-0.8.47; then
   Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
-## Open issues (checked with the user 2026-12-14; check GitHub only together with the user)
+## Open issues (checked with the user 2026-12-18; check GitHub only together with the user)
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #76 | joeysaleri, Windows: Documents on D:, imports went to C:. DONE in rc7 (E663): Windows Documents known folder, CC LIBRARIES page (save place, up to 5 folders), all in one sorted Personal Libraries list, duplicates numbered; user tested rc7 on Linux (works). Reply posted (-7697422446) incl. Mac-remark correction; asks whether imports land on D: | reporter | 2026-12-14 |
+| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Log read: one sync error while presets were switched on the Virus during playback (known, E266/E267; late events still there in 0.8.46), 36 patches of 268/269 bytes skipped as in #36. Asked: anything heard at preset changes? name/source of that library? | emphazer | 2026-12-18 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
-(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16; #69 reporter then wrote it works now, our question 12-17 open; #67 closed quiet 2026-12-17).
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#76 closed by the reporter 2026-12-14, works; #74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16; #69 reporter then wrote it works now, our question 12-17 open; #67 closed quiet 2026-12-17).
 
 ## Round 0.8.47: open tasks
 
