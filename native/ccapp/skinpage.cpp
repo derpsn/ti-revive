@@ -1084,7 +1084,7 @@ private:
                        : "Include test builds: off - checking now for the newest final release.";
             vti::cc::start_update_check_if_due(true);
         } else {
-            msg = std::string(o.title) + (on ? ": on" : ": off") + " - from the next start of the plug-in.";
+            msg = std::string(o.title) + (on ? ": on" : ": off") + " - " + vti::cc::option_when(o.name) + ".";
         }
         std::lock_guard<std::mutex> l(mu_);
         opt_msg_ = vti::cc::fit_text(msg, 107);

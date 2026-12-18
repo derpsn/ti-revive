@@ -145,7 +145,7 @@ private:
                 message_ = err;
             else
                 message_ = std::string(opts[(size_t)i].label) + (on ? ": on" : ": off") +
-                           " - from the next start of the plug-in (reload it or restart the DAW).";
+                           " - " + vti::cc::option_when(opts[(size_t)i].name) + ".";
             refresh(true);
         });
         menu->forget();

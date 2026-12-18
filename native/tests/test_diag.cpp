@@ -127,6 +127,15 @@ TEST(diag_plugin_options)
         CHECK(wayland_editor());
         old ? setenv("VTI_NATIVE_WAYLAND", keep.c_str(), 1) : unsetenv("VTI_NATIVE_WAYLAND");
     }
+    // review item 38: what the service or sign-in reads was said to wait for the next start of the plug-in
+    for (auto &o : opts) {
+        const std::string n = o.name, when = option_when(n);
+        const bool plugin = when.find("start of the plug-in") != std::string::npos;
+        CHECK(plugin == (n != "free-midi-in" && n != "midi-signin" && n != "ctrl-cc" && n != "snow-idle-slow" &&
+                         n != "update-check" && n != "update-check-rc"));
+        const std::string line = std::string(o.title) + ": off - " + when + ".";
+        CHECK(fit_text(line, 107) == line); // the skin's status line
+    }
     // update-check-rc (0.8.46, #71): the update check also offers test builds (pre-releases), OFF by default; the
     // Control Center's own job like update-check, and the hint says it needs the update check
     CHECK(std::string(opts[14].name) == "update-check-rc" && !opts[14].default_on && !plugin_option("update-check-rc"));

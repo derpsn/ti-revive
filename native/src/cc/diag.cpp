@@ -178,6 +178,18 @@ const std::vector<PluginOption> &plugin_options()
 
 bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow" || name == "free-midi-in"; }
 
+const char *option_when(const std::string &name)
+{
+    if (name == "free-midi-in")
+        return "from the end of the next TI Revive session";
+    if (name == "midi-signin" || name == "ctrl-cc")
+        return "from the next sign-in (sign out and in, or restart)";
+    if (name == "update-check" || name == "update-check-rc") // the Control Center's own job
+        return "when the Control Center opens next";
+    return option_applies_at_once(name) ? "TI Revive's service picks it up within a few seconds"
+                                        : "from the next start of the plug-in (reload it or restart the DAW)";
+}
+
 // free-midi-in unlinks the Virus, ctrl-cc keeps it linked from sign-in on: both on made them take turns (#70, E643)
 const char *option_excludes(const std::string &name)
 {

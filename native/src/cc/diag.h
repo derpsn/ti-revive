@@ -45,6 +45,8 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error); //
 // true for an option TI Revive's service reads by itself (snow-idle-slow every 2 s, free-midi-in when a session
 // ends), so a change applies without restarting the plug-in
 bool option_applies_at_once(const std::string &name);
+// when a change of the option applies, the end of "<title>: on - ..." (no full stop)
+const char *option_when(const std::string &name);
 // the option switched off when `name` is switched on (free-midi-in vs ctrl-cc, #70/#64), else nullptr
 const char *option_excludes(const std::string &name);
 

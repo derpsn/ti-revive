@@ -355,12 +355,7 @@ static int option(int argc, char **argv)
         fprintf(stderr, "tirevive-cc: %s\n", err.c_str());
         return 1;
     }
-    printf("%s %s; %s.\n", argv[2], argv[3],
-           !strcmp(argv[2], "free-midi-in")              ? "takes effect when the next TI Revive session ends"
-           : !strcmp(argv[2], "midi-signin")             ? "takes effect at the next sign-in"
-           : !strcmp(argv[2], "ctrl-cc")                 ? "takes effect when TI Revive's service starts next"
-           : vti::cc::option_applies_at_once(argv[2]) ? "TI Revive's service picks it up within a few seconds"
-                                                      : "takes effect when the plug-in starts");
+    printf("%s %s - %s.\n", argv[2], argv[3], vti::cc::option_when(argv[2]));
     return 0;
 }
 

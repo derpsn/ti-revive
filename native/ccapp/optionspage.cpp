@@ -101,13 +101,9 @@ public:
             message_->setText(on ? "Panel as MIDI controller: on - from the next sign-in (sign out and in, or restart); "
                                    "TI Revive's service then runs the whole time."
                                  : "Panel as MIDI controller: off - from the next sign-in (sign out and in, or restart).");
-        else if (vti::cc::option_applies_at_once(opts[(size_t)i].name))
-            message_->setText((std::string(opts[(size_t)i].title) + (on ? ": on" : ": off") +
-                               " - TI Revive's service picks it up within a few seconds.")
-                                  .c_str());
         else
             message_->setText((std::string(opts[(size_t)i].title) + (on ? ": on" : ": off") +
-                               " - from the next start of the plug-in (reload it or restart the DAW).")
+                               " - " + vti::cc::option_when(name) + ".")
                                   .c_str());
         if (update && (on || name == "update-check-rc")) // does nothing while the update check is off
             vti::cc::start_update_check_if_due(true);
