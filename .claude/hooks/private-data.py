@@ -11,7 +11,7 @@ Two layers, one rule set:
               ends up in the public history.
   Claude Code PreToolUse (Bash), JSON on stdin (exit 2 blocks the call): gh posts that never pass through git
               (issue/PR comments, PR and release texts, --body/--body-file/-F/--notes-file, gh api fields) and the
-              message of an inline `git commit -m`. Wrappers (timeout, env, flock, sh -c, ( ), $( )) are seen through,
+              message of an inline `git commit -m` or of `git tag`. Wrappers (timeout, env, flock, sh -c, ( ), $( )) are seen through,
               and `git commit/push` with --no-verify or its own core.hooksPath is refused, because it would skip the
               git hooks. A command with gh or git commit/push that cannot be parsed is refused too.
 
@@ -81,18 +81,24 @@ def default_pattern_file():
     return os.path.join(root, "work", "private-patterns.txt")
 
 
+BAD_PATTERNS = []
+
+
 def load_personal(path):
     rules = []
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
     except OSError:
         return rules
-    for line in lines:
+    for n, line in enumerate(lines, 1):
         word = line.strip()
         if not word or word.startswith("#"):
             continue
-        rules.append(re.compile(word[3:] if word.startswith("re:") else re.escape(word), re.I))
+        try:
+            rules.append(re.compile(word[3:] if word.startswith("re:") else re.escape(word), re.I))
+        except re.error as e:  # reported, and so blocked: a traceback's exit 1 would let the call through
+            BAD_PATTERNS.append(f"{os.path.basename(path)} line {n} is no valid pattern ({e.msg}): fix it")
     return rules
 
 
@@ -147,6 +153,7 @@ def scan_text(text, personal, where):
 
 
 def report(findings, code):
+    findings = BAD_PATTERNS + findings
     if not findings or os.environ.get("PRIVATE_DATA_OK") == "1":
         return 0
     print("Private data check: this would make private data public:", file=sys.stderr)
@@ -186,6 +193,8 @@ def git_mode(args, personal):
             parts = line.split()
             if len(parts) != 4 or parts[1] == ZERO:  # malformed, or a branch deletion
                 continue
+            if git("cat-file", "-t", parts[1]).strip() == "tag":  # an annotated tag: its message and the tagger
+                findings += scan_text(git("cat-file", "tag", parts[1]), personal, "tag " + parts[0])
             for c in commits_to_push(parts[1], parts[3]):
                 short = c[:9]
                 findings += scan_text(git("log", "-1", "--format=%B", c), personal, f"commit {short} message")
@@ -218,7 +227,7 @@ def install():
 
 # ---- Claude Code PreToolUse ----
 
-BODY_FILE_FLAGS = {"--body-file", "-F", "--notes-file", "--input"}
+BODY_FILE_FLAGS = {"--body-file", "-F", "--notes-file", "--input", "--file"}
 BODY_FLAGS = {"--body", "-b", "--notes", "-n", "--title", "-t", "-m", "--message", "-f", "--field", "--raw-field"}
 
 
@@ -493,15 +502,48 @@ def skips_hooks(seg):
     return False
 
 
+def publishes_text(seg):
+    """The kind of a command whose words go public: "gh", "commit", "tag", else ""."""
+    if seg[:1] == ["gh"]:
+        return "gh"
+    sub = git_subcommand(seg)[0] if seg[:1] == ["git"] else ""
+    return sub if sub in ("commit", "tag") else ""
+
+
+# a text or file option behind others in one word (-am, -dF) and with its value attached (-bTEXT, -b=TEXT, -Fkey=@f)
+ATTACHED = {"gh": re.compile(r"-([dpwe]*)([bFntmf])=?(.*)", re.S), "git": re.compile(r"-([^-mFCctu]*)([mF])(.*)", re.S)}
+
+
+def split_options(seg):
+    """`seg` with attached option values as words of their own: -bTEXT and --body=TEXT become -b TEXT, --body TEXT."""
+    out, i = seg[:1], 1
+    while i < len(seg):
+        tok = seg[i]
+        m = ATTACHED[seg[0]].fullmatch(tok)
+        flag, eq, val = tok.partition("=")
+        i += 1
+        if m and (m[1] or m[3]):
+            out += ["-" + m[2]] + ([m[3]] if m[3] else seg[i:i + 1])
+            i += not m[3]
+        elif eq and flag.startswith("--") and flag in BODY_FILE_FLAGS | BODY_FLAGS:
+            out += [flag, val]
+        else:
+            out.append(tok)
+            if tok in BODY_FILE_FLAGS | BODY_FLAGS | {HERE, STDIN}:  # its value is no option
+                out += seg[i:i + 1]
+                i += 1
+    return out
+
+
 def texts_to_check(seg, unreadable):
-    """The texts a gh or git commit command would publish (file contents, not their paths); what it cannot read goes to
+    """The texts a gh, git commit or git tag command would publish (file contents, not their paths); what it cannot read goes to
     `unreadable`."""
-    if not seg:
+    kind = publishes_text(seg)
+    if not kind:
         return []
-    is_gh = seg[0] == "gh"
-    is_commit = seg[0] == "git" and git_subcommand(seg)[0] == "commit"
-    if not (is_gh or is_commit):
-        return []
+    is_gh = kind == "gh"
+    # git tag runs no git hook; a commit's file is read by the commit-msg hook
+    flags = BODY_FILE_FLAGS | BODY_FLAGS if is_gh else {"-m", "--message"} | ({"-F", "--file"} if kind == "tag" else set())
     # gh api -X GET sends its fields as a search, nothing is posted
     reads = seg[1:2] == ["api"] and ("-XGET" in seg or "--method=GET" in seg or
                                      any(a in ("-X", "--method") and b == "GET" for a, b in zip(seg, seg[1:])))
@@ -518,13 +560,13 @@ def texts_to_check(seg, unreadable):
     while i < len(seg):
         tok = seg[i]
         flag, eq, val = tok.partition("=")
-        if flag in BODY_FILE_FLAGS | BODY_FLAGS and (is_gh or flag in ("-m", "--message")):
+        if flag in flags:
             arg = val if eq else (seg[i + 1] if i + 1 < len(seg) else "")
             if not eq:
                 i += 1
             if flag in BODY_FILE_FLAGS:
                 key, kv, v = arg.partition("=")
-                if kv and flag == "-F":  # gh api -F key=@file or key=value
+                if kv and flag == "-F" and is_gh:  # gh api -F key=@file or key=value
                     if v.startswith("@"):
                         out.append(read_body_file(v[1:], unreadable))
                     else:
@@ -566,10 +608,12 @@ def claude_mode(personal):
         if skips_hooks(seg):
             findings.append("git commit/push with --no-verify or core.hooksPath skips the private-data git hooks; run it "
                             "without that")
+        if publishes_text(seg):
+            seg = split_options(seg)
         unreadable = []
         for text in texts_to_check(seg, unreadable):
             findings += scan_text(text, personal, " ".join(seg[:2]).replace(SUBST, "").replace(VAR, "$"))
-        findings += ["gh text from " + p + ": the check cannot read it; use --body-file with a regular file or a "
+        findings += [seg[0] + " text from " + p + ": the check cannot read it; use --body-file with a regular file or a "
                      "<<'EOF' heredoc so it can be checked" for p in unreadable]
         previous, before = before, seg
         if seg[0] != "gh" or HERE in seg or not any(a in BODY_FILE_FLAGS and b == "-" for a, b in zip(seg, seg[1:])):

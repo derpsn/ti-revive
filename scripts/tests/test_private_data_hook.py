@@ -232,6 +232,15 @@ class GitHooks(Base):
                           stdin=f"refs/heads/main {head} refs/heads/main {base}\n")
         self.assertEqual(r.returncode, 1)
 
+    def test_pre_push_scans_tag_messages(self):  # review item 20
+        base = self.git("rev-parse", "HEAD")
+        self.git("tag", "-a", "v1", "-m", "thanks secretname")
+        tag = self.git("rev-parse", "v1")
+        r = self.run_hook("--git", "pre-push", "origin", "url", stdin=f"refs/tags/v1 {tag} refs/tags/v1 {ZERO}\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("tag", r.stderr)
+        self.assertNotEqual(tag, base)
+
     def test_pre_push_new_branch_scans_only_its_own_commits(self):
         self.commit("old.txt", "/home/alice/old\n", "old leak already on the remote")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
@@ -283,6 +292,37 @@ class ClaudeHook(Base):
 
     def test_gh_inline_body_blocks(self):
         self.assertEqual(self.bash('gh issue comment 41 --body "from secretname"').returncode, 2)
+
+    def test_attached_short_options_block(self):  # review item 19: only "-b TEXT" and "--body=TEXT" were read
+        self.write("note.txt", "from secretname\n")
+        f = os.path.join(self.repo, "note.txt")
+        for cmd in ('gh issue comment 1 -b"for secretname"', "gh issue comment 1 -b='for secretname'",
+                    f"gh issue comment 1 -F{f}", f"gh pr create -t x -dF{f}",
+                    "gh api repos/o/r/issues -fbody='for secretname'", f"gh api repos/o/r/issues -Fbody=@{f}",
+                    "echo x | gh issue comment 1 -F-", "echo x | gh issue comment 1 --body-file=-",
+                    'git commit -m"for secretname"', "git commit -am 'for secretname'"):
+            self.assertEqual(self.bash(cmd).returncode, 2, cmd)
+        for cmd in ('gh issue comment 1 -b"all fine"', "gh issue list -Rderpsn/ti-revive -L5", "gh api x -XGET -fq=1",
+                    "gh issue comment 1 -b '-Fmissing'"):
+            self.assertEqual(self.bash(cmd).returncode, 0, cmd)
+
+    def test_git_tag_message_blocks(self):  # review item 20: no git hook runs at git tag
+        self.write("note.txt", "from secretname\n")
+        f = os.path.join(self.repo, "note.txt")
+        for cmd in ("git tag -a v1 -m 'for secretname'", "git tag -am 'for secretname' v1", f"git tag -a v1 -F {f}",
+                    f"git tag v1 --file={f}", "git -C . tag v1 --message='for secretname'"):
+            self.assertEqual(self.bash(cmd).returncode, 2, cmd)
+        for cmd in ("git tag", "git tag -n5 -l 'v*'", "git tag -a v1 -m 'release 1'"):
+            self.assertEqual(self.bash(cmd).returncode, 0, cmd)
+
+    def test_bad_pattern_blocks(self):  # review item 21: a traceback ends with 1, which does not stop the call
+        self.write("work/private-patterns.txt", "fine\nre:host-[0-9\n")
+        r = self.bash("gh issue comment 1 -b hello")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("line 2", r.stderr)
+        self.assertNotIn("host-", r.stderr)  # the patterns are private themselves
+        self.assertEqual(self.bash("ls").returncode, 0)
+        self.assertEqual(self.run_hook("--git", "pre-commit").returncode, 1)
 
     def test_gh_clean_body_passes(self):
         body = os.path.join(self.tmp.name, "reply.md").replace(os.sep, "/")
