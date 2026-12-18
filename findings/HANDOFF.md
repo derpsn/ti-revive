@@ -42,8 +42,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 - **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
-- **0.8.47-rc2..rc8** (12-12..14, log): Modern skin alpha, Options window, #74-#77. Native Wayland NOT in release
-  builds (user). Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
+- Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
 - Installed: rc9 everywhere (Linux install.sh, win11 setup.exe /quiet, Mac pkg by the user; 2026-12-17). Mac
   pushes: `scripts/mac.sh push <unpacked folder> Downloads/` (the Mac sleeps often), user installs.
 
