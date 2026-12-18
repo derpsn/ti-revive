@@ -6,6 +6,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -64,8 +65,13 @@ public:
     int load_template_file(const std::vector<uint8_t> &bytes, int t);
     bool load_file(const std::string &path);          // false: no file or no records in it
     bool save_file(const std::string &path) const;    // whole: a temporary file renamed over the old one
+    // an edit of the templates kept in `path`: on the file's content of now (another instance may have saved its own
+    // edits since we read it), then saved. `edit` false: nothing to save; returns that. A failed save leaves the edit
+    // here and says so in `error`. A file that cannot be read as templates is kept as "<path>.bak". "": memory only
+    bool edit_file(const std::string &path, const std::function<bool(RemoteTemplates &)> &edit, std::string &error);
 
 private:
+    bool unsaved_ = false; // edits the last save did not get into the file: it must not replace them
     std::vector<uint8_t> container(int first, int last) const;
     std::array<std::vector<uint8_t>, kTemplates> names_;
     std::array<std::array<std::vector<uint8_t>, kKnobs>, kTemplates> knobs_;

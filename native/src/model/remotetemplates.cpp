@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <mutex>
 
 namespace vti {
 
@@ -397,6 +398,36 @@ bool RemoteTemplates::load_file(const std::string &path)
 bool RemoteTemplates::save_file(const std::string &path) const
 {
     return u8write_atomic(path, cache());
+}
+
+bool RemoteTemplates::edit_file(const std::string &path, const std::function<bool(RemoteTemplates &)> &edit,
+                                std::string &error)
+{
+    // the instances in one DAW take turns, as in commit_library (and the same shortcut: another process can still
+    // write between the load and the rename, a lock file if that ever happens to someone)
+    static std::mutex one_at_a_time;
+    std::lock_guard<std::mutex> lk(one_at_a_time);
+    RemoteTemplates disk = *this;
+    const bool readable = !path.empty() && disk.load_file(path);
+    if (readable && !unsaved_)
+        *this = std::move(disk);
+    if (!edit(*this))
+        return false;
+    if (path.empty())
+        return true;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!readable && fs::exists(u8path(path), ec) &&
+        !fs::copy_file(u8path(path), u8path(path + ".bak"), fs::copy_options::overwrite_existing, ec)) {
+        error = "no backup of the unreadable file";
+        unsaved_ = true;
+        return true;
+    }
+    fs::create_directories(u8path(path).parent_path(), ec);
+    unsaved_ = !save_file(path);
+    if (unsaved_)
+        error = "cannot write the file";
+    return true;
 }
 
 std::string remote_text(const std::string &param, const RemoteTemplates &t, int selected, int knob)

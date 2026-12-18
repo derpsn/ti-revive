@@ -3471,8 +3471,10 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
         std::vector<uint8_t> rec;
         {
             std::lock_guard<std::mutex> lk(remote_mu_);
-            remote_.set_channel_enabled(sel < 0 ? 0 : sel, value != 0);
-            save_remote_templates();
+            edit_remote_templates([&](RemoteTemplates &r) {
+                r.set_channel_enabled(sel < 0 ? 0 : sel, value != 0);
+                return true;
+            });
             rec = remote_edit_record(path, remote_, sel, 0);
         }
         send_remote({rec});
@@ -3741,14 +3743,13 @@ void VirusPlugin::load_remote_templates()
 #endif
 }
 
-void VirusPlugin::save_remote_templates()
+bool VirusPlugin::edit_remote_templates(const std::function<bool(RemoteTemplates &)> &edit)
 {
-    if (remote_path_.empty())
-        return;
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(remote_path_).parent_path(), ec);
-    if (!remote_.save_file(remote_path_))
-        vti::errf("Virus TI native: cannot write %s\n", remote_path_.c_str());
+    std::string err;
+    const bool done = remote_.edit_file(remote_path_, edit, err);
+    if (!err.empty())
+        vti::errf("Virus TI native: REMOTE templates not saved: %s\n", err.c_str());
+    return done;
 }
 
 bool VirusPlugin::set_remote_text(const std::string &param, const std::string &text)
@@ -3757,9 +3758,8 @@ bool VirusPlugin::set_remote_text(const std::string &param, const std::string &t
     std::vector<uint8_t> rec;
     {
         std::lock_guard<std::mutex> lk(remote_mu_);
-        if (!remote_set_text(param, remote_, sel, knob, text))
+        if (!edit_remote_templates([&](RemoteTemplates &r) { return remote_set_text(param, r, sel, knob, text); }))
             return false;
-        save_remote_templates();
         rec = remote_edit_record(param, remote_, sel, knob);
     }
     send_remote({rec});
@@ -3829,9 +3829,8 @@ bool VirusPlugin::load_remote_template(const std::string &path)
     std::vector<std::vector<uint8_t>> records;
     {
         std::lock_guard<std::mutex> lk(remote_mu_);
-        if (remote_.load_template_file(d, sel < 0 ? 0 : sel) == 0)
+        if (!edit_remote_templates([&](RemoteTemplates &r) { return r.load_template_file(d, sel < 0 ? 0 : sel) > 0; }))
             return false;
-        save_remote_templates();
         records = remote_.template_records(sel < 0 ? 0 : sel);
     }
     send_remote(records); // the original sends the loaded template's records (E200)

@@ -878,7 +878,7 @@ private:
     std::vector<KnobTemplate> knob_templates_;
     bool knob_templates_read_ = false;
     void load_remote_templates();
-    void save_remote_templates(); // remote_mu_ held
+    bool edit_remote_templates(const std::function<bool(RemoteTemplates &)> &edit); // and save; remote_mu_ held
     void send_remote(const std::vector<std::vector<uint8_t>> &records); // to the Virus on cable 3 (not remote_mu_)
     void set_lcd(const std::string &param, const std::string &value, const std::string &part, const std::string &before);
     std::string search_;                                    // browser search text
