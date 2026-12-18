@@ -234,8 +234,14 @@ public:
     // IASIO
     ASIOBool init(void *) override
     {
-        if (inited_)
+        if (inited_ && !stream_lost())
             return 1;
+        if (inited_) { // a host that answers our reset request with init() on the same instance: everything again
+            stop();
+            inited_ = false;
+            if (ev_)
+                CloseHandle(ev_), ev_ = nullptr;
+        }
         std::string err;
         broker_.set_name("TI Revive Virus Audio (ASIO)"); // the broker's internal name for it (owner.h): unchanged
         if (!broker_.open(err)) { // starts tirevive-broker.exe on demand, like the plug-in
@@ -246,6 +252,7 @@ public:
             error_ = "no Virus TI connected";
             return 0;
         }
+        arrivals_ = broker_.device_arrivals(); // before audio(): a Virus that goes and comes back from here on is seen
         // no wish (0): the rate that is set stays - the host's setSampleRate decides right after (review step 4)
         // the flag as soon as the broker streams: a failed open() below must still get its audio off (audit #33)
         audio_on_ = broker_.audio(true, vti::Broker::kAudioWaitMs, 0) == 1;
@@ -497,6 +504,7 @@ private:
     vti::AudioIn audio_;
     HANDLE ev_ = nullptr;
     bool inited_ = false, audio_on_ = false, dying_ = false;
+    uint32_t arrivals_ = 0; // Broker::device_arrivals() when init() asked for the audio
     std::string error_;
     std::vector<ASIOBufferInfo> bufs_;
     std::vector<std::vector<int32_t>> mem_;
@@ -516,6 +524,9 @@ private:
     char log_line_[256] = {};
     bool log_full_ = false, log_stop_ = false;
     std::thread log_thread_;
+
+    // the broker ended or the Virus went and came back since init(): the stream we asked for is over for good
+    bool stream_lost() const { return !broker_.connected() || broker_.device_arrivals() != arrivals_; }
 
     void rt_log(const char *fmt, ...)
     {
@@ -584,6 +595,14 @@ private:
                     cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
                     reset_sent = true;
                 }
+                if (!live())
+                    break;
+            }
+            if (can_reset && !reset_sent && stream_lost()) {
+                rt_log("%p the stream is lost (%s): reset request", (void *)this,
+                       broker_.connected() ? "the Virus came back" : "the broker ended");
+                cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr); // the host opens us again: init() starts over
+                reset_sent = true;
                 if (!live())
                     break;
             }
