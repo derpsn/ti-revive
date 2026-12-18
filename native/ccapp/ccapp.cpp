@@ -110,7 +110,8 @@ public:
         main_->setBackgroundColor(kBack);
         frame_->addView(main_);
         build();
-        nerd_ = tirevive::make_nerd_page(TIREVIVE_VERSION, [this] { show_page(look_); });
+        nerd_ = tirevive::make_nerd_page(TIREVIVE_VERSION, [this] { show_page(look_); },
+                                          [this] { show_page(kOptionsPage); });
         frame_->addView(nerd_);
         options_ = tirevive::make_options_page([this] { show_page(look_); });
         frame_->addView(options_);

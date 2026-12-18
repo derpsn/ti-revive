@@ -12,7 +12,6 @@
 #include "vstgui/lib/cfileselector.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/cbuttons.h"
-#include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/controls/icontrollistener.h"
 #include "vstgui/lib/cvstguitimer.h"
@@ -45,8 +44,9 @@ const char *kMono = "Monospace";
 
 class NerdPage : public CViewContainer, public IControlListener {
 public:
-    NerdPage(std::string version, std::function<void()> back)
-        : CViewContainer(CRect(0, 0, W, H)), version_(std::move(version)), back_(std::move(back))
+    NerdPage(std::string version, std::function<void()> back, std::function<void()> options)
+        : CViewContainer(CRect(0, 0, W, H)), version_(std::move(version)), back_(std::move(back)),
+          options_(std::move(options))
     {
         setBackgroundColor(kBack);
         build();
@@ -96,14 +96,14 @@ public:
             break;
         }
         case kSave: save(); break;
-        case kOptions: options_menu(c); return;
+        case kOptions: options_(); return;
         }
         refresh(true);
     }
 
 private:
     std::string version_;
-    std::function<void()> back_;
+    std::function<void()> back_, options_;
     SharedPointer<CVSTGUITimer> timer_;
     CTextButton *tabs_[3] = {}, *pause_ = nullptr, *clock_ = nullptr, *log_switch_ = nullptr, *record_ = nullptr;
     std::string record_path_;
@@ -127,29 +127,6 @@ private:
         addView(l);
         return l;
     }
-    // A/B switches against the original (diag.h plugin_options): a checked entry = the option is on (settings
-    // file); a click flips it. Like the log switch, the plug-in reads them when an instance starts
-    void options_menu(CControl *from)
-    {
-        auto *menu = new COptionMenu();
-        for (auto &o : vti::cc::plugin_options())
-            menu->addEntry(o.label)->setChecked(vti::cc::plugin_option(o.name));
-        CPoint where(from->getViewSize().left, from->getViewSize().bottom);
-        menu->popup(getFrame(), where, [this](COptionMenu *m) {
-            const int i = m->getLastResult();
-            const auto &opts = vti::cc::plugin_options();
-            if (i < 0 || i >= (int)opts.size())
-                return;
-            std::string err, state;
-            const bool on = !vti::cc::plugin_option(opts[(size_t)i].name);
-            if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err, &state))
-                message_ = err;
-            else
-                message_ = state + " - " + vti::cc::option_when(opts[(size_t)i].name) + ".";
-            refresh(true);
-        });
-        menu->forget();
-    }
     CTextButton *button(CCoord x, CCoord y, CCoord w, int tag, const char *title)
     {
         auto *b = new CTextButton(CRect(x, y, x + w, y + 26), this, tag, title);
@@ -163,7 +140,7 @@ private:
         title->setSize(16);
         title->setStyle(kBoldFace);
         label(CRect(M, 10, W - M - 312, 34), kText, title)->setText("Nerd mode: what TI Revive is doing");
-        button(W - M - 190, 10, 90, kOptions, "Options...");
+        button(W - M - 190, 10, 90, kOptions, "Options");
         button(W - M - 90, 10, 90, kBack_, "Back");
         tabs_[0] = button(M, 44, 80, kLiveTab, "Live");
         tabs_[1] = button(M + 86, 44, 100, kPluginTab, "Plug-in log");
@@ -293,9 +270,9 @@ private:
 
 } // namespace
 
-CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back)
+CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back, std::function<void()> options)
 {
-    auto *p = new NerdPage(version, std::move(back));
+    auto *p = new NerdPage(version, std::move(back), std::move(options));
     p->setVisible(false);
     return p;
 }
