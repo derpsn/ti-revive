@@ -31,6 +31,7 @@ extern "C" {
 #include "ratemeter.h"
 #include "outfill.h"
 #include "ratesw.h"
+#include "model/nowms.h"
 #include <chrono>
 #include <map>
 #include <memory>
@@ -98,16 +99,10 @@ static Float64 nominal_rate(AudioObjectID dev)
     return r;
 }
 
-static uint32_t now_ms()
-{
-    using namespace std::chrono;
-    return (uint32_t)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
 // set the nominal rate and wait (up to 1 s) until the device reports it: the change is asynchronous
 static bool set_nominal_rate(MacAudio *m, Float64 r)
 {
-    vti_rate_switched(&m->guard, now_ms());
+    vti_rate_switched(&m->guard, (uint32_t)vti::now_ms());
     if (AudioObjectSetPropertyData(m->dev, &kRateAddr, 0, nullptr, sizeof r, &r))
         return false;
     for (int i = 0; i < 100; i++) {
@@ -454,7 +449,7 @@ int AudioIn::request_rate(int rate)
 #ifdef __APPLE__
     auto *m = (MacAudio *)mac_;
     const uint32_t want = vti_rate_valid((uint32_t)rate);
-    if (!m || load_acquire(&m->ring->rate) == want || !vti_rate_may_switch(&m->guard, now_ms()))
+    if (!m || load_acquire(&m->ring->rate) == want || !vti_rate_may_switch(&m->guard, (uint32_t)vti::now_ms()))
         return this->rate();
     switch_rate(m, want);
 #else

@@ -207,12 +207,6 @@ bool DeviceOut::other_owner() const
 // #51: the newest block the DAW processed in an instance of this process that has no Virus (steady ms, -1 = none)
 static std::atomic<int64_t> g_waiting_played_ms{-1};
 
-static int64_t steady_ms()
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-}
-
 void DeviceOut::note_processed(int64_t ms)
 {
     processed_ms_.store(ms, std::memory_order_relaxed);
@@ -222,7 +216,7 @@ void DeviceOut::note_processed(int64_t ms)
 
 bool DeviceOut::yield_due() const
 {
-    const int64_t now = steady_ms(), mine = processed_ms_.load(std::memory_order_relaxed),
+    const int64_t now = now_ms(), mine = processed_ms_.load(std::memory_order_relaxed),
                   other = g_waiting_played_ms.load(std::memory_order_relaxed);
     auto ago = [now](int64_t t) { return t < 0 ? -1 : (int)std::min<int64_t>(now - t, 1 << 30); };
     return vti::slot_yield(ago(mine), ago(other));
@@ -479,9 +473,7 @@ bool DeviceOut::send_rt(const uint8_t *msg, size_t n, int64_t stamp, bool live)
         return true;
     }
     if (n >= 3 && (msg[0] & 0xF0) == 0x90 && msg[2] != 0) // a note is due soon: FreezeWatch's "nothing came" (E493)
-        last_note_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(
-                               std::chrono::steady_clock::now().time_since_epoch()).count(),
-                           std::memory_order_relaxed);
+        last_note_ms.store(now_ms(), std::memory_order_relaxed);
     size_t w = rt_w_.load(std::memory_order_relaxed);
     if (n > sizeof rt_[0].data || w - rt_r_.load(std::memory_order_acquire) >= RT_SLOTS) {
         // full (a runaway host while the budget holds the flood back): counted, and a lost note-off is answered with
@@ -1023,8 +1015,7 @@ void DeviceOut::run()
         scan_audio();
         if (slip_fired_) { // E488: the Virus delivers this stream byte-slipped - no marker, notes off time, until it restarts
             slip_fired_ = false;
-            const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                    std::chrono::steady_clock::now().time_since_epoch()).count();
+            const int64_t now = now_ms();
             // the slipped sync marker found it in silence (E561), else two slipped windows (ratio)
             char how[48];
             if (slip_.marker_seen())
@@ -1071,9 +1062,7 @@ void DeviceOut::run()
         }
         // E493: the Virus' audio froze (the same frame for a second while a note was due); only a power cycle of the
         // Virus helped, so the editor tells the user (its alert page) - nothing is sent to the Virus
-        if (audio_ok() && freeze_.check(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                            std::chrono::steady_clock::now().time_since_epoch()).count(),
-                                        last_note_ms.load(std::memory_order_relaxed), (int)rate.load())) {
+        if (audio_ok() && freeze_.check(now_ms(), last_note_ms.load(std::memory_order_relaxed), (int)rate.load())) {
             freezes.fetch_add(1, std::memory_order_relaxed);
             log("Virus TI native: the Virus stopped sending audio (the same frame for %.1f s while notes were due, "
                 "E493) - switch the Virus off and on again\n", (double)freeze_.run_frames() / std::max(1, (int)rate.load()));
@@ -1081,9 +1070,7 @@ void DeviceOut::run()
         // the stream stood still while time went on and runs on (macOS sleep pauses Core Audio, E207): the Virus'
         // stamp clock did not stop, so the anchor is off by the pause - a new timeline and sync ping, as after a
         // reconnect (process() re-anchors on the generation change)
-        if (audio_ok() && stall_.update(audio_.newest_frame(),
-                                       std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now().time_since_epoch()).count(),
+        if (audio_ok() && stall_.update(audio_.newest_frame(), now_ms(),
                                        (int)rate.load(std::memory_order_relaxed))) { // frames, not only time (S089)
             log("Virus TI native: the Virus' audio stood still (sleep?) - set-up, state and a new timeline again\n");
             generation++;
@@ -1091,8 +1078,7 @@ void DeviceOut::run()
             // E472: macOS may keep the Virus' stream gapped after a sleep until it re-enumerates the device (a replug
             // cured it every time); ask the broker for that software replug, at most once a minute (ReplugGate)
             if (!audio_.broker_ring() && // the libusb-audio test: the broker holds the device, no replug (E511)
-                replug_gate_.allow(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                       std::chrono::steady_clock::now().time_since_epoch()).count()) &&
+                replug_gate_.allow(now_ms()) &&
                 broker_.reenumerate())
                 log("Virus TI native: asked the broker to re-enumerate the Virus after the sleep (E472)\n");
 #endif
@@ -1103,9 +1089,7 @@ void DeviceOut::run()
         // the Virus streams at the other rate than Core Audio says (E377: after a power cycle or another program): away
         // and back, as a rate change in the DAW does; the ring's new rate gives a new timeline below (rate_changed)
         if (uint32_t to = 0; audio_ok()) {
-            const int step = audio_.check_rate(
-                (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now().time_since_epoch()).count(), to);
+            const int step = audio_.check_rate((uint32_t)now_ms(), to);
             if (step == VTI_RELOCK_AWAY)
                 log("Virus TI native: the Virus streams at the other rate than Core Audio says - %u Hz, then back\n", to);
             else if (step == VTI_RELOCK_BACK)

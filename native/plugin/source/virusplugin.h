@@ -19,6 +19,7 @@
 #include "device/keepalive.h"
 #include "device/markerscan.h"
 #include "device/out2route.h"
+#include "model/nowms.h"
 #include "model/hostlog.h"
 #include "device/memsync.h"
 #include "device/answerwatch.h"
@@ -649,10 +650,6 @@ public:
     std::atomic<int> sync_eta_s_{-1};       // see sync_eta()
     int marker_retries_ = 0; // process(): sync pings sent again after "no marker"
     ResyncTimer resync_;     // process(): VTI_NATIVE_RESYNC test switch (S094, E491), off by default
-    static int64_t now_ms()
-    {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    }
     bool wait_until_quiet(); // the bank sync's before_request: waits until a dump in pieces is out
     void wait_virus_ready(); // the bank sync thread at start-up / takeover: probe, then the sync marker (see .cpp)
     void set_sync_progress(int v);   // the original's "Syncing memory" page: 0..126 shown, 127 hidden

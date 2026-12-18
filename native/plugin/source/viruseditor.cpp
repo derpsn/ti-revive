@@ -564,12 +564,6 @@ static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &upd
     }
 }
 
-static long long now_ms()
-{
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
 class PopupView;
 
 // one open menu (the root or a submenu) in its own window (popupwindow.h): draws it and passes the mouse to the
