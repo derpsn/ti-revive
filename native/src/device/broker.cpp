@@ -5,9 +5,7 @@ extern "C" {
 #include "owneruid.h"
 #ifndef _WIN32
 #include "posixutil.h"
-extern "C" {
 #include "sendtimeout.h"
-}
 #endif
 #include "vtiproto.h"
 }

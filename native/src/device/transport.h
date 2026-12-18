@@ -104,15 +104,6 @@ inline void transport_tick(int vv, uint8_t m[11])
 }
 constexpr uint8_t TRANSPORT_STOP = 0xFC;
 
-// the messages of a (re)start (for tests and tools: it allocates)
-inline std::vector<std::vector<uint8_t>> transport_messages(const TransportStart &s)
-{
-    uint8_t f2[3], tick[11];
-    transport_f2(s.spp, f2);
-    transport_tick(s.vv, tick);
-    return {std::vector<uint8_t>(f2, f2 + 3), std::vector<uint8_t>(tick, tick + 11)};
-}
-
 // a restart waits for the block that holds its tick: sent earlier, its later stamp would go out before the next
 // block's notes, and the stamp floor (stamps never go backwards) would move those notes late
 class PendingRestart {
