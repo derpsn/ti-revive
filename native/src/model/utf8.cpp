@@ -93,7 +93,7 @@ bool u8write_atomic(const std::string &path, const std::vector<uint8_t> &data, s
     FILE *f = u8fopen(tmp, "wb");
     if (!f) {
         if (error)
-            *error = "cannot write " + path;
+            *error = "cannot write " + u8str(u8path(path).filename()); // no folder: the text goes into logs (rule 5)
         return false;
     }
     bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
@@ -103,7 +103,7 @@ bool u8write_atomic(const std::string &path, const std::vector<uint8_t> &data, s
         std::filesystem::rename(u8path(tmp), u8path(path), ec);
     if (!ok || ec) {
         if (error)
-            *error = !ok ? "cannot write " + path : ec.message();
+            *error = !ok ? "cannot write " + u8str(u8path(path).filename()) : ec.message();
         std::error_code rm;
         std::filesystem::remove(u8path(tmp), rm);
         return false;

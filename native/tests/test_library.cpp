@@ -319,6 +319,13 @@ TEST(library_create_empty)
     CHECK(load_library_file(path, lib) && lib.dumps.empty());
     CHECK(load_libraries(dir.string()).size() == 1);
     CHECK(!write_empty_library((dir / "no-such-folder" / "x.mid").string(), err) && !err.empty());
+    CHECK(err == "cannot write x.mid"); // the text goes into diag.log: no folder names (rule 5)
+    // an existing library is replaced in one step, never cut short first: its second name keeps the old content
+    const std::string old = (dir / "Old.mid").string(), second = (dir / "second.bin").string();
+    std::ofstream(old) << "patches";
+    std::filesystem::create_hard_link(old, second);
+    CHECK(write_empty_library(old, err) && std::filesystem::file_size(old) == 26);
+    CHECK_EQ((int)std::filesystem::file_size(second), 7);
     fs::remove_all(dir);
 }
 

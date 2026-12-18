@@ -287,16 +287,9 @@ int listed_library(const std::vector<std::string> &paths, const std::string &pat
 bool write_empty_library(const std::string &path, std::string &error)
 {
     // byte for byte the original's empty file (Virus Control 0x180065900 writes it): the end of track at delta 120
-    static const uint8_t empty[] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
-                                    'M', 'T', 'r', 'k', 0, 0, 0, 4, 0x78, 0xFF, 0x2F, 0x00};
-    std::ofstream o(u8path(path), std::ios::binary | std::ios::trunc);
-    o.write((const char *)empty, sizeof empty);
-    o.close();
-    if (!o) {
-        error = "cannot write " + path;
-        return false;
-    }
-    return true;
+    static const std::vector<uint8_t> empty = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+                                              'M', 'T', 'r', 'k', 0, 0, 0, 4, 0x78, 0xFF, 0x2F, 0x00};
+    return u8write_atomic(path, empty, &error); // a library of that name stays whole when the disk is full
 }
 
 // the content save_library writes for `lib`; false: refused, `error` says why

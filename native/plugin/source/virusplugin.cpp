@@ -1430,6 +1430,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         vti::errf("Virus TI native: Snow plug-in, %s (%d parts)\n", df.editor, df.parts);
     if (!files || !dev_.load(files->get(df.remotedevice), err) || !load_automation(files->get(df.automation), autom, err)) {
         // without the user's Access installation there is nothing to show; the host still gets a valid instance
+        err = vti::cc::anonymize(err); // it names the DLL's path (rule 5)
         vti::errf("Virus TI native: %s\n", err.c_str());
         if (diag_enabled()) // no device worker (and so no log) without the files: the reason, e.g. a 32-bit DLL (E345)
             if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
@@ -5335,7 +5336,7 @@ bool VirusPlugin::create_library(const std::string &chosen)
         library_saved(LibraryWrite::Failed, vti::u8str(vti::u8path(path).stem()), err, "");
         return false;
     }
-    library_saved(LibraryWrite::Written, vti::u8str(vti::u8path(path).stem()), err, "created (" + path + ")");
+    library_saved(LibraryWrite::Written, vti::u8str(vti::u8path(path).stem()), err, "created"); // no path (rule 5)
     PatchLibrary lib; // for its print; should the read fail, the first edit reads it again
     load_library_file(path, lib);
     const int listed = listed_library(library_paths(), path);
