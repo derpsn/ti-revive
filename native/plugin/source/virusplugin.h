@@ -674,10 +674,10 @@ public:
                 n = std::max(n, kv.first + 1);
         return n;
     }
-    int library_count() { std::lock_guard<std::mutex> lk(banks_mu_); return (int)lib_names_.size(); }
-    std::string library_name(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_names_.size() ? lib_names_[i] : ""; }
+    int library_count() { std::lock_guard<std::mutex> lk(banks_mu_); return (int)libs_.size(); }
+    std::string library_name(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)libs_.size() ? libs_[i].name : ""; }
     // the menu a library is listed in ("Personal Libraries", "User Libraries", "Public Libraries", E307)
-    std::string library_root(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_roots_.size() ? lib_roots_[i] : ""; }
+    std::string library_root(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)libs_.size() ? libs_[i].root : ""; }
     // the menus to show, in the original's order: "Personal Libraries" always (it has "Create Empty Library"), the
     // others when they hold a library
     std::vector<std::string> library_menus()
@@ -685,7 +685,7 @@ public:
         std::lock_guard<std::mutex> lk(banks_mu_);
         std::vector<std::string> m = {"Personal Libraries"};
         for (const char *r : {"User Libraries", "Public Libraries"})
-            if (std::find(lib_roots_.begin(), lib_roots_.end(), r) != lib_roots_.end())
+            if (std::any_of(libs_.begin(), libs_.end(), [&](const Library &l) { return l.root == r; }))
                 m.push_back(r);
         return m;
     }
@@ -912,8 +912,12 @@ private:
     std::vector<std::vector<uint8_t>> startup_messages() const; // GlobalInit + ParamInit (+ USB IO configuration)
     std::map<int, std::vector<std::vector<uint8_t>>> banks_; // RAM A..D (bank cache, see load_banks), ROM, libraries
     std::vector<std::string> library_paths(); // takes banks_mu_
-    std::vector<std::string> lib_names_, lib_paths_, lib_roots_; // lib_roots_: the library's menu
-    std::vector<uint64_t> lib_prints_; // the library files' content as last read or written here (PatchLibrary::print)
+    struct Library {
+        std::string name, path, root; // root: the menu it is listed in
+        uint64_t print = 0;           // the file's content as last read or written here (PatchLibrary::print)
+    };
+    std::vector<Library> libs_; // library i's patches are banks_[LIB_BASE + i]
+    int add_library(Library lib, const std::vector<std::vector<uint8_t>> &dumps); // banks_mu_ held; its index
     std::mutex banks_mu_;
     void load_banks();
     std::string bank_cache_dir() const;

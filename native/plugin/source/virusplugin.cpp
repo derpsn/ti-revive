@@ -1735,7 +1735,7 @@ void VirusPlugin::reset_members()
     cond_.reset(); // before ed_: it and the meta index point into it
     meta_indexed_ = false, meta_sources_.clear(), meta_retriggers_.clear();
     banks_.clear(), cat_cache_.clear(), results_.clear(), drop_.forget();
-    lib_names_.clear(), lib_paths_.clear(), lib_roots_.clear(), lib_prints_.clear();
+    libs_.clear();
     state_.clear(), state_index_data_ = nullptr, state_loaded_ = false, unread_.clear();
     part_values_.clear(), stored_values_.clear(), ed_part_.clear(), meta_vals_.clear(), meta_cond_.clear();
     undo_.clear(), compare_.clear();
@@ -3915,6 +3915,14 @@ std::string VirusPlugin::bank_cache_dir() const
     return vti::ram_cache_dir(own_cache_dir(), out_ ? out_->slot() : 0);
 }
 
+int VirusPlugin::add_library(Library lib, const std::vector<std::vector<uint8_t>> &dumps)
+{
+    const int i = (int)libs_.size();
+    libs_.push_back(std::move(lib));
+    banks_[LIB_BASE + i] = dumps;
+    return i;
+}
+
 void VirusPlugin::load_banks()
 {
     // the original's three places (E307): on the Mac the factory libraries are in "Public Libraries"
@@ -3932,34 +3940,31 @@ void VirusPlugin::load_banks()
                         fclose(f);
                     }
             }
-            banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
-            lib_names_.push_back(lib.name);
-            lib_paths_.push_back(lib.path);
-            lib_roots_.push_back(root.menu);
-            lib_prints_.push_back(lib.print);
+            add_library({lib.name, lib.path, root.menu, lib.print}, lib.dumps);
         }
     // Personal Libraries come from several folders (#76): a name found more than once gets its number
     std::vector<size_t> personal;
     std::vector<std::string> names;
-    for (size_t i = 0; i < lib_names_.size(); i++)
-        if (lib_roots_[i] == "Personal Libraries")
-            personal.push_back(i), names.push_back(lib_names_[i]);
+    for (size_t i = 0; i < libs_.size(); i++)
+        if (libs_[i].root == "Personal Libraries")
+            personal.push_back(i), names.push_back(libs_[i].name);
     names = vti::numbered_library_names(names);
     for (size_t k = 0; k < personal.size(); k++)
-        lib_names_[personal[k]] = names[k];
-    // sorted by name like one folder (#76: several folders in one menu); the menus group by lib_roots_. Nothing
-    // refers to a library's index yet (only load_banks has run), so the lists and their banks move together
-    std::vector<std::string> n2, p2, r2;
-    std::vector<uint64_t> f2;
+        libs_[personal[k]].name = names[k];
+    // sorted by name like one folder (#76: several folders in one menu); the menus group by root. Nothing refers to a
+    // library's index yet (only load_banks has run), so the list and its banks move together
+    names.clear();
+    for (auto &l : libs_)
+        names.push_back(l.name);
+    std::vector<Library> sorted;
     std::map<int, std::vector<std::vector<uint8_t>>> b2;
-    for (size_t i : vti::library_order(lib_names_)) {
-        b2[LIB_BASE + (int)n2.size()] = std::move(banks_[LIB_BASE + (int)i]);
-        n2.push_back(lib_names_[i]), p2.push_back(lib_paths_[i]), r2.push_back(lib_roots_[i]);
-        f2.push_back(lib_prints_[i]);
+    for (size_t i : vti::library_order(names)) {
+        b2[LIB_BASE + (int)sorted.size()] = std::move(banks_[LIB_BASE + (int)i]);
+        sorted.push_back(libs_[i]);
     }
     for (auto &[b, v] : b2)
         banks_[b] = std::move(v);
-    lib_names_.swap(n2), lib_paths_.swap(p2), lib_roots_.swap(r2), lib_prints_.swap(f2);
+    libs_.swap(sorted);
     // like the original: only the plug-in's own cache; without one the first start syncs the whole RAM
     // the Virus is not chosen yet: Virus 1's folder; sync_banks() loads the right one once it is (#50)
     ram_cache_from_ = bank_cache_dir();
@@ -4868,10 +4873,10 @@ bool VirusPlugin::rename_in_ram(int bank, int program, const std::string &name)
 LibraryWrite VirusPlugin::commit_bank(int library, const std::vector<std::vector<uint8_t>> &after, std::string &err)
 {
     PatchLibrary lib;
-    lib.path = lib_paths_[library], lib.print = lib_prints_[library];
+    lib.path = libs_[library].path, lib.print = libs_[library].print;
     const LibraryWrite r = commit_library(lib, banks_[LIB_BASE + library], after, err,
                                           files_ ? files_->default_page_b() : std::vector<uint8_t>());
-    lib_prints_[library] = lib.print;
+    libs_[library].print = lib.print;
     if (r == LibraryWrite::Changed)
         drop_.forget_library(library);
     return r;
@@ -4884,7 +4889,7 @@ bool VirusPlugin::edit_library(int library, const char *what,
     LibraryWrite r;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        if (library < 0 || library >= (int)lib_paths_.size())
+        if (library < 0 || library >= (int)libs_.size())
             return false;
         auto &cur = banks_[LIB_BASE + library];
         LibraryEdit::Lib after = op(cur);
@@ -4893,7 +4898,7 @@ bool VirusPlugin::edit_library(int library, const char *what,
                 out_->log("Virus TI native: %s in library %d refused\n", what, library + 1);
             return false;
         }
-        name = lib_names_[library];
+        name = libs_[library].name;
         const LibraryEdit::Lib before = cur;
         r = commit_bank(library, after, err); // #41: kept only when the file was written
         if (r == LibraryWrite::Written)
@@ -5114,7 +5119,7 @@ bool VirusPlugin::undo_drop()
         std::lock_guard<std::mutex> lk(banks_mu_);
         library = drop_.undo_library();
         if (library >= 0) {
-            name = lib_names_[library];
+            name = libs_[library].name;
             r = commit_bank(library, drop_.take_library_undo(), err);
             if (r == LibraryWrite::Failed)
                 drop_.take_library_undo(); // not written: the undo stays possible (a second call puts it back)
@@ -5213,9 +5218,9 @@ bool VirusPlugin::backup_ram(std::vector<BankDrop::Write> &w, const std::string 
     std::filesystem::create_directories(vti::u8path(dir), ec);
     // a backup library is found by its file in the Personal Libraries folder, listed or not
     auto path_of = [&dir](const std::string &name) { return vti::u8str(vti::u8path(dir) / vti::u8path(name + ".mid")); };
-    auto listed = [this](const std::string &path) { // index in lib_paths_ or -1 (banks_mu_ held)
-        auto it = std::find(lib_paths_.begin(), lib_paths_.end(), path);
-        return it == lib_paths_.end() ? -1 : (int)(it - lib_paths_.begin());
+    auto listed = [this](const std::string &path) { // index in libs_ or -1 (banks_mu_ held)
+        auto it = std::find_if(libs_.begin(), libs_.end(), [&](const Library &l) { return l.path == path; });
+        return it == libs_.end() ? -1 : (int)(it - libs_.begin());
     };
     const std::vector<uint8_t> page_b = files_ ? files_->default_page_b() : std::vector<uint8_t>();
     // always from the file: another instance may have added its backups since ours was read (C1); the listed copy only
@@ -5249,15 +5254,10 @@ bool VirusPlugin::backup_ram(std::vector<BankDrop::Write> &w, const std::string 
         }
         std::lock_guard<std::mutex> lk(banks_mu_);
         int i = listed(lib.path);
-        if (i < 0) { // listed like a new library (create_library)
-            i = (int)lib_names_.size();
-            lib_names_.push_back(lib.name);
-            lib_paths_.push_back(lib.path);
-            lib_roots_.push_back("Personal Libraries");
-            lib_prints_.push_back(0);
-        }
+        if (i < 0) // listed like a new library (create_library)
+            i = add_library({lib.name, lib.path, "Personal Libraries", 0}, {});
         banks_[LIB_BASE + i] = lib.dumps;
-        lib_prints_[i] = lib.print;
+        libs_[i].print = lib.print;
         drop_.forget_library(i); // its undo would remove these patches again
         // by name, not path: users post their logs (no home folders, AGENTS.md rule 5)
         where += (where.empty() ? "\"" : "\" and \"") + lib.name;
@@ -5342,7 +5342,10 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
 std::vector<std::string> VirusPlugin::library_paths()
 {
     std::lock_guard<std::mutex> lk(banks_mu_);
-    return lib_paths_;
+    std::vector<std::string> paths;
+    for (auto &l : libs_)
+        paths.push_back(l.path);
+    return paths;
 }
 
 bool VirusPlugin::create_library(const std::string &chosen)
@@ -5367,14 +5370,10 @@ bool VirusPlugin::create_library(const std::string &chosen)
         std::lock_guard<std::mutex> lk(banks_mu_);
         if (listed >= 0) { // replaced a listed library: now empty
             banks_[LIB_BASE + listed] = lib.dumps;
-            lib_prints_[listed] = lib.print;
+            libs_[listed].print = lib.print;
             drop_.forget_library(listed); // its undo would bring the replaced patches back
         } else { // listed by its file name, as the original adds it (wherever the file was saved)
-            banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
-            lib_names_.push_back(vti::u8str(vti::u8path(path).stem()));
-            lib_paths_.push_back(path);
-            lib_roots_.push_back("Personal Libraries");
-            lib_prints_.push_back(lib.print);
+            add_library({vti::u8str(vti::u8path(path).stem()), path, "Personal Libraries", lib.print}, lib.dumps);
         }
     }
     ui_dirty_ = true;
@@ -5400,17 +5399,13 @@ LibraryImport VirusPlugin::import_library_file(const std::string &src, int &libr
         std::lock_guard<std::mutex> lk(banks_mu_);
         if (listed >= 0) {
             library = listed;
-            if (lib_prints_[library] != lib.print)
+            if (libs_[library].print != lib.print)
                 drop_.forget_library(library);
         } else {
-            library = (int)lib_names_.size();
-            lib_names_.push_back(r.name);
-            lib_paths_.push_back(r.path);
-            lib_roots_.push_back("Personal Libraries");
-            lib_prints_.push_back(0);
+            library = add_library({r.name, r.path, "Personal Libraries", 0}, {});
         }
         banks_[LIB_BASE + library] = lib.dumps;
-        lib_prints_[library] = lib.print;
+        libs_[library].print = lib.print;
     }
     // the name only, no path (rule 5)
     vti::errf("Virus TI native: library %s %s: %d patch(es), %d skipped\n", r.name.c_str(),
@@ -5454,7 +5449,7 @@ bool VirusPlugin::store_to_library(int part, int library, int slot)
     LibraryWrite r;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        if (library < 0 || library >= (int)lib_paths_.size())
+        if (library < 0 || library >= (int)libs_.size())
             return false;
         auto &b = banks_[LIB_BASE + library];
         if (slot < 0 || slot > (int)b.size() || slot >= 128)
@@ -5464,7 +5459,7 @@ bool VirusPlugin::store_to_library(int part, int library, int slot)
             after.push_back(d);
         else
             after[slot] = d;
-        name = lib_names_[library];
+        name = libs_[library].name;
         r = commit_bank(library, after, err); // #41: kept only when the file was written
         if (r == LibraryWrite::Written)
             drop_.forget(); // an undo of an earlier operation must not write over this SAVE
