@@ -76,10 +76,10 @@ public:
         start();
         return true;
     }
-    void stop_record()
+    bool stop_record() // false: not all of it reached the file (disk full)
     {
         std::lock_guard<std::mutex> l(mu_);
-        end_record("");
+        return end_record("");
     }
     bool recording()
     {
@@ -163,17 +163,19 @@ private:
         if (thread_.joinable())
             thread_.join();
     }
-    void end_record(const std::string &why) // mu_ held; `why`: it ends by itself, the file says so
+    bool end_record(const std::string &why) // mu_ held; `why`: it ends by itself, the file says so. false: cut
     {
         if (!rec_file_)
-            return;
+            return true;
         if (!why.empty())
             fprintf(rec_file_, "ENDED: %s\n", why.c_str());
         if (cap_)
             cap_->summary();
         cap_.reset();
-        fclose(rec_file_);
+        const bool written = !ferror(rec_file_); // sticky: also a line lost earlier
+        const bool ok = fclose(rec_file_) == 0 && written;
         rec_file_ = nullptr;
+        return ok;
     }
     void add(LiveLine &&line) // mu_ held
     {
@@ -292,9 +294,10 @@ private:
         if (!running_)
             return;
         std::lock_guard<std::mutex> l(mu_);
+        const bool rec = rec_file_ != nullptr, whole = end_record("the connection to the broker was lost here");
         status_ = std::string("The connection to the TI Revive broker was lost") +
-                  (rec_file_ ? ", the recording ended there." : ".") + "\nLeave this view and come back to reconnect.";
-        end_record("the connection to the broker was lost here");
+                  (!rec ? "." : whole ? ", the recording ended there." : ", the recording could not be written (disk full?).") +
+                  "\nLeave this view and come back to reconnect.";
         running_ = false;
     }
 };

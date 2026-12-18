@@ -392,6 +392,7 @@ bool collect_logs(const std::string &out_path, const std::string &version, std::
     t = anonymize(t);
     std::ofstream o(u8path(out_path), std::ios::binary);
     o << t;
+    o.close(); // a full disk may fail only here
     if (!o) {
         error = "cannot write " + out_path;
         return false;

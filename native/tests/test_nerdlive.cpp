@@ -65,6 +65,19 @@ TEST(nerdlive_a_lost_broker_ends_the_recording_and_says_so)
     std::filesystem::remove(path);
 }
 
+#ifdef __linux__
+// review item 41: "Recording saved" also when nothing reached the disk
+TEST(nerdlive_a_full_disk_is_told_when_the_recording_stops)
+{
+    FakeBroker fb;
+    tirevive::Live live(fb.path);
+    CHECK(live.start_record("/dev/full", "test"));
+    CHECK(eventually([&] { return line_count(live) == 1; }, 5000));
+    CHECK(!live.stop_record());
+    CHECK(live.stop_record()); // none running
+}
+#endif
+
 TEST(nerdlive_a_recording_that_cannot_be_written_leaves_the_live_view_on)
 {
     FakeBroker fb;

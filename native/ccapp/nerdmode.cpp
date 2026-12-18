@@ -238,10 +238,10 @@ private:
     void record()
     {
         if (live_.recording()) {
-            live_.stop_record();
+            const bool ok = live_.stop_record();
             if (page_ != kLive)
                 live_.stop();
-            message_ = "Recording saved: " + record_path_;
+            message_ = (ok ? "Recording saved: " : "Recording cut, disk full? ") + record_path_;
             return;
         }
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));

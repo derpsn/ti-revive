@@ -483,7 +483,11 @@ static int capture(int argc, char **argv)
         cap.summary();
         printf("Done: %s (%llu messages lost)\n", path.c_str(), (unsigned long long)cap.lost());
     }
-    fclose(f);
+    const bool written = !ferror(f); // sticky: also a line lost earlier
+    if (fclose(f) != 0 || !written) {
+        fprintf(stderr, "tirevive-cc: not all of it could be written to %s (disk full?)\n", path.c_str());
+        return 1;
+    }
     return kept ? 0 : 1;
 }
 

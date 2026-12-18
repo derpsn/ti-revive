@@ -345,6 +345,14 @@ TEST(diag_collect_logs)
     // a folder as the target: cannot be written
     err.clear();
     CHECK(!collect_logs(h.dir.string(), "0.0.1", err) && !err.empty());
+#ifdef __linux__ // a full disk shows when the last buffer is written (review item 41)
+    err.clear();
+    const std::string path = getenv("PATH") ? getenv("PATH") : "";
+    setenv("PATH", "/nonexistent", 1); // no journalctl: the text then fits in the stream's buffer
+    fs::remove(plugin_log_path());
+    CHECK(!collect_logs("/dev/full", "0.0.1", err) && !err.empty());
+    setenv("PATH", path.c_str(), 1);
+#endif
 }
 
 // a settings file that cannot be read or replaced (here: a folder with something in it sits at its name) is reported,

@@ -823,10 +823,10 @@ private:
     void record()
     {
         if (live_.recording()) {
-            live_.stop_record();
+            const bool ok = live_.stop_record();
             if (nerd_mode_ != kNerdLive || page_ != kNerd)
                 live_.stop();
-            nerd_msg_ = vti::cc::fit_text("Recording saved: " + record_path_, 107);
+            nerd_msg_ = vti::cc::fit_text((ok ? "Recording saved: " : "Recording cut, disk full? ") + record_path_, 107);
             return;
         }
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));
