@@ -1192,6 +1192,7 @@ private:
     void panel_message(const std::vector<uint8_t> &msg);
     void send_state();
     void set_part_value(int part, const std::string &path, int value); // keeps the part dump in state_ current
+    void keep_in_state(int part, const std::string &path, int value); // set_part_value: the project's copy of it
 };
 
 } // namespace vti

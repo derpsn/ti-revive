@@ -2037,6 +2037,7 @@ void VirusPlugin::set_part_value(int part, const std::string &path, int value)
         if (ended)
             set_editor_value(DM_PATH, part, 0, false);
     }
+    keep_in_state(part, path, value); // before the value itself: apply_state_to_params() rebuilds the values from it
     {
         std::lock_guard<std::mutex> lk(values_mu_);
         part_values_[part][path] = value;
@@ -2046,6 +2047,10 @@ void VirusPlugin::set_part_value(int part, const std::string &path, int value)
             changed_overflow_ = true;
     }
     values_dirty_ = true; // a partial repaint of the controls showing it (was a full repaint per change)
+}
+
+void VirusPlugin::keep_in_state(int part, const std::string &path, int value)
+{
     if (!single_template_)
         return;
     std::lock_guard<std::mutex> lk(state_mu_);
@@ -5981,7 +5986,8 @@ void VirusPlugin::apply_state_to_params(int stored)
     std::map<int, std::map<std::string, int>> parts;
     std::vector<std::pair<std::pair<std::string, int>, int>> editor_vals;
     {
-        std::lock_guard<std::mutex> lk(state_mu_);
+        // held until the values are replaced too: a knob moved in between was put back to the state's older value
+        std::lock_guard<std::mutex> sl(state_mu_);
         for (auto &r : state_) {
             if (multi_template_) // the stored multi's Detune/Output Select; later page-0x72 records win (R8-2)
                 multi_routing_values(*multi_template_, r, parts);
@@ -6002,8 +6008,6 @@ void VirusPlugin::apply_state_to_params(int stored)
                 for (auto &c : dev_.decode(r))
                     parts[state_part(c.path, c.part)][c.path] = c.value;
         }
-    }
-    {
         std::lock_guard<std::mutex> lk(values_mu_);
         keep_unset_values(parts, part_values_);
         part_values_ = parts;
@@ -6019,12 +6023,17 @@ void VirusPlugin::apply_state_to_params(int stored)
     }
     ui_dirty_ = true;
     for (auto &kv : params_) {
-        auto part = parts.find(kv.second.part);
-        if (part == parts.end())
-            continue;
-        auto v = part->second.find(kv.second.path);
-        if (v != part->second.end())
-            setParamNormalized(kv.first, v->second / 127.0);
+        int now = -1; // the value of this moment, not of the copy above
+        {
+            std::lock_guard<std::mutex> lk(values_mu_);
+            auto part = part_values_.find(kv.second.part);
+            if (part == part_values_.end() || !parts.count(kv.second.part))
+                continue;
+            if (auto v = part->second.find(kv.second.path); v != part->second.end())
+                now = v->second;
+        }
+        if (now >= 0)
+            setParamNormalized(kv.first, now / 127.0);
     }
     meta_init();
 }
