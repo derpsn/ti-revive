@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <sstream>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -29,6 +30,15 @@ std::string lower_ext(const fs::path &p)
 {
     return ascii_lower(u8str(p.extension()));
 }
+
+// FNV-1a, 64 bit: tells one content of a library file from another (PatchLibrary::print)
+uint64_t content_print(const std::vector<uint8_t> &d)
+{
+    uint64_t h = 14695981039346656037ull;
+    for (uint8_t b : d)
+        h = (h ^ b) * 1099511628211ull;
+    return h;
+}
 } // namespace
 
 std::string skip_summary(const PatchLibrary &lib)
@@ -45,27 +55,32 @@ bool load_library_file(const std::string &path, PatchLibrary &lib, const std::ve
     if (!u8read(path, d, (size_t)64 << 20)) // a bank is ~70 KB; a .syx of 128 x 524 bytes far less than the cap
         return false;
     lib.path = path;
+    lib.print = content_print(d);
     lib.dumps.clear();
-    lib.skipped = 0;
+    lib.skipped = lib.other = 0;
     lib.skip_why.clear();
     auto skip = [&](const std::string &why) { // the reason goes into the log line (#36: a .syx we did not have)
         lib.skipped++;
         lib.skip_why[why]++;
     };
     std::vector<std::vector<uint8_t>> found; // in file order
+    int singles = 0; // complete single dumps, kept or skipped
     // SysEx single dumps anywhere in the file (SMF sysex events or raw .syx): 00 20 33 01 <dev> 10 ... F7
     for (size_t i = 0; i + 8 < d.size(); i++) {
         if (!(d[i] == 0x00 && d[i + 1] == 0x20 && d[i + 2] == 0x33 && d[i + 3] == 0x01 && d[i + 5] == 0x10))
             continue;
         // ends at the first status byte: a dump cut off before its F7 does not run into the next one
         auto end = std::find_if(d.begin() + i, d.end(), [](uint8_t b) { return b & 0x80; });
-        if (end == d.end())
+        if (end == d.end()) { // the file ends inside the dump
+            skip("cut off");
             break;
+        }
         if (*end != 0xF7) { // a status byte inside (damaged or foreign file): never on the wire
             skip("a byte above 0x7F");
             i = end - d.begin(); // the next dump's header may follow this byte (its F0)
             continue;
         }
+        singles++;
         std::vector<uint8_t> m = {0xF0};
         m.insert(m.end(), d.begin() + i, end + 1);
         // other sizes are skipped like the original's decoder does (E356). A version we know no format for stays out
@@ -91,6 +106,10 @@ bool load_library_file(const std::string &path, PatchLibrary &lib, const std::ve
         }
         i = end - d.begin();
     }
+    // every SysEx ends with F7; counted after the file and track headers, whose lengths may hold that byte. One in a
+    // foreign file's delta time counts too: at worst a .bak too many
+    const size_t events = d.size() >= 22 && std::equal(d.begin(), d.begin() + 4, "MThd") ? 22 : 0;
+    lib.other = std::max(0, (int)std::count(d.begin() + events, d.end(), 0xF7) - singles);
     // the original shows each patch at its program byte (byte 8), gaps stay empty (E298); when the bytes repeat
     // (other tools' exports, several banks in one file) the file order, as before
     std::vector<bool> used(128, false);
@@ -266,7 +285,8 @@ bool write_empty_library(const std::string &path, std::string &error)
     return true;
 }
 
-bool save_library(const PatchLibrary &lib, std::string &error)
+// the content save_library writes for `lib`; false: refused, `error` says why
+static bool library_bytes(const PatchLibrary &lib, std::vector<uint8_t> &f, std::string &error)
 {
     std::vector<uint8_t> trk;
     auto varlen = [&](uint32_t v) {
@@ -297,13 +317,19 @@ bool save_library(const PatchLibrary &lib, std::string &error)
     }
     varlen(120);
     trk.insert(trk.end(), {0xFF, 0x2F, 0x00});
-    std::vector<uint8_t> f = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60, 'M', 'T', 'r', 'k'};
+    f = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60, 'M', 'T', 'r', 'k'};
     for (int s = 24; s >= 0; s -= 8)
         f.push_back((uint8_t)(trk.size() >> s));
     f.insert(f.end(), trk.begin(), trk.end());
     if (lower_ext(u8path(lib.path)) == ".syx")
         f = std::move(syx);
-    return u8write_atomic(lib.path, f, &error);
+    return true;
+}
+
+bool save_library(const PatchLibrary &lib, std::string &error)
+{
+    std::vector<uint8_t> f;
+    return library_bytes(lib, f, error) && u8write_atomic(lib.path, f, &error);
 }
 
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs)
@@ -329,15 +355,61 @@ std::string xdg_documents_dir(const std::string &home, const std::string &user_d
     return {};
 }
 
-bool commit_library(const PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
-                    const std::vector<std::vector<uint8_t>> &after, std::string &error)
+bool refresh_library(PatchLibrary &lib, const std::vector<uint8_t> &page_b)
 {
-    PatchLibrary out = lib;
-    out.dumps = after;
-    if (!save_library(out, error))
+    std::error_code ec;
+    return load_library_file(lib.path, lib, page_b) || (!fs::exists(u8path(lib.path), ec) && !ec);
+}
+
+// the library file at `path`, content `print`, copied beside it under a name load_libraries does not list
+static bool keep_original(const std::string &path, uint64_t print, std::string &error)
+{
+    std::vector<uint8_t> d, there;
+    if (!u8read(path, d) || content_print(d) != print) {
+        error = "the file changed while it was saved";
         return false;
+    }
+    for (int n = 1; n < 100; n++) {
+        const std::string bak = path + (n == 1 ? "" : "." + std::to_string(n)) + ".bak";
+        std::error_code ec;
+        if (!fs::exists(u8path(bak), ec) && !ec)
+            return u8write_atomic(bak, d, &error);
+        if (u8read(bak, there) && there == d)
+            return true;
+    }
+    error = "no free name for the backup";
+    return false;
+}
+
+LibraryWrite commit_library(PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
+                            const std::vector<std::vector<uint8_t>> &after, std::string &error,
+                            const std::vector<uint8_t> &page_b)
+{
+    // the instances in one DAW take turns. shortcut: another process can still write between the check and the rename
+    // below (milliseconds); a lock file beside the library if that ever happens to someone
+    static std::mutex one_at_a_time;
+    std::lock_guard<std::mutex> lk(one_at_a_time);
+    PatchLibrary disk;
+    disk.path = lib.path, disk.print = lib.print; // what stays when the file is gone
+    if (!refresh_library(disk, page_b)) {
+        error = "the file cannot be read";
+        return LibraryWrite::Failed;
+    }
+    if (disk.print != lib.print) {
+        error = "the file was changed by another instance or program, loaded again";
+        cur = std::move(disk.dumps);
+        lib.print = disk.print;
+        return LibraryWrite::Changed;
+    }
+    PatchLibrary out;
+    out.path = lib.path, out.dumps = after;
+    std::vector<uint8_t> f;
+    if (!library_bytes(out, f, error) || (disk.skipped + disk.other > 0 && !keep_original(lib.path, disk.print, error)) ||
+        !u8write_atomic(lib.path, f, &error))
+        return LibraryWrite::Failed;
     cur = after;
-    return true;
+    lib.print = content_print(f);
+    return LibraryWrite::Written;
 }
 
 std::string documents_library_dir()

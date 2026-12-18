@@ -632,7 +632,7 @@ public:
     LibraryImport import_library_file(const std::string &src, int &library);
     // a short note in the LCD (two lines, no part, no [stored value]) - e.g. what a file drop did
     void lcd_message(const std::string &line1, const std::string &line2);
-    void library_saved(bool ok, const std::string &name, const std::string &err, const std::string &what);
+    void library_saved(LibraryWrite r, const std::string &name, const std::string &err, const std::string &what);
     // a hint while a file is dragged over the browser: on saves the LCD, off restores it (unless a message came)
     void lcd_hint(bool on, const std::string &line1 = {}, const std::string &line2 = {});
     // does a stored patch have category `cat` (filter menu index, 0 = any) and contain `q` in its name?
@@ -906,6 +906,7 @@ private:
     std::vector<std::vector<uint8_t>> startup_messages() const; // GlobalInit + ParamInit (+ USB IO configuration)
     std::map<int, std::vector<std::vector<uint8_t>>> banks_; // RAM A..D (bank cache, see load_banks), ROM, libraries
     std::vector<std::string> lib_names_, lib_paths_, lib_roots_; // lib_roots_: the library's menu
+    std::vector<uint64_t> lib_prints_; // the library files' content as last read or written here (PatchLibrary::print)
     std::mutex banks_mu_;
     void load_banks();
     std::string bank_cache_dir() const;
@@ -1081,7 +1082,9 @@ private:
     // a library operation: `op` makes the library's new patches from the current ones (empty = refused); the old
     // ones are kept for the undo, the file is saved
     bool edit_library(int library, const char *what, const std::function<LibraryEdit::Lib(const LibraryEdit::Lib &)> &op);
-    bool save_library_file(int library); // banks_ -> its file
+    // banks_mu_ held: `after` becomes the library's patches and file, or its patches are read again because someone
+    // else changed the file (commit_library)
+    LibraryWrite commit_bank(int library, const std::vector<std::vector<uint8_t>> &after, std::string &err);
     std::vector<uint8_t> part_dump(int part); // the part's patch as it is now (edits included)
     std::mutex sync_alert_mu_;
     std::atomic<bool> host_playing_{false}; // audio thread -> worker

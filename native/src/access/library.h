@@ -14,6 +14,8 @@ struct PatchLibrary {
     std::vector<std::vector<uint8_t>> dumps; // 524-byte single dumps (TI format) by position; empty = a gap
     int skipped = 0; // single dumps left out: not 267/524 bytes (damaged), Virus C without page B, not convertible
     std::map<std::string, int> skip_why; // the same, by reason ("200 bytes", "version 127", "Virus C without page B")
+    int other = 0; // SysEx that is no single dump (multis, other makers): not loaded, so a rewrite would lose it
+    uint64_t print = 0; // the file's content (a hash) when it was last read or written; 0 = never, matches no file
 };
 
 // "2 x 200 bytes, 1 x version 127": what the log line names after the skipped count (#36); empty without skips
@@ -28,10 +30,18 @@ std::vector<PatchLibrary> load_libraries(const std::string &dir, const std::vect
 // delta 120, bank byte 1, program = position, division 96); gaps are left out. A .syx path gets the same dumps as raw
 // SysEx. Refused (false, nothing written) when a patch sits past position 127 (a .syx of several banks)
 bool save_library(const PatchLibrary &lib, std::string &error);
-// a library change kept only when its file was written (#41): `after` goes to lib.path (lib.dumps is ignored); true and
-// `cur` = `after` when written, else `cur` stays as it was (the browser then shows what the file holds) and `error` says why
-bool commit_library(const PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
-                    const std::vector<std::vector<uint8_t>> &after, std::string &error);
+// `lib.dumps` and `lib.print` as the file at `lib.path` is now. A file that is gone leaves `lib` as it is (its patches
+// are then only here) and is no error; false: the file is there but cannot be read
+bool refresh_library(PatchLibrary &lib, const std::vector<uint8_t> &page_b = {});
+enum class LibraryWrite { Written, Failed, Changed };
+// a library change kept only when its file was written (#41): `after` goes to lib.path (lib.dumps is ignored). Written:
+// `cur` = `after`. Failed: `cur` stays as it was, `error` says why. Changed: another instance or program wrote the file
+// since `lib.print` was taken, so nothing is written and `cur` = the file's patches now. lib.print follows `cur`.
+// A file that is gone is written again; one that cannot be read is not replaced. Before dumps we cannot read or other SysEx
+// are lost with the first rewrite, the file is kept as "<file>.bak" (".2.bak".. when that name is taken by other content)
+LibraryWrite commit_library(PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
+                            const std::vector<std::vector<uint8_t>> &after, std::string &error,
+                            const std::vector<uint8_t> &page_b = {});
 // the original's "Create Empty Library" (E217): the name chosen in its save dialog ends in ".mid" (".midi" loses the
 // "i", any other name gets ".mid"; case-sensitive like the original)
 std::string library_file_name(const std::string &chosen);

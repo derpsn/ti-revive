@@ -165,11 +165,11 @@ TEST(library_commit_keeps_memory_and_file_alike)
     PatchLibrary lib;
     lib.name = "Mine";
     lib.path = (dir / "no-such-folder" / "Mine.mid").string();
-    CHECK(!commit_library(lib, cur, after, err) && !err.empty());
+    CHECK(commit_library(lib, cur, after, err) == LibraryWrite::Failed && !err.empty());
     CHECK(cur.size() == 1 && same_patch(cur[0], single(1))); // unchanged: the browser shows what the file holds
     lib.path = (dir / "Mine.mid").string();
     err.clear();
-    CHECK(commit_library(lib, cur, after, err) && err.empty());
+    CHECK(commit_library(lib, cur, after, err) == LibraryWrite::Written && err.empty());
     CHECK(cur.size() == 2 && same_patch(cur[1], single(2)));
     PatchLibrary back;
     CHECK(load_library_file(lib.path, back) && back.dumps.size() == 2 && same_patch(back.dumps[1], single(2)));
@@ -663,3 +663,180 @@ TEST(library_order_by_name)
                                               "My Patches (2)", "Test"}));
     CHECK(vti::library_order({}).empty());
 }
+
+namespace {
+fs::path fresh_dir(const char *name)
+{
+    const fs::path dir = fs::temp_directory_path() / name;
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    return dir;
+}
+
+// a library as one plug-in instance has it: read once, edited through commit_library
+struct Instance {
+    PatchLibrary lib;
+    std::vector<Dump> cur;
+    std::string err;
+    explicit Instance(const fs::path &p)
+    {
+        CHECK(load_library_file(p.string(), lib));
+        cur = lib.dumps;
+    }
+    LibraryWrite add(int n)
+    {
+        std::vector<Dump> after = cur;
+        after.push_back(single(n));
+        err.clear();
+        return commit_library(lib, cur, after, err);
+    }
+};
+
+std::vector<Dump> patches_in(const fs::path &p)
+{
+    PatchLibrary lib;
+    CHECK(load_library_file(p.string(), lib));
+    return lib.dumps;
+}
+
+void write_library(const fs::path &p, const std::vector<Dump> &dumps)
+{
+    PatchLibrary lib;
+    lib.path = p.string(), lib.dumps = dumps;
+    std::string err;
+    CHECK(save_library(lib, err));
+}
+} // namespace
+
+// security review C1 (2026-12-18): each instance reads the libraries once and writes its whole copy back, so a second
+// instance's edit removed what the first had saved since. Its edit is refused, it gets the file's patches, and the
+// next try adds to those
+TEST(library_edit_on_an_old_copy_is_refused_and_reloads)
+{
+    const fs::path dir = fresh_dir("vtitests-library-two"), file = dir / "Bank.mid";
+    write_library(file, {single(1)});
+    Instance a(file), b(file);
+    CHECK(a.add(2) == LibraryWrite::Written);
+    CHECK(a.add(3) == LibraryWrite::Written); // its own write is no foreign change
+
+    CHECK(b.add(4) == LibraryWrite::Changed && !b.err.empty());
+    CHECK(patches_in(file).size() == 3); // not written
+    CHECK(b.cur.size() == 3 && same_patch(b.cur[2], single(3)));
+
+    CHECK(b.add(4) == LibraryWrite::Written);
+    const auto now = patches_in(file);
+    CHECK(now.size() == 4 && same_patch(now[1], single(2)) && same_patch(now[3], single(4)));
+    fs::remove_all(dir);
+}
+
+// a deleted file holds nothing newer, and this instance's copy is the only one left: it is written again in full. A
+// file that is there but cannot be read may hold newer patches: never replaced
+TEST(library_edit_of_a_deleted_or_unreadable_file)
+{
+    const fs::path dir = fresh_dir("vtitests-library-gone"), file = dir / "Bank.mid";
+    write_library(file, {single(1)});
+    Instance a(file);
+    fs::remove(file);
+    CHECK(a.add(2) == LibraryWrite::Written);
+    CHECK(patches_in(file).size() == 2);
+
+    fs::resize_file(file, ((uintmax_t)64 << 20) + 1); // over the reader's cap: unreadable on every system, root too
+    CHECK(a.add(3) == LibraryWrite::Failed && !a.err.empty());
+    CHECK(a.cur.size() == 2);
+    CHECK_EQ(fs::file_size(file), ((uintmax_t)64 << 20) + 1);
+    fs::remove_all(dir);
+}
+
+// the RAM backup adds to the day's library from this: a copy in memory lacked another instance's backups
+TEST(library_refresh_takes_the_file_not_the_copy)
+{
+    const fs::path dir = fresh_dir("vtitests-library-refresh"), file = dir / "RAM Backup.mid";
+    write_library(file, {single(1), single(2)});
+    PatchLibrary lib;
+    lib.path = file.string(), lib.dumps = {single(1)};
+    CHECK(refresh_library(lib) && lib.dumps.size() == 2 && same_patch(lib.dumps[1], single(2)));
+    fs::remove(file);
+    CHECK(refresh_library(lib) && lib.dumps.size() == 2); // gone: the copy is the only one left
+    fs::create_directories(file);
+    CHECK(!refresh_library(lib) && lib.dumps.size() == 2);
+    fs::remove_all(dir);
+}
+
+// security review C2 (2026-12-18): dumps the loader skips (damaged, unknown version) were gone with the first edit.
+// The original stays beside the library, once, not listed and never written over
+TEST(library_first_rewrite_keeps_the_file_with_skipped_dumps)
+{
+    const fs::path dir = fresh_dir("vtitests-library-bak"), file = dir / "Mixed.mid", bak = dir / "Mixed.mid.bak";
+    Dump foreign = single(1), cut = single(2);
+    foreign[9] = 127; // a version we know no format for
+    cut.resize(300);  // the file ends inside this dump
+    Dump raw = single(0);
+    raw.insert(raw.end(), foreign.begin(), foreign.end());
+    write_file(file, raw);
+    Instance a(file);
+    CHECK(a.add(3) == LibraryWrite::Written);
+    CHECK(fs::exists(bak) && read_file(bak) == raw);
+    CHECK(a.add(4) == LibraryWrite::Written);
+    CHECK(read_file(bak) == raw && !fs::exists(dir / "Mixed.mid.2.bak")); // once
+    CHECK(load_libraries(dir.string()).size() == 1);
+
+    Dump other = single(5); // another damaged file under the same name: the first backup stays
+    other.insert(other.end(), cut.begin(), cut.end());
+    write_file(file, other);
+    Instance b(file);
+    CHECK(b.add(6) == LibraryWrite::Written);
+    CHECK(read_file(bak) == raw);
+    CHECK(fs::exists(dir / "Mixed.mid.2.bak") && read_file(dir / "Mixed.mid.2.bak") == other);
+
+    write_library(dir / "Clean.mid", {single(1)});
+    Instance c(dir / "Clean.mid");
+    CHECK(c.add(2) == LibraryWrite::Written && !fs::exists(dir / "Clean.mid.bak")); // nothing to lose
+    fs::remove_all(dir);
+}
+
+// the same for SysEx that is no patch (a multi, another maker's dump): saving writes patches only. Our own files have
+// none, whatever their size: 120 patches give a track length with the byte 0xF7 in it
+TEST(library_first_rewrite_keeps_the_file_with_other_sysex)
+{
+    const fs::path dir = fresh_dir("vtitests-library-other"), file = dir / "Multi.mid";
+    Dump raw = single(0);
+    const Dump multi = {0xF0, 0x00, 0x20, 0x33, 0x01, 0x00, 0x11, 0x01, 0x05, 0x00, 0xF7};
+    raw.insert(raw.end(), multi.begin(), multi.end());
+    write_file(file, raw);
+    Instance a(file);
+    CHECK(a.lib.skipped == 0); // not a patch: not in the skipped count
+    CHECK(a.add(3) == LibraryWrite::Written);
+    CHECK(fs::exists(dir / "Multi.mid.bak") && read_file(dir / "Multi.mid.bak") == raw);
+
+    write_library(dir / "Own.mid", std::vector<Dump>(120, single(1)));
+    Instance b(dir / "Own.mid");
+    CHECK(b.add(2) == LibraryWrite::Written && !fs::exists(dir / "Own.mid.bak"));
+    fs::remove_all(dir);
+}
+
+#ifndef _WIN32
+// no backup, no rewrite: the disk has room for the rewritten library but not for the larger original
+TEST(library_edit_refused_when_the_backup_cannot_be_written)
+{
+    const fs::path dir = fresh_dir("vtitests-library-nobak"), file = dir / "Mixed.mid";
+    Dump raw = single(0), bad = single(1);
+    bad[9] = 127;
+    for (int i = 0; i < 20; i++)
+        raw.insert(raw.end(), bad.begin(), bad.end());
+    write_file(file, raw);
+    Instance a(file);
+    const std::vector<Dump> before = a.cur;
+    struct rlimit was, small;
+    getrlimit(RLIMIT_FSIZE, &was);
+    void (*was_sig)(int) = signal(SIGXFSZ, SIG_IGN);
+    small = was, small.rlim_cur = 5000;
+    setrlimit(RLIMIT_FSIZE, &small);
+    const LibraryWrite r = a.add(2);
+    setrlimit(RLIMIT_FSIZE, &was);
+    signal(SIGXFSZ, was_sig);
+    CHECK(r == LibraryWrite::Failed && !a.err.empty());
+    CHECK(a.cur == before && read_file(file) == raw);
+    CHECK(!fs::exists(dir / "Mixed.mid.bak"));
+    fs::remove_all(dir);
+}
+#endif
