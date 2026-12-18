@@ -421,10 +421,8 @@ static volatile sig_atomic_t g_stop_capture;
 static int capture(int argc, char **argv)
 {
     int secs = 0;
-    char stamp[32];
-    time_t now = time(nullptr);
-    strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", localtime(&now));
-    std::string path = std::string("TI-Revive-capture-") + stamp + ".txt";
+    const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M%S", time(nullptr));
+    std::string path = "TI-Revive-capture-" + stamp + ".txt";
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--seconds") && i + 1 < argc)
             secs = atoi(argv[++i]);
@@ -447,7 +445,7 @@ static int capture(int argc, char **argv)
         fprintf(f, "%s\n", l.c_str());
         fflush(f); // a crash or a pulled cable must not cost the last lines
     });
-    fprintf(f, "TI Revive capture, tirevive-cc %s, started %s. Not in it: the USB audio stream.\n", TIREVIVE_VERSION, stamp);
+    fprintf(f, "TI Revive capture, tirevive-cc %s, started %s. Not in it: the USB audio stream.\n", TIREVIVE_VERSION, stamp.c_str());
     vti::Broker broker;
     broker.set_name("tirevive-cc capture");
     if (!broker.open(err) || !broker.observe([&](uint16_t type, const uint8_t *d, size_t n) {

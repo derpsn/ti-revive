@@ -71,18 +71,24 @@ bool valid_version(const std::string &v) // a final or an rc ("update-check-rc",
     return parse_version(v, n, rc);
 }
 
-// the value of "key": "..." (a string) or "key": true/false in a flat JSON object; no full parser needed for the
-// three fields we read, and nothing from the answer is ever run or shown unchecked
-bool json_field(const std::string &json, const char *key, std::string &value)
+// where the value of "key" begins (npos: no such field)
+size_t json_value(const std::string &json, const char *key)
 {
     const std::string k = std::string("\"") + key + "\"";
     size_t p = json.find(k);
     if (p == std::string::npos)
-        return false;
+        return p;
     p = json.find_first_not_of(" \t\r\n", p + k.size());
     if (p == std::string::npos || json[p] != ':')
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + 1);
+        return std::string::npos;
+    return json.find_first_not_of(" \t\r\n", p + 1);
+}
+
+// the value of "key": "..." (a string) or "key": true/false in a flat JSON object; no full parser needed for the
+// three fields we read, and nothing from the answer is ever run or shown unchecked
+bool json_field(const std::string &json, const char *key, std::string &value)
+{
+    const size_t p = json_value(json, key);
     if (p == std::string::npos)
         return false;
     if (json[p] == '"') {
@@ -100,14 +106,7 @@ bool json_field(const std::string &json, const char *key, std::string &value)
 // a string field with its escapes decoded (the release text has quotes, line breaks and \uXXXX in it)
 bool json_string(const std::string &json, const char *key, std::string &out)
 {
-    const std::string k = std::string("\"") + key + "\"";
-    size_t p = json.find(k);
-    if (p == std::string::npos)
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + k.size());
-    if (p == std::string::npos || json[p] != ':')
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + 1);
+    size_t p = json_value(json, key);
     if (p == std::string::npos || json[p] != '"')
         return false;
     out.clear();

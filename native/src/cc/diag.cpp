@@ -371,14 +371,7 @@ bool collect_logs(const std::string &out_path, const std::string &version, std::
 {
     std::string t = "TI Revive logs\n==============\n";
     const std::string stamp = local_time("%Y-%m-%d %H:%M:%S", time(nullptr));
-#if defined(_WIN32)
-    const char *os = "Windows";
-#elif defined(__APPLE__)
-    const char *os = "macOS";
-#else
-    const char *os = "Linux";
-#endif
-    t += std::string("Collected ") + stamp + " by TI Revive Control Center " + version + " on " + os + "\n";
+    t += std::string("Collected ") + stamp + " by TI Revive Control Center " + version + " on " + os_family() + "\n";
     t += std::string("Plug-in log ") +
          (plugin_log_enabled() ? "ON" : "OFF (switch it on on the Options page, then reproduce)") + "\n\n";
     t += "--- plug-in diag.log (last 2000 lines) ---\n";

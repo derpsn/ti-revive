@@ -252,11 +252,9 @@ private:
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));
         if (!sel)
             return;
-        char stamp[32];
-        time_t now = time(nullptr);
-        strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", localtime(&now));
+        const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M%S", time(nullptr));
         sel->setTitle("Record all traffic to and from the Virus");
-        sel->setDefaultSaveName((std::string("TI-Revive-capture-") + stamp + ".txt").c_str());
+        sel->setDefaultSaveName(("TI-Revive-capture-" + stamp + ".txt").c_str());
         sel->setDefaultExtension(CFileExtension("Text", "txt"));
         bool shown = sel->run([this](CNewFileSelector *s) {
             if (!s->getNumSelectedFiles())
@@ -275,11 +273,9 @@ private:
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));
         if (!sel)
             return;
-        char stamp[32];
-        time_t now = time(nullptr);
-        strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M", localtime(&now));
+        const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M", time(nullptr));
         sel->setTitle("Save logs for a bug report");
-        sel->setDefaultSaveName((std::string("TI-Revive-logs-") + stamp + ".txt").c_str());
+        sel->setDefaultSaveName(("TI-Revive-logs-" + stamp + ".txt").c_str());
         sel->setDefaultExtension(CFileExtension("Text", "txt"));
         bool shown = sel->run([this](CNewFileSelector *s) {
             if (!s->getNumSelectedFiles())

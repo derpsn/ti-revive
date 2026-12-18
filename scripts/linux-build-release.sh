@@ -26,9 +26,7 @@ if [ ! -f "$LIBUSB/lib/libusb-1.0.a" ]; then
     rm -rf "$T"
 fi
 echo "== broker"
-B="$REPO/src/broker"
-gcc -O2 -Wall -Wextra -DTIREVIVE_VERSION="\"$VERSION\"" -I"$LIBUSB/include/libusb-1.0" -o "$BUILD/tirevive-broker" "$B/vtibroker_posix.c" "$B/vticore.c" \
-    "$B/vtiusbaudio_libusb.c" "$B/vtikeyport_linux.c" "$B/porthelper_posix.c" "$B/vticore_midi.c" "$LIBUSB/lib/libusb-1.0.a" -lpthread
+make -s -C "$REPO/src/broker" linux-static VERSION="$VERSION" LIBUSB_PREFIX="$LIBUSB" BROKER="$BUILD/tirevive-broker"
 ! ldd "$BUILD/tirevive-broker" | grep -q libusb || { echo "broker still links libusb dynamically"; exit 1; }
 NATIVE=""
 CC_BIN="" # tirevive-cc, the Control Center command line (native/tools)

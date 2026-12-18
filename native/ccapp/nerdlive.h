@@ -90,11 +90,9 @@ public:
         join(); // the thread before must not end this recording
         {
             std::lock_guard<std::mutex> l(mu_);
-            char stamp[32];
-            time_t now = time(nullptr);
-            strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S", localtime(&now));
+            const std::string stamp = vti::cc::local_time("%Y-%m-%d %H:%M:%S", time(nullptr));
             fprintf(f, "TI Revive capture, Control Center %s, started %s. Not in it: the USB audio stream.\n",
-                    version.c_str(), stamp);
+                    version.c_str(), stamp.c_str());
             rec_file_ = f;
         }
         start();
