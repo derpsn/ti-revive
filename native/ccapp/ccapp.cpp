@@ -48,7 +48,7 @@ namespace {
 
 const CColor kBack(43, 43, 43), kText(230, 230, 230), kDim(160, 160, 160), kAccent(240, 170, 60);
 constexpr CCoord W = 640, H = 470, M = 20;
-enum Tag { kRefresh = 1, kBackup, kCancel, kFolder, kExport, kNerd, kSkin, kRestore, kOptionsBtn };
+enum Tag { kRefresh = 1, kBackup, kCancel, kFolder, kExport, kNerd, kRestore, kOptionsBtn };
 enum UiPage { kPlainPage, kSkinPage, kNerdPage, kOptionsPage };
 const Command kNerdCommand{"View", "Nerd mode"};
 const Command kOptionsCommand{"View", "Options"};
@@ -117,17 +117,14 @@ public:
         // the look of Access' Virus Control Center, when the user's installer has it (else the plain page)
         std::string err;
         skin_ = tirevive::make_skin_page(vti::AccessFiles::open_control_center(err), TIREVIVE_VERSION,
-                                         {[this] { show_page(kNerdPage); }, [this] { export_library(); },
-                                          [this] { show_page(kPlainPage); }, [this](CPoint p) { size_menu(p); },
+                                         {[this] { export_library(); }, [this](CPoint p) { size_menu(p); },
                                           [this](std::function<void(const std::string &)> st) {
                                               choose_restore(std::move(st));
                                           },
-                                          [this] { show_page(kOptionsPage); }, [this] { stop_ = true; }},
+                                          [this] { stop_ = true; }},
                                          err);
         if (skin_)
             frame_->addView(skin_);
-        else
-            buttons_[6]->setVisible(false);
         window_->setContentView(frame_);
         window_->registerWindowListener(this);
         set(&Shared::folder, vti::cc::default_backup_dir());
@@ -189,7 +186,6 @@ public:
         case kRestore: choose_restore(); break;
         case kNerd: show_page(kNerdPage); break;
         case kOptionsBtn: show_page(kOptionsPage); break;
-        case kSkin: show_page(kSkinPage); break;
         }
     }
 
@@ -270,7 +266,7 @@ private:
     bool plain_refreshed_ = false;
     SharedPointer<CVSTGUITimer> timer_;
     CTextLabel *device_ = nullptr, *banks_[4] = {}, *status_ = nullptr, *folder_ = nullptr;
-    CTextButton *buttons_[8] = {};
+    CTextButton *buttons_[7] = {};
     Shared sh_;
     std::thread worker_;
     std::atomic<bool> stop_{false}; // busy: tirevive::cc_busy(), shared with the Access look
@@ -309,7 +305,7 @@ private:
         buttons_[3] = button(W - M - 100, 213, 100, kFolder, "Change...");
         buttons_[0] = button(M, 256, 100, kRefresh, "Refresh");
         buttons_[1] = button(M + 110, 256, 160, kBackup, "Back up RAM banks");
-        buttons_[7] = button(M + 280, 256, 110, kRestore, "Restore...");
+        buttons_[6] = button(M + 280, 256, 110, kRestore, "Restore...");
         buttons_[2] = button(M + 400, 256, 70, kCancel, "Cancel");
         buttons_[4] = button(W - M - 130, 256, 130, kExport, "Convert library...");
         status_ = new CMultiLineTextLabel(CRect(M, 298, W - M, 360));
@@ -320,7 +316,6 @@ private:
         static_cast<CMultiLineTextLabel *>(status_)->setLineLayout(CMultiLineTextLabel::LineLayout::wrap);
         main_->addView(status_);
         buttons_[5] = button(W - M - 110, 14, 110, kNerd, "Nerd mode");
-        buttons_[6] = button(W - M - 230, 14, 110, kSkin, "Access look");
         button(W - M - 320, 14, 80, kOptionsBtn, "Options");
         auto *note = new CMultiLineTextLabel(CRect(M, 372, W - M, H - 10));
         note->setText("Only Restore writes to the Virus: programs into a RAM bank, never its flash. Close the plug-in "
@@ -373,7 +368,7 @@ private:
             fflush(stdout);
         }
         bool busy = tirevive::cc_busy(); // also an action of the Access look (review A26)
-        for (int i : {0, 1, 2, 3, 4, 7}) { // while an action runs only Cancel; otherwise everything but Cancel
+        for (int i : {0, 1, 2, 3, 4, 6}) { // while an action runs only Cancel; otherwise everything but Cancel
             bool on = (i == 2) == busy;
             buttons_[i]->setMouseEnabled(on);
             buttons_[i]->setAlphaValue(on ? 1.f : 0.4f);
@@ -558,7 +553,7 @@ private:
         menu->addEntry("Cancel");
         CPoint where;
         if (page_ == kPlainPage) {
-            CRect r = buttons_[7]->getViewSize();
+            CRect r = buttons_[6]->getViewSize();
             where = CPoint(r.left, r.bottom);
         } else
             frame_->getCurrentMouseLocation(where);

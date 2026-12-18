@@ -1,7 +1,8 @@
 // skinpage.h - the Control Center in the look of Access' Virus Control Center: its layout and images from the
 // user's own installer (AccessFiles::open_control_center), TI Revive's logic behind them (src/cc). Pages as in the
 // original: start, device selector, Backup & Restore (our restore: RAM banks from a library, never flash, E313); Burn
-// Flash and OS Updater are shown but not offered (they write the Virus' flash). Our additions sit in the original's empty footer: Nerd mode, Convert library, plain view.
+// Flash and OS Updater are shown but not offered (they write the Virus' flash). Our additions sit in the
+// original's empty footer: Nerd mode, Options, Convert library.
 #pragma once
 #include "vstgui/lib/cviewcontainer.h"
 #include <functional>
@@ -15,11 +16,10 @@ class AccessFiles;
 namespace tirevive {
 
 struct SkinPageActions {
-    std::function<void()> nerd_mode, convert_library, plain_view;
+    std::function<void()> convert_library;
     std::function<void(VSTGUI::CPoint)> size_menu; // right-click where there is no control
     // RESTORE: the app's restore (file, then the bank menu); its status lines go to the given function too
     std::function<void(std::function<void(const std::string &)>)> restore;
-    std::function<void()> options; // OPTIONS: the Options page (0.8.41)
     std::function<void()> cancel;  // CANCEL: also stops the app's restore (review A27)
 };
 
