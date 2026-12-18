@@ -5600,23 +5600,17 @@ void VirusPlugin::update_results()
     int cat = ui_value("Repository Actions/Category Filter", -1);
     std::string q = search();
     bool active = cat != 0 || !q.empty();
-    std::vector<int> ids;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        for (auto &kv : banks_)
-            if (kv.first != SEARCH_BANK)
-                ids.push_back(kv.first);
-    }
+    const auto ids = searched_banks();
     // copies of the same sound in several banks count once: key = page A without its first two bytes (dump bytes
     // 11..264; checked against the original's results: RAM + ROM + all libraries, 70 piano patches, same doubles)
     std::vector<std::vector<uint8_t>> found;
     std::set<std::string> seen;
-    for (int b = 0; active && b < (int)ids.size(); b++)
-        for (int p = 0; p < 128; p++) {
-            if (!patch_matches(ids[b], p, cat, q))
+    for (size_t b = 0; active && b < ids.size(); b++)
+        for (int p = 0; p < ids[b].second; p++) {
+            if (!patch_matches(ids[b].first, p, cat, q))
                 continue;
             std::lock_guard<std::mutex> lk(banks_mu_);
-            auto it = banks_.find(ids[b]);
+            auto it = banks_.find(ids[b].first);
             if (it == banks_.end() || p >= (int)it->second.size() || it->second[p].size() != 524)
                 continue;
             const auto &d = it->second[p];
@@ -5677,20 +5671,25 @@ std::string VirusPlugin::results_title()
     return "Search Results/" + t + " (page " + std::to_string(results_page_ + 1) + " of " + std::to_string(pages) + ")";
 }
 
+// every bank a search goes through and its size: a library (.syx of several banks) can hold more than 128 patches
+std::vector<std::pair<int, int>> VirusPlugin::searched_banks()
+{
+    std::vector<std::pair<int, int>> out;
+    std::lock_guard<std::mutex> lk(banks_mu_);
+    for (auto &kv : banks_)
+        if (kv.first != SEARCH_BANK)
+            out.push_back({kv.first, (int)kv.second.size()});
+    return out;
+}
+
 // decode the categories of all stored patches in the background (after the bank sync), so the first category
 // filter does not stall the editor (~11000 patches with the factory backups)
 void VirusPlugin::warm_categories()
 {
-    std::vector<int> ids;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        for (auto &kv : banks_)
-            if (kv.first != SEARCH_BANK)
-                ids.push_back(kv.first);
-    }
+    const auto ids = searched_banks();
     auto t0 = std::chrono::steady_clock::now();
-    for (int b : ids)
-        for (int p = 0; p < 128 && !stop_warm_; p++)
+    for (auto [b, patches] : ids)
+        for (int p = 0; p < patches && !stop_warm_; p++)
             patch_matches(b, p, 1, std::string());
     if (env_debug())
         vti::errf("Virus TI native: categories of %zu banks decoded in %.0f ms\n", ids.size(),

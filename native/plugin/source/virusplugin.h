@@ -641,6 +641,7 @@ public:
     bool results_step(int dir);                          // previous / next results page (false: none)
     std::string results_title();
     void update_results();
+    std::vector<std::pair<int, int>> searched_banks(); // bank, patches; takes banks_mu_
     void warm_categories(); // background: fill the category cache
     std::atomic<bool> stop_warm_{false}; // terminate(): stops the bank sync and the category pass
     // the host plays (transport running or notes): steady_clock milliseconds of the last activity (audio thread)
