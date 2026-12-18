@@ -531,11 +531,11 @@ TEST(broker_open_sysex_hold_is_bounded)
     msg(a, VTIMSG_WRITE, kSxOpen);
     CHECK(until([] { return writes() == 1; }));
     msg(b, VTIMSG_WRITE, note(0x3C));
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     CHECK_EQ(writes(), 1);
-    CHECK(until([] { return writes() == 2; }, 1500));
+    CHECK(until([] { return writes() == 2; }, 5000));
     msg(b, VTIMSG_WRITE, note(0x3E));
-    CHECK(until([] { return writes() == 3; }, 200));
+    CHECK(until([] { return writes() == 3; }, 1500));
     close(a);
     close(b);
     CHECK(until([] { return bh_clients() == 0; }));

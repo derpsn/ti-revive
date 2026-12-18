@@ -487,6 +487,8 @@ TEST(broker_late_control_reply_is_not_kept)
     fb.answer_control = false;
     Broker b;
     b.set_endpoint(fb.path);
+    std::atomic<bool> after{false};
+    b.on_rx([&](uint8_t, const uint8_t *, size_t) { after = true; });
     std::string err;
     CHECK(b.open(err));
     uint8_t buf[8];
@@ -500,7 +502,8 @@ TEST(broker_late_control_reply_is_not_kept)
         r.insert(r.end(), 8, 0x11);
         fb.reply(VTIMSG_CONTROL_REPLY, r);
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    fb.reply(VTIMSG_RX, Bytes{0x86, 0x29, 0x90, 0x3C, 0x64}); // read after the late answer
+    CHECK(eventually([&] { return after.load(); }, 5000));
     CHECK(b.pending_replies() == 0);
     b.close();
 }
