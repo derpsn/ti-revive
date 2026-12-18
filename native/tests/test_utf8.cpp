@@ -199,5 +199,13 @@ TEST(utf8_atomic_write)
     CHECK(!u8write_atomic(dir + "/missing/x.bin", std::vector<uint8_t>{1}, &err) && !err.empty());
     CHECK(!u8read(dir + "/missing/x.bin", back));
     CHECK(!u8read(f, back, 1)); // larger than the cap
+#ifndef _WIN32 // review item 36: a symlink was replaced by a file, its target kept the old content
+    fs::create_directories(u8path(dir + "/elsewhere"));
+    CHECK(u8write_atomic(dir + "/elsewhere/real", {1}, &err));
+    fs::create_symlink("elsewhere/real", u8path(dir + "/link"));
+    CHECK(u8write_atomic(dir + "/link", {7, 8}, &err));
+    CHECK(fs::is_symlink(u8path(dir + "/link")));
+    CHECK(u8read(dir + "/elsewhere/real", back) && back == (std::vector<uint8_t>{7, 8}));
+#endif
     remove_dir(dir);
 }

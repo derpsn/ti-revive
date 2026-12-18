@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdlib>
 #ifdef _WIN32
+#include <io.h>
 #include <process.h>
 #define vti_getpid _getpid
 #ifndef NOMINMAX
@@ -11,6 +12,7 @@
 #endif
 #include <windows.h>
 #else
+#include <cerrno>
 #include <unistd.h>
 #define vti_getpid getpid
 #endif
@@ -87,9 +89,27 @@ std::string u8temp_name(const std::string &path)
     return path + "." + std::to_string((long)vti_getpid()) + "-" + std::to_string(n++) + ".tmp";
 }
 
+// the file's content on the disk, not only in the system's cache: a power cut after the rename left an empty file
+static bool flush_to_disk(FILE *f)
+{
+    if (fflush(f) != 0)
+        return false;
+#ifdef _WIN32
+    return _commit(_fileno(f)) == 0;
+#else
+    return fsync(fileno(f)) == 0 || errno == EINVAL || errno == ENOTSUP; // some network folders have no fsync
+#endif
+}
+
 bool u8write_atomic(const std::string &path, const std::vector<uint8_t> &data, std::string *error)
 {
-    const std::string tmp = u8temp_name(path);
+    // a symlink stays one (settings kept in a dotfiles folder): its target is replaced
+    std::error_code le;
+    std::filesystem::path real = u8path(path);
+    if (std::filesystem::is_symlink(real, le))
+        if (auto target = std::filesystem::canonical(real, le); !le)
+            real = target;
+    const std::string tmp = u8temp_name(u8str(real));
     FILE *f = u8fopen(tmp, "wb");
     if (!f) {
         if (error)
@@ -97,10 +117,11 @@ bool u8write_atomic(const std::string &path, const std::vector<uint8_t> &data, s
         return false;
     }
     bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
+    ok = ok && flush_to_disk(f);
     ok = fclose(f) == 0 && ok; // a full disk may fail only here
     std::error_code ec;
     if (ok)
-        std::filesystem::rename(u8path(tmp), u8path(path), ec);
+        std::filesystem::rename(u8path(tmp), real, ec);
     if (!ok || ec) {
         if (error)
             *error = !ok ? "cannot write " + u8str(u8path(path).filename()) : ec.message();
