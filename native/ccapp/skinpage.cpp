@@ -1291,9 +1291,12 @@ private:
         }
         if (out.empty())
             return;
-        backing_up_ = true; // CANCEL shows while it runs
+        // CANCEL shows while it runs. An OK during a backup is refused below: it must undo neither a CANCEL (review A30)
+        // nor the button. Not on the worker: that could start after a CANCEL and undo it
+        const bool first = !backing_up_.exchange(true);
+        if (first)
+            cancel_ = false;
         const bool started = run([this, out] {
-            cancel_ = false; // here: a refused OK must not undo a CANCEL of the backup that runs (review A30)
             struct Done {
                 std::atomic<bool> &f;
                 ~Done() { f = false; }
@@ -1321,7 +1324,7 @@ private:
                                (warning.empty() ? "" : ". " + warning)
                          : cancel_ ? "Backup cancelled" : "Not finished: " + err;
         });
-        if (!started) // review A30: refused while busy, it stayed set and CANCEL stayed up
+        if (!started && first) // review A30: refused while busy, it stayed set and CANCEL stayed up
             backing_up_ = false;
     }
 };
