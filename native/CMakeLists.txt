@@ -408,7 +408,8 @@ if(NOT MSVC)
         list(APPEND _vti_warn -Wno-error=stringop-overread -Wno-error=stringop-overflow -Wno-error=array-bounds
              -Wno-error=restrict)
     endif()
-    foreach(_t vticore vtimodel virusctl virusmon virussync tirevive-cc TIReviveControlCenter vtitests nativehost
+    foreach(_t vticore vtimodel virusctl virusmon virussync tirevive-cc TIReviveControlCenter vtitests vlatests brokertests
+               coretests nativehost
                vtirender xclose VirusTINative VirusTINative_AU VirusTINative_ASIO asiohost)
         if(NOT TARGET ${_t})
             continue()
