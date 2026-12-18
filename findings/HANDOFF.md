@@ -15,24 +15,24 @@ Shape to pulse, as the original; user: keep it). Details: log 12-14..18.
 native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
 floating window (X11/Win32/Cocoa panel), 70 lessons / 19 topics; Read, Set (school_dump, E668, E670), Try, Show me,
 Listen (Hear it before/after), Play a note (E669). test_access checks every step on the user's Access files. Review
-fixes of 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits) are in rc9,
-not checked one by one. Windows: window parts fine (VM, 12-17). Left out on purpose: ROM tutorial load (location unverified), German.
+fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM tutorial load, German.
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-
 START HERE next session: `git pull` on round-0.8.47; then
-(0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
-    summaries in work/audit-fixes-2026-12-18.md (git-ignored). All 87 done
-    and pushed 12-18. Tries by hand: the "to try" notes in the list.
-(1) **rc10 test build** (dispatch without a tag, shows 0.8.47): CI 50300496140 green on c51841d7, smoke test OK (user).
-    Installed 12-18: Linux, win11 VM; Mac: folder TI-Revive-0.8.47-rc10test-mac goes over when it wakes, user installs.
-    A public v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux: two instances editing one
-    library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
-    change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in helper start and log to
-    /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; Windows build; next site deploy (new rights).
-(2) round test (risk.py --round 0.8.47, hil.sh, checklist): also Windows Classic grip + sound with the TI2, asio.log "out
-    queued" ~512 at 2048, LCD hub notice, Mac. rc9's Windows window check and the Linux smoke test: done 12-17.
+(0) **review fixes**: all 87 done and pushed 12-18 (work/audit-findings-2026-12-18.md with the "to try" notes,
+    summaries in work/audit-fixes-2026-12-18.md; not in git).
+(1) **rc10 test build** (dispatch without a tag, shows 0.8.47): CI 50300496140 green on c51841d7, smoke test OK
+    (user). Installed 12-18: Linux, win11 VM. Mac: NOT yet, push ~/Downloads/TI-Revive-0.8.47-rc10test-mac when it is
+    awake (a waiting job of the 12-18 session may have done it: compare the pkg sha256, log 12-18), user installs. A
+    public v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
+    two instances editing one library in a DAW (the second: "Library changed:" / "please try again", list reloaded),
+    `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
+    helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
+    (new rights).
+(2) **NEXT: round test**, class C on all three systems. Start with hil.sh on Linux: ask the user first (asked 12-18, not
+    answered; Virus on, REAPER closed). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
+    grip + sound with the TI2, asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
     "Safe library changes", the site does not). Cubase cannot be tested any more (user).
