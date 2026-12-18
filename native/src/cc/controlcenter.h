@@ -36,6 +36,11 @@ std::string patch_name(const Dump &d);
 
 // The plug-in's bank cache (the same folder, so a backup only fetches what changed since the plug-in's last sync).
 std::string cache_dir();
+// How many programs of RAM bank 1..4 the cache holds as the Virus has them (one bank info request; -1: no answer);
+// `first`: the first program's name when there is one
+int cache_current(MemorySync &sync, int bank, std::string &first);
+// the same as the Control Center's line "RAM A:  128 programs, ..."
+std::string bank_line(MemorySync &sync, int bank);
 
 // Default backup folder: <Documents>/Access Music/Virus TI/Backups/<YYYY-MM-DD HHMM>.
 std::string default_backup_dir();

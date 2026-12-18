@@ -79,6 +79,32 @@ std::string cache_dir()
 #endif
 }
 
+int cache_current(MemorySync &sync, int bank, std::string &first)
+{
+    const auto fp = sync.bank_info(bank);
+    if (fp.size() != 128)
+        return -1;
+    Bank b;
+    int current = 0;
+    if (load_bank_file(cache_dir() + "/RAM " + (char)('A' + bank - 1), b))
+        for (int p = 0; p < 128; p++)
+            current += RemoteDevice::single_fingerprint(b[p]) == fp[p];
+    if (current)
+        first = patch_name(b[0]);
+    return current;
+}
+
+std::string bank_line(MemorySync &sync, int bank)
+{
+    std::string first;
+    const int current = cache_current(sync, bank, first);
+    const std::string name = std::string("RAM ") + (char)('A' + bank - 1);
+    if (current < 0)
+        return name + ":  no answer";
+    return name + ":  128 programs, " + std::to_string(current) + " current in the cache" +
+           (current ? "  (1: " + first + ")" : "");
+}
+
 static std::string now_stamp()
 {
     return local_time("%Y-%m-%d %H%M", time(nullptr));

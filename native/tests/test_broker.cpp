@@ -560,6 +560,32 @@ struct FakeRam {
     }
 };
 
+// review item 79: the bank's status line of the Control Center and tirevive-cc (was written out three times)
+TEST(cc_bank_line_counts_what_the_cache_has)
+{
+    TempHome home;
+    FakeBroker fb;
+    FakeRam ram;
+    fb.on_sysex = [&](FakeBroker &f, const Bytes &m) { ram.on(f, m); };
+    Broker b;
+    b.set_endpoint(fb.path);
+    std::string err;
+    CHECK(b.open(err));
+    MemorySync sync(b);
+    CHECK(cc::bank_line(sync, 1) == "RAM A:  128 programs, 0 current in the cache"); // no cache yet
+    Bank cache;
+    for (int p = 0; p < 128; p++)
+        cache[p] = ram.get(1, p);
+    cache[9] = fake_single(1, 9, 1000); // the Virus has another one there
+    std::filesystem::create_directories(cc::cache_dir());
+    CHECK(save_bank_file(cc::cache_dir() + "/RAM A", cache));
+    CHECK(cc::bank_line(sync, 1) ==
+          "RAM A:  128 programs, 127 current in the cache  (1: " + cc::patch_name(cache[0]) + ")");
+    b.close();
+    MemorySync silent([](const Bytes &) { return false; });
+    CHECK(cc::bank_line(silent, 4) == "RAM D:  no answer");
+}
+
 TEST(cc_restore_ram)
 {
     TempHome home;

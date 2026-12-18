@@ -144,25 +144,19 @@ static int info(bool raw)
         return 0;
     }
     vti::MemorySync sync(broker);
-    std::string cache = vti::cc::cache_dir();
     for (int bank = 1; bank <= 4; bank++) {
-        std::string name = std::string("RAM ") + (char)('A' + bank - 1);
-        auto fp = sync.bank_info(bank);
-        if (fp.size() != 128) {
-            printf("%s        no answer\n", name.c_str());
+        std::string first;
+        const int current = vti::cc::cache_current(sync, bank, first);
+        if (current < 0) {
+            printf("RAM %c        no answer\n", 'A' + bank - 1);
             continue;
         }
-        vti::Bank b;
-        int current = 0;
-        if (vti::load_bank_file(cache + "/" + name, b))
-            for (int p = 0; p < 128; p++)
-                current += vti::RemoteDevice::single_fingerprint(b[p]) == fp[p];
-        printf("%s        128 programs, %d up to date in the cache", name.c_str(), current);
+        printf("RAM %c        128 programs, %d up to date in the cache", 'A' + bank - 1, current);
         if (current)
-            printf(" (1: %s)", vti::cc::patch_name(b[0]).c_str());
+            printf(" (1: %s)", first.c_str());
         printf("\n");
     }
-    printf("Cache        %s\n", cache.c_str());
+    printf("Cache        %s\n", vti::cc::cache_dir().c_str());
     return 0;
 }
 

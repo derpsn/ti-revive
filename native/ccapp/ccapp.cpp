@@ -448,24 +448,8 @@ private:
             if (!vti::cc::virus_free(broker, err)) // the bank list is 4 requests: not next to a playing plug-in
                 return set(&Shared::status, err);
             vti::MemorySync sync(broker);
-            std::string cache = vti::cc::cache_dir();
-            for (int bank = 1; bank <= 4 && !stop_; bank++) {
-                std::string name = std::string("RAM ") + (char)('A' + bank - 1);
-                auto fp = sync.bank_info(bank);
-                if (fp.size() != 128) {
-                    set_bank(bank - 1, name + ":  no answer");
-                    continue;
-                }
-                vti::Bank b;
-                int current = 0;
-                if (vti::load_bank_file(cache + "/" + name, b))
-                    for (int p = 0; p < 128; p++)
-                        current += vti::RemoteDevice::single_fingerprint(b[p]) == fp[p];
-                std::string s = name + ":  128 programs, " + std::to_string(current) + " current in the cache";
-                if (current)
-                    s += "  (1: " + vti::cc::patch_name(b[0]) + ")";
-                set_bank(bank - 1, s);
-            }
+            for (int bank = 1; bank <= 4 && !stop_; bank++)
+                set_bank(bank - 1, vti::cc::bank_line(sync, bank));
             set(&Shared::status, "Ready. A backup takes a few seconds for programs that are current in the cache, "
                                  "about 1 s for each other one.");
         });

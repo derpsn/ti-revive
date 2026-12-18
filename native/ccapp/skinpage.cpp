@@ -1194,23 +1194,8 @@ private:
                 return;
             }
             vti::MemorySync sync(broker);
-            const std::string cache = vti::cc::cache_dir();
             for (int bank = 1; bank <= 4 && !stop_; bank++) {
-                const std::string name = std::string("RAM ") + (char)('A' + bank - 1);
-                const auto fp = sync.bank_info(bank);
-                std::string line;
-                if (fp.size() != 128) {
-                    line = name + ":  no answer";
-                } else {
-                    vti::Bank b;
-                    int current = 0;
-                    if (vti::load_bank_file(cache + "/" + name, b))
-                        for (int p = 0; p < 128; p++)
-                            current += vti::RemoteDevice::single_fingerprint(b[p]) == fp[p];
-                    line = name + ":  128 programs, " + std::to_string(current) + " current in the cache";
-                    if (current)
-                        line += "  (1: " + vti::cc::patch_name(b[0]) + ")";
-                }
+                const std::string line = vti::cc::bank_line(sync, bank);
                 std::lock_guard<std::mutex> l(mu_);
                 banks_[bank - 1] = vti::cc::fit_text(line, 105);
             }
