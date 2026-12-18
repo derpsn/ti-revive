@@ -39,6 +39,14 @@ static int reset_allowed(void)
 #include "resetguard.h"
 #include <time.h>
 #define REENUM_GAP_S 60 // E136, E312: USB resets close together have hung the Virus until a power cycle
+static int capture_allowed(int gap_s)
+{
+    char path[64];
+    char sfx[4];
+    vti_slot_suffix(sfx, vti_slot);
+    snprintf(path, sizeof path, "/tmp/tirevive-capture-%u%s", (unsigned)getuid(), sfx); // per Virus (#45)
+    return vti_reset_guard(path, time(NULL), gap_s);
+}
 #endif
 
 static const uint8_t HANDSHAKE[4] = {0x4e, 0x73, 0x52, 0x01}; // spec §3, sent raw on EP 0x05
@@ -80,6 +88,7 @@ struct vti {
     pthread_t ev;           // handles libusb events for the transfers (sync calls elsewhere handle them too)
     volatile int ev_stop;
     int started;            // rx_start ran: rx_stop on close
+    int opened;             // the handshake went through (vti_open): the close may reset the port
     int linked;             // the last link message sent (E524)
     int leak;               // transfers still out after the close: keep this struct (rx_stop)
     volatile int closing;   // rx_stop runs: transfers cancelled, nothing resubmitted, readers still draining
@@ -602,7 +611,17 @@ vti *vti_open(vti_rx_cb cb, void *user)
 #ifdef __APPLE__
     // the broker's own audio on macOS (test, E511): libusb takes the Virus from Apple's audio driver by capturing the
     // whole device, which re-enumerates it - so before the MIDI interfaces are claimed, as in vtiaudioprobe's order
+    static int fails, waiting; // captures in a row without an open Virus after them; the wait is logged
     if (geteuid() == 0 && getenv("VTI_LIBUSB_AUDIO") && atoi(getenv("VTI_LIBUSB_AUDIO")) == 1) {
+        // an open that kept failing captured, and so re-enumerated, the Virus every 2 s without end (E136, E312)
+        if (!capture_allowed(vti_retry_gap(fails))) {
+            if (!waiting++)
+                vti_log("vti: waiting before the Virus is taken again (at most %d s after the last time)\n",
+                        vti_retry_gap(fails));
+            goto fail;
+        }
+        waiting = 0;
+        fails++; // back to 0 once the handshake went through
         int c = libusb_detach_kernel_driver(v->h, 0);
         vti_log("vti: Virus taken from Apple's audio driver (capture): %s\n", c ? libusb_error_name(c) : "ok");
         if (c == 0) {
@@ -637,10 +656,13 @@ vti *vti_open(vti_rx_cb cb, void *user)
     }
     v->started = 1;
     if (vti_write(v, VTI_EP_MI03_OUT, HANDSHAKE, sizeof HANDSHAKE)) {
-        vti_close(v);
+        vti_close(v); // without a reset: v->opened is 0
         return NULL;
     }
-    v->linked = 1;
+    v->linked = v->opened = 1;
+#ifdef __APPLE__
+    fails = 0;
+#endif
     return v;
 fail:
     if (v->h) {
@@ -681,6 +703,10 @@ void vti_close(vti *v)
     if (vti_setting_on("free-midi-in")) {
         vti_giveback(&ops, v->h, 0, 1);
         vti_log("vti: Virus not given back to snd-usb-audio, its MIDI In plays the Virus (option free-midi-in)\n");
+    } else if (!v->opened) {
+        // a Virus that refuses the handshake was reset about every 6 s, as often as the broker tried (E136, E312)
+        vti_giveback(&ops, v->h, 0, 0);
+        vti_log("vti: the Virus did not take the handshake: given back without a reset\n");
     } else if (!vti_giveback(&ops, v->h, reset_allowed(), 0))
         vti_log("vti: give-back reset skipped (the last one was less than %d s ago, E136)\n", RESET_GAP_S);
 #else

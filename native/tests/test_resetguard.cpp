@@ -67,3 +67,16 @@ TEST(resetguard_same_second)
     CHECK(vti_reset_guard(p.c_str(), 2000, 5) == 0);
     unlink(p.c_str());
 }
+
+// review item 15: the macOS capture re-enumerates the Virus and ran every 2 s while the open kept failing
+TEST(resetguard_capture_retries_get_rarer)
+{
+    std::string p = stamp_path("capture");
+    int fails = 0, captures = 0;
+    for (int t = 5000; t < 5120; t += 2) // two minutes of the broker's tries
+        if (vti_reset_guard(p.c_str(), t, vti_retry_gap(fails)))
+            captures++, fails++;
+    CHECK_EQ(captures, 4); // at 0, 20, 60 and 100 s, not 60 times
+    CHECK_EQ(vti_retry_gap(0), 10); // after a working session a replug is not held up for long
+    unlink(p.c_str());
+}
