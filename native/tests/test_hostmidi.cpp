@@ -58,6 +58,8 @@ TEST(hostmidi_clock_held_keeps_its_grid)
     CHECK_EQ(ticks.size(), 5u);
     CHECK(ticks[3] == std::lround(100.0 + 10 * per)); // the 11th tick of the grid
     CHECK(next == 100.0 + 12 * per);
+    clock_ticks(3000000000.0, 3000000001.0, per, false, emit); // past 32 bits: a Windows long (review item 23)
+    CHECK(ticks.back() == 3000000000LL);
 }
 
 // Issue #18: the mod wheel did nothing in Ableton Live - a VST3 plug-in gets a controller only when it maps it to a
