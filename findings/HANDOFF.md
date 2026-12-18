@@ -22,11 +22,9 @@ not checked one by one. Windows: window parts fine (VM, 12-17). Left out on purp
 and in REAPER on Windows (VM, Modern look).
 
 START HERE next session: `git pull` on round-0.8.47; then
-(0) **review fixes before rc10** (user 12-18: fix all): 8 read-only reviews gave 87 items, list with boxes in
-    work/audit-findings-2026-12-18.md, fix summaries in work/audit-fixes-2026-12-18.md (both git-ignored). One agent fixes
-    them, one local commit per item, not pushed; the main session checks each diff and ticks it. After a /clear: compare
-    both files with `git log`, go on at the first open item. Item 87 (delete vtiflash?) waits on the user. Windows, macOS
-    and USB reset fixes need CI and a real test.
+(0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
+    summaries in work/audit-fixes-2026-12-18.md (git-ignored). One agent fixes, one local commit per item, not pushed; the
+    main session checks and ticks. After a /clear: compare with `git log`, go on at the first open item. 87 waits on the user.
 (1) **rc10** (proposed 12-18, the user has not answered yet: ask): install the local Linux build, smoke test, then the CI
     build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
@@ -100,10 +98,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. PERFORMANCE committed (E658,
    user: "works great" in their window): partial repaints from the static layer, string widths cached, picture cache
    (stripcache.h, no text in bitmaps); Xvfb drags 1.35 -> 0.20 ms per area. NEXT: Win/mac build + DAW check of the skin.
-   Before: **FIRST ALPHA (user 2026-12-12: "all works and looks good"):** round 5 5ac81a27 (IBM Plex Sans
-   bundled, names at their controls, SAT TYPE, tab face centred, no "[]"; Osc 3 / Unison centring reverted) + Options
-   window: our settings off the CONFIG page (both skins), "?" menu "TI Revive Options..." opens a modal window
-   (settingspage.h window layout, viruseditor open/close_options; X, Esc, click beside). ctest 15/15 Linux. In rc2.
+   Before that: first alpha 2026-12-12, round 5 5ac81a27, Options window (log 12-12).
    Open: Browser names squeezed (user to look); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
    rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
