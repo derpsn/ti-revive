@@ -4,6 +4,7 @@ extern "C" {
 #include "devslot.h"
 #include "owneruid.h"
 #ifndef _WIN32
+#include "posixutil.h"
 extern "C" {
 #include "sendtimeout.h"
 }
@@ -224,14 +225,20 @@ static bool start_broker(int slot)
     posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
     char sfx[4], log[64], num[4];
     vti_slot_suffix(sfx, slot);
-    snprintf(log, sizeof log, "/tmp/tirevive-broker%s.log", sfx); // Virus N of several: its own log (#45)
+    vti_broker_log_path(log, sizeof log, (unsigned)getuid(), sfx); // Virus N of several: its own log (#45)
     snprintf(num, sizeof num, "%d", slot);
-    posix_spawn_file_actions_addopen(&fa, 2, log, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0644); // /tmp: no symlink (review A16)
+    const int lfd = vti_log_open(log, (unsigned)getuid());
+    if (lfd >= 0) // else the broker runs without a log (an open that failed in the spawn kept it from starting, C3)
+        posix_spawn_file_actions_adddup2(&fa, lfd, 2);
+    else
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
     pid_t pid;
     char *argv[] = {(char *)path, (char *)"-slot", num, nullptr};
     int e = posix_spawn(&pid, path, &fa, &at, argv, environ);
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
+    if (lfd >= 0)
+        close(lfd);
     if (e)
         return false;
     std::thread([pid] { // reap it when it exits (no zombie in the DAW's process tree)

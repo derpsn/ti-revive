@@ -4,6 +4,7 @@
 #include "settings.h"
 #include "updatecheck.h"
 #include "model/utf8.h"
+#include "devslot.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,8 @@
 #define NOMINMAX // std::max below, not the windows.h macro
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace vti::cc {
@@ -231,11 +234,15 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
     return true;
 }
 
-std::string mac_broker_log(bool usb_audio)
+std::string mac_broker_log(bool usb_audio, unsigned uid)
 {
     // the root service's log must not sit in /tmp: the user's broker creates that file first, and a symlink there
     // made root append to any file (audit 2026-11-17 #6); postinstall creates the folder root:wheel 755
-    return usb_audio ? "/Library/Logs/TI Revive/tirevive-broker.log" : "/tmp/tirevive-broker.log";
+    if (usb_audio)
+        return "/Library/Logs/TI Revive/tirevive-broker.log";
+    char log[64];
+    vti_broker_log_path(log, sizeof log, uid, "");
+    return log;
 }
 
 #if defined(_WIN32) || defined(__APPLE__) // Linux: the journal
@@ -245,7 +252,7 @@ static std::string broker_log_file()
     const std::string t = u8env("TEMP");
     return t.empty() ? std::string() : t + "\\tirevive-broker.log";
 #else
-    return mac_broker_log(mac_usb_audio());
+    return mac_broker_log(mac_usb_audio(), (unsigned)getuid());
 #endif
 }
 #endif

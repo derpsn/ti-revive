@@ -92,8 +92,9 @@ PLIST
     rm -rf "/Library/Logs/TI Revive" && install -d -o root -g wheel -m 755 "/Library/Logs/TI Revive"
     rm -f /tmp/tirevive-vtibroker.log
     OPT="$USER_HOME/Library/Application Support/virus-ti-native"
-    # only what this script made, not the tree and not through a link (audit 2026-11-29 #29)
-    mkdir -p "$OPT" && touch "$OPT/mac-usb-audio.on" && chown -h "$USER_NAME" "$OPT" "$OPT/mac-usb-audio.on"
+    # as the user: the folder is theirs, and a link in it could point root's write at any file
+    sudo -u "$USER_NAME" mkdir -p "$OPT" && sudo -u "$USER_NAME" touch "$OPT/mac-usb-audio.on" ||
+        echo "TI Revive (libusb): could not write $OPT/mac-usb-audio.on" >&2
     # launchd can refuse right after the bootout above (the old service still going away): one retry, then the
     # install fails, since without the service the plug-in shows "not connected"
     if ! launchctl bootstrap system "$SVC_PLIST"; then
@@ -127,7 +128,6 @@ cat > "/Library/LaunchAgents/$PORTS.plist" <<PLIST
     <array><string>/Library/Application Support/TI Revive/tirevive-broker</string><string>-ports-signin</string></array>
     <key>RunAtLoad</key><true/>
     <key>LimitLoadToSessionType</key><string>Aqua</string>
-    <key>StandardErrorPath</key><string>/tmp/tirevive-ports.log</string>
 </dict>
 </plist>
 PLIST

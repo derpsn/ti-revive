@@ -60,11 +60,11 @@ bool set_skin_modern(bool on, std::string &error);
 // Linux: the editor offers Wayland to the host: the option "wayland" or $VTI_NATIVE_WAYLAND ("0" = off)
 bool wayland_editor();
 
-// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker.log), the user
+// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker-<uid>.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.
 std::string broker_log_location();
-// macOS: the user's own broker logs to /tmp; the libusb package's root service to a root-only folder (audit #6)
-std::string mac_broker_log(bool usb_audio);
+// macOS: the broker of user `uid` logs to /tmp; the libusb package's root service to a root-only folder (audit #6)
+std::string mac_broker_log(bool usb_audio, unsigned uid);
 
 // The last `n` lines of a text file / of the broker's log (empty if there is none).
 std::vector<std::string> tail_file(const std::string &path, size_t n);

@@ -49,6 +49,7 @@ Double-click "Uninstall TI Revive.command" (also in /Library/Application Support
 your patch libraries stay.
 
 Logs (for bug reports): the Control Center's Nerd mode > "Save logs...", or diag.log in ~/Library/Application
-Support/virus-ti-native (on by default since 0.8.41) and /tmp/tirevive-broker.log.
+Support/virus-ti-native (on by default since 0.8.41) and /tmp/tirevive-broker-<user id>.log
+("id -u" in Terminal prints the id, usually 501).
 
 Not affiliated with Access Music or Kemper. https://github.com/derpsn/ti-revive

@@ -223,9 +223,14 @@ static void start_broker(helper *h, const char *why)
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
     posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
-#ifdef __APPLE__ // the broker's log, as when the plug-in starts it (broker.cpp); /tmp: no symlink followed
-    posix_spawn_file_actions_addopen(&fa, 2, "/tmp/tirevive-broker.log", O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW,
-                                     0644);
+#ifdef __APPLE__ // the broker's log, as when the plug-in starts it (broker.cpp)
+    char log[64];
+    vti_broker_log_path(log, sizeof log, h->uid, "");
+    const int lfd = vti_log_open(log, h->uid);
+    if (lfd >= 0) // else the broker runs without a log
+        posix_spawn_file_actions_adddup2(&fa, lfd, 2);
+    else
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
 #endif
     posix_spawnattr_t at;
     posix_spawnattr_init(&at);
@@ -240,6 +245,10 @@ static void start_broker(helper *h, const char *why)
     const int e = posix_spawn(&pid, self, &fa, &at, argv, environ);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
+#ifdef __APPLE__
+    if (lfd >= 0)
+        close(lfd);
+#endif
     if (e)
         vti_log("ports-signin: %s, the broker did not start (%s)\n", why, strerror(e));
     else
@@ -275,6 +284,15 @@ int vti_porthelper_main(int option_on, int ctrl_cc)
     static helper h; // the hold buffer is 16 KB
     h.conn = -1;
     h.uid = (unsigned)getuid();
+#ifdef __APPLE__ // its own log: launchd would open a fixed name in /tmp, which another account can make first
+    char log[64];
+    vti_ports_log_path(log, sizeof log, h.uid);
+    const int lfd = vti_log_open(log, h.uid);
+    if (lfd >= 0) {
+        dup2(lfd, 2);
+        close(lfd);
+    }
+#endif
     if (ctrl_cc) // #70: the panel as a controller needs a broker from sign-in on; it stays while the option is on
         start_broker(&h, "the panel as MIDI controller is on");
     if (!option_on)

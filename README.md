@@ -294,6 +294,8 @@ control says why, for example "Inactive now: Chorus Type is Off." or "depends on
   <sub>The right-click menu after Randomize (Linux). TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</sub>
 </p>
 
+**Safe library changes.** (since 0.8.47) If another plug-in instance or program changed a library in the meantime, TI Revive does not write over it: it loads the library again and the display asks you to try again. Before the first change to a library file that also holds data TI Revive cannot keep (damaged patches, multis, other SysEx), the original stays next to it as `<file>.bak`.
+
 **RAM backup.** Before TI Revive writes patches into the Virus' RAM banks (SAVE, a drop, swap, rename or sort in the browser, Undo last operation), it saves the patches that would be overwritten in a library of the day, "RAM Backup 2026-10-31" in Personal Libraries (since 0.8.36, our own addition). To get a patch back, drag it from that library onto a RAM slot. If the backup cannot be written, nothing is written to the Virus. Since 0.8.44 a slot about to be overwritten is read from the Virus first whenever the plug-in's copy may be old (always for a SAVE), so a patch you stored on the Virus itself is backed up too; a swap, sort or drop of several patches backs up every slot it overwrites, and closing the plug-in lets queued RAM writes finish first (up to 20 s). Tested on Linux with a TI2 Desktop: the backup and the drag back restored the slot byte for byte; the backup and the restore also on Windows 11 (VM, Ableton Live 11) and macOS (Ableton Live 12). The 0.8.44 changes were tested on Linux (REAPER).
 
 **Section locking.** Like in the original (since 0.8.36, issue #21): double-click a section's header to lock it for the selected part (the header turns red, the page tab and the part get an orange mark), double-click again to unlock it. A locked section keeps its settings when you load another patch, from the browser or on the Virus. Right-click a header for more: lock or unlock all sections of the part, unlock all parts, and presets that lock one page (OSC, Filter, LFO, Matrix, Arpeggiator, FX). Settings outside the sections, such as Transpose and Key Mode on the COMMON page, still come from the new patch, as in the original. Locks are not saved with the project, also like the original. Tested on Linux (REAPER), Windows 11 (VM, Ableton Live 11) and macOS (Ableton Live 12).
@@ -573,7 +575,8 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 - Access' **Virus Control Center** (32-bit) does not run on current macOS; for backups use `tirevive-cc` (above).
 - The Virus' audio comes from macOS' own USB audio driver (the "Virus TI" audio device, 44.1 or 48 kHz like the project); unplugging and
   replugging the Virus is detected by the plug-in.
-- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-broker.log`.
+- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-broker-<user id>.log` (`id -u` in
+  Terminal prints the id, usually 501; up to 0.8.46 `/tmp/tirevive-broker.log`).
 
 ## Performance and improvements
 
