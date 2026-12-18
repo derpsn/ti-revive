@@ -3852,7 +3852,7 @@ private:
             }
             if (path == std::vector<int>{libi, create}) {
                 create_library_dialog();
-                return;
+                return; // as after save_logs_dialog: this view may be gone
             }
             if (path.size() == 1 && path[0] == revert) {
                 plugin_->revert_patch(part);
@@ -4432,7 +4432,7 @@ private:
             break;
         case vti::MenuAction::SaveLogs:
             save_logs_dialog();
-            break;
+            return; // not this view any more: the Windows dialog is modal, the host may have closed the editor meanwhile
         case vti::MenuAction::Update: // an rc (#71: "update-check-rc") opens its own release page
             open_url(vti::cc::release_page_url(
                          vti::cc::update_available(TIREVIVE_RELEASE, vti::cc::read_update_state()))
