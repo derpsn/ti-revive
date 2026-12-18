@@ -4961,8 +4961,10 @@ bool VirusPlugin::download_bank(int bank)
     try {
         download_thread_ = std::thread([this, bank] {
             Bank old, cache;
+            std::string dir; // the cache of the Virus these banks are from: a handover meanwhile changes the slot
             {
                 std::lock_guard<std::mutex> lk(banks_mu_);
+                dir = ram_cache_from_;
                 auto &b = banks_[bank];
                 b.resize(128);
                 for (int p = 0; p < 128; p++)
@@ -5002,7 +5004,6 @@ bool VirusPlugin::download_bank(int bank)
                 if (n == 128) // every slot read from the Virus just now
                     ram_confirmed_[bank] = true;
             }
-            std::string dir = bank_cache_dir();
             if (!dir.empty())
                 save_bank_file(dir + "/RAM " + (char)('A' + bank), old);
             if (out_)
@@ -5292,8 +5293,10 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
             out_->send_ram(x.dump, where); // a close lets them go out first (T11)
     std::set<int> touched;
     std::map<int, Bank> caches;
+    std::string dir;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
+        dir = ram_cache_from_; // not bank_cache_dir(): after a handover that is another Virus' folder
         for (auto &x : w) {
             auto &b = banks_[x.bank];
             b.resize(128);
@@ -5304,7 +5307,6 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
             for (int p = 0; p < 128; p++)
                 caches[bank][p] = banks_[bank][p];
     }
-    std::string dir = bank_cache_dir();
     if (!dir.empty()) {
         std::error_code ec;
         std::filesystem::create_directories(vti::u8path(dir), ec);
