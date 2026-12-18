@@ -361,6 +361,16 @@ static int option(int argc, char **argv)
     return 0;
 }
 
+// ends an observer's connection; false (and says so) if the broker had gone before: nothing came after that
+static bool connection_kept(vti::Broker &broker)
+{
+    const bool kept = broker.connected();
+    broker.close();
+    if (!kept)
+        fprintf(stderr, "tirevive-cc: the connection to the TI Revive broker was lost\n");
+    return kept;
+}
+
 static int watch(int argc, char **argv)
 {
     int secs = 0;
@@ -407,10 +417,9 @@ static int watch(int argc, char **argv)
     }
     printf("Watching (read-only; %s). Ctrl+C ends.\n", have_model ? "parameter names from the Access files"
                                                                   : "no Access files: parameters as numbers");
-    for (int i = 0; secs == 0 || i < secs * 10; i++)
+    for (int i = 0; broker.connected() && (secs == 0 || i < secs * 10); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    broker.close();
-    return 0;
+    return connection_kept(broker) ? 0 : 1;
 }
 
 static volatile sig_atomic_t g_stop_capture;
@@ -466,16 +475,18 @@ static int capture(int argc, char **argv)
            secs ? "It stops by itself." : "Ctrl+C ends.");
     fflush(stdout);
     signal(SIGINT, [](int) { g_stop_capture = 1; });
-    for (int i = 0; !g_stop_capture && (secs == 0 || i < secs * 10); i++)
+    for (int i = 0; !g_stop_capture && broker.connected() && (secs == 0 || i < secs * 10); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    broker.close();
+    const bool kept = connection_kept(broker);
     {
         std::lock_guard<std::mutex> l(mu);
+        if (!kept)
+            fprintf(f, "ENDED: the connection to the broker was lost here\n");
         cap.summary();
         printf("Done: %s (%llu messages lost)\n", path.c_str(), (unsigned long long)cap.lost());
     }
     fclose(f);
-    return 0;
+    return kept ? 0 : 1;
 }
 
 int main(int argc, char **argv)
