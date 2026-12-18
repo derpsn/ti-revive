@@ -201,6 +201,7 @@ private:
     void release_ui()
     {
         stop_ = true;
+        join(); // before the pages go: a restore's status also goes to the skin page, which locked its freed mutex
         timer_ = nullptr;
         // the pages' own timers too (review A28): theirs ran on after the platform layer was gone like the app's did
         if (skin_)
