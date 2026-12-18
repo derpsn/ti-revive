@@ -223,8 +223,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
     const EnvGeom q = env_geom(e, x, y, part);
     const double top = q.top, bottom = q.bottom, h = q.h, x0 = q.x0, x1 = q.x1, x2 = q.x2, x3 = q.x3, x4 = q.x4,
                  x5 = q.x5, ys = q.ys, yt = q.yt;
-    // curve y for every column x0..x5
-    auto curve = [&](double px) {
+    auto curve_at = [&](double px) {
         if (px <= x1)
             return x1 > x0 ? bottom - (px - x0) / (x1 - x0) * h : top;
         if (px <= x2) {
@@ -239,6 +238,9 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         return bottom + (yt - bottom) * std::pow(1 - t, 3.0);
     };
     int cx0 = (int)std::floor(x0), cx1 = (int)std::ceil(x5);
+    std::vector<double> curve; // y for every column cx0..cx1, once: the fill below asks for each in every row
+    for (int px = cx0; px <= cx1; px++)
+        curve.push_back(curve_at(px));
     // gradient fill under the curve, row by row; one span per run of columns under the curve (a row can cross it
     // twice: decay down to a low sustain, then the slope up - the original leaves the gap between them empty)
     for (int row = (int)top; row < (int)bottom; row++) {
@@ -247,7 +249,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         auto mix = [f](uint8_t p, uint8_t q) { return (uint8_t)std::lround(p + (q - p) * f); };
         Rgba col{mix(t.r, bo.r), mix(t.g, bo.g), mix(t.b, bo.b), (uint8_t)(mix(t.a, bo.a) * alpha)};
         for (int px = cx0, a = -1; px <= cx1 + 1; px++) {
-            const bool under = px <= cx1 && curve(px) <= row;
+            const bool under = px <= cx1 && curve[(size_t)(px - cx0)] <= row;
             if (under && a < 0)
                 a = px;
             else if (!under && a >= 0)
@@ -258,7 +260,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
     fc.a = (uint8_t)(255 * alpha);
     double py = bottom;
     for (int px = cx0; px <= cx1; px++) {
-        double cy = curve(px);
+        double cy = curve[(size_t)(px - cx0)];
         c.line(px - 1 + 0.5, py + 0.5, px + 0.5, cy + 0.5, fc);
         py = cy;
     }
