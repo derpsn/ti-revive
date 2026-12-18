@@ -13,6 +13,7 @@
 #include <fstream>
 #include <chrono>
 #include <thread>
+#include <sys/wait.h>
 #include <unistd.h>
 using namespace vti::cc;
 namespace fs = std::filesystem;
@@ -668,11 +669,37 @@ TEST(updatecheck_run_falls_back_to_wget)
     UpdateState s;
     std::string err;
     CHECK(!run_update_check(s, err) && err == "neither curl nor wget found");
-    t.tool("wget", kRelease);
+    // one try only (review item 47): wget tries 20 times by default, each up to the time limit
+    t.tool("wget", "case \"$*\" in *\"-t 1 \"*) ;; *) exit 1 ;; esac\n" + std::string(kRelease));
     err.clear();
     CHECK(run_update_check(s, err) && s.latest == "0.8.99");
 }
 #endif
+
+// review item 46: the Control Center closed while the check runs. Its thread went on into destroyed statics; now it does
+// nothing more once exit() has begun. The child's first atexit handler runs last: time for the thread's answer.
+// Before every other test that starts a check: the handler under test is registered by the first one
+TEST(updatecheck_exit_during_the_check_stops_it)
+{
+    Home h("vtester");
+    FakeTools t(h.dir);
+    t.tool("curl", "/bin/sleep 0.3\n" + std::string(kRelease));
+    std::string err;
+    CHECK(set_plugin_option("update-check", true, err));
+    fflush(nullptr);
+    const pid_t pid = fork();
+    if (pid == 0) {
+        std::atexit([] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            _exit(update_check_running() && read_update_state().latest.empty() ? 0 : 1);
+        });
+        start_update_check_if_due(true);
+        exit(2);
+    }
+    int st = -1;
+    CHECK(pid > 0 && waitpid(pid, &st, 0) == pid);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+}
 
 TEST(updatecheck_start_writes_the_answer_only_when_switched_on)
 {
