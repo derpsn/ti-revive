@@ -519,7 +519,8 @@ private:
             std::lock_guard<std::mutex> lk(sh_.mu);
             dir = sh_.folder;
         }
-        dir = fs::exists(vti::u8path(dir)) ? dir : vti::u8str(vti::u8path(dir).parent_path()); // the backups folder
+        std::error_code ec; // an unreadable folder: no exception on the UI thread
+        dir = fs::exists(vti::u8path(dir), ec) ? dir : vti::u8str(vti::u8path(dir).parent_path()); // the backups folder
         open->setInitialDirectory(dir.c_str());
         open->addFileExtension(CFileExtension("Patch library", "mid"));
         open->addFileExtension(CFileExtension("SysEx file", "syx"));
@@ -605,10 +606,12 @@ private:
         auto sel = owned(CNewFileSelector::create(frame_, CNewFileSelector::kSelectDirectory));
         if (!sel)
             return;
-        sel->setTitle("Backup folder");
+        sel->setTitle("Backup folder (a dated folder is created inside)");
         if (!sel->run([this](CNewFileSelector *s) {
+                // the dated folder as on the Access look: an older backup in the chosen folder was overwritten
                 if (s->getNumSelectedFiles())
-                    set(&Shared::folder, s->getSelectedFile(0));
+                    set(&Shared::folder, vti::u8str(vti::u8path(s->getSelectedFile(0)) /
+                                                    vti::u8path(vti::cc::default_backup_dir()).filename()));
             }))
             no_dialog();
     }
@@ -645,17 +648,23 @@ private:
                     return;
                 std::string out = s2->getSelectedFile(0), e;
                 bool ok;
+                long left_out = 0;
                 if (to_syx) {
                     ok = vti::cc::write_syx(lib.dumps, out, e);
                 } else {
-                    if (lib.dumps.size() > 128)
-                        lib.dumps.resize(128); // a library holds 128 patches
+                    if (lib.dumps.size() > 128) { // a library holds 128 patches
+                        left_out = std::count_if(lib.dumps.begin() + 128, lib.dumps.end(), [](auto &d) { return !d.empty(); });
+                        lib.dumps.resize(128);
+                    }
                     lib.path = out;
                     ok = vti::save_library(lib, e);
                 }
                 // a library keeps empty slots between its programs: those are no patches
                 const auto n = std::count_if(lib.dumps.begin(), lib.dumps.end(), [](auto &d) { return !d.empty(); });
-                set(&Shared::status, ok ? std::to_string(n) + " patches saved: " + out : "Not saved: " + e);
+                set(&Shared::status, ok ? std::to_string(n) + " patches saved" +
+                                               (left_out ? " (a .mid library holds 128, " + std::to_string(left_out) + " left out)"
+                                                         : std::string()) + ": " + out
+                                        : "Not saved: " + e);
             });
             if (!saved)
                 no_dialog();
