@@ -502,6 +502,25 @@ TEST(broker_open_sysex_hold_ends_when_its_client_dies)
     bh_device(0);
 }
 
+TEST(broker_refused_sysex_holds_nobody)
+{
+    fresh();
+    // review item 53: the start of a SysEx that rule 2 refused never reached the Virus, but the client's next note took
+    // it for open and held the others
+    bh_device(1);
+    int a = client(), b = client();
+    msg(a, VTIMSG_WRITE, {0x06, 0x24, 0xF0, 0x00, 0x20, 0x24, 0x33, 0x01, 0x10, 0x24, 0x72, 0x00, 0x03});
+    msg(a, VTIMSG_WRITE, note(0x40));
+    CHECK(until([] { return writes() == 1; }));
+    msg(b, VTIMSG_WRITE, note(0x3C));
+    CHECK(until([] { return writes() == 2; }, 1500)); // held, it came after 2 s
+    CHECK_EQ(last_byte(), 0x3C);
+    close(a);
+    close(b);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
 TEST(broker_open_sysex_hold_is_bounded)
 {
     fresh();

@@ -79,6 +79,7 @@ typedef struct {
     volatile LONG64 dropped; // messages dropped because its queue was full (an observer: any, else device packets)
     char name[48];           // from HELLO (protocol 4)
     vti_sxwatch sx;          // its SysEx going on, for the rule 2 write filter (ctrlguard.h)
+    uint16_t open;           // the cables with its SysEx open on the wire (sxhold.h); g_cs_tx
     uint32_t proto;          // the protocol of its HELLO (0 = none)
     uint32_t written;        // T7: data bytes of all its WRITE messages handled (VTIMSG_WRITTEN)
     uint32_t unsent;         // R11-7: its WRITE messages not sent (refused by rule 2, not the owner, failed)
@@ -762,6 +763,7 @@ static void tx_lock(const client *c)
 // their reader thread calls this (vtikeyport_win.c). As on Linux (vtibroker_posix.c).
 static const char g_port_writer = 0; // its address is the writer's identity in g_sxhold
 static vti_sxwatch g_port_sx;        // g_cs_tx
+static uint16_t g_port_open;         // as a client's `open`
 int vti_port_write(const uint8_t *packets, int len)
 {
     static int refused, failed; // g_cs_tx
@@ -779,6 +781,7 @@ int vti_port_write(const uint8_t *packets, int len)
     tx_lock((const client *)(const void *)&g_port_writer); // compared as an address only, never read
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
         LeaveCriticalSection(&g_cs_tx);
         if (first) // once: a program may repeat it
             blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
@@ -786,9 +789,9 @@ int vti_port_write(const uint8_t *packets, int len)
     }
     const int r = g_dev ? vti_write_keep(g_dev, VTI_EP_MI03_OUT, packets, len, keep_tx, NULL) : -1; // g_cs_tx keeps g_dev valid
     if (!r)
-        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, tx_ms());
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_open, packets, len, tx_ms());
     else
-        vti_sx_gone(&g_sxhold, &g_port_writer);
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
     // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
     const int first_fail = r && !failed++, open = g_dev != NULL;
     LeaveCriticalSection(&g_cs_tx);
@@ -919,6 +922,9 @@ static DWORD WINAPI client_thread(LPVOID arg)
             }
             if (h.len >= 1 && vti_write_blocked(&c->sx, buf + 1, h.len - 1)) {
                 blog("refused a write of %d bytes (rule 2: not whole packets, Multi parameter 0-3 of page 0x72 or status F4)", h.len - 1);
+                EnterCriticalSection(&g_cs_tx);
+                vti_sx_lost(&g_sxhold, c, &c->open);
+                LeaveCriticalSection(&g_cs_tx);
                 break;
             }
             if (h.len >= 1 && !c->observer && !waits) {
@@ -930,9 +936,9 @@ static DWORD WINAPI client_thread(LPVOID arg)
                 int r = g_dev ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->pipe) : -1;
                 c->sent = !r;
                 if (!r)
-                    vti_sx_wrote(&g_sxhold, c, &c->sx, tx_ms());
+                    vti_sx_wrote(&g_sxhold, c, &c->open, buf + 1, h.len - 1, tx_ms());
                 else // what reached the Virus is unknown: hold nobody for it
-                    vti_sx_gone(&g_sxhold, c);
+                    vti_sx_lost(&g_sxhold, c, &c->open);
                 LeaveCriticalSection(&g_cs_tx);
                 if (g_verbose || r)
                     blog("write ep%02x %d bytes -> %d", buf[0], h.len - 1, r);
