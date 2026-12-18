@@ -231,12 +231,29 @@ static uint32_t audio_rate_for(uint32_t cur, uint32_t wanted, int setter)
     return to;
 }
 
+// Stops the stream thread (g_cs_audio_ctl held) and forgets it; its exit code goes into `code`. 0: it still runs after
+// 3 s (a hanging USB call). Its handle stays then, so no second thread starts next to it on the same ring
+static int audio_join(DWORD *code)
+{
+    g_audio_running = 0;
+    if (WaitForSingleObject(g_audio_thread, 3000) != WAIT_OBJECT_0) {
+        blog("audio: the stream has not stopped yet");
+        return 0;
+    }
+    GetExitCodeThread(g_audio_thread, code);
+    CloseHandle(g_audio_thread);
+    g_audio_thread = NULL;
+    return 1;
+}
+
 // Start the stream if needed, or switch a running one (g_cs_audio_ctl held): 1 = streaming, 0 = no WinUSB audio
 // function, -1 = error.
 static int audio_start(uint32_t wanted, int setter)
 {
+    DWORD code = 1;
+    if (g_audio_thread && !g_audio_running && !audio_join(&code)) // told to stop before, and still not done
+        return -1;
     if (g_audio_thread) {
-        DWORD code;
         if (GetExitCodeThread(g_audio_thread, &code) && code == STILL_ACTIVE) {
             uint32_t cur = vua_rate(), to = audio_rate_for(cur, wanted, setter);
             if (to == cur)
@@ -271,25 +288,17 @@ static int audio_start(uint32_t wanted, int setter)
         if (WaitForSingleObject(g_audio_thread, 10) == WAIT_OBJECT_0)
             break;
     }
-    DWORD code = 1;
-    g_audio_running = 0;
-    WaitForSingleObject(g_audio_thread, 3000);
-    GetExitCodeThread(g_audio_thread, &code);
-    CloseHandle(g_audio_thread);
-    g_audio_thread = NULL;
+    if (!audio_join(&code))
+        return -1;
     blog("audio: stream did not start (%d)", (int)code);
     return (int)code == -1 ? 0 : -1;
 }
 
 static void audio_stop_if_unused(void)
 {
-    if (g_audio_thread && !audio_clients()) {
-        g_audio_running = 0;
-        WaitForSingleObject(g_audio_thread, 3000);
-        CloseHandle(g_audio_thread);
-        g_audio_thread = NULL;
+    DWORD code;
+    if (g_audio_thread && !audio_clients() && audio_join(&code))
         blog("audio: stopped (no audio clients)");
-    }
 }
 
 // Register (ev != NULL) or unregister (ev == NULL) client c.
