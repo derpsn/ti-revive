@@ -521,27 +521,33 @@ int EditorRenderer::arp_cell(const Element &e, int x, int px)
     return std::max(0, std::min(31, (px - x - 1) / std::max(1, e.w / 32)));
 }
 
+bool EditorRenderer::arp_step(const Element &e, int x, int y, int part, int i, ArpStep &s) const
+{
+    auto value = [&](int step, const char *what) {
+        return values("Arpeggiator User Pattern/Step " + std::to_string(step + 1) + " " + what, part);
+    };
+    if (!value(i, "Bitfield"))
+        return false;
+    // the note lasts until the next step that is on: the length applies to the step plus the following off steps
+    while (i + s.span < 32 && !value(i + s.span, "Bitfield"))
+        s.span++;
+    arp_step_geometry(e, x, y, i, s.cx, s.bottom);
+    s.cell = std::max(1, e.w / 32);
+    s.vel = std::max(0, std::min(127, value(i, "Velocity")));
+    s.r = std::min(s.span * s.cell - 1, (int)std::lround(arp_step_width(value(i, "Length")) * (double)s.span));
+    return true;
+}
+
 EditorRenderer::ArpGrab EditorRenderer::arp_grab(const Element &e, int x, int y, int part, int px, int py) const
 {
     ArpGrab g;
-    const int cell = std::max(1, e.w / 32);
-    auto on = [&](int i) { return values("Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " Bitfield", part) != 0; };
     for (int i = 0; i < 32; i++) {
-        if (!on(i))
+        ArpStep s;
+        if (!arp_step(e, x, y, part, i, s) || px < s.cx - 1 || px >= s.cx - 1 + s.span * s.cell)
             continue;
-        int span = 1;
-        while (i + span < 32 && !on(i + span))
-            span++;
-        int cx, bottom;
-        arp_step_geometry(e, x, y, i, cx, bottom);
-        if (px < cx - 1 || px >= cx - 1 + span * cell)
-            continue;
-        const std::string st = "Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " ";
-        const int vel = std::max(0, std::min(127, values(st + "Velocity", part)));
-        const int r = std::min(span * cell - 1, (int)std::lround(arp_step_width(values(st + "Length", part)) * (double)span));
-        g.step = i, g.span = span;
-        g.length = px >= cx + r - 8;
-        g.velocity = py <= bottom - vel + 8;
+        g.step = i, g.span = s.span;
+        g.length = px >= s.cx + s.r - 8;
+        g.velocity = py <= s.bottom - s.vel + 8;
         return g;
     }
     return g;
@@ -551,21 +557,11 @@ void EditorRenderer::arp_edit(Canvas &c, const Element &e, int x, int y, int par
 {
     const Rgba border = graph.arp_border, fore = graph.display_fore.a ? graph.display_fore : e.fore;
     const double a = 0.38;
-    const int cell = std::max(1, e.w / 32); // as arp_grab and arp_step_geometry (review B20: was a fixed 20)
     for (int i = 0; i < 32; i++) {
-        std::string st = "Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " ";
-        if (!values(st + "Bitfield", part))
+        ArpStep s;
+        if (!arp_step(e, x, y, part, i, s))
             continue;
-        int vel = std::max(0, std::min(127, values(st + "Velocity", part)));
-        // the note lasts until the next step that is on: the length applies to the step plus the following off steps
-        int span = 1;
-        while (i + span < 32 &&
-               !values("Arpeggiator User Pattern/Step " + std::to_string(i + span + 1) + " Bitfield", part))
-            span++;
-        int r = std::min(span * cell - 1, (int)std::lround(arp_step_width(values(st + "Length", part)) * (double)span));
-        int cx, bottom;
-        arp_step_geometry(e, x, y, i, cx, bottom);
-        int top = bottom - vel;
+        const int cx = s.cx, bottom = s.bottom, r = s.r, vel = s.vel, top = bottom - vel;
         if (r > 0 && vel > 1) // translucent fill inside the frame
             c.fill(cx, top + 1, r, vel - 1, Rgba{fore.r, fore.g, fore.b, (uint8_t)std::lround(a * 255)});
         c.fill(cx - 1, top, r + 2, 1, border);    // top

@@ -248,6 +248,10 @@ public:
         int step = -1, span = 1;
         bool length = false, velocity = false;
     };
+    struct ArpStep { // a step's bar: its place, the cells it spans, width and height (velocity) in px
+        int cx = 0, bottom = 0, cell = 1, span = 1, r = 0, vel = 0;
+    };
+    bool arp_step(const Element &e, int x, int y, int part, int i, ArpStep &s) const; // false: the step is off
     ArpGrab arp_grab(const Element &e, int x, int y, int part, int px, int py) const;
     static int arp_cell(const Element &e, int x, int px); // the cell (0..31) under px, for Alt+click
 };

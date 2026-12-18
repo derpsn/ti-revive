@@ -1915,24 +1915,40 @@ private:
         strip(path(name), u.w, u.h, 1, [=](cairo_t *cr, int) { draw(cr, u.w, u.h); });
     }
 
+    // the outline of a menu's up / down key: round only at the control's outer corner
+    static void end_key(cairo_t *cr, double w, double h, double r, bool up)
+    {
+        cairo_new_sub_path(cr);
+        if (up) {
+            cairo_move_to(cr, 0, 0);
+            cairo_arc(cr, w - r, r, r, -M_PI / 2, 0);
+            cairo_line_to(cr, w, h);
+            cairo_line_to(cr, 0, h);
+        } else {
+            cairo_move_to(cr, 0, 0);
+            cairo_line_to(cr, w, 0);
+            cairo_arc(cr, w - r, h - r, r, 0, M_PI / 2);
+            cairo_line_to(cr, 0, h);
+        }
+        cairo_close_path(cr);
+    }
+    // its mark, at cx, cy
+    static void step_mark(cairo_t *cr, double cx, double cy, int f, bool up)
+    {
+        set(cr, f ? VALUE : SECONDARY);
+        cairo_set_line_width(cr, 1.2);
+        cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
+        cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
+        cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
+        cairo_stroke(cr);
+    }
+
     void arrow(const std::string &name, const Use &u, bool up)
     {
         if (name.rfind("DSP_Key_", 0) == 0) // the right end of a joined menu (modernlayout join_menu_keys)
             return strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
                 const double w = u.w, h = u.h, r = 4;
-                cairo_new_sub_path(cr);
-                if (up) { // round only at the control's outer corner
-                    cairo_move_to(cr, 0, 0);
-                    cairo_arc(cr, w - r, r, r, -M_PI / 2, 0);
-                    cairo_line_to(cr, w, h);
-                    cairo_line_to(cr, 0, h);
-                } else {
-                    cairo_move_to(cr, 0, 0);
-                    cairo_line_to(cr, w, 0);
-                    cairo_arc(cr, w - r, h - r, r, 0, M_PI / 2);
-                    cairo_line_to(cr, 0, h);
-                }
-                cairo_close_path(cr);
+                end_key(cr, w, h, r, up);
                 const bool sub = name.find("_Sub") != std::string::npos; // on a sub panel: its menu's lighter face
                 set(cr, sub ? lift(f ? RIM : FACE) : f ? RIM : FACE);
                 cairo_fill(cr);
@@ -1942,12 +1958,7 @@ private:
                 cairo_rectangle(cr, 0, up ? 4 : 0, 1, h - 4);
                 cairo_fill(cr);
                 const double cx = w / 2.0 + 0.5, cy = h / 2.0 + (up ? 1 : -1);
-                set(cr, f ? VALUE : SECONDARY);
-                cairo_set_line_width(cr, 1.2);
-                cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
-                cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
-                cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
-                cairo_stroke(cr);
+                step_mark(cr, cx, cy, f, up);
             });
         if (name.rfind("BTN_Browser_", 0) == 0) // a key of its own: previous (up the list) / next
             return strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
@@ -1964,28 +1975,11 @@ private:
         // the right end of a menu: its face colour, round only on the outer corner, the menu's chevron style
         strip(path(name), u.w, u.h, 2, [=](cairo_t *cr, int f) {
             const double w = u.w, h = u.h, r = std::min(4.0, h / 2);
-            cairo_new_sub_path(cr);
-            if (up) {
-                cairo_move_to(cr, 0, 0);
-                cairo_arc(cr, w - r, r, r, -M_PI / 2, 0);
-                cairo_line_to(cr, w, h);
-                cairo_line_to(cr, 0, h);
-            } else {
-                cairo_move_to(cr, 0, 0);
-                cairo_line_to(cr, w, 0);
-                cairo_arc(cr, w - r, h - r, r, 0, M_PI / 2);
-                cairo_line_to(cr, 0, h);
-            }
-            cairo_close_path(cr);
+            end_key(cr, w, h, r, up);
             set(cr, f ? RIM : FACE);
             cairo_fill(cr);
             const double cx = w / 2.0, cy = h / 2.0 + (up ? 0.5 : -0.5);
-            set(cr, f ? VALUE : SECONDARY);
-            cairo_set_line_width(cr, 1.2);
-            cairo_move_to(cr, cx - 2.5, up ? cy + 1.2 : cy - 1.2);
-            cairo_line_to(cr, cx, up ? cy - 1.3 : cy + 1.3);
-            cairo_line_to(cr, cx + 2.5, up ? cy + 1.2 : cy - 1.2);
-            cairo_stroke(cr);
+            step_mark(cr, cx, cy, f, up);
         });
     }
 
@@ -2440,10 +2434,10 @@ private:
 #endif
     }
 
-    // the card of its page a control stands in (-1: none, a background of its own)
-    static int card_of(const Use &u)
+    // the card of `page` a control stands in (-1: none)
+    static int card_at(const std::string &page, const Use &u)
     {
-        auto pc = page_cards().find(u.holder);
+        auto pc = page_cards().find(page);
         if (pc != page_cards().end())
             for (size_t i = 0; i < pc->second.size(); i++) {
                 const Card &c = pc->second[i];
@@ -2453,6 +2447,8 @@ private:
             }
         return -1;
     }
+    // the card of its page a control stands in (-1: none, a background of its own)
+    static int card_of(const Use &u) { return card_at(u.holder, u); }
 
     // a name's sizes in the order they are tried: the page's size, then the last resort, then that without the
     // room between its letters (a single long word between two knobs: INTERPOL), then on one line before the
@@ -2575,18 +2571,7 @@ private:
         return on_off(u) || u.param == "Chorus/Speed";
     }
     // the card of its page a control stands in, whatever background holds it (-1: none)
-    static int card_in(const Use &u)
-    {
-        auto pc = page_cards().find(u.page);
-        if (pc != page_cards().end())
-            for (size_t i = 0; i < pc->second.size(); i++) {
-                const Card &c = pc->second[i];
-                if (c.w > 0 && !c.sub && *c.title != '#' && u.x + u.w / 2.0 >= c.x && u.x + u.w / 2.0 < c.x + c.w &&
-                    u.y >= c.y && u.y < c.y + c.h)
-                    return (int)i;
-            }
-        return -1;
-    }
+    static int card_in(const Use &u) { return card_at(u.page, u); }
     // the sub panel of its page's cards it stands in (-1: none): a panel's contents are no row with what is outside
     static int sub_in(const Use &u)
     {
