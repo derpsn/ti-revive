@@ -371,6 +371,9 @@ if(NOT WIN32)
     add_test(NAME virusctl_rule2_half COMMAND virusctl sysex "f0 00 20 33 01 00 72 00 03 00")
     set_tests_properties(virusctl_rule2_half PROPERTIES ENVIRONMENT "VIRUSCTL_BROKER=/nonexistent/vtibroker-test.sock"
                          PASS_REGULAR_EXPRESSION "rule 2: refused, not one complete")
+    add_test(NAME virusctl_note_range COMMAND virusctl note 200)
+    set_tests_properties(virusctl_note_range PROPERTIES ENVIRONMENT "VIRUSCTL_BROKER=/nonexistent/vtibroker-test.sock"
+                         PASS_REGULAR_EXPRESSION "note and velocity are 0..127")
 endif()
 
 # the test tooling's Python scripts (risk classes -> checklist items, findings/testing.md); skipped without Python 3
