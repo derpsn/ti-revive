@@ -29,6 +29,7 @@ extern "C" {
 #include <CoreAudio/CoreAudio.h>
 #include "gapfill.h"
 #include "ratemeter.h"
+#include "outfill.h"
 #include "ratesw.h"
 #include <chrono>
 #include <map>
@@ -72,7 +73,7 @@ struct MacAudio {
     AudioObjectID dev = kAudioObjectUnknown;
     AudioDeviceIOProcID proc = nullptr;
     vti_audio_shm *ring = nullptr;
-    bool playing = false; // the output towards the Virus runs (IOProc thread)
+    vti_outfill fill{};   // the output towards the Virus (IOProc thread)
     GapFill gaps;         // skipped IO cycles become silence, so ring frames stay the Virus' frames (E243)
     vti_rate_guard guard{}; // at most one rate switch per second (ratesw.h, rule 2; E112: flips can hang the Virus)
     vti::RateMeter meter;   // the rate the frames really arrive at (E377)
@@ -237,27 +238,18 @@ static AudioObjectID find_virus(const std::string &serial, int slot, std::string
 }
 
 // the Virus' 2 output channels (its USB input in "3 Outs / 1 Input": the plug-in's Sidechain bus, E167) from the
-// ring's output part, by the broker's rules on Linux/Windows: start with 512 frames queued, at most 2048 ahead,
-// silence when it runs dry. Our IOProc's output is mixed by Core Audio with other programs' output to the Virus.
+// ring's output part, by the brokers' rule (outfill.h): start with 512 frames queued, an excess over a whole window
+// dropped (not the peak right after a block of 2048, E664), silence when it runs dry. Our IOProc's output is mixed by
+// Core Audio with other programs' output to the Virus.
 static void play_out(MacAudio *m, AudioBufferList *out)
 {
     if (!out || !out->mNumberBuffers || !out->mBuffers[0].mNumberChannels)
         return;
     vti_audio_shm *r = m->ring;
     const UInt32 frames = out->mBuffers[0].mDataByteSize / (sizeof(float) * out->mBuffers[0].mNumberChannels);
-    int64_t w = __atomic_load_n(&r->out_write, __ATOMIC_ACQUIRE), rd = r->out_read, avail = w - rd;
-    if (avail < 0 || avail > VTI_AUDIO_RING) { // the writer restarted or is far ahead: resynchronise
-        rd = w;
-        avail = 0;
-        m->playing = false;
-    }
-    if (!m->playing && avail >= 512)
-        m->playing = true;
-    if (m->playing && avail > 2048) {
-        rd = w - 512;
-        avail = 512;
-    }
-    const int64_t n = m->playing ? std::min<int64_t>(avail, frames) : 0;
+    const int64_t w = __atomic_load_n(&r->out_write, __ATOMIC_ACQUIRE);
+    int64_t rd = r->out_read;
+    const uint32_t n = vti_outfill_take(&m->fill, w, &rd, frames);
     int ch = 0;
     for (UInt32 b = 0; b < out->mNumberBuffers; b++) {
         AudioBuffer &ab = out->mBuffers[b];
@@ -272,8 +264,6 @@ static void play_out(MacAudio *m, AudioBufferList *out)
             }
         ch += (int)ab.mNumberChannels;
     }
-    if (m->playing && n < frames)
-        m->playing = false; // ran dry: refill before playing again
     __atomic_store_n(&r->out_read, rd + n, __ATOMIC_RELEASE);
 }
 
