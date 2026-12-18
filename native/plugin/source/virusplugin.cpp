@@ -4182,11 +4182,14 @@ void VirusPlugin::after_reconnect()
     std::lock_guard<std::mutex> g(reconnect_mu_); // terminate() joins under it
     if (stop_warm_)
         return;
-    ready_ = false;
-    starting_ = true;
-    if (out_)
-        out_->marker = -1; // the old marker belongs to the stream before: the wait below is for the new one
-    reconnect_again_ = true;
+    {
+        std::lock_guard<std::mutex> lk(probe_mu_);
+        ready_ = false;
+        starting_ = true;
+        if (out_)
+            out_->marker = -1; // the old marker belongs to the stream before: the wait below is for the new one
+        reconnect_again_ = true;
+    }
     if (reconnect_busy_.exchange(true))
         return; // the running probe goes once more
     if (reconnect_thread_.joinable())
@@ -4196,12 +4199,18 @@ void VirusPlugin::after_reconnect()
             do {
                 while (!stop_warm_ && reconnect_again_.exchange(false))
                     probe_virus_ready();
-                ready_ = true;
+                // a reconnect in the meantime has put both back for its own probe, which runs next: not overwritten
+                const auto unless_again = [this](std::atomic<bool> &flag, bool v) {
+                    std::lock_guard<std::mutex> lk(probe_mu_);
+                    if (!reconnect_again_)
+                        flag = v;
+                };
+                unless_again(ready_, true);
                 // process() anchors and pings now; notes wait for its marker like at a first start (at most 3 s)
                 const int64_t tm = now_ms();
-                while (!stop_warm_ && out_ && out_->marker.load() < 0 && now_ms() - tm < 3000)
+                while (!stop_warm_ && !reconnect_again_ && out_ && out_->marker.load() < 0 && now_ms() - tm < 3000)
                     std::this_thread::sleep_for(std::chrono::milliseconds(20));
-                starting_ = false;
+                unless_again(starting_, false);
                 reconnect_busy_ = false;
             } while (!stop_warm_ && reconnect_again_.load() && !reconnect_busy_.exchange(true));
         });

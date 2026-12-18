@@ -923,6 +923,7 @@ private:
     std::thread reconnect_thread_;
     std::mutex reconnect_mu_; // after_reconnect() starts reconnect_thread_, terminate() joins it: never both at once
     std::atomic<bool> reconnect_busy_{false}, reconnect_again_{false};
+    std::mutex probe_mu_; // ready_ and starting_ together with reconnect_again_: after_reconnect() against its thread
     std::atomic<bool> absent_at_start_{false}; // the start-up check found no Virus: its first appearance waits too
     void after_reconnect();
     void resend_to_virus(); // start-up messages + state + readiness probe, after the Virus came back or woke up
