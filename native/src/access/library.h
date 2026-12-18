@@ -58,6 +58,9 @@ bool importable_library(const std::string &path);
 // the original's .mid (it reads no .syx), a larger .syx as it is; a free name ("Bank", "Bank 2", ...) - never
 // overwrites; a file without Virus patches is not copied
 LibraryImport import_library(const std::string &src, const std::string &dir, const std::vector<uint8_t> &page_b = {});
+// the index in `paths` (UTF-8) of the same file as `path`, however it is written (separators, "..", a link), -1 if none.
+// Asks the file system: not under a lock
+int listed_library(const std::vector<std::string> &paths, const std::string &path);
 // writes the original's empty library file to `path` (SMF type 0, one track with only its end, division 480),
 // replacing an existing file
 bool write_empty_library(const std::string &path, std::string &error);

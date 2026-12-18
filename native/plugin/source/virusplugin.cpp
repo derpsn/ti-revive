@@ -5315,6 +5315,13 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
     return true;
 }
 
+// a copy, so the file system is not asked under banks_mu_; the list only grows, an index into it stays valid
+std::vector<std::string> VirusPlugin::library_paths()
+{
+    std::lock_guard<std::mutex> lk(banks_mu_);
+    return lib_paths_;
+}
+
 bool VirusPlugin::create_library(const std::string &chosen)
 {
     const std::string path = library_file_name(chosen);
@@ -5332,13 +5339,13 @@ bool VirusPlugin::create_library(const std::string &chosen)
     library_saved(LibraryWrite::Written, vti::u8str(vti::u8path(path).stem()), err, "created (" + path + ")");
     PatchLibrary lib; // for its print; should the read fail, the first edit reads it again
     load_library_file(path, lib);
+    const int listed = listed_library(library_paths(), path);
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        auto it = std::find(lib_paths_.begin(), lib_paths_.end(), path);
-        if (it != lib_paths_.end()) { // replaced a listed library: now empty
-            banks_[LIB_BASE + (int)(it - lib_paths_.begin())] = lib.dumps;
-            lib_prints_[it - lib_paths_.begin()] = lib.print;
-            drop_.forget_library((int)(it - lib_paths_.begin())); // its undo would bring the replaced patches back
+        if (listed >= 0) { // replaced a listed library: now empty
+            banks_[LIB_BASE + listed] = lib.dumps;
+            lib_prints_[listed] = lib.print;
+            drop_.forget_library(listed); // its undo would bring the replaced patches back
         } else { // listed by its file name, as the original adds it (wherever the file was saved)
             banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
             lib_names_.push_back(vti::u8str(vti::u8path(path).stem()));
@@ -5364,22 +5371,8 @@ LibraryImport VirusPlugin::import_library_file(const std::string &src, int &libr
                 vti::u8str(vti::u8path(src).filename()).c_str(), r.error.c_str());
         return r;
     }
-    // already listed (a drop of a library that is there)? The same file whatever the separators (Windows): the file
-    // system is asked outside banks_mu_, the strings first. The list only grows, so an index stays valid
-    std::vector<std::string> paths;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        paths = lib_paths_;
-    }
-    int listed = -1;
-    for (size_t i = 0; i < paths.size() && listed < 0; i++)
-        if (paths[i] == r.path)
-            listed = (int)i;
-    for (size_t i = 0; i < paths.size() && listed < 0; i++) {
-        std::error_code ec;
-        if (std::filesystem::equivalent(paths[i], r.path, ec))
-            listed = (int)i;
-    }
+    // already listed (a drop of a library that is there)?
+    const int listed = listed_library(library_paths(), r.path);
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
         if (listed >= 0) {

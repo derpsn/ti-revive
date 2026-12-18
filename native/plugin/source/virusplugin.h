@@ -905,6 +905,7 @@ private:
     void load_reported_presets();
     std::vector<std::vector<uint8_t>> startup_messages() const; // GlobalInit + ParamInit (+ USB IO configuration)
     std::map<int, std::vector<std::vector<uint8_t>>> banks_; // RAM A..D (bank cache, see load_banks), ROM, libraries
+    std::vector<std::string> library_paths(); // takes banks_mu_
     std::vector<std::string> lib_names_, lib_paths_, lib_roots_; // lib_roots_: the library's menu
     std::vector<uint64_t> lib_prints_; // the library files' content as last read or written here (PatchLibrary::print)
     std::mutex banks_mu_;

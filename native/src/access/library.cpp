@@ -270,6 +270,20 @@ std::string library_file_name(const std::string &chosen)
     return ends(".mid") ? chosen : chosen + ".mid";
 }
 
+int listed_library(const std::vector<std::string> &paths, const std::string &path)
+{
+    const auto it = std::find(paths.begin(), paths.end(), path);
+    if (it != paths.end())
+        return (int)(it - paths.begin());
+    const fs::path p = u8path(path);
+    for (size_t i = 0; i < paths.size(); i++) {
+        std::error_code ec;
+        if (fs::equivalent(u8path(paths[i]), p, ec))
+            return (int)i;
+    }
+    return -1;
+}
+
 bool write_empty_library(const std::string &path, std::string &error)
 {
     // byte for byte the original's empty file (Virus Control 0x180065900 writes it): the end of track at delta 120
@@ -458,7 +472,7 @@ std::string library_dir()
 }
 
 // `dir` is `root` or lies inside it, compared as written (shortcut: case and links not resolved on Windows/macOS,
-// so a differently written same folder is listed twice; resolve with fs::equivalent if users run into it)
+// so a differently written same folder is listed twice; resolve with fs::equivalent of u8path() if users run into it)
 static bool same_or_inside(const std::string &dir, const std::string &root)
 {
     auto norm = [](const std::string &x) {

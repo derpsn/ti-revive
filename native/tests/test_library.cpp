@@ -3,6 +3,7 @@
 #include "access/library.h"
 #include "cc/controlcenter.h"
 #include "cc/settings.h"
+#include "model/utf8.h"
 #include "check.h"
 #include <algorithm>
 #include <cstring>
@@ -318,6 +319,23 @@ TEST(library_create_empty)
     CHECK(load_library_file(path, lib) && lib.dumps.empty());
     CHECK(load_libraries(dir.string()).size() == 1);
     CHECK(!write_empty_library((dir / "no-such-folder" / "x.mid").string(), err) && !err.empty());
+    fs::remove_all(dir);
+}
+
+// Create Empty Library and a drop on a file that is listed under another spelling listed it a second time; on Windows
+// the spelling differs by its separators already
+TEST(library_listed_whatever_the_spelling)
+{
+    const fs::path dir = u8path(u8temp_name((fs::temp_directory_path() / "vtitests-library-listed").string()));
+    fs::create_directories(dir / "sub");
+    std::string err;
+    const std::string a = u8str(dir / "A.mid"), b = u8str(dir / u8path("B\xC3\xA4 \xE3\x83\x89.mid")); // "Bä ド"
+    CHECK(write_empty_library(a, err) && write_empty_library(b, err));
+    const std::vector<std::string> paths = {u8str(dir / "gone.mid"), a, b};
+    CHECK_EQ(listed_library(paths, b), 2);
+    CHECK_EQ(listed_library(paths, u8str(dir / "sub" / ".." / u8path("B\xC3\xA4 \xE3\x83\x89.mid"))), 2);
+    CHECK_EQ(listed_library(paths, u8str(dir / "C.mid")), -1);
+    CHECK_EQ(listed_library(paths, u8str(dir / "gone.mid")), 0); // the same text, the file need not exist
     fs::remove_all(dir);
 }
 
