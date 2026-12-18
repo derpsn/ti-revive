@@ -431,6 +431,8 @@ private:
     std::atomic<bool> go_{false};
     std::thread worker_;
     void run();
+    // sender thread: 2 s until the next try, the state kept current; drop_events: what process() queued meanwhile goes
+    void idle_wait_2s(bool drop_events);
     void check_presence(); // worker: the Virus went away / came back
     void report_status();  // worker: the status page from presence, the other program and the other instance
 };

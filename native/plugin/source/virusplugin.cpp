@@ -718,6 +718,18 @@ bool DeviceOut::request_rate(int want, int timeout_ms)
     return rate.load() == want;
 }
 
+void DeviceOut::idle_wait_2s(bool drop_events)
+{
+    for (int i = 0; i < 200 && !stop_; i++) {
+        if (drop_events)
+            rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
+        if (idle_)
+            idle_();
+        std::unique_lock<std::mutex> lk(mu_);
+        cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
+    }
+}
+
 void DeviceOut::run()
 {
     while (!stop_ && !go_) // until the plug-in is activated (see start())
@@ -793,15 +805,9 @@ void DeviceOut::run()
                         on_waiting_(true);
                     report_status();
                 }
-                for (int i = 0; i < 200 && !stop_; i++) { // keep the state current, try again in 2 s
-                    // notes played meanwhile are dropped: sent at a takeover they would sound late, a full ring would
-                    // lose their note-offs
-                    rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
-                    if (idle_)
-                        idle_();
-                    std::unique_lock<std::mutex> lk(mu_);
-                    cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                }
+                // notes played meanwhile are dropped: sent at a takeover they would sound late, a full ring would
+                // lose their note-offs
+                idle_wait_2s(true);
                 continue;
             }
             tried_wait_since_ = std::chrono::steady_clock::time_point{}; // a slot claimed: the wait clock restarts
@@ -830,12 +836,7 @@ void DeviceOut::run()
                     present_seen_ = 0;   // be found" page instead of none (user, REAPER, round 0.8.20)
                     report_status();
                 }
-                for (int i = 0; i < 200 && !stop_; i++) { // keep the state current while there is no broker
-                    if (idle_)
-                        idle_();
-                    std::unique_lock<std::mutex> lk(mu_);
-                    cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                }
+                idle_wait_2s(false); // no broker: the events stay in their ring (as ever, unlike the other two waits)
                 continue;
             }
         }
@@ -872,13 +873,7 @@ void DeviceOut::run()
                     absent_since_ = std::chrono::steady_clock::time_point{};
                     lose_broker();
                     release_owner();
-                    for (int i = 0; i < 200 && !stop_; i++) { // as a second instance: try again in 2 s
-                        rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
-                        if (idle_)
-                            idle_();
-                        std::unique_lock<std::mutex> lk(mu_);
-                        cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                    }
+                    idle_wait_2s(true); // as a second instance
                     continue;
                 }
             } else if (wait_reported_ && skip_slot_ && absent_since_ == std::chrono::steady_clock::time_point{})
@@ -970,12 +965,7 @@ void DeviceOut::run()
                 } else
                     piece_wait_ns = std::max<int64_t>(dump_.wait_ns(now_ns), 1);
             } else {
-                if ((held || !budget_ok) && !rt && queue_.empty()) {
-                    lk.unlock();
-                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-                    continue;
-                }
-                if (held && !rt) {
+                if (!rt && (held || (!budget_ok && queue_.empty()))) {
                     lk.unlock();
                     std::this_thread::sleep_for(std::chrono::milliseconds(5));
                     continue;
