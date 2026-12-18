@@ -146,8 +146,6 @@ static void blog(const char *fmt, ...)
     obs_log(buf, n - 1);
 }
 
-// Queue one message (header + a + b). On overflow a device packet is dropped, any other message drops the client
-// (vti_queue_full_drops_client); the caller is never blocked.
 // Called by vua_run's streaming thread for every completed IN read (VTI_AUDIO_NP ms: ~176 frames per 4 ms).
 static void audio_in(const int16_t *pcm, uint32_t frames, void *user)
 {
@@ -386,6 +384,8 @@ static int flash_info(uint8_t *out)
     return n;
 }
 
+// Queue one message (header + a + b). On overflow a device packet is dropped, any other message drops the client
+// (vti_queue_full_drops_client); the caller is never blocked.
 static int send_msg(client *c, uint16_t type, const void *a, int alen, const void *b, int blen)
 {
     if (!c->alive || alen + blen > VTIMSG_MAX)
@@ -592,7 +592,6 @@ static void on_vti_log(const char *fmt, ...)
     blog("vticore: %s", buf);
 }
 
-// Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
 // the plug-in's settings file (native/src/cc/settings.h); empty when there is none
 static void read_settings(char *buf, size_t size)
 {
@@ -671,6 +670,7 @@ static SECURITY_ATTRIBUTES *pipe_security(void)
 
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more
 
+// Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
 static DWORD WINAPI device_thread(LPVOID unused)
 {
     (void)unused;
