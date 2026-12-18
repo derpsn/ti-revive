@@ -515,51 +515,20 @@ std::string suffix(const std::string &image) // "BTN_Filter_Mode_LP.png" -> "LP"
     return s.substr(s.rfind('_') + 1);
 }
 
-// a short label for a control, from its parameter path ("" = no label: the control explains itself)
+// a short label for a control original_label() has no word for, from its parameter path ("" = no label: the control
+// explains itself)
 std::string short_label(const std::string &param)
 {
     const std::string group = param.substr(0, param.find('/'));
     const std::string n = param.substr(param.rfind('/') + 1);
-    if (group == "Velocity Response") { // where it goes, like the original's VEL>OSC1, unless an arrow shows it
-        static const std::map<std::string, std::string> to = {{"FM Amount", "Vel > FM"},
-                                                              {"Osc1 Shape", "Vel > Osc 1"},
-                                                              {"Osc2 Shape", "Vel > Osc 2"},
-                                                              {"Pulse Width", "Vel > PW"}};
-        auto t = to.find(n);
-        return t != to.end() ? t->second : "Vel";
-    }
     // the matrix: its cards' header lines and arrows say what is what
     if (group == "Arpeggiator User Pattern" || group == "Remote Templates" || group.rfind("Assign Slot", 0) == 0)
         return "";
     static const std::map<std::string, std::string> paths = {
-        {"Oscillators/Volume+Saturation", "Osc volume"}, {"Filters/Balance", "Filter balance"},
-        {"Oscillator 1/Balance", "Osc 1/2 balance"},     {"Filters/Keyfollow Base", "Keybase"},
-        {"Oscillator 3/Volume", "Osc 3"},                {"Suboscillator/Volume", "Sub osc"},
-        {"Noise Oscillator/Volume", "Noise"},            {"Ring Modulator/Volume", "Ring mod"},
-        {"Patch Distortion/Intensity", "Intensity"},     {"Patch Distortion/Treble Booster", "Treble boost"},
-        {"Patch Distortion/High Cut", "Hi cut"},         {"Patch Distortion/Tone64", "Tone"},
-        {"Patch Distortion/Tone127", "Tone"},            {"Analog Boost/Intensity", "Boost"},
-        {"Reverb/Time", "Decay"},                        {"Vocoder/Balance", "Source bal"},
-        {"Surround/Balance", "Surround balance"},                {"Chorus/Mix2", "Mix"},
+        {"Patch Distortion/Tone64", "Tone"},
         {"Internal MIDI Standard Parameters/07 Volume", "Volume"},
-        {"Internal MIDI Standard Parameters/10 Panorama", "Pan"},
-        {"Delay/Send", "Delay"},                         {"Reverb/Send", "Reverb"},
-        {"Arpeggiator/Clock", "Resolution"},             {"Patch Common/Transpose", "Transpose"},
-        {"Patch Common/Bender Up", "Bender up"},         {"Patch Common/Bender Down", "Bender down"},
-        {"Voice Saturation/Type", "Saturation"},
         {"Delay/Type", ""}, // the menu beside the card's title
-        {"Multi Part Parameter/Detune", "Part detune"},  {"Patch Common/Bender Scale", "Bender scale"},
-        {"Patch Common/Smooth Mode", "Smooth mode"},
-        // a card per soft knob names which one it is
-        {"Soft Knobs/Destination 1", "Destination"},     {"Soft Knobs/Name 1", "Name"},
-        {"Soft Knobs/Destination 2", "Destination"},     {"Soft Knobs/Name 2", "Name"},
-        {"Soft Knobs/Destination 3", "Destination"},     {"Soft Knobs/Name 3", "Name"},
-        // the original's wording, which is the other way round than the parameters' names: its first menu
-        // (Reverb, Feedback ...) is the TYPE, its second (Ambience ... Hall) the MODE
-        {"Reverb/Mode", "Type"},                         {"Reverb/Type", "Mode"},
-        {"Delay/Tape Delay Ratio", "Ratio"},
         {"Oscillator 1/Mode", ""},                       {"Oscillator 2/Mode", ""}, // the card's title names them
-        {"Oscillator 1 Wavetable/Sync", "F-spread"},     {"Oscillator 2 Wavetable/Sync", "F-spread"},
         {"Global USB/Virus Control USB IO Configuration", "USB audio mode"},
         {"Global Surround/Output Control2", "Surround output"}, {"Global Surround/Output Control3", "Surround output"},
         {"Global Surround/pr Output Control2", "Surround output"}, // the Snow's
@@ -568,42 +537,9 @@ std::string short_label(const std::string &param)
     if (p != paths.end())
         return p->second;
     static const std::map<std::string, std::string> names = {
-        {"Envelope Amount", "Env amt"},  {"Keyfollow", "Key flw"},          {"Resonance", "Reso"},
-        {"Panorama", "Pan"},             {"Sustain Time", "Time"},          {"Semitone", "Semi"},
-        {"FM Amount", "FM amt"},         {"FilterEnv > FM", "Env > FM"},    {"FilterEnv > Pitch", "Env > Osc 2"},
-        {"FilterEnv > SyncFrequency", "Env > Sync"}, {"CrossOscillatorSyncFrequency", "Sync"},
-        {"Pulsewidth", "Pulse width"},   {"Phase Init", "Phase init"},      {"Portamento", "Porta"},
-        {"Punch Intensity", "Intensity"}, {"Pan Spread", "Pan spread"},     {"LFO Phase", "LFO phase"},
-        {"Internal Detune", "Detune"},   {"DetuneSpread", "Detune"},
-          {"WaveTableIndex", "Wave"},        {"FormantShift", "F-shift"},
-        {"Interpolation", "Interp"},     {"Trigger Phase", "Trg phase"},    {"Dest Osc1", "Osc 1"},
-        {"Dest Osc2", "Osc 2"},          {"Dest Pulsewidth", "PW 1+2"},     {"Dest Reso1+2", "Reso 1+2"},
-        {"Dest Filtergain", "Filter gain"}, {"Dest Assign Amount", "Amount"}, {"Dest Cutoff1", "Filter 1"},
-        {"Dest Cutoff2", "Filter 2"},    {"Dest Shape1+2", "Shape 1+2"},    {"Dest Panorama", "Pan"},
-        {"Dest FM Amount", "FM amt"},    {"Fade In", "Fade in"},            {"Divider", "Clock"},
-        {"NoteLength", "Note length"},   {"UserPatternLength", "Length"},   {"Feedback", "FB"},
-        {"LFO Rate", "Rate"},            {"LFO Depth", "Depth"},            {"Mic Angle", "Angle"},
-        {"LowHigh Bal", "Lo/Hi"},        {"X Over", "X-over"},              {"Tape Delay Time", "Time"},
-        {"Tape Delay Feedback", "FB"},   {"Tape Delay Center Frequency", "Center freq"},
-        {"Tape Delay Bandwidth", "Bandwidth"}, {"Tape Delay Modulation", "Modulation"},
-        {"Frequency", "Freq"},           {"Stereo Phase", "Stereo phase"},  {"Comb Frequency", "Freq"},
-        {"Filter Frequency", "Freq"},    {"Vowel Frequency", "Vowel"},       {"Filter Type", "Type"},
-        {"Low Gain", "Gain"},            {"Low Frequency", "Freq"},         {"Mid Gain", "Gain"},
-        {"Mid Frequency", "Freq"},       {"Mid Q", "Q"},                    {"High Gain", "Gain"},
-        {"High Frequency", "Freq"},      {"Carrier Center Frequency", "Center"},
-        {"Carrier Frequency Spread", "Spread"}, {"Carrier Q Factor", "Q"}, {"Modulator Q Factor", "Q"},
-        {"Modulator Frequency Spread", "Spread"}, {"Modulator Frequency Offset", "Offset"},
-        {"Spectral Balance", "Spectral bal"}, {"Softknob 1", "Soft knob 1"}, {"Softknob 2", "Soft knob 2"},
-        {"Softknob 3", "Soft knob 3"}, {"Dest Assign Target", "Target"}, {"Tape Delay Right Clock", "Clock right"},
-        {"Tape Delay Left Clock", "Clock left"}, {"Output Select Control2", "Main out"},
-        {"Output Select Control3", "Main out"},
-        // the Snow's
-        {"pr Output Select Control2", "Main out"}, {"pr Output Select Control3", "Main out"}, {"KeyMode", "Key mode"},
-        {"Smooth Mode", "Smooth"},       {"Bender Scale", "Scale"},         {"OctaveRange", "Oct range"},
-        {"Select", "Input"},             {"WaveTableSelect", "Wavetable"},  {"Part Detune", "Part detune"},
-        {"Envelope Mode", "Env mode"},   {"Mono", "Mono"},
-        {"Poly Mode", "Mono"}, // lit = Mono (value list "Val Name LFO PolyMode": 0 Poly, 1 Mono), the original's label
-        {"LFO1 Mod Link", "Link"},       {"LFO2 Mod Link", "Link"},
+        {"WaveTableIndex", "Wave"}, {"Divider", "Clock"}, {"UserPatternLength", "Length"},
+        {"Output Select Control2", "Main out"}, {"Output Select Control3", "Main out"},
+        {"pr Output Select Control2", "Main out"}, {"pr Output Select Control3", "Main out"}, // the Snow's
         {"FM Mode", ""}, // its panel is titled FM
         {"FM Mode WaveTable", ""} /* the classic menu's "FM mode" label serves both */};
     auto it = names.find(n);
@@ -725,7 +661,8 @@ const std::string *original_label(const std::string &holder, const std::string &
         {"Velocity Response/Osc1 Shape", "VEL▸\nOSC1"}, {"Velocity Response/Osc2 Shape", "VEL▸\nOSC 2"},
         {"Velocity Response/Panorama", "VEL"}, {"Velocity Response/Pulse Width", "VEL▸PW"},
         {"Velocity Response/Volume", "VEL"}, {"Vocoder/Attack", "A/R"}, {"Vocoder/Balance", "SOURCE BALANCE"},
-        {"Vocoder/Bands", ""}, // (MODE and BANDS are the titles of the panel the two stand in) {"Vocoder/Carrier Center Frequency", "CENTER"},
+        {"Vocoder/Bands", ""}, // (MODE and BANDS are the titles of the panel the two stand in)
+        {"Vocoder/Carrier Center Frequency", "CENTER"},
         {"Vocoder/Carrier Frequency Spread", "SPREAD"}, {"Vocoder/Carrier Q Factor", "Q"}, {"Vocoder/Mode", ""},
         {"Vocoder/Modulator Frequency Offset", "OFFSET"}, {"Vocoder/Modulator Frequency Spread", "SPREAD"},
         {"Vocoder/Modulator Q Factor", "Q"}, {"Vocoder/Release", ""},
@@ -751,18 +688,6 @@ double spaced_width(cairo_t *cr, const std::string &s, double size, double gap)
 {
     return text_width(cr, s, size, true) + gap * (s.empty() ? 0 : s.size() - 1);
 }
-
-// pages already reworked one by one with the user (skin-modern.md): their cards carry the new title tabs
-const std::set<std::string> &reworked_pages()
-{
-    static const std::set<std::string> s = {"BG_Page_Easy.png", "BG_Page_Browser.png", "BG_Page_Osc.png",
-                                              "BG_Page_Filter.png", "BG_Page_LFO.png",
-                                              "BG_Page_Matrix.png", "BG_Page_Arp.png",
-                                              "BG_Page_FX.png", "BG_Page_FX_2.png",
-                                              "BG_Page_Common.png", "BG_Page_Preferences.png"};
-    return s;
-}
-
 
 // The REMOTE page's picture of the Virus' front panel, drawn: the same sections, knobs, keys, LEDs, captions and
 // display as the original's picture of the device, each where it stands there (measured on the user's own picture,
@@ -2119,7 +2044,6 @@ private:
                             fill_rrect(cr, c.x, c.y, c.w, c.h, 4, INSET);
                             continue;
                         }
-                        const bool re = reworked_pages().count(name) > 0;
                         if (c.sub) {
                             sub_panel(cr, c.x, c.y, c.w, c.h, upper(c.title));
                             continue;
@@ -2141,7 +2065,7 @@ private:
                         set(cr, WHITE, 0.06);
                         cairo_stroke(cr);
                         // quiet small caps behind a short accent mark: the accent stays with the values
-                        if (re && *c.title) {
+                        if (*c.title) {
                             const int in = c.w < 80 ? 7 : 12; // a narrow card (Noise, Punch): less inset
                             fill_rrect(cr, c.x + in, c.y + HEADER_TOP, 3, 10, 1.5, ACCENT);
                             const std::string t = upper(c.title);
@@ -2150,8 +2074,7 @@ private:
                                 g_layout_sink(name + ": the title " + t + " is wider than its card");
                             spaced(cr, t, c.x + in + 9 + tw / 2, c.y + HEADER_TOP + 9, SIZE_TEXT, TITLE, TITLE_TRACK);
                             titles_.push_back({c.x + in - 2.0, c.y + 8.0, tw + 15, 14}); // names keep off it
-                        } else if (!re)
-                            text(cr, upper(c.title), c.x + 11, c.y + 14, SIZE_TEXT, TITLE, -1, true);
+                        }
                     }
                 } else
                     if (u.x > 0) // a page beside the part panel: in the pages' columns
@@ -2498,7 +2421,7 @@ private:
             for (auto &[u, s] : names) {
                 int &at = step[card_of(*u)];
                 const int got = place_label(cr, s, *u, tried, at, false, rows[u]),
-                          last = (int)label_steps(holder).size() - 1;
+                          last = (int)label_steps().size() - 1;
                 if (got > last) { // a name without a place at any size (a switch's) makes no other smaller
                     std::vector<Rect> alone = placed;
                     if (place_label(cr, s, *u, alone, last, false, rows[u]) > last)
@@ -2538,11 +2461,10 @@ private:
         double size, track;
         bool one_line = false;
     };
-    static std::vector<LabelStep> label_steps(const std::string &holder)
+    static const std::vector<LabelStep> &label_steps()
     {
-        std::vector<LabelStep> v = {{SIZE_TEXT, LABEL_TRACK}, {SIZE_LAST, LABEL_TRACK}, {SIZE_LAST, 0},
-                                    {SIZE_LAST, 0, true}};
-        (void)holder; // (the Easy page had a larger first size; user 2026-12-13: its names as the other pages')
+        static const std::vector<LabelStep> v = {{SIZE_TEXT, LABEL_TRACK}, {SIZE_LAST, LABEL_TRACK}, {SIZE_LAST, 0},
+                                                 {SIZE_LAST, 0, true}};
         return v;
     }
 
@@ -3618,7 +3540,7 @@ private:
             x0 = std::max(x0, c.x + LABEL_EDGE), x1 = std::min(x1, c.x + c.w - LABEL_EDGE),
             y0 = std::max(y0, c.y + LABEL_EDGE), y1 = std::min(y1, c.y + c.h - LABEL_EDGE);
         }
-        const auto steps = label_steps(u.holder);
+        const auto &steps = label_steps();
         if (cx < hr[0] || cx >= hr[0] + hr[2])
             return from; // the background's second place (oscillator 1 and 2 share one): its picture is drawn once
         // itself, or a ring whose display the control stands in, is no obstacle
