@@ -5,12 +5,11 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-18 (GitHub check, security review + fixes, both NOT in rc9). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
-working tree clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on,
-all VMs off. Newest pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219 green, 8 assets), INSTALLED on
-Linux, win11 VM and our Mac (user). rc9 = rc8 (ASIO buffer menu E664, ASIO 2048 chop fix unit-tested only, envelope
-displays E657, Modern skin fixes, hub notice #77, library folders #76) + Sound School + resize grip. E667 (Ctrl+click
-resets Osc Shape to pulse, as the original; user: keep it). Details: log 12-14..17.
+Last update: 2026-12-18 (session end, VMs off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
+clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
+pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), INSTALLED on Linux, win11 VM and our Mac (user). **The branch
+is ahead of rc9: the security fixes of 12-18 (208fe19d..a73d429c) are in no installed build.** E667 (Ctrl+click resets Osc
+Shape to pulse, as the original; user: keep it). Details: log 12-14..18.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
 native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
@@ -19,22 +18,24 @@ Listen (Hear it before/after), Play a note (E669). test_access checks every step
 fixes of 0afb7bda (Show ends on its value, editor close brings "after" back, "after" keeps hand edits) are in rc9,
 not checked one by one. Windows: window parts fine (VM, 12-17). Left out on purpose: ROM tutorial load (location unverified), German.
 
-**Resize grip (#37, E671): done.** Logic does not resize an AU view from its window corner, so both looks have a grip
-in the editor's bottom-right corner (editorsize.h in_resize_grip/grip_fit, VirusEditor::grip_*, gui_test.sh grip).
-User 12-17: works in Logic and Live on our Mac. Windows REAPER (VM): Modern grip works.
+**Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
+and in REAPER on Windows (VM, Modern look).
 
 START HERE next session: `git pull` on round-0.8.47; then
-(1) GitHub with the user: #78 waits on emphazer (reply 12-18); #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
-    reply 12-17); #37 waits on packman83 (grip in Logic 10.6.3, reply 12-17 -7817235265; also still the Access AU
-    project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
-(2) rc9 checks DONE 12-17: win11 VM without a Virus (left: Classic grip, sound with TI2), user smoke test REAPER/Bitwig.
-(3) the security fixes of 12-18 (log) need a new rc: Linux tests only so far. To check: two instances editing one
-    library in a DAW ("Library changed:"), Mac package (broker + sign-in helper logs /tmp/tirevive-*-<uid>.log, Set up
-    script), Windows build, the next site deploy (rights only on the deploy job).
-(4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
-    notice, Mac) and the release routine for 0.8.47. Release text in build.yml: rewrite the test notes (Sound School
-    says "Windows and macOS not yet looked at", the grip "Logic and Windows not yet": macOS is done now). Cubase
-    cannot be tested any more (user). Run tirevive-site-check before the release.
+(1) **rc10** (proposed 12-18, the user has not answered yet: ask): install the local Linux build, smoke test, then the CI
+    build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
+    library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
+    change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in helper start and log to
+    /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; Windows build; next site deploy (new rights).
+(2) round test (risk.py --round 0.8.47, hil.sh, checklist): also Windows Classic grip + sound with the TI2, asio.log "out
+    queued" ~512 at 2048, LCD hub notice, Mac. rc9's Windows window check and the Linux smoke test: done 12-17.
+(3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
+    longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
+    "Safe library changes", the site does not). Cubase cannot be tested any more (user).
+(4) GitHub with the user: #78 waits on emphazer (reply 12-18), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
+    on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
+New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
+v* tags can no longer be moved or deleted (wrong tag = new number), main takes no force push.
 
 ## Where things stand
 
