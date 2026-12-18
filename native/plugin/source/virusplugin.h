@@ -795,6 +795,7 @@ public:
 
 private:
     void shutdown(); // terminate() and the destructor: threads, timers and the worker stop (idempotent)
+    void reset_members(); // initialize(): an object used a second time starts like a new one
     struct Mapped {
         std::string path;
         int part = 0; // 0-based

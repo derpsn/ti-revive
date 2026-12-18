@@ -1386,6 +1386,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     tresult r = SingleComponentEffect::initialize(context);
     if (r != kResultOk)
         return r;
+    reset_members();
     // the host's UI thread (initialize runs there): knob moves -> host edits, window open or not (gesture_timer_)
     auto tick = [this] {
         gesture_timer_ran_.store(true, std::memory_order_relaxed);
@@ -1719,6 +1720,25 @@ std::vector<std::vector<uint8_t>> VirusPlugin::startup_messages() const
         if (m.size() == 11 && m[6] == 0x73 && m[7] == 0x00 && m[8] == 0x09)
             m[9] = (uint8_t)usb_io_.load();
     return msgs;
+}
+
+// A host may initialize the same object again after terminate() (the SDK's validator does): what would stay stopped
+// (no bank sync, no reconnect), double up (libraries, the default state, the host's name) or belong to the project
+// before. No thread runs here: shutdown() has joined them. The first time everything is empty already
+void VirusPlugin::reset_members()
+{
+    stop_warm_ = false, sync_started_ = false, device_seen_ = false, absent_at_start_ = false;
+    ready_ = false, starting_ = false, syncing_ = false, downloading_ = false;
+    reconnect_busy_ = false, reconnect_again_ = false;
+    host_name_.clear();
+    default_.clear(), dump_paths_.clear(), params_.clear(), ids_.clear();
+    cond_.reset(); // before ed_: it and the meta index point into it
+    meta_indexed_ = false, meta_sources_.clear(), meta_retriggers_.clear();
+    banks_.clear(), cat_cache_.clear(), results_.clear(), drop_.forget();
+    lib_names_.clear(), lib_paths_.clear(), lib_roots_.clear(), lib_prints_.clear();
+    state_.clear(), state_index_data_ = nullptr, state_loaded_ = false, unread_.clear();
+    part_values_.clear(), stored_values_.clear(), ed_part_.clear(), meta_vals_.clear(), meta_cond_.clear();
+    undo_.clear(), compare_.clear();
 }
 
 tresult PLUGIN_API VirusPlugin::terminate()

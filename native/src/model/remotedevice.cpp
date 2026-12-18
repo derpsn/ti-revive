@@ -49,6 +49,7 @@ bool Valuelist::parse(const std::string &s, int &v) const
 
 bool RemoteDevice::load(const std::vector<uint8_t> &xml, std::string &error)
 {
+    *this = RemoteDevice(); // a second load starts empty, like EditorLayout
     pugi::xml_document doc;
     // remotedevice.xml declares ISO-8859-1
     pugi::xml_parse_result r = doc.load_buffer(xml.data(), xml.size(), pugi::parse_default, pugi::encoding_latin1);

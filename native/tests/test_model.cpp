@@ -276,3 +276,15 @@ TEST(model_xml_numbers_are_bounded)
     CHECK_EQ(d.value_of("Osc/Shape", "99999999999"), -1); // does not fit an int: no value
     CHECK_EQ(d.value_of("Osc/Chan", "03"), 2);              // a 1-based numbered list
 }
+
+// review item 30: a host that initializes the plug-in again after terminate() got every parameter and value list twice
+TEST(model_a_second_load_starts_empty)
+{
+    RemoteDevice d;
+    std::string err;
+    const Bytes xml(XML, XML + strlen(XML));
+    CHECK(d.load(xml, err));
+    const size_t n = d.parameters.size();
+    CHECK(n > 0 && d.load(xml, err));
+    CHECK_EQ(d.parameters.size(), n);
+}
