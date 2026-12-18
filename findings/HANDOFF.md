@@ -22,6 +22,11 @@ not checked one by one. Windows: window parts fine (VM, 12-17). Left out on purp
 and in REAPER on Windows (VM, Modern look).
 
 START HERE next session: `git pull` on round-0.8.47; then
+(0) **review fixes before rc10** (user 12-18: fix all): 8 read-only reviews gave 87 items, list with boxes in
+    work/audit-findings-2026-12-18.md, fix summaries in work/audit-fixes-2026-12-18.md (both git-ignored). One agent fixes
+    them, one local commit per item, not pushed; the main session checks each diff and ticks it. After a /clear: compare
+    both files with `git log`, go on at the first open item. Item 87 (delete vtiflash?) waits on the user. Windows, macOS
+    and USB reset fixes need CI and a real test.
 (1) **rc10** (proposed 12-18, the user has not answered yet: ask): install the local Linux build, smoke test, then the CI
     build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
