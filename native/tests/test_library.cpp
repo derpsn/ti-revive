@@ -47,7 +47,7 @@ bool same_patch(const Dump &a, const Dump &b)
 
 TEST(library_round_trip)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library";
+    fs::path dir = check::temp("vtitests-library");
     fs::remove_all(dir);
     fs::create_directories(dir);
     PatchLibrary lib;
@@ -75,7 +75,7 @@ TEST(library_round_trip)
 // #36: "36 patch(es) skipped" in a .syx we do not have; the log line now says why (2026-11-14)
 TEST(library_skip_summary_names_the_reasons)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-skips";
+    fs::path dir = check::temp("vtitests-library-skips");
     fs::remove_all(dir);
     fs::create_directories(dir);
     auto dump = [](size_t size, uint8_t version) {
@@ -106,7 +106,7 @@ TEST(library_skip_summary_names_the_reasons)
 
 TEST(library_edge_cases)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-edge";
+    fs::path dir = check::temp("vtitests-library-edge");
     fs::remove_all(dir);
     fs::create_directories(dir / "sub");
     auto write = [](const fs::path &p, const Dump &d) {
@@ -158,7 +158,7 @@ TEST(library_edge_cases)
 // patch in the browser until the project was reopened, with no message
 TEST(library_commit_keeps_memory_and_file_alike)
 {
-    fs::path dir = fs::temp_directory_path() / "vti_libcommit_test";
+    fs::path dir = check::temp("vti_libcommit_test");
     fs::remove_all(dir);
     fs::create_directories(dir);
     std::vector<Dump> cur = {single(1)}, after = {single(1), single(2)};
@@ -300,7 +300,7 @@ TEST(library_create_empty)
     CHECK(library_file_name("/a/x.midi") == "/a/x.mid");
     CHECK(library_file_name("/a/x") == "/a/x.mid");
     CHECK(library_file_name("/a/x.syx") == "/a/x.syx.mid");
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-empty";
+    fs::path dir = check::temp("vtitests-library-empty");
     fs::remove_all(dir);
     fs::create_directories(dir);
     const std::string path = (dir / "New Library.mid").string();
@@ -333,7 +333,7 @@ TEST(library_create_empty)
 // the spelling differs by its separators already
 TEST(library_listed_whatever_the_spelling)
 {
-    const fs::path dir = u8path(u8temp_name((fs::temp_directory_path() / "vtitests-library-listed").string()));
+    const fs::path dir = u8path(u8temp_name(check::temp("vtitests-library-listed").string()));
     fs::create_directories(dir / "sub");
     std::string err;
     const std::string a = u8str(dir / "A.mid"), b = u8str(dir / u8path("B\xC3\xA4 \xE3\x83\x89.mid")); // "Bä ド"
@@ -350,7 +350,7 @@ TEST(library_listed_whatever_the_spelling)
 // from RAM A 27 shown at 27); the writer keeps each patch at its position and leaves the gaps out of the file
 TEST(library_position_is_program_byte)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-pos";
+    fs::path dir = check::temp("vtitests-library-pos");
     fs::remove_all(dir);
     fs::create_directories(dir);
     PatchLibrary lib;
@@ -385,7 +385,7 @@ TEST(library_position_is_program_byte)
 // versions it cannot convert) so load_banks can name the library in diag.log
 TEST(library_counts_skipped_dumps)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-skip";
+    fs::path dir = check::temp("vtitests-library-skip");
     fs::remove_all(dir);
     fs::create_directories(dir);
     Dump good = single(0), cut = single(1), virus_c = single(2);
@@ -411,7 +411,7 @@ TEST(library_counts_skipped_dumps)
 // was library_import (the name in older evidence and logs)
 TEST(library_import_copies_mid_converts_syx_never_overwrites)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-import";
+    fs::path dir = check::temp("vtitests-library-import");
     fs::remove_all(dir);
     fs::create_directories(dir / "Patches");
     fs::create_directories(dir / "Downloads");
@@ -477,7 +477,7 @@ TEST(library_import_copies_mid_converts_syx_never_overwrites)
 // review item 34: a dropped .midi in the folder was listed until the next start, which looked for .mid and .syx only
 TEST(library_midi_extension_is_listed)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-midi";
+    fs::path dir = check::temp("vtitests-library-midi");
     fs::remove_all(dir);
     fs::create_directories(dir / "Patches");
     PatchLibrary lib;
@@ -498,7 +498,7 @@ TEST(library_midi_extension_is_listed)
 // review item 33: a copy that fails half way (disk full) left a cut library in the folder, listed at the next start
 TEST(library_import_leaves_nothing_when_the_copy_fails)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-cut";
+    fs::path dir = check::temp("vtitests-library-cut");
     fs::remove_all(dir);
     fs::create_directories(dir / "Patches");
     PatchLibrary lib;
@@ -523,7 +523,7 @@ TEST(library_import_leaves_nothing_when_the_copy_fails)
 
 TEST(library_import_slots_and_no_folder)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-import2";
+    fs::path dir = check::temp("vtitests-library-import2");
     fs::remove_all(dir);
     fs::create_directories(dir / "Patches");
     const std::string patches = (dir / "Patches").string();
@@ -564,7 +564,7 @@ TEST(browser_bank_step_follows_the_menu)
 // loader found F0 .. F7 by the first F7 only, a stray F4 or F0 in between went out as an "unknown SysEx" (rule 2)
 TEST(library_skips_a_dump_with_a_status_byte_inside)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-status";
+    fs::path dir = check::temp("vtitests-library-status");
     fs::remove_all(dir);
     fs::create_directories(dir);
     Dump good = single(0), bad = single(1), worse = single(2);
@@ -597,7 +597,7 @@ Dump read_file(const fs::path &p)
 // on any edit, and a .syx library was rewritten as a MIDI file under its .syx name
 TEST(library_save_keeps_large_and_syx_libraries)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-large";
+    fs::path dir = check::temp("vtitests-library-large");
     fs::remove_all(dir);
     fs::create_directories(dir);
     std::vector<Dump> big;
@@ -630,7 +630,7 @@ TEST(library_save_keeps_large_and_syx_libraries)
 // listed. Both stay out now, like the unknown version 127 (E356)
 TEST(library_skips_dumps_of_unknown_versions)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-versions";
+    fs::path dir = check::temp("vtitests-library-versions");
     fs::remove_all(dir);
     fs::create_directories(dir);
     auto dump = [](size_t size, uint8_t version) {
@@ -658,7 +658,7 @@ TEST(library_skips_dumps_of_unknown_versions)
 // lost with it
 TEST(library_cut_dump_keeps_the_next_one)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-cut";
+    fs::path dir = check::temp("vtitests-library-cut");
     fs::remove_all(dir);
     fs::create_directories(dir);
     Dump cut = single(1);
@@ -679,7 +679,7 @@ TEST(library_cut_dump_keeps_the_next_one)
 // replaced the library with a cut file; a failed rename left the .tmp behind
 TEST(library_save_failure_keeps_the_file)
 {
-    fs::path dir = fs::temp_directory_path() / "vtitests-library-flush";
+    fs::path dir = check::temp("vtitests-library-flush");
     fs::remove_all(dir);
     fs::create_directories(dir / "Folder.mid");
     PatchLibrary lib;
@@ -739,7 +739,7 @@ TEST(library_order_by_name)
 namespace {
 fs::path fresh_dir(const char *name)
 {
-    const fs::path dir = fs::temp_directory_path() / name;
+    const fs::path dir = check::temp(name);
     fs::remove_all(dir);
     fs::create_directories(dir);
     return dir;

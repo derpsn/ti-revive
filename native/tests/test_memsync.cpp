@@ -1016,7 +1016,7 @@ TEST(memsync_transact_answer_replaces_a_kept_dump)
 TEST(memsync_bank_file_round_trip)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "vtitests-memsync";
+    const fs::path dir = check::temp("vtitests-memsync");
     fs::create_directories(dir);
     const std::string path = (dir / "bank.bin").string();
     Bank out;
@@ -1358,7 +1358,7 @@ TEST(memsync_read_missing_never_asks_past_program_127)
 namespace {
 struct TempDir {
     std::filesystem::path dir;
-    explicit TempDir(const char *name) : dir(std::filesystem::temp_directory_path() / name)
+    explicit TempDir(const char *name) : dir(check::temp(name))
     {
         std::filesystem::remove_all(dir);
         std::filesystem::create_directories(dir);

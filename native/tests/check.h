@@ -2,8 +2,14 @@
 // SKIP("why") ends a test that needs something missing (the user's Access files: CI has none).
 #pragma once
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace check {
 struct Case {
@@ -26,6 +32,16 @@ struct Reg {
 struct Skip {
     std::string why;
 };
+// a path in the temp folder for this run alone: two runs at once (ctest and one by hand) shared a fixed name and broke
+// each other's files
+inline std::filesystem::path temp(const std::string &name)
+{
+#ifdef _WIN32
+    return std::filesystem::temp_directory_path() / (name + "-" + std::to_string(_getpid()));
+#else
+    return std::filesystem::temp_directory_path() / (name + "-" + std::to_string(getpid()));
+#endif
+}
 } // namespace check
 
 #define TEST(name)                                                                                                     \

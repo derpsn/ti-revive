@@ -111,7 +111,7 @@ TEST(userrom_short_block_is_not_valid)
 TEST(userrom_load_cache)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "vti-userrom-test";
+    const fs::path dir = check::temp("vti-userrom-test");
     fs::create_directories(dir);
     const std::string f = (dir / "ROM A").string();
     Dump d(524, 0x11);

@@ -24,7 +24,7 @@ const std::string kEmoji = "Bass \xF0\x9F\x8E\xB9";                     // U+1F3
 // a fresh folder below the temp folder, as UTF-8 (the temp folder itself can hold the user name)
 std::string fresh_dir(const char *name)
 {
-    const fs::path p = fs::temp_directory_path() / name;
+    const fs::path p = check::temp(name);
     std::error_code ec;
     fs::remove_all(p, ec);
     fs::create_directories(p, ec);

@@ -42,7 +42,7 @@ TEST(porthelper_another_users_connect_is_always_refused)
 TEST(log_in_tmp_only_into_our_own_plain_file)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "vtitests-log-open";
+    const fs::path dir = check::temp("vtitests-log-open");
     fs::remove_all(dir);
     fs::create_directories(dir);
     const unsigned me = (unsigned)getuid();
