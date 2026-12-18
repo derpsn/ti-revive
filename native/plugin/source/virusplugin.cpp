@@ -4555,10 +4555,11 @@ bool VirusPlugin::load_patch(int bank, int program, int part)
 std::vector<uint8_t> VirusPlugin::part_dump(int part)
 {
     std::lock_guard<std::mutex> lk(state_mu_);
+    std::vector<uint8_t> d;
     for (auto &r : state_.empty() ? default_ : state_)
         if (is_part_dump(r, part))
-            return r;
-    return {};
+            d = r; // of two in a project the last one, as everywhere (the Virus gets them in this order)
+    return d;
 }
 
 bool VirusPlugin::load_patch_remembered(int bank, int program, int part)
@@ -4682,15 +4683,7 @@ bool VirusPlugin::copy_part(int from, int to)
     if (from == to || from < 0 || from > 15 || to < 0 || to > 15)
         return false;
     back_to_edit(from);
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, from))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(from);
     return d.size() == 524 && load_dump(d, to);
 }
 
@@ -4780,15 +4773,7 @@ bool VirusPlugin::store_patch(int part, int bank, int program)
         }
     }
     back_to_edit(part); // after the refusals: a refused SAVE leaves the compare on
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, part))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(part);
     if (d.empty())
         return false;
     BankDrop::address(d, bank, program); // a dump into RAM bank 1..4 = store
@@ -5462,15 +5447,7 @@ void VirusPlugin::lcd_hint(bool on, const std::string &line1, const std::string 
 bool VirusPlugin::store_to_library(int part, int library, int slot)
 {
     back_to_edit(part);
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, part))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(part);
     if (d.empty())
         return false;
     std::string err, name;
