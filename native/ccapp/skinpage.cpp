@@ -399,6 +399,7 @@ private:
 
     // nerd mode (UI thread only; text() reads it under mu_ like the rest)
     Live live_;
+    BrokerLog broker_log_;
     std::atomic<Page> nerd_back_{kSelector}; // where NERD MODE pressed again returns to (the worker sets it too)
     int nerd_mode_ = kNerdLive, nerd_ticks_ = 0;
     bool nerd_paused_ = false, nerd_clock_ = false;
@@ -677,6 +678,7 @@ private:
         scroll_ = vti::cc::LogScroll(); // another list: from its end
         nerd_serial_ = 0;
         nerd_total_ = 0;
+        nerd_log_.clear(); // the other log's lines must not show until the new ones are read
         if (m == kNerdLive)
             live_.start();
         else if (!live_.recording())
@@ -741,12 +743,24 @@ private:
             std::lock_guard<std::mutex> l(mu_);
             nerd_status_ = fit_lines(status, 107);
         } else {
-            if (!force && (nerd_paused_ || nerd_ticks_ % 20 != 0))
+            if (!force && nerd_paused_)
                 return;
-            const size_t before = nerd_log_.size();
-            nerd_log_ = nerd_mode_ == kNerdBroker ? vti::cc::broker_log_tail(2000)
-                                                   : vti::cc::tail_file(vti::cc::plugin_log_path(), 2000);
-            added = nerd_log_.size() > before ? (int)(nerd_log_.size() - before) : 0;
+            const bool due = force || nerd_ticks_ % 20 == 0;
+            std::vector<std::string> lines;
+            bool read = due;
+            if (nerd_mode_ == kNerdBroker) {
+                if (due)
+                    broker_log_.start(2000);
+                read = broker_log_.take(force, lines);
+            } else if (due) {
+                lines = vti::cc::tail_file(vti::cc::plugin_log_path(), 2000);
+            }
+            if (!read && !force)
+                return;
+            if (read) {
+                added = vti::cc::added_lines(nerd_log_, lines);
+                nerd_log_.swap(lines);
+            }
             const bool on = vti::cc::plugin_log_enabled();
             std::lock_guard<std::mutex> l(mu_);
             nerd_status_ = vti::cc::fit_text(nerd_mode_ == kNerdBroker

@@ -114,6 +114,7 @@ private:
     int page_ = kLive, ticks_ = 0;
     bool paused_ = false, show_clock_ = false, active_ = false;
     Live live_;
+    BrokerLog broker_log_;
 
     CTextLabel *label(const CRect &r, const CColor &color, CFontRef font)
     {
@@ -219,10 +220,15 @@ private:
         where_->setText(where.c_str());
         if (paused_ && !force)
             return;
-        if (page_ == kBrokerPage)
-            lines = vti::cc::broker_log_tail(n);
-        else if (page_ == kPluginPage)
+        if (page_ == kBrokerPage) {
+            broker_log_.start(n);
+            if (broker_log_.take(force, lines))
+                broker_log_.start(n); // shown in a second
+            else if (!force)
+                return;
+        } else if (page_ == kPluginPage) {
             lines = vti::cc::tail_file(vti::cc::plugin_log_path(), n);
+        }
         std::string t;
         for (auto &l : lines)
             t += l + "\n";

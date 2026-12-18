@@ -40,6 +40,34 @@ TEST(nerdlive_a_restart_while_connecting_ends_the_first_connection)
     CHECK(eventually([&] { return fb.client_gone.load(); }, 6000));
 }
 
+#ifdef __linux__
+// review item 48: journalctl ran on the UI thread once a second, however long it took
+TEST(nerdlive_the_broker_log_is_read_without_waiting)
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("vtitests-brokerlog-" + std::to_string(getpid()));
+    fs::create_directories(dir);
+    std::ofstream(dir / "journalctl") << "#!/bin/sh\nwhile [ ! -e " << (dir / "go").string()
+                                      << " ]; do /bin/sleep 0.01; done\necho a line\n";
+    fs::permissions(dir / "journalctl", fs::perms::owner_all);
+    const std::string path = getenv("PATH") ? getenv("PATH") : "";
+    setenv("PATH", dir.string().c_str(), 1);
+    {
+        tirevive::BrokerLog log;
+        std::vector<std::string> lines;
+        CHECK(!log.take(false, lines)); // none started
+        log.start(10);
+        CHECK(!log.take(false, lines) && lines.empty()); // journalctl still runs
+        std::ofstream(dir / "go") << "";
+        CHECK(eventually([&] { return log.take(false, lines); }, 5000));
+        CHECK(lines == std::vector<std::string>{"a line"});
+        CHECK(!log.take(false, lines)); // once for each read
+    }
+    setenv("PATH", path.c_str(), 1);
+    fs::remove_all(dir);
+}
+#endif
+
 TEST(nerdlive_a_lost_broker_ends_the_recording_and_says_so)
 {
     const std::string path =

@@ -7,6 +7,7 @@
 #include "access/accessfiles.h"
 #include "cc/capture.h"
 #include "cc/decode.h"
+#include "cc/diag.h"
 #include "cc/nerdview.h"
 #include "device/broker.h"
 #include "model/remotedevice.h"
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <ctime>
 #include <deque>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -43,6 +45,28 @@ struct LiveLine {
             s += " " + ep;
         return s + " " + text;
     }
+};
+
+// The broker's log, read on a thread of its own: on Linux that is journalctl, which can take long with a large journal
+// and held the UI up once a second. UI thread only; the destructor waits for a read still running
+class BrokerLog {
+public:
+    void start(size_t n) // does nothing while the last read is still running or not taken
+    {
+        if (!read_.valid())
+            read_ = std::async(std::launch::async, [n] { return vti::cc::broker_log_tail(n); });
+    }
+    // true once for each read that is done; `wait`: at most 200 ms, so a page just opened is mostly filled at once
+    bool take(bool wait, std::vector<std::string> &lines)
+    {
+        if (!read_.valid() || read_.wait_for(std::chrono::milliseconds(wait ? 200 : 0)) != std::future_status::ready)
+            return false;
+        lines = read_.get();
+        return true;
+    }
+
+private:
+    std::future<std::vector<std::string>> read_;
 };
 
 class Live {

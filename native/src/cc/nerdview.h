@@ -70,6 +70,16 @@ private:
     void clamp() { back_ = std::min(std::max(back_, 0), std::max(0, total_ - rows_)); }
 };
 
+// how many lines at the end of `now` are new since `before`, two reads of a log's last lines: a full tail drops as many
+// at the top, so its size says nothing. 0 when nothing of `before` is left (another file)
+inline int added_lines(const std::vector<std::string> &before, const std::vector<std::string> &now)
+{
+    for (size_t keep = std::min(before.size(), now.size()); keep > 0; keep--)
+        if (std::equal(now.begin(), now.begin() + (std::ptrdiff_t)keep, before.end() - (std::ptrdiff_t)keep))
+            return (int)(now.size() - keep);
+    return 0;
+}
+
 // `text` in at most `n` LCD characters: controls become spaces, every non-ASCII character one '?', too long ends in
 // "..." (or is cut when n < 4)
 inline std::string fit_text(const std::string &text, size_t n)
