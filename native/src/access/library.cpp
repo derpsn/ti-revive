@@ -149,7 +149,7 @@ std::vector<PatchLibrary> load_libraries(const std::string &dir, const std::vect
         if (!e.is_regular_file(fe))
             continue;
         const std::string ext = lower_ext(e.path());
-        if (ext != ".mid" && ext != ".syx")
+        if (ext != ".mid" && ext != ".midi" && ext != ".syx") // as importable_library
             continue;
         PatchLibrary lib;
         if (!load_library_file(u8str(e.path()), lib, page_b))
@@ -224,7 +224,7 @@ LibraryImport import_library(const std::string &src, const std::string &dir, con
         const std::string name = n == 1 ? stem : stem + " " + std::to_string(n);
         const fs::path mid = folder / u8path(name + ".mid"), syx = folder / u8path(name + ".syx");
         bool taken = false;
-        for (const fs::path &p : {mid, syx}) { // both would be listed as `name`
+        for (const fs::path &p : {mid, syx, folder / u8path(name + ".midi")}) { // all would be listed as `name`
             if (!fs::exists(p, ec))
                 continue;
             taken = true;
@@ -248,7 +248,7 @@ LibraryImport import_library(const std::string &src, const std::string &dir, con
                 r.error = "Cannot write file";
                 return r;
             }
-        } else if (!fs::copy_file(from, to, ec)) {
+        } else if (std::vector<uint8_t> d; !u8read(src, d) || !u8write_atomic(u8str(to), d)) { // whole or not at all
             r.error = "Cannot copy file";
             return r;
         }

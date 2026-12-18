@@ -474,6 +474,53 @@ TEST(library_import_copies_mid_converts_syx_never_overwrites)
 
 // review of E357: the same patches in other slots are another library (the slot layout is the user's); without a
 // Personal Libraries folder (no HOME/USERPROFILE) nothing is written (not into the host's working folder)
+// review item 34: a dropped .midi in the folder was listed until the next start, which looked for .mid and .syx only
+TEST(library_midi_extension_is_listed)
+{
+    fs::path dir = fs::temp_directory_path() / "vtitests-library-midi";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "Patches");
+    PatchLibrary lib;
+    lib.dumps = {single(0)};
+    lib.path = (dir / "Patches" / "Pads.midi").string();
+    std::string err;
+    CHECK(save_library(lib, err));
+    const auto all = load_libraries((dir / "Patches").string());
+    CHECK(all.size() == 1 && all[0].name == "Pads");
+    lib.dumps = {single(1)}; // another "Pads" must not be listed under the same name
+    lib.path = (dir / "Pads.mid").string();
+    CHECK(save_library(lib, err));
+    CHECK(import_library(lib.path, (dir / "Patches").string()).name == "Pads 2");
+    fs::remove_all(dir);
+}
+
+#ifndef _WIN32
+// review item 33: a copy that fails half way (disk full) left a cut library in the folder, listed at the next start
+TEST(library_import_leaves_nothing_when_the_copy_fails)
+{
+    fs::path dir = fs::temp_directory_path() / "vtitests-library-cut";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "Patches");
+    PatchLibrary lib;
+    for (int i = 0; i < 20; i++)
+        lib.dumps.push_back(single(i));
+    lib.path = (dir / "Big.mid").string();
+    std::string err;
+    CHECK(save_library(lib, err));
+    auto old = signal(SIGXFSZ, SIG_IGN);
+    rlimit was{}, small{};
+    getrlimit(RLIMIT_FSIZE, &was);
+    small = was, small.rlim_cur = 4096;
+    setrlimit(RLIMIT_FSIZE, &small);
+    const auto r = import_library(lib.path, (dir / "Patches").string());
+    setrlimit(RLIMIT_FSIZE, &was);
+    signal(SIGXFSZ, old);
+    CHECK(r.error == "Cannot copy file");
+    CHECK(r.path.empty() && fs::is_empty(dir / "Patches"));
+    fs::remove_all(dir);
+}
+#endif
+
 TEST(library_import_slots_and_no_folder)
 {
     fs::path dir = fs::temp_directory_path() / "vtitests-library-import2";
