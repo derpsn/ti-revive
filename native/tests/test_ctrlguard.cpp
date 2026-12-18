@@ -150,6 +150,16 @@ TEST(ctrlguard_plugin_traffic_passes)
     CHECK(blocked(w, {0x2B, 0xB0, 0x07, 0x64}) == 0);
 }
 
+// review item 54: the forbidden message byte by byte (CIN F) passed, the filter only looks into SysEx packets
+TEST(ctrlguard_single_bytes_only_realtime)
+{
+    vti_sxwatch w{};
+    for (uint8_t x : param72(3))
+        CHECK(blocked(w, {0x2F, x, 0x00, 0x00}) == 1);
+    for (int x = 0xF8; x <= 0xFF; x++)
+        CHECK(blocked(w, {0x0F, (uint8_t)x, 0x00, 0x00}) == 0);
+}
+
 TEST(ctrlguard_write_must_be_whole_packets)
 {
     // the filter reads 4-byte packets; a tail of 1-3 bytes would reach the Virus unchecked (review A1)

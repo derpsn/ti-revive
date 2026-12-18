@@ -60,6 +60,9 @@ static inline int vti_write_blocked(vti_sxwatch *w, const uint8_t *d, int len)
     for (int i = 0; i + 3 < len; i += 4) {
         const int cin = d[i] & 0xF, cable = d[i] >> 4;
         hit |= d[i + 1] == 0xF4 || d[i + 2] == 0xF4 || d[i + 3] == 0xF4; // every other byte is below 0x80 or F0/F7
+        // CIN F carries single bytes: a SysEx sent that way would not be seen below. Only realtime passes (clock, Active
+        // Sensing, start/stop); the plug-in and the MIDI ports send nothing else with it (usbmidi.h, portout.h)
+        hit |= cin == 0xF && d[i + 1] < 0xF8;
         if (cin < 0x4 || cin > 0x7) // not SysEx
             continue;
         hit |= vti_sx_feed(w->b[cable], &w->n[cable], d + i, cin); // the cable on its own
