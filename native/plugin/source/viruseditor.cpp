@@ -77,7 +77,6 @@ extern char **environ;
 #include "vstgui/lib/platform/platform_x11.h"
 #include "vstgui/lib/platform/linux/linuxfactory.h"
 #include "vstgui/lib/platform/iplatformframe.h"
-#include "vstgui/lib/cfont.h"
 #endif
 
 using namespace VSTGUI;
@@ -133,10 +132,13 @@ static std::string own_binary_path()
 
 namespace vti {
 
-static bool env_debug()
+// the largest text size from `size` down to 8 at which `height(size)` fits between top and bottom (7.5: none does)
+template <class F> static double fit_size(double size, double top, double bottom, F height)
 {
-    static const bool on = getenv("VTI_NATIVE_DEBUG") != nullptr; // read once (called on hot paths)
-    return on;
+    for (; size >= 8; size -= 0.5)
+        if (top + height(size) <= bottom)
+            break;
+    return size;
 }
 
 static bool env_no_partial() // fallback / test reference: value changes repaint everything (as before 2026-10-14)
@@ -2989,20 +2991,18 @@ public:
                               : l.action.w > 0 ? l.action.y - 10
                               : l.note.w > 0   ? l.note.y - 10
                                                : body.bottom;
-        double size = 13.5;
         std::vector<std::vector<std::string>> lines;
-        for (; size >= 8; size -= 0.5) {
-            font->setSize(size);
+        const double size = fit_size(13.5, top, bottom, [&](double s) {
+            font->setSize(s);
             ctx->setFont(font);
             lines.clear();
             double h = 0;
             for (const auto &p : paras) {
                 lines.push_back(wrap(ctx, p.first, body.getWidth()));
-                h += lines.back().size() * (size * 1.45) + 6;
+                h += lines.back().size() * (s * 1.45) + 6;
             }
-            if (top + h <= bottom)
-                break;
-        }
+            return h;
+        });
         double y = top;
         for (size_t i = 0; i < paras.size(); i++) {
             const bool listen = paras[i].first.rfind("Listen for: ", 0) == 0; // design B's tinted box
@@ -3270,20 +3270,18 @@ private:
         settings_card(ctx, n, title, m);
         // the largest size whose text fits the card (as the welcome page's fit_info_page)
         const double tx = n.x + 12, tw = n.w - 24, top = n.y + vti::kSettingsTitle + (m ? 10 : 5), bottom = n.y + n.h - 5;
-        double size = 11;
         std::vector<std::vector<std::string>> lines;
-        for (; size >= 8; size -= 0.5) {
-            font->setSize(size), bold->setSize(size);
+        const double size = fit_size(11, top, bottom, [&](double s) {
+            font->setSize(s), bold->setSize(s);
             lines.clear();
             double h = 0;
             for (const auto &p : paras) {
                 ctx->setFont(p.second ? bold : font);
                 lines.push_back(wrap(ctx, p.first, tw));
-                h += lines.back().size() * (size + 2) + 2;
+                h += lines.back().size() * (s + 2) + 2;
             }
-            if (top + h <= bottom)
-                break;
-        }
+            return h;
+        });
         double y = top;
         for (size_t i = 0; i < paras.size(); i++) {
             ctx->setFont(paras[i].second ? bold : font);

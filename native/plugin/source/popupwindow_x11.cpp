@@ -34,7 +34,6 @@ xcb_atom_t atom(xcb_connection_t *c, const char *name)
     return a;
 }
 
-// the X window of a VSTGUI frame
 // up to `max` CARDINAL values of a root window property (empty when the window manager does not set it)
 std::vector<uint32_t> cardinals(xcb_connection_t *c, xcb_window_t root, const char *name, uint32_t max)
 {
@@ -67,6 +66,7 @@ std::vector<NativeRect> randr_monitors(xcb_connection_t *c, xcb_window_t root)
     return out;
 }
 
+// the X window of a VSTGUI frame
 xcb_window_t window_of(CFrame *frame)
 {
     auto *pf = frame ? frame->getPlatformFrame() : nullptr;

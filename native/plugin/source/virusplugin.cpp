@@ -63,12 +63,6 @@ const FUID kOriginalClassId(0xD9909FB4, 0x5F730543, 0xAC5397BE, 0x8958CD31);
 // the Snow plug-in (round 0.8.35): its own id on every platform, nothing older to replace
 const FUID kSnowClassId(0x8A5A1125, 0x38534D61, 0xB902C288, 0x02DBCE2C);
 
-static bool env_debug()
-{
-    static const bool on = getenv("VTI_NATIVE_DEBUG") != nullptr; // read once (called on hot paths)
-    return on;
-}
-
 static bool env_panellog()
 {
     static const bool on = getenv("VTI_NATIVE_PANELLOG") != nullptr; // read once (called on hot paths)
@@ -2090,8 +2084,6 @@ void VirusPlugin::keep_in_state(int part, const std::string &path, int value)
     state_index_data_ = state_.data();
     state_index_size_ = state_.size();
 }
-
-static std::string own_cache_dir();
 
 vti::TipsFacts VirusPlugin::tips_facts() const
 {

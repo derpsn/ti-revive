@@ -90,10 +90,17 @@
 #include <unordered_map>
 #include <set>
 #include <chrono>
+#include <cstdlib>
 #include <thread>
 #include <vector>
 
 namespace vti {
+
+inline bool env_debug()
+{
+    static const bool on = getenv("VTI_NATIVE_DEBUG") != nullptr; // read once (called on hot paths)
+    return on;
+}
 
 struct SkinPictures; // viruseditor.cpp
 
