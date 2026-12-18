@@ -1327,35 +1327,27 @@ public:
             vti::errf("help hover %.0f,%.0f\n", p.x, p.y);
         help_hover(p);
     }
+    bool escape() // closes the topmost of our windows; false: none is open
+    {
+        if (info_ != vti::InfoStart::None)
+            close_info(false); // as OK
+        else if (alert_)
+            close_alert();
+        else if (options_)
+            close_options();
+        else if (tips_)
+            close_tips();
+        else if (help_)
+            set_help(false);
+        else if (school_)
+            school_leave(true);
+        else
+            return false;
+        return true;
+    }
     void onKeyboardEvent(KeyboardEvent &event, CFrame *frame) override
     {
-        if (info_ != vti::InfoStart::None && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            close_info(false); // as OK
-            event.consumed = true;
-            return;
-        }
-        if (alert_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            close_alert();
-            event.consumed = true;
-            return;
-        }
-        if (options_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            close_options();
-            event.consumed = true;
-            return;
-        }
-        if (tips_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            close_tips();
-            event.consumed = true;
-            return;
-        }
-        if (help_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            set_help(false);
-            event.consumed = true;
-            return;
-        }
-        if (school_ && event.type == EventType::KeyDown && event.virt == VirtualKey::Escape) {
-            school_leave(true);
+        if (event.type == EventType::KeyDown && event.virt == VirtualKey::Escape && escape()) {
             event.consumed = true;
             return;
         }
