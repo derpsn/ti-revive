@@ -7,8 +7,8 @@ Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this fi
 
 Last update: 2026-12-18 (session end, VMs off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
 clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
-pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), INSTALLED on Linux, win11 VM and our Mac (user). **The branch
-is ahead of rc9: the security fixes of 12-18 (208fe19d..a73d429c) are in no installed build.** E667 (Ctrl+click resets Osc
+pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
+have the CI test build of c51841d7 (with the security and review fixes of 12-18). E667 (Ctrl+click resets Osc
 Shape to pulse, as the original; user: keep it). Details: log 12-14..18.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
@@ -23,10 +23,11 @@ and in REAPER on Windows (VM, Modern look).
 
 START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
-    summaries in work/audit-fixes-2026-12-18.md (git-ignored). One commit per item, pushed 12-18.
-    Tries by hand for rc10: the "to try" notes in the list. All 87 done 12-18 (78: Options opens the page; 87: vtiflash.c deleted).
-(1) **rc10** (user 12-18: go): local Linux build of 26e96a71 installed 12-18 (rc9 in .bak-rc9); smoke test OK (user, TI2, REAPER), pushed; CI test build 50300496140 (dispatch, no tag) runs: when green the CI
-    build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
+    summaries in work/audit-fixes-2026-12-18.md (git-ignored). All 87 done
+    and pushed 12-18. Tries by hand: the "to try" notes in the list.
+(1) **rc10 test build** (dispatch without a tag, shows 0.8.47): CI 50300496140 green on c51841d7, smoke test OK (user).
+    Installed 12-18: Linux, win11 VM; Mac: folder TI-Revive-0.8.47-rc10test-mac goes over when it wakes, user installs.
+    A public v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
     change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in helper start and log to
     /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; Windows build; next site deploy (new rights).
@@ -46,19 +47,18 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
 - Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
-- Installed: rc9 everywhere (Linux install.sh, win11 setup.exe /quiet, Mac pkg by the user; 2026-12-17). Mac
-  pushes: `scripts/mac.sh push <unpacked folder> Downloads/` (the Mac sleeps often), user installs.
+- Mac pushes: `scripts/mac.sh push <unpacked folder> Downloads/` (the Mac sleeps often), user installs.
 
 ## Machines
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** local rc10 build since 12-18, before it rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+- **Linux (this PC):** CI build c51841d7 since 12-18, before it rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
   .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** rc9 installed 2026-12-17 (before: CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** CI build c51841d7 installed 2026-12-18 (before: rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
