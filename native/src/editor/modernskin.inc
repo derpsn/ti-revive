@@ -2403,7 +2403,6 @@ private:
         placed.swap(titles_);     // background drawn (in any order in the plug-in) starts without them
         now_panels_.clear();
         now_panels_.swap(panels_);
-        const std::vector<Panel> &panels = now_panels_;
         auto it = holders_.find(holder);
         if (it == holders_.end())
             return;
@@ -2512,8 +2511,10 @@ private:
         drawn_.clear();
         for (auto &[u, s] : names)
             place_label(cr, s, *u, placed, step[card_of(*u)], true, rows[u]);
+#ifndef VTI_SKIN_VECTOR // the checks are the tool's, not in the plug-in
         if (g_layout_sink)
-            check_layout(holder, panels);
+            check_layout(holder, now_panels_);
+#endif
     }
 
     // the card of its page a control stands in (-1: none, a background of its own)
@@ -2717,6 +2718,7 @@ private:
         return line;
     }
 
+#ifndef VTI_SKIN_VECTOR // check_page, check_groups, check_layout: vtirender only
     // The faults of a page's rows and key groups (vtirender's live check, round 6).
     void check_page(const std::string &page) const
     {
@@ -3434,6 +3436,7 @@ private:
         if (page_cards().count(holder))
             check_page(holder);
     }
+#endif
     std::map<std::string, bool> menu_keys_; // menu bitmap -> every menu using it has up/down keys right of it
 
     // a sub panel: its ground and its title at the top left with the same room above and beside it (user
