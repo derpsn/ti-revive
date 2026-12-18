@@ -784,7 +784,7 @@ int vti_port_write(const uint8_t *packets, int len)
             blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
         return 1;
     }
-    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    const int r = g_dev ? vti_write_keep(g_dev, VTI_EP_MI03_OUT, packets, len, keep_tx, NULL) : -1; // g_cs_tx keeps g_dev valid
     if (!r)
         vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, tx_ms());
     else
