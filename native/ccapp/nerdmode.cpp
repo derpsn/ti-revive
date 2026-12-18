@@ -139,13 +139,12 @@ private:
             const auto &opts = vti::cc::plugin_options();
             if (i < 0 || i >= (int)opts.size())
                 return;
-            std::string err;
+            std::string err, state;
             const bool on = !vti::cc::plugin_option(opts[(size_t)i].name);
-            if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err))
+            if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err, &state))
                 message_ = err;
             else
-                message_ = std::string(opts[(size_t)i].label) + (on ? ": on" : ": off") +
-                           " - " + vti::cc::option_when(opts[(size_t)i].name) + ".";
+                message_ = state + " - " + vti::cc::option_when(opts[(size_t)i].name) + ".";
             refresh(true);
         });
         menu->forget();

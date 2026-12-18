@@ -350,12 +350,12 @@ static int option(int argc, char **argv)
     }
     if (argc != 4 || (strcmp(argv[3], "on") && strcmp(argv[3], "off")))
         return usage();
-    std::string err;
-    if (!vti::cc::set_plugin_option(argv[2], !strcmp(argv[3], "on"), err)) {
+    std::string err, state;
+    if (!vti::cc::set_plugin_option(argv[2], !strcmp(argv[3], "on"), err, &state)) {
         fprintf(stderr, "tirevive-cc: %s\n", err.c_str());
         return 1;
     }
-    printf("%s %s - %s.\n", argv[2], argv[3], vti::cc::option_when(argv[2]));
+    printf("%s - %s.\n", state.c_str(), vti::cc::option_when(argv[2]));
     return 0;
 }
 

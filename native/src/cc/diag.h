@@ -41,7 +41,9 @@ struct PluginOption {
 };
 const std::vector<PluginOption> &plugin_options();
 bool plugin_option(const std::string &name);                                  // false for an unknown name
-bool set_plugin_option(const std::string &name, bool on, std::string &error); // refuses an unknown name
+// refuses an unknown name. `state` gets the start of the status message: "<title>: on", and ", <title>: off" for the
+// option this really switched off (option_excludes); option_when says how it goes on
+bool set_plugin_option(const std::string &name, bool on, std::string &error, std::string *state = nullptr);
 // true for an option TI Revive's service reads by itself (snow-idle-slow every 2 s, free-midi-in when a session
 // ends), so a change applies without restarting the plug-in
 bool option_applies_at_once(const std::string &name);

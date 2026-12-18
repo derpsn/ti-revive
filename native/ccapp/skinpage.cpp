@@ -1071,8 +1071,8 @@ private:
             return;
         const auto &o = opts[(size_t)i];
         const bool on = !vti::cc::plugin_option(o.name);
-        std::string err, msg;
-        if (!vti::cc::set_plugin_option(o.name, on, err)) {
+        std::string err, msg, state;
+        if (!vti::cc::set_plugin_option(o.name, on, err, &state)) {
             msg = "Not changed: " + err;
         } else if (std::string(o.name) == "update-check") { // the Control Center's own job, at once
             msg = on ? "Check for updates: on - checking now, then once a day when the Control Center opens."
@@ -1085,7 +1085,7 @@ private:
                        : "Include test builds: off - checking now for the newest final release.";
             vti::cc::start_update_check_if_due(true);
         } else {
-            msg = std::string(o.title) + (on ? ": on" : ": off") + " - " + vti::cc::option_when(o.name) + ".";
+            msg = state + " - " + vti::cc::option_when(o.name) + ".";
         }
         std::lock_guard<std::mutex> l(mu_);
         opt_msg_ = vti::cc::fit_text(msg, 107);

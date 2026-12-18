@@ -70,10 +70,10 @@ public:
         if (i < 0 || i >= (int)opts.size())
             return;
         const bool on = c->getValue() >= 0.5f;
-        std::string err;
+        std::string err, state; // state: "<title>: on", and the option that went off with it
         const std::string name = opts[(size_t)i].name;
         const bool update = name == "update-check" || name == "update-check-rc"; // the Control Center's own job
-        if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err))
+        if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err, &state))
             message_->setText(("Not changed: " + err).c_str());
         else if (name == "update-check-rc") // #71
             message_->setText(!vti::cc::plugin_option("update-check")
@@ -85,26 +85,25 @@ public:
                                  : "Check for updates: off - nothing is asked any more.");
         else if (std::string(opts[(size_t)i].name) == "free-midi-in") // #64/#65: the broker reads it at open + session end
 #ifdef __linux__
-            message_->setText(on ? "Keys and MIDI In play the Virus: on (Panel as MIDI controller off) - from the end of "
-                                   "the next TI Revive session (close the DAW); at plug-in and login too if install.sh "
-                                   "set it up."
-                                 : "Keys and MIDI In play the Virus: off - Linux takes the Virus back after the next session.");
+            message_->setText((state + (on ? " - from the end of the next TI Revive session (close the DAW); at plug-in and "
+                                             "login too if install.sh set it up."
+                                           : " - Linux takes the Virus back after the next session."))
+                                  .c_str());
 #else
-            message_->setText(on ? "Keys and MIDI In play the Virus: on (Panel as MIDI controller off) - from the end of "
-                                   "the next TI Revive session, and while only the MIDI ports are used."
-                                 : "Keys and MIDI In play the Virus: off - from the next start of TI Revive's service.");
+            message_->setText((state + (on ? " - from the end of the next TI Revive session, and while only the MIDI ports "
+                                             "are used."
+                                           : " - from the next start of TI Revive's service."))
+                                  .c_str());
 #endif
         else if (std::string(opts[(size_t)i].name) == "midi-signin") // #65: the port helper reads it at sign-in
             message_->setText(on ? "MIDI ports from sign-in: on - from the next sign-in (sign out and in, or restart)."
                                  : "MIDI ports from sign-in: off - from the next sign-in.");
         else if (std::string(opts[(size_t)i].name) == "ctrl-cc") // #70: the broker reads it when it starts
-            message_->setText(on ? "Panel as MIDI controller: on - from the next sign-in (sign out and in, or restart); "
-                                   "TI Revive's service then runs the whole time."
-                                 : "Panel as MIDI controller: off - from the next sign-in (sign out and in, or restart).");
-        else
-            message_->setText((std::string(opts[(size_t)i].title) + (on ? ": on" : ": off") +
-                               " - " + vti::cc::option_when(name) + ".")
+            message_->setText((state + " - from the next sign-in (sign out and in, or restart)" +
+                               (on ? "; TI Revive's service then runs the whole time." : "."))
                                   .c_str());
+        else
+            message_->setText((state + " - " + vti::cc::option_when(name) + ".").c_str());
         if (update && (on || name == "update-check-rc")) // does nothing while the update check is off
             vti::cc::start_update_check_if_due(true);
         refresh();

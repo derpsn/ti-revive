@@ -252,6 +252,18 @@ TEST(diag_free_midi_in_and_ctrl_cc_exclude_each_other)
     CHECK(set_plugin_option("free-midi-in", false, err) && !plugin_option("free-midi-in") && !plugin_option("ctrl-cc"));
     CHECK(std::string(option_excludes("ctrl-cc")) == "free-midi-in" && std::string(option_excludes("free-midi-in")) == "ctrl-cc");
     CHECK(option_excludes("live-notes") == nullptr);
+    // the status message names the option that really went off with it, whole in the Access look's 107 characters
+    std::string state;
+    CHECK(set_plugin_option("ctrl-cc", true, err, &state) && state == "Panel as MIDI controller: on");
+    CHECK(set_plugin_option("free-midi-in", true, err, &state));
+    CHECK(state == "Keys and MIDI In play the Virus: on, Panel as MIDI controller: off");
+    std::string line = state + " - " + option_when("free-midi-in") + ".";
+    CHECK(fit_text(line, 107) == line);
+    CHECK(set_plugin_option("ctrl-cc", true, err, &state));
+    CHECK(state == "Panel as MIDI controller: on, Keys and MIDI In play the Virus: off");
+    line = state + " - " + option_when("ctrl-cc") + ".";
+    CHECK(fit_text(line, 107) == line);
+    CHECK(set_plugin_option("ctrl-cc", false, err, &state) && state == "Panel as MIDI controller: off");
 }
 
 TEST(diag_tail_file)

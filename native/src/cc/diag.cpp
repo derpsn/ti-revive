@@ -181,9 +181,9 @@ bool option_applies_at_once(const std::string &name) { return name == "snow-idle
 const char *option_when(const std::string &name)
 {
     if (name == "free-midi-in")
-        return "from the end of the next TI Revive session";
+        return "after the next TI Revive session";
     if (name == "midi-signin" || name == "ctrl-cc")
-        return "from the next sign-in (sign out and in, or restart)";
+        return "from the next sign-in or restart";
     if (name == "update-check" || name == "update-check-rc") // the Control Center's own job
         return "when the Control Center opens next";
     return option_applies_at_once(name) ? "TI Revive's service picks it up within a few seconds"
@@ -228,7 +228,7 @@ bool plugin_option(const std::string &name)
     return v.empty() ? o->default_on : v == "on";
 }
 
-bool set_plugin_option(const std::string &name, bool on, std::string &error)
+bool set_plugin_option(const std::string &name, bool on, std::string &error, std::string *state)
 {
     const PluginOption *o = find_option(name);
     if (!o) {
@@ -237,6 +237,9 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
     }
     // the default is not written, so a later release can change a default the user never touched
     const char *other = on ? option_excludes(name) : nullptr;
+    if (state)
+        *state = std::string(o->title) + (on ? ": on" : ": off") +
+                 (other && plugin_option(other) ? std::string(", ") + find_option(other)->title + ": off" : "");
     if (other) // both are off by default: "" is off
         return set_settings({{name, on == o->default_on ? "" : "on"}, {other, ""}}, error);
     if (!set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error))
