@@ -19,7 +19,9 @@ STUBS = {
     # privileged steps: record only. sudo runs nothing, so the rule never reaches /etc.
     "sudo": 'echo "sudo $*" >> "$T/calls"',
     "udevadm": 'echo "udevadm $*" >> "$T/calls"',
-    "systemctl": 'echo "systemctl $*" >> "$T/calls"',
+    # is-active: what $T/active lists (none = no broker runs)
+    "systemctl": 'echo "systemctl $*" >> "$T/calls"; '
+                 'case "$*" in *is-active*) for a; do :; done; grep -qx "$a" "$T/active" 2>/dev/null ;; esac',
     "yabridgectl": 'echo "yabridgectl $*" >> "$T/calls"',
     "ldd": "true",
     "xdg-user-dir": 'echo "$HOME/Documents"',
@@ -110,6 +112,16 @@ class InstallFlow(unittest.TestCase):
         shutil.copy(os.path.join(SRC, "70-tirevive-virus-ti.rules"), self.rule)
         self.sh("install.sh", "Virus TI Software Suite 5.1.7.00 64-bit.msi")
         self.assertNotIn("sudo install", self.calls())
+
+    # review item 17: the service Requires= its socket, so restarting the socket stopped the broker under a playing DAW
+    def test_a_running_broker_keeps_its_socket(self):
+        with open(os.path.join(self.t, "active"), "w") as f:
+            f.write("tirevive-broker.service\n")
+        out = self.sh("install.sh", "Virus TI Software Suite 5.1.7.00 64-bit.msi")
+        restarts = [c for c in self.calls().splitlines() if " restart " in c]
+        self.assertFalse([c for c in restarts if "tirevive-broker.socket" in c], restarts)
+        self.assertTrue([c for c in restarts if f"tirevive-broker@{2}.socket" in c], restarts)
+        self.assertIn("close your DAW", out)
 
     # audit 14: install then uninstall leaves nothing of TI Revive, and the patch libraries stay
     def test_install_then_uninstall_leaves_nothing(self):

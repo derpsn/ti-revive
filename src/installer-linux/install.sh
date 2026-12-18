@@ -120,9 +120,16 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/d
     # plug-in instance connects to one
     SOCKETS=tirevive-broker.socket
     for n in 2 3 4; do SOCKETS="$SOCKETS tirevive-broker@$n.socket"; done
+    # the service requires its socket: restarting that one would stop a running broker, and the Virus in a DAW with it
+    FREE_SOCKETS="" IN_USE=""
+    for s in $SOCKETS; do
+        if systemctl --user is-active --quiet "${s%.socket}.service"; then IN_USE=1; else FREE_SOCKETS="$FREE_SOCKETS $s"; fi
+    done
     if systemctl --user daemon-reload && systemctl --user enable $SOCKETS >/dev/null &&
-        systemctl --user restart $SOCKETS; then
+        { [ -z "$FREE_SOCKETS" ] || systemctl --user restart $FREE_SOCKETS; }; then
         echo "broker socket enabled (systemd user unit tirevive-broker.socket)"
+        [ -z "$IN_USE" ] || echo "NOTE: TI Revive is in use and keeps running as it is: close your DAW and the Control Center," \
+            "wait 30 seconds and run ./install.sh again to finish the update"
         # #65: the MIDI ports from login; ends at once unless the option midi-signin is on. Restarted so an update's
         # helper and a switched option apply now
         systemctl --user enable tirevive-midi-ports.service >/dev/null 2>&1 &&
