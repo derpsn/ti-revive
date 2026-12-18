@@ -215,11 +215,12 @@ ccclose | cchidpi)
     # at 1x in its top-left quarter (#66)
     # its own session bus: GTK runs one instance per session, and a second start (the test while the user's Control
     # Center is open) only hands over to that one and exits (2026-11-15)
+    # the empty runtime folder: the app asks every broker for its state, and a connection starts the socket's broker
     scale=1
     [ "$mode" = cchidpi ] && scale=2
     bus=""
     command -v dbus-run-session >/dev/null 2>&1 && bus="dbus-run-session --"
-    GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
+    XDG_RUNTIME_DIR="$norun" GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
         "$1" >"$3" 2>&1 &
         app=$!
         sleep 4
