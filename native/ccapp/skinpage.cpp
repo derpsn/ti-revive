@@ -37,6 +37,7 @@ namespace {
 // pages, as the original's expressions name them; kNerd is TI Revive's own (nerd mode in the Access look, 2026-11-15)
 // no Burn Flash / OS update pages: their tabs are neither drawn nor clickable (skin_node_offered)
 enum Page { kStartup, kSelector, kBackup, kNerd, kOptions, kLibraries }; // kNerd..kLibraries: TI Revive's own
+bool own_page(Page p) { return p >= kNerd; }
 
 // our parameters for the elements we add to the layout
 const char *kStatus = "TIRevive/Status", *kChangePath = "TIRevive/ChangePath", *kModel = "TIRevive/Model";
@@ -250,7 +251,7 @@ public:
         return true;
     }
     bool ready(const SkinNode &n) override { return n.expression.empty() || visible(n.expression); }
-    bool animating() override { return page_ != kNerd && page_ != kOptions && page_ != kLibraries; } // our pages repaint when they change
+    bool animating() override { return !own_page(page_); } // our pages repaint when they change
     void right_click(CPoint where) override
     {
         if (actions_.size_menu)
@@ -621,7 +622,7 @@ private:
         {
             std::lock_guard<std::mutex> l(mu_);
             was = page_;
-            if (page_ != kNerd && page_ != kOptions && page_ != kLibraries)
+            if (!own_page(was))
                 nerd_back_ = was == kStartup ? kSelector : was;
             page_ = p;
         }
@@ -1230,7 +1231,7 @@ private:
             bool ok = broker.open(err) && broker.device_present() && vti::cc::read_device_info(broker, di, err);
             std::lock_guard<std::mutex> l(mu_);
             found_ = ok;
-            std::atomic<Page> &to = page_ == kNerd ? nerd_back_ : page_; // nerd mode open: it stays, its way back changes
+            std::atomic<Page> &to = own_page(page_) ? nerd_back_ : page_; // our page open: it stays, its way back changes
             if (!ok) {
                 status_ = "No Virus found"; // 36 characters fit in the footer
                 to = kSelector;
