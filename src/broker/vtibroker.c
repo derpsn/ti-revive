@@ -416,7 +416,7 @@ static DWORD WINAPI sender_thread(LPVOID arg)
             LeaveCriticalSection(&c->q);
             if (!n)
                 break;
-            if (vtipipe_write(c->pipe, chunk, n)) {
+            if (vtipipe_write(c->pipe, chunk, n, &c->alive)) {
                 c->alive = 0;
                 break;
             }
@@ -823,7 +823,7 @@ static DWORD WINAPI client_thread(LPVOID arg)
     }
     for (;;) {
         vtimsg h;
-        if (vtipipe_read(c->pipe, &h, sizeof h) || h.len > VTIMSG_MAX || vtipipe_read(c->pipe, buf, h.len))
+        if (vtipipe_read(c->pipe, &h, sizeof h, &c->alive) || h.len > VTIMSG_MAX || vtipipe_read(c->pipe, buf, h.len, &c->alive))
             break;
         if (!state_sent && h.type != VTIMSG_HELLO) {
             send_state(c);

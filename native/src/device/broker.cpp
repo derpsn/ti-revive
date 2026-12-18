@@ -388,11 +388,14 @@ void Broker::close_locked()
     if (reader_.joinable())
         reader_.join();
     // under the write lock: a control() or write() of another thread (sync thread, editor) never writes to a released
-    // or reused handle (review 2026-10-19 M7); woken first, so a write stuck on a broker that stopped reading fails
-    // instead of holding the lock
-    if (fd_ >= 0)
-        os_wake(fd_);
-    std::lock_guard<std::mutex> g(wr_);
+    // or reused handle (review 2026-10-19 M7); woken until then, so a write stuck on a broker that stopped reading
+    // fails instead of holding the lock (repeated as above)
+    while (!wr_.try_lock()) {
+        if (fd_ >= 0)
+            os_wake(fd_);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    std::lock_guard<std::mutex> g(wr_, std::adopt_lock);
     if (fd_ >= 0) {
         os_release(fd_);
         fd_ = -1;
