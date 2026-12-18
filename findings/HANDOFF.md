@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-18 (GitHub check, #78 answered; before: steps 2+3 done, VM off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
+Last update: 2026-12-18 (GitHub check, security review + fixes, both NOT in rc9). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed,
 working tree clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on,
 all VMs off. Newest pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219 green, 8 assets), INSTALLED on
 Linux, win11 VM and our Mac (user). rc9 = rc8 (ASIO buffer menu E664, ASIO 2048 chop fix unit-tested only, envelope
@@ -27,10 +27,10 @@ START HERE next session: `git pull` on round-0.8.47; then
 (1) GitHub with the user: #78 waits on emphazer (reply 12-18); #65 waits on Funkmastabuzz (free-midi-in test with his keys; it exists since 0.8.46,
     reply 12-17); #37 waits on packman83 (grip in Logic 10.6.3, reply 12-17 -7817235265; also still the Access AU
     project). #37's other point: Modern fonts look unevenly transparent on his old Mac - not looked into.
-(2) Windows check of rc9: DONE 12-17 late in the win11 VM without a Virus (log): Sound School placement, drag,
-    lesson framing, Set, close + put back; Modern grip grows/shrinks (min 100 %). Left: Classic grip, sound with TI2.
-(3) user smoke test REAPER/Bitwig: DONE 12-17 ("all works": hover at sizes != 100 %, skin switch, both looks,
-    Bitwig with and without VTI_NATIVE_NO_HOVER_POLL=1).
+(2) rc9 checks DONE 12-17: win11 VM without a Virus (left: Classic grip, sound with TI2), user smoke test REAPER/Bitwig.
+(3) the security fixes of 12-18 (log) need a new rc: Linux tests only so far. To check: two instances editing one
+    library in a DAW ("Library changed:"), Mac package (broker + sign-in helper logs /tmp/tirevive-*-<uid>.log, Set up
+    script), Windows build, the next site deploy (rights only on the deploy job).
 (4) round test (risk.py --round 0.8.47, hil.sh, checklist; asio.log "out queued" ~512 at 2048 on Windows, LCD hub
     notice, Mac) and the release routine for 0.8.47. Release text in build.yml: rewrite the test notes (Sound School
     says "Windows and macOS not yet looked at", the grip "Logic and Windows not yet": macOS is done now). Cubase
