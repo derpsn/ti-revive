@@ -25,7 +25,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
     summaries in work/audit-fixes-2026-12-18.md (git-ignored). One agent fixes, one local commit per item, not pushed; the
     main session checks and ticks. After a /clear: go on at the first open item. Tries by hand for rc10: the "to try" notes in the list. All 87 done 12-18 (78: Options opens the page; 87: vtiflash.c deleted).
-(1) **rc10** (user 12-18: go): install the local Linux build, smoke test by the user, then push and the CI
+(1) **rc10** (user 12-18: go): local Linux build of 26e96a71 installed 12-18 (rc9 in .bak-rc9); WAITS on the user's smoke test, then push and the CI
     build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
     change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in helper start and log to
@@ -53,7 +53,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+- **Linux (this PC):** local rc10 build since 12-18, before it rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
   .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
