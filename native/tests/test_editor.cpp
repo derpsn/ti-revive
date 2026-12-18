@@ -247,6 +247,23 @@ TEST(editor_layout_load)
     CHECK(!twice.load(Bytes(empty, empty + strlen(empty)), err) && twice.elements.empty() && twice.bitmaps.empty());
 }
 
+// review item 37: sizes from a damaged editor.xml were taken as they are (a picture of gigabytes, sums that overflow)
+TEST(editor_layout_bounds_sizes)
+{
+    auto load = [](const std::string &frame, EditorLayout &l) {
+        const std::string xml = "<Editor><Frame " + frame +
+                                "><View><Size left=\"-2000000000\" top=\"5\" width=\"2000000000\" height=\"7\"/></View></Frame></Editor>";
+        std::string err;
+        return l.load(Bytes(xml.begin(), xml.end()), err);
+    };
+    EditorLayout l;
+    CHECK(load("width=\"2000000000\" height=\"400\"", l));
+    CHECK(l.width == 16384 && l.height == 400);
+    CHECK(l.elements.size() == 1 && l.elements[0].x == -16384 && l.elements[0].w == 16384 && l.elements[0].h == 7);
+    CHECK(!load("width=\"-5\" height=\"400\"", l));
+    CHECK(!load("width=\"700\" height=\"0\"", l));
+}
+
 TEST(editor_render_controls)
 {
     Rig g;

@@ -11,6 +11,13 @@ static Rgba color(const pugi::xml_node &n)
             (uint8_t)n.attribute("blue").as_int(), (uint8_t)n.attribute("alpha").as_int(255)};
 }
 
+// A position or size in pixels, at most 16384 either way (the real window is about 1000 wide): a damaged file's
+// numbers overflowed in the sums below and sized a picture of gigabytes
+static int pixels(const pugi::xml_node &n, const char *name)
+{
+    return std::max(-16384, std::min(16384, n.attribute(name).as_int()));
+}
+
 // nesting deeper than this is not read (the real layouts are 8 levels deep; review B22: the recursion here and in
 // the renderer ran until the stack ran out)
 static constexpr int kMaxDepth = 64;
@@ -27,8 +34,8 @@ static void read_element(const pugi::xml_node &n, Element &e, int depth = 0)
         else if (name == "ForeColor")
             e.fore = color(c);
         else if (name == "Size") {
-            e.x = c.attribute("left").as_int(), e.y = c.attribute("top").as_int();
-            e.w = c.attribute("width").as_int(), e.h = c.attribute("height").as_int();
+            e.x = pixels(c, "left"), e.y = pixels(c, "top");
+            e.w = pixels(c, "width"), e.h = pixels(c, "height");
         } else if (c.type() == pugi::node_element && depth + 1 < kMaxDepth) {
             e.children.emplace_back();
             read_element(c, e.children.back(), depth + 1);
@@ -50,12 +57,12 @@ bool EditorLayout::load(const std::vector<uint8_t> &xml, std::string &error)
         bitmaps[b.name()] = b.attribute("Name").value();
         if (b.attribute("Tile").as_bool()) {
             auto in = b.child("TileInsetRect");
-            tiles[b.attribute("Name").value()] = {in.attribute("left").as_int(), in.attribute("top").as_int(),
-                                                  in.attribute("right").as_int(), in.attribute("bottom").as_int()};
+            tiles[b.attribute("Name").value()] = {pixels(in, "left"), pixels(in, "top"),
+                                                  pixels(in, "right"), pixels(in, "bottom")};
         }
     }
     auto frame = root.child("Frame");
-    width = frame.attribute("width").as_int(), height = frame.attribute("height").as_int();
+    width = pixels(frame, "width"), height = pixels(frame, "height");
     frame_parameter = frame.attribute("parameter").value();
     for (auto c : frame.children()) {
         if (c.type() != pugi::node_element)
@@ -63,7 +70,7 @@ bool EditorLayout::load(const std::vector<uint8_t> &xml, std::string &error)
         elements.emplace_back();
         read_element(c, elements.back());
     }
-    if (!width || elements.empty()) {
+    if (width <= 0 || height <= 0 || elements.empty()) {
         error = "editor.xml: no Frame";
         return false;
     }
