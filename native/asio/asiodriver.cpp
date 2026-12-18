@@ -31,6 +31,7 @@
 #include <condition_variable>
 #include <new>
 #include <string>
+#include <memory>
 #include <mutex>
 #include <system_error>
 #include <thread>
@@ -127,7 +128,6 @@ const int OUT_PREFILL = VTI_OUT_PREFILL; // the cushion the outputs keep (outfil
 // blocks re-synced (muted) almost every time (audit #25)
 const long MAX_BUF = 2048;
 thread_local const void *t_clock; // the Driver whose clock thread this is (a host callback calling stop())
-thread_local bool t_detached;     // this clock thread was detached by stop() and holds a reference (Driver::start)
 const int64_t START_MUTE = 4410; // frames of silence after a (re)start: the first USB block can carry a full-scale spike
 
 void split64(uint64_t v, unsigned long &hi, unsigned long &lo)
@@ -291,12 +291,12 @@ public:
                         : dlog("%p start: buffer %ld", (void *)this, bufsize_);
         const unsigned run = ++run_;
         try {
-            thread_ = std::thread([this, run] {
+            auto hold = std::make_shared<std::atomic<int>>(kNoHold);
+            hold_ = hold;
+            thread_ = std::thread([this, run, hold] {
                 clock(run);
-                if (t_detached) { // stop() from a callback gave this thread a reference (review A23)
-                    t_detached = false;
-                    Release(); // last: may delete this
-                }
+                if (hold->exchange(kEnded) == kHolds) // stop() from a callback gave this thread a reference (review A23)
+                    Release();                        // last: may delete this
             });
         } catch (const std::system_error &) { // review A24: no thread, no clock
             running_ = false;
@@ -317,7 +317,8 @@ public:
             thread_.detach();          // callback and reads members until then, so it keeps us alive (review A23: a
             if (!dying_) {             // Release in the same callback freed what it read)
                 AddRef();
-                t_detached = true;
+                if (hold_->exchange(kHolds) == kEnded) // it is past its last look at us already
+                    Release();
             }
         }
         return ASE_OK;
@@ -513,6 +514,10 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<unsigned> run_{0}; // the clock thread that may go on: a stop() and start() inside a callback starts another
     std::thread thread_;
+    // the reference of thread_ after stop() detached it, one for each clock thread: a host that stops, starts and stops
+    // inside one callback detaches two, and the second one's was never released
+    enum { kNoHold, kHolds, kEnded };
+    std::shared_ptr<std::atomic<int>> hold_;
     std::atomic<uint64_t> samples_{0}, stamp_ns_{0};
     std::atomic<uint32_t> pair_seq_{0}; // odd while the clock thread writes the two above
     long index_ = 0;
