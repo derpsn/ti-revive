@@ -421,7 +421,8 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           # only this version's "New in" part: earlier releases keep their own text, the site's changelog lists them all
-          cat > notes.md <<EOF_NOTES
+          # quoted: backticks and $(...) in the text stay text; its two variables are filled in below
+          cat > notes.md <<'EOF_NOTES'
           **TI Revive $v** - the Access Virus TI without the old Access drivers, with the
           native plug-in **"TI Revive"**: works like the original Virus Control and runs
           natively on Windows, macOS (Apple Silicon and Intel) and Linux - no Rosetta, Wine or yabridge.
@@ -445,6 +446,7 @@ jobs:
           Not affiliated with Access Music or Kemper. Contains no Access software. See the
           [README](https://github.com/$GITHUB_REPOSITORY#readme) for how it works, limitations and uninstall.
           EOF_NOTES
+          sed -i -e "1s|\$v|$v|" -e "s|\$GITHUB_REPOSITORY|$GITHUB_REPOSITORY|" notes.md
           pre=
           if [[ "$v" == *-rc* ]]; then # a pre-release for testers: its own note on top, marked pre-release
             pre=--prerelease

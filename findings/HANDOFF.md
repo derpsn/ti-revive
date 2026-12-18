@@ -24,7 +24,7 @@ and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes before rc10** (user 12-18: fix all): 87 items with boxes in work/audit-findings-2026-12-18.md, fix
     summaries in work/audit-fixes-2026-12-18.md (git-ignored). One agent fixes, one local commit per item, not pushed; the
-    main session checks and ticks. After a /clear: go on at the first open item. 87 waits on the user. Tries by hand for rc10: the "to try" notes in the list. Fixed so far: 1-48, 59, 60.
+    main session checks and ticks. After a /clear: go on at the first open item. 87 waits on the user. Tries by hand for rc10: the "to try" notes in the list. Fixed so far: 1-49, 59, 60.
 (1) **rc10** (proposed 12-18, the user has not answered yet: ask): install the local Linux build, smoke test, then the CI
     build for all platforms, install everywhere. New since rc9 and only unit-tested on Linux: two instances editing one
     library in a DAW (the second: "Library changed:" / "please try again", list reloaded), `<file>.bak` before the first
