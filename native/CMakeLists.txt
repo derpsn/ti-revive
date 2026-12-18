@@ -1,6 +1,13 @@
 # virus-ti-native - native rewrite of the Access Virus TI plug-in (docs/plan.md)
 cmake_minimum_required(VERSION 3.25)
 project(virus-ti-native VERSION 0.8.47 LANGUAGES C CXX) # = the TI Revive release it ships with
+# what the update check compares with the releases on GitHub: a CI run on a tag "v0.8.47-rc9" builds packages that call
+# themselves 0.8.47 (numeric, MSI), and those were never offered the next rc or the final 0.8.47
+set(TIREVIVE_RELEASE ${PROJECT_VERSION})
+if("$ENV{GITHUB_REF_NAME}" MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)-rc[0-9]+$" AND CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
+    string(SUBSTRING "$ENV{GITHUB_REF_NAME}" 1 -1 TIREVIVE_RELEASE)
+endif()
+message(STATUS "TI Revive ${TIREVIVE_RELEASE}")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Windows: static C/C++ runtime, so the plug-in and the ASIO driver run without the VC++ redistributable
@@ -87,7 +94,7 @@ add_executable(virussync tools/virussync.cpp)
 target_link_libraries(virussync PRIVATE vticore)
 add_executable(tirevive-cc tools/tirevive-cc.cpp)
 target_link_libraries(tirevive-cc PRIVATE vticore $<$<PLATFORM_ID:Windows>:shell32>)
-target_compile_definitions(tirevive-cc PRIVATE TIREVIVE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(tirevive-cc PRIVATE TIREVIVE_VERSION="${PROJECT_VERSION}" TIREVIVE_RELEASE="${TIREVIVE_RELEASE}")
 # Control Center app (ccapp/, docs/controlcenter.md): a window around src/cc, VSTGUI's standalone library
 vstgui_add_executable(TIReviveControlCenter "ccapp/ccapp.cpp;ccapp/nerdmode.cpp;ccapp/optionspage.cpp;ccapp/skinpage.cpp;ccapp/skinview.cpp")
 target_link_libraries(TIReviveControlCenter PRIVATE vticore)

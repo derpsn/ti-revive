@@ -87,7 +87,7 @@ else()
         target_compile_definitions(VirusTINative PRIVATE VTI_WAYLAND=1)
     endif()
 endif()
-target_compile_definitions(VirusTINative PRIVATE VTI_NATIVE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(VirusTINative PRIVATE VTI_NATIVE_VERSION="${PROJECT_VERSION}" TIREVIVE_RELEASE="${TIREVIVE_RELEASE}")
 if(MSVC) # crash analysis: debug info + a linker map (function RVAs) next to the build, uploaded by CI
     target_compile_options(VirusTINative PRIVATE /Zi)
     target_link_options(VirusTINative PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP:$<TARGET_FILE_DIR:VirusTINative>/VirusTINative.map)

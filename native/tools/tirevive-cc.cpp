@@ -73,6 +73,9 @@ static int usage()
 #ifndef TIREVIVE_VERSION
 #define TIREVIVE_VERSION "0.0.0"
 #endif
+#ifndef TIREVIVE_RELEASE // with "-rcN" in a test build from a tag (native/CMakeLists.txt): for the update check only
+#define TIREVIVE_RELEASE TIREVIVE_VERSION
+#endif
 
 // The Options page's update check by hand: one request to GitHub, the answer into update.txt (updatecheck.h)
 static int update_check()
@@ -85,8 +88,8 @@ static int update_check()
     }
     if (!vti::cc::write_update_state(s))
         fprintf(stderr, "tirevive-cc: %s not written\n", vti::cc::update_state_path().c_str());
-    const std::string v = vti::cc::update_available(TIREVIVE_VERSION, s);
-    printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_VERSION,
+    const std::string v = vti::cc::update_available(TIREVIVE_RELEASE, s);
+    printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_RELEASE,
            v.empty() ? "up to date" : ("update available at " + vti::cc::release_page_url(v)).c_str());
     if (!v.empty() && !s.newin.empty())
         printf("%s\n", s.newin.c_str());

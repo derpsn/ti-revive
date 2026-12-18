@@ -3365,7 +3365,7 @@ private:
             return; // nothing written for this version
         if (which == vti::InfoStart::WhatsNew && from_menu) { // #71: a newer release found, with its "New in" text
             const vti::cc::UpdateState us = vti::cc::read_update_state(); // a file read, no network
-            vti::add_update_news(info_page_, vti::cc::update_available(VTI_NATIVE_VERSION, us), us.newin);
+            vti::add_update_news(info_page_, vti::cc::update_available(TIREVIVE_RELEASE, us), us.newin);
         }
         if (which == vti::InfoStart::Welcome && st.last_version.empty()) {
             vti::InfoState s = st; // a new install: this version's news count as seen, the welcome stays on
@@ -4368,7 +4368,7 @@ private:
         st.connected = plugin_->virus_connected();
         st.diag_log = vti::cc::plugin_log_enabled();
         st.snow = plugin_->is_snow();
-        st.update = vti::cc::update_available(VTI_NATIVE_VERSION, vti::cc::read_update_state()); // a file read, no network
+        st.update = vti::cc::update_available(TIREVIVE_RELEASE, vti::cc::read_update_state()); // a file read, no network
         manual_paths_.assign(vti::kManualCount, std::string());
         const auto dirs = vti::manual_dirs(plugin_->files().source(), vti::u8env("ProgramFiles(x86)"));
         for (int k = 0; k < vti::kManualCount; k++) { // only the PDFs the user's Access setup put on disk
@@ -4435,7 +4435,7 @@ private:
             break;
         case vti::MenuAction::Update: // an rc (#71: "update-check-rc") opens its own release page
             open_url(vti::cc::release_page_url(
-                         vti::cc::update_available(VTI_NATIVE_VERSION, vti::cc::read_update_state()))
+                         vti::cc::update_available(TIREVIVE_RELEASE, vti::cc::read_update_state()))
                          .c_str());
             break;
         case vti::MenuAction::DiagLog:
@@ -4881,7 +4881,7 @@ bool PLUGIN_API VirusEditor::open(void *parent, const PlatformType &platformType
     plugin_->editor_opened(); // only now: the early returns above leave no editor
     // the opt-in update check's answer (the Control Center wrote it, updatecheck.h): a note once per new release
     vti::cc::UpdateState us = vti::cc::read_update_state();
-    if (vti::cc::show_update_note(VTI_NATIVE_VERSION, us)) {
+    if (vti::cc::show_update_note(TIREVIVE_RELEASE, us)) {
         us.seen = us.latest;
         vti::cc::write_update_state(us);
         plugin_->lcd_message("TI Revive " + us.latest + " is out", "? menu: Download");
