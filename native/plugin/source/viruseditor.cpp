@@ -3764,7 +3764,7 @@ private:
     }
 
     // LOAD / SAVE like the original: "<device> > RAM A.. (SAVE: RAM only) > 000 Name" and "Personal Libraries"
-    void patch_menu_popup(const Hit &h, const CPoint &where, bool save)
+    void patch_menu(const Hit &h, const CPoint &where, bool save)
     {
         std::vector<vti::PopupItem> dev;
         for (int b = 0; b < (save ? 4 : plugin_->bank_count()); b++) {
@@ -3779,13 +3779,8 @@ private:
         // the library menus (E307): "Personal Libraries", and "User" / "Public Libraries" when they hold one; SAVE
         // can also append. libs: the path below a library menu (menu's position first) -> library
         const auto menus = plugin_->library_menus();
-        std::vector<std::vector<vti::PopupItem>> lib(menus.size());
-        auto libs = std::make_shared<std::map<std::vector<int>, int>>();
-        std::vector<std::map<std::string, std::vector<int>>> folders(menus.size());
-        for (int i = 0; i < plugin_->library_count(); i++) {
-            const int m = (int)(std::find(menus.begin(), menus.end(), plugin_->library_root(i)) - menus.begin());
-            if (m >= (int)menus.size())
-                continue;
+        std::vector<std::vector<vti::PopupItem>> lib;
+        auto libs = std::make_shared<std::map<std::vector<int>, int>>(library_tree(menus, lib, [this, save](int i) {
             std::vector<vti::PopupItem> patches;
             for (int p = 0; p < plugin_->library_size(i); p++) {
                 char t[40];
@@ -3799,11 +3794,8 @@ private:
             }
             if (patches.empty()) // an empty library: a greyed placeholder keeps it a submenu
                 patches.push_back({"(empty)", false});
-            vti::PopupItem entry("", true, std::move(patches));
-            auto at = vti::popup_add_path(lib[m], plugin_->library_name(i), std::move(entry), folders[m]);
-            at.insert(at.begin(), m);
-            (*libs)[at] = i;
-        }
+            return vti::PopupItem("", true, std::move(patches));
+        }));
         int create = -1; // only SAVE has it, last in "Personal Libraries" after a separator (0x180041a10, E297 (C))
         if (save) {
             lib[0].push_back(vti::PopupItem::line());
@@ -3888,11 +3880,12 @@ private:
         });
     }
 
-    // the browser's bank selector: "<device> > RAM A .. ROM Z" and the library menus (E307)
-    // the bank menu's libraries: their submenus per library menu (Personal Libraries, ...) and menu's position +
-    // index path -> library. Entries are only appended, so the map's order is the order the menu lists them in
+    // the libraries of the patch and bank menus: their submenus per library menu (Personal Libraries, ...) and menu's
+    // position + index path -> library; `entry` makes library i's item. Entries are only appended, so the map's order
+    // is the order the menu lists them in
     std::map<std::vector<int>, int> library_tree(const std::vector<std::string> &menus,
-                                                 std::vector<std::vector<vti::PopupItem>> &lib)
+                                                 std::vector<std::vector<vti::PopupItem>> &lib,
+                                                 const std::function<vti::PopupItem(int)> &entry)
     {
         std::map<std::vector<int>, int> libs;
         lib.assign(menus.size(), {});
@@ -3901,7 +3894,7 @@ private:
             const int m = (int)(std::find(menus.begin(), menus.end(), plugin_->library_root(i)) - menus.begin());
             if (m >= (int)menus.size())
                 continue;
-            auto at = vti::popup_add_path(lib[m], plugin_->library_name(i), {""}, folders[m]);
+            auto at = vti::popup_add_path(lib[m], plugin_->library_name(i), entry(i), folders[m]);
             at.insert(at.begin(), m);
             libs[at] = i;
         }
@@ -3915,19 +3908,21 @@ private:
         for (int b = 0; b < plugin_->bank_count(); b++)
             order.push_back(b);
         std::vector<std::vector<vti::PopupItem>> lib;
-        for (auto &kv : library_tree(plugin_->library_menus(), lib))
+        for (auto &kv : library_tree(plugin_->library_menus(), lib, [](int) { return vti::PopupItem(""); }))
             order.push_back(VirusPlugin::LIB_BASE + kv.second);
         return order;
     }
 
-    void bank_menu_popup(const Hit &h, const CPoint &where)
+    // the browser's bank selector: "<device> > RAM A .. ROM Z" and the library menus (E307)
+    void bank_menu(const Hit &h, const CPoint &where)
     {
         std::vector<vti::PopupItem> dev;
         for (int b = 0; b < plugin_->bank_count(); b++)
             dev.push_back({VirusPlugin::bank_name(b)});
         const auto menus = plugin_->library_menus();
         std::vector<std::vector<vti::PopupItem>> lib;
-        auto libs = std::make_shared<std::map<std::vector<int>, int>>(library_tree(menus, lib));
+        auto libs = std::make_shared<std::map<std::vector<int>, int>>(
+            library_tree(menus, lib, [](int) { return vti::PopupItem(""); }));
         // the browser's bank menu has no "Create Empty Library" (only SAVE has, E297 (C))
         std::vector<vti::PopupItem> items;
         items.push_back({plugin_->device_name(), true, std::move(dev)});
@@ -3947,9 +3942,6 @@ private:
             invalid();
         });
     }
-
-    void patch_menu(const Hit &h, const CPoint &where, bool save) { patch_menu_popup(h, where, save); }
-    void bank_menu(const Hit &h, const CPoint &where) { bank_menu_popup(h, where); }
 
     void category_menu(const CPoint &where)
     {
