@@ -34,7 +34,7 @@ typedef struct {
 
 static inline int vti_rd_run(const vti_rd_ops *o)
 {
-    int fails = 0; // error-31 reads in a row (vti_read_error_dead)
+    int fails = 0; // failed reads in a row (vti_read_error_dead)
     for (;;) {
         unsigned long serr[VTI_RD_SLOTS], e = 0;
         int pend[VTI_RD_SLOTS], s = 0, stop = 0;
@@ -70,12 +70,12 @@ static inline int vti_rd_run(const vti_rd_ops *o)
         }
         if (stop)
             return VTI_RD_STOP;
-        if (e == 31) // ERROR_GEN_FAILURE: a stalled pipe
-            fails++;
-        o->error(o->ctx, e);
-        if (vti_read_error_dead(e, fails))
+        const int dead = vti_read_error_dead(e, ++fails);
+        if (dead || vti_read_error_logged(fails)) // an error that stays was logged every 10 ms
+            o->error(o->ctx, e);
+        if (dead)
             return VTI_RD_DEAD;
-        if (e == 31)
+        if (e == 31) // ERROR_GEN_FAILURE: a stalled pipe
             o->reset(o->ctx);
         if (o->nap(o->ctx))
             return VTI_RD_STOP;

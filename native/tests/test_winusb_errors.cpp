@@ -51,6 +51,7 @@ TEST(reader_logs_only_the_start_of_an_error_run)
 // oldest first, each resubmitted once its bytes went on; a failed read's bytes go on too (the old reader dropped what
 // a timed-out read got, and with an F0 packet the whole SysEx); an error or the stop cancels and drains the rest.
 #include "winread.h"
+#include <deque> // not a vector: GCC 15 warns wrongly (-Wnonnull) about assigning lists to one
 #include <string>
 #include <vector>
 
@@ -60,7 +61,7 @@ struct RdStep {
     unsigned long got, err; // otherwise: what the read brought and its error (0 = none)
 };
 struct RdFake {
-    std::vector<RdStep> fin;         // one per finish() call, in call order
+    std::deque<RdStep> fin;          // one per finish() call, in call order
     std::vector<unsigned long> sub;  // per submit() call: its error (default 0 = pending)
     std::vector<int> naps;           // per nap() call: 1 = the stop signal came (default 0)
     size_t f = 0, s = 0, n = 0;
@@ -175,6 +176,19 @@ TEST(winread_gives_up_after_51_stalls_in_a_row_only)
     for (int i = 0; i < 50; i++)
         g.fin.push_back({0, 0, 31}), g.fin.push_back({0, 0, 995});
     CHECK_EQ(rd_run(g), VTI_RD_STOP); // the script ends in stops
+}
+
+TEST(winread_gives_up_on_an_unknown_error_that_stays)
+{
+    RdFake k; // review item 18: only error 31 was counted, any other was read again and logged every 10 ms for good
+    for (int i = 0; i < 60; i++)
+        k.fin.push_back({0, 0, 1784}), k.fin.push_back({0, 0, 995}); // ERROR_INVALID_USER_BUFFER
+    CHECK_EQ(rd_run(k), VTI_RD_DEAD);
+    int logged = 0;
+    for (size_t at = 0; (at = k.trace.find("E1784", at)) != std::string::npos; at++)
+        logged++;
+    CHECK_EQ(logged, 4); // the first three and the one that ends it
+    CHECK_EQ(k.n, 50u); // given up at the 51st
 }
 
 TEST(winread_stops_while_it_waits_after_an_error)
