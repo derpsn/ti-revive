@@ -8147,3 +8147,24 @@ stays ours. Only hosts that read key events sent to the window they gave us prof
 - **Method:** REAPER 7.86 under Xvfb, then in a separate headless GNOME Wayland session (XWayland, input through the compositor), before and after; nativehost printing the keys that reach its window; source reading for Windows and macOS
 - **Confidence:** HIGH (Linux, REAPER 7.86) / LOW (Windows and macOS pass the keys on: source only, no DAW tried) / open (Bitwig, Ardour)
 - **Hardware:** n/a for the Virus; user on their desktop (REAPER on GNOME Wayland, Num Lock on, build 87947be3, 2026-12-19): "works"
+
+### E674
+
+#37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, 0.8.47 rc; 44.1 kHz, block
+512, I/O buffer 256, process buffer range small): fine at first, sync problems after 20-30 minutes of work. The log covers the last 15 of
+about 50 minutes. (1) The Virus reported late events (counter 33 to 147) in stretches, the page came four times. In the broker's last 16 s,
+8 reports while the stamps' margin was steady (6150-6710 above the session's base until the close), USB gaps at most 7.1 ms: no late
+delivery by the broker, and no pattern against the notes. (2) The stream ended with "stalled 469 ms": silence the broker put in for frames
+it judged lost. All 13 other sessions of this reporter with that line and at least one frame say 0 ms. When it happened is not in the log.
+(3) Separately, "timeline caught up by 1833..7852 frames" 31 times: Logic took fewer frames than the Virus delivered in those windows.
+Plug-in calls took at most 0.77 ms, none over the block time, no new drops. Play presses cost host frames too (E589), so overload
+and Play starts cannot be told apart here. (4) Only one new sync marker in the 15 minutes (05:47:35 UTC); it needs about 1 s of silence.
+Hypothesis, not shown: the fill length comes from the wall clock, not from the Virus, so after a stall our frame count may be off
+against the Virus' stamp clock until the next marker. Against it: reports came back minutes after the marker, so
+either another stall followed or the cause is a different one. The fill rule is the same in 0.8.46 and 0.8.47.
+
+- **Date:** 2026-12-19
+- **Pointer:** issue #37 (issuecomment-7863031597, TI-Revive-logs-2026-12-19-0924.txt); src/broker/stallfill.h, vtiusbaudio_libusb.c in_cb; E439, E589, E672
+- **Method:** reporter's log, counted per 10 s window; comparison with the reporter's earlier logs; source read
+- **Confidence:** HIGH (counts, steady margin, 469 ms against 0) / LOW (stall as the cause of the late events) / open (cause of the stalls)
+- **Hardware:** the reporter's TI Desktop; not reproduced by us
