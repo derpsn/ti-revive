@@ -87,6 +87,18 @@ h1 { font-size: clamp(2.5rem, 4.4vw, 4rem); line-height: 1.1; margin: 0 0 0.5rem
 .small { font-size: var(--sm); color: var(--soft); }
 .facts-line { margin: 1.5rem 0 0; font-size: var(--sm); color: var(--soft); }
 
+/* the latest version's highlights right under the plug-in's picture (build.py NEW_ITEMS) */
+.new { margin-top: clamp(2rem, 4vw, 3rem); }
+.new h2 { font-size: 1.25rem; margin: 0 0 1rem; }
+.new-items { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+.new-item { display: grid; grid-template-columns: 11rem 1fr; gap: 1.25rem; align-items: center; padding: 1rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--body);
+  font-size: var(--prose); font-weight: 400; transition: border-color 150ms var(--ease); }
+.new-item:hover { border-color: var(--soft); color: var(--body); text-decoration: none; }
+.new-item img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.new-item strong { display: block; margin-bottom: 0.25rem; color: var(--text); font-weight: 600; }
+@media (max-width: 600px) { .new-item { grid-template-columns: 1fr; } }
+
 /* the README's coffee note, word for word: plain text under the hero */
 .thanks { margin: clamp(2rem, 4vw, 3rem) 0 0; max-width: 48rem; font-size: var(--sm); color: var(--soft); }
 .thanks strong { color: var(--text); }

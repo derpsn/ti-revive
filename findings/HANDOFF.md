@@ -19,6 +19,8 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.48; then
 (1) Mac: release package not pushed yet (asleep 12-19): push TI-Revive-0.8.47-mac.zip unpacked + install command, user installs.
+    Site: "New in 0.8.47" box under the hero (build.py NEW_IN, NEW_ITEMS; gone by itself with the next version, so write it
+    anew at each release) is on this branch, draft shown to the user 12-19; live only after their yes (site files to main).
 (2) Pick the round's tasks with the user. Candidates: sync message at preset changes and after a broker restart (#78, E672),
     Modern fonts (#37), library list refresh in a second plug-in (12-19: shows the other's change only after its own
     refused save), reports about the Sound School and the Modern skin.
