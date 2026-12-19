@@ -8168,3 +8168,20 @@ either another stall followed or the cause is a different one. The fill rule is 
 - **Method:** reporter's log, counted per 10 s window; comparison with the reporter's earlier logs; source read
 - **Confidence:** HIGH (counts, steady margin, 469 ms against 0) / LOW (stall as the cause of the late events) / open (cause of the stalls)
 - **Hardware:** yes - the reporter's TI Desktop, macOS Catalina; not reproduced by us
+
+### E675
+
+#41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): recording from a stop at bar
+1, with any count-in, an arpeggio started by a key is a little late; punching in while the loop runs is on the grid, and so is the
+playback of the recorded notes; buffer 128 -> 256 -> 128 fixes it for a while. They had called 0.8.44-rc6 fixed (2026-11-22). The count-in
+code of E505 is unchanged since. What came after rc6 and shipped in 0.8.44: E582, E584 and E589, the handling of Logic's burst at a Play
+from a stop. E589 keeps a rest of the timeline inside the stamp lead; its point (5) already names the price: notes played live sound up to
+that rest later (at most ~41 ms), stamped notes do not. That fits each part of the report: live only, after a Play from a stop only, gone
+after a buffer change (a new timeline). Not shown: no log with a kept rest from this reporter, not reproduced by us.
+Test for it: the Control Center option "Clean first notes after Play" (keep-rest.off) off; price: corrections after Play as in rc7 (#37).
+
+- **Date:** 2026-12-19
+- **Pointer:** issue #41 (comments of 2026-12-19 09:28 and 09:51 UTC); E505, E580, E589; native/src/device/timelinefollow.h set_room, virusplugin.cpp live_stamp_tl / live_s
+- **Method:** reporter's description; git history between v0.8.44-rc6 and v0.8.47; source read
+- **Confidence:** MEDIUM (the pattern fits E589's known side effect) / open (his log, our own reproduction)
+- **Hardware:** no
