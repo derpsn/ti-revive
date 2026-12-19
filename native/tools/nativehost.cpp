@@ -182,6 +182,11 @@ struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
                 timers[i].h->onTimer();
                 dispatching = nullptr;
             }
+        // the keys a DAW would get: those the editor did not use (space = play/stop, gui_test.sh keys)
+        for (XEvent e; dpy && win && XCheckTypedWindowEvent(dpy, win, KeyPress, &e);) {
+            const char *name = XKeysymToString(XLookupKeysym(&e.xkey, 0));
+            printf("host key %s\n", name ? name : "?");
+        }
     }
 };
 
@@ -599,6 +604,7 @@ int main(int argc, char **argv)
             hints.x = g_pos_x, hints.y = g_pos_y;
             XSetWMNormalHints(dpy, win, &hints);
         }
+        XSelectInput(dpy, win, KeyPressMask);
         XMapWindow(dpy, win);
         XFlush(dpy);
         runloop.dpy = dpy;
@@ -1049,7 +1055,7 @@ int main(int argc, char **argv)
                         };
                         for (char ch : a.file) {
                             char nm[2] = {ch, 0};
-                            KeySym ks = ch == ' ' ? XK_space : XStringToKeysym(nm);
+                            KeySym ks = ch == ' ' ? XK_space : ch == 0x7F ? XK_Delete : XStringToKeysym(nm);
                             key(ks, ch >= 'A' && ch <= 'Z');
                         }
                         key(XK_Return, false);

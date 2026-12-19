@@ -47,9 +47,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Git REQUIRED)
     # vstgui-x11-motion.patch: the plug-in window asks for every mouse move, not for one and then "more" (motion
     # hint): Bitwig Studio 6.1 delivered the first move only, the help mode's notes did not follow (2026-12-13)
+    # vstgui-x11-keys.patch: keys the editor does not use go on to the host's window (the space bar in REAPER, E673)
     foreach(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch
                              ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-wayland-build.patch
-                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-motion.patch)
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-motion.patch
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-keys.patch)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
         execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
                         WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
@@ -330,6 +332,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_resize_grip
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh grip $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
+    add_test(NAME gui_keys_to_host
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh keys $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../..)
     add_test(NAME gui_skin_switch
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh skin $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
@@ -355,7 +360,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_skin_switch gui_resize_grip PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_skin_switch gui_resize_grip gui_keys_to_host PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 

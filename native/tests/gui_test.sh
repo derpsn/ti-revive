@@ -7,6 +7,7 @@
 #   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
 #   gui_test.sh wayland NATIVEHOST PLUGIN.vst3     the editor offers Wayland only with the option and a Wayland host
 #   gui_test.sh skin NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the skin switched live in the Options window and back
+#   gui_test.sh keys NATIVEHOST PLUGIN.vst3        keys the editor does not use reach the host (space = play/stop, E673)
 #   gui_test.sh grip NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the resize grip asks the host for the size, both skins (#37)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
@@ -156,6 +157,30 @@ grip)
         [ -n "$w" ] && [ "$w" -ge 1340 ] && [ "$w" -le 1380 ] || fail "skin modern=$modern: last size asked '$last', not ~1361 wide"
         echo "skin modern=$modern: grip drag asked for $last"
     done
+    ;;
+keys)
+    # REAPER on Linux: the space bar did not start or stop the playback once the editor had the keyboard (after a click,
+    # or with the mouse over it). nativehost prints the keys that reach its own window. --type ends with Return.
+    # First: a space after a click on an empty spot must arrive. Then, in the Browser's search field, the typed
+    # space must NOT (it would start the playback while one types a name). VTI_HOST_LAX: VSTGUI's text field stops its
+    # cursor's blink timer inside the key handler, which nativehost's strict check aborts on (known, not this test).
+    plugin=$(cd "$2" && pwd)
+    VTI_HOST_LAX=1 XDG_RUNTIME_DIR="$norun" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=0 VTI_NO_SETUP_TIPS=1 \
+        timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor --click 500,300@4 --type " @5" \
+        --click 306,24@6 --click 845,61@7 --type "$(printf 'a b\177')@8" --seconds 10 >"$out" 2>&1
+    rc=$?
+    if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    isolated
+    grep -q 'typed "a b' "$out" || fail "nothing was typed into the search field"
+    [ "$(grep -c "^host key space$" "$out")" -eq 1 ] || fail "the host must get the space after the click, and only that one"
+    ! grep -q "^host key [ab]$" "$out" || fail "the host got letters typed into the search field"
+    # Delete at the end of the text changes nothing there, but a DAW may delete the selected track
+    ! grep -q "^host key Delete$" "$out" || fail "the host got the Delete key typed into the search field"
     ;;
 skin)
     # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in

@@ -1,0 +1,51 @@
+--- a/vstgui/lib/platform/linux/x11frame.cpp
++++ b/vstgui/lib/platform/linux/x11frame.cpp
+@@ -327,10 +327,12 @@
+ 	CCursorType currentCursor {kCursorDefault};
+ 	uint32_t pointerGrabed {0};
+ 	XdndHandler dndHandler;
++	xcb_window_t parentWindow; // TI Revive: the host's, for the keys the editor does not use
+ 
+ 	//------------------------------------------------------------------------
+ 	Impl (::Window parent, CPoint size, IPlatformFrameCallback* frame)
+-	: window (parent, size), drawHandler (window), frame (frame), dndHandler (&window, frame)
++	: window (parent, size), drawHandler (window), frame (frame), dndHandler (&window, frame),
++	  parentWindow (parent)
+ 	{
+ 		RunLoop::instance ().registerWindowEventHandler (window.getID (), this);
+ 	}
+@@ -430,6 +432,21 @@
+ 		auto type = (event.response_type & ~0x80);
+ 		auto keyEvent = RunLoop::instance ().getCurrentKeyEvent ();
+ 		frame->platformOnEvent (keyEvent);
++		// TI Revive: a key the editor did not use goes on to the host's window, as on Windows and macOS. X11 gives
++		// the keys to this window after a click and while the mouse is over it, so REAPER never saw the space bar.
++		// Not for a key that was sent to us (bit 0x80): a host passing keys down would get it back in a loop.
++		if (!keyEvent.consumed && !(event.response_type & 0x80) && parentWindow != XCB_WINDOW_NONE)
++		{
++			auto xcb = RunLoop::instance ().getXcbConnection ();
++			auto hostEvent = event;
++			hostEvent.event = parentWindow;
++			hostEvent.child = window.getID ();
++			xcb_send_event (xcb, true, parentWindow,
++							type == XCB_KEY_PRESS ? XCB_EVENT_MASK_KEY_PRESS
++												  : XCB_EVENT_MASK_KEY_RELEASE,
++							reinterpret_cast<const char*> (&hostEvent));
++			xcb_flush (xcb);
++		}
+ 	}
+ 
+ 	//------------------------------------------------------------------------
+--- a/vstgui/lib/platform/common/generictextedit.cpp
++++ b/vstgui/lib/platform/common/generictextedit.cpp
+@@ -273,6 +273,10 @@
+ 	if (event.character == 0 && event.virt == VirtualKey::None)
+ 		return;
+ 
++	// TI Revive: the field keeps every key but Tab, also one that changes nothing here (Delete at the end of the
++	// text): an unused key goes on to the host (x11frame.cpp), which may delete the selected track
++	event.consumed = event.virt != VirtualKey::Tab;
++
+ 	if (event.modifiers.is (ModifierKey::Control))
+ 	{
+ 		switch (event.character)

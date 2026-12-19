@@ -242,6 +242,10 @@ terminal or a browser during the render. Two short freezes in the same tests wer
 measured). This is a bug in REAPER's window layer, not in TI Revive: it happens with REAPER's own ReaSynth as well,
 without TI Revive in the project. Until Cockos fixes it, stay in REAPER until the render window has closed.
 
+**The space bar in the DAW (Linux).** Since 0.8.47, keys the editor does not use go on to the DAW, so space starts and
+stops the playback while the TI Revive window is in use; before, they were lost after a click into the editor or with
+the mouse over it. While you type in a text field, the keys stay there. Tested in REAPER 7.86.
+
 **REAPER: a part's volume jumps to the maximum at Stop.** If your MIDI items contain volume controllers (CC 7, as many
 imported MIDI files do at the start), REAPER's *Reset MIDI CC/Pitch to neutral on playback stop* sends CC 7 = 127 when
 you stop, and the Virus turns it into part volume 127; Play brings the item's value back. TI Revive passes every

@@ -8115,3 +8115,25 @@ the hypothesis of E267, not measured. The send path is unchanged in round 0.8.47
 - **Method:** late events counted per log window against the "preset chosen" lines; report lines are at most every 10 s, so the windows are coarse
 - **Confidence:** HIGH (counts, the trigger of the page) / MED (preset changes as the trigger of most events) / LOW (the cause)
 - **Hardware:** yes - the reporter's TI2 Darkstar, macOS, 0.8.46; not run by us
+
+### E673
+
+REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or after a click
+into it. Reproduced in REAPER 7.86 (a copy with its own home, Xvfb, no broker) with the installed build c51841d7, keys
+and clicks through XTest, the play state logged by a ReaScript: main window focused: works; FX window focused, mouse on
+its title strip: works; mouse over the editor without a click, after a click on an empty spot, after a click on a page
+tab: nothing. Cause, in VSTGUI's X11 frame and not in our editor: (1) it sets the X input focus to its own window after
+every click a view used; (2) it selects key events, and X11 delivers a key to the window under the pointer when a window
+above it has the focus, so the click is not even needed; (3) a key no view used was dropped. VSTGUI's macOS frame hands
+such a key to the next responder and its Windows frame to the window that had the focus before (source reading). Change
+(patches/vstgui-x11-keys.patch): an unused key press or release is sent on to the parent window the host gave us, never
+one that was itself sent (no loop with hosts that pass keys down); VSTGUI's own text field now keeps every key except
+Tab, because Delete at the end of the text counted as unused and would have reached the host. After it all five cases
+work in REAPER, a space typed into the Browser's search field does not start the playback, and Down in a browser list
+stays ours. Only hosts that read key events sent to the window they gave us profit; REAPER does.
+
+- **Date:** 2026-12-19
+- **Pointer:** vstgui4 x11frame.cpp onEvent(xcb_key_press_event_t), generictextedit.cpp onKeyboardEvent; win32frame.cpp WM_KEYDOWN; cocoa/nsviewframe.mm keyDown; native/tests/gui_test.sh keys (ctest gui_keys_to_host)
+- **Method:** REAPER 7.86 under Xvfb before and after; nativehost printing the keys that reach its window; source reading for Windows and macOS
+- **Confidence:** HIGH (Linux, REAPER 7.86) / LOW (Windows and macOS pass the keys on: source only, no DAW tried) / open (Bitwig, Ardour)
+- **Hardware:** n/a (no Virus involved)

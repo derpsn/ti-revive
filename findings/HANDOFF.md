@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19 (#78 answered; VMs off, Virus not on USB this morning). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
+Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus not on USB this morning). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
 clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
 pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
 have the CI test build of c51841d7 (with the security and review fixes of 12-18). E667 (Ctrl+click resets Osc
@@ -30,8 +30,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
     helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
     (new rights).
-(2) **NEXT: round test**, class C on all three systems. Start with hil.sh on Linux: ask the user first (asked 12-18, not
-    answered; Virus on, REAPER closed). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
+    **Space bar fix 12-19 (E673)** is newer than that build: local build on Linux, then smoke test (user), new CI build.
+(2) **NEXT: round test** on that new build, class C, all systems (space in Live too). hil.sh on Linux first: ask (Virus on). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
     grip + sound with the TI2, asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
@@ -137,7 +137,7 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 - **#37 known limit (E605):** a burst without a Play window waits 0.5 s; only if users report it with a pre-roll.
 - **Code review 2026-11-25 leftovers:** directmon.h `which`, plug-in 3 s wait on Broker::audio, store_patch "Not
   saved" on an unsynced bank (kept, user 2026-11-26).
-- **#51 idea:** the first read of the 24 user ROM banks took ~2 min 15 s per bank: check whether it can be faster.
+- **#51 idea:** the first read of the 24 user ROM banks took ~2 min 15 s per bank: faster? VSTGUI blink timer: log 12-19.
 - **CI speed (user 2026-12-08: later):** Intel Mac jobs are the slowest path; build their x86_64 on macos-15, ccache
   filled on main for tag runs, ctest -j. Details log 2026-12-08.
 - **Windows setup.exe:** website favicon (bar+TI), Control Center/plug-in icons not done.
