@@ -660,7 +660,6 @@ def features_section():
         <li>A help mode: the ? menu's Explain the Controls explains every control, and why a greyed-out one is inactive.</li>
         <li><strong>The ? menu.</strong> Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Sound School (since 0.8.47, see below), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), TI Revive Options (since 0.8.47: a window with the plug-in's options, the ones the Control Center's Options page has for the plug-in; point at one to read what it does and when it takes effect), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.</li>
         <li>The original's start-up page, &ldquo;Starting up&rdquo; with its filling ring, while a project opens; &ldquo;Syncing memory with Virus&rdquo; only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 &ldquo;Starting up&rdquo; goes straight to &ldquo;Syncing memory with Virus&rdquo; when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).</li>
-        <li><strong>Modern skin.</strong> A second look, Modern (alpha, since 0.8.47), drawn by TI Revive itself instead of the original&rsquo;s pictures: sharp at every size, with larger and clearer text and the original&rsquo;s words and layout. Choose it under ? menu <span class='sep'>&rsaquo;</span> TI Revive Options... <span class='sep'>&rsaquo;</span> Skin; the original look stays the default and switches back the same way. Please report what looks wrong.</li>
         <li>Editor sizes from 100 to 300 %: drag the grip in the editor&rsquo;s bottom-right corner (since 0.8.47, both looks; in Logic and GarageBand the only way, <a href="{GH}/issues/37">#37</a>) or the window&rsquo;s edge where the DAW allows it. On larger sizes and Retina screens the system scales the original images (since
         0.8.46), and each plug-in keeps its decoded images while it is loaded, so its window reopens fast.</li>
         <li>The space bar in the DAW (Linux): since 0.8.47, keys the editor does not use go on to the DAW, so space starts and stops the playback while the TI Revive window is in use. While you type in a text field, the keys stay there. Tested in REAPER 7.86.</li>
@@ -675,6 +674,15 @@ def features_section():
       <figure class="shot"><img loading="lazy" src="plugin-sound-school.png" width="907" height="513"
       alt="Sound School beside the filter page: step 2 of 7, Hear Filter 1 alone, with the filter controls it talks about framed and the buttons Set it for me and Play a note">
       <figcaption>Sound School: a step of the first filter lesson (Linux). TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</figcaption></figure>
+    </div>
+
+    <div class="feature" id="modern-skin">
+      <div><h3>Modern skin (alpha)</h3>
+      <p>Since 0.8.47. A second look for the plug-in window, drawn by TI Revive itself instead of the original&rsquo;s pictures: sharp at every size from 100 to 300 %, with larger and clearer text, and with the original&rsquo;s words and layout on every page. Choose it under ? menu <span class='sep'>&rsaquo;</span> TI Revive Options... <span class='sep'>&rsaquo;</span> Skin. The original look stays the default, and you switch back the same way.</p>
+      <p><strong>It is an alpha:</strong> used on Linux, macOS and Windows 11 (VM), but not every page was checked on each. Please tell us what looks wrong in a <a href="{GH}/issues/new/choose">GitHub report</a>.</p></div>
+      <figure class="shot"><img loading="lazy" src="plugin-modern-skin.png" width="1270" height="718"
+      alt="The filter page in the Modern skin: dark panels, round dials with orange marks, the original page tabs and the 16 parts on the left">
+      <figcaption>The filter page in the Modern skin (Linux). Not affiliated with Access Music or Kemper.</figcaption></figure>
     </div>
 
     <div class="feature">
@@ -936,7 +944,7 @@ def page_changelog_landing(releases):
 # the README's screenshots that the site shows too (copied at build time)
 SHARED_IMAGES = ["control-center.png", "control-center-nerd-mode.png", "plugin-help-mode.png", "plugin-help-inactive.png",
                  "plugin-menus.png", "plugin-library-drop.png",
-                 "plugin-section-lock.png", "plugin-sound-school.png", "plugin-edit-menu.png", "plugin-help-menu.png"]
+                 "plugin-section-lock.png", "plugin-sound-school.png", "plugin-modern-skin.png", "plugin-edit-menu.png", "plugin-help-menu.png"]
 TESTS = 1364 # unit tests in native/tests (vtitests), as of 2026-12-19 (0.8.47)
 
 # The "Thank you" list, in the Contributing block; the README's "Thank you" section is the same list (unit test).

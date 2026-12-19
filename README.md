@@ -291,6 +291,15 @@ control says why, for example "Inactive now: Chorus Type is Off." or "depends on
   <sub>Sound School: a step of the first filter lesson (Linux). TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</sub>
 </p>
 
+**Modern skin (alpha, since 0.8.47).** A second look for the plug-in window, drawn by TI Revive itself instead of the original's pictures: sharp at every size from 100 to 300 %, with larger and clearer text, and with the original's words and layout on every page. Choose it under ? menu > TI Revive Options... > Skin. The original look stays the default, and you switch back the same way.
+
+**It is an alpha:** used on Linux, macOS and Windows 11 (VM), but not every page was checked on each. Please tell us what looks wrong in a [GitHub report](https://github.com/derpsn/ti-revive/issues/new/choose).
+
+<p align="center">
+  <img src="docs/images/plugin-modern-skin.png" alt="The filter page in the Modern skin: dark panels, round dials with orange marks, the original page tabs and the 16 parts on the left" width="680"><br>
+  <sub>The filter page in the Modern skin (Linux). Not affiliated with Access Music or Kemper.</sub>
+</p>
+
 **Libraries by drag and drop.** Drag a library's .mid or .syx file from Explorer, Finder or your file manager onto one of the two browser panes (since 0.8.35, our own addition: the original takes no file drops). While you drag, the LCD says "Drop to add a library". The file is copied into Personal Libraries (Access Music/Virus TI/Patches in your Documents folder), never over an existing file, and the pane you dropped it on shows it at once; a .syx is saved as a .mid so the original finds it too. Dropping the same library again only shows it. Tested on Linux (REAPER) and Windows 11 (VM, Ableton Live 11); not tested on macOS yet.
 
 **The ? menu.** Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Sound School (since 0.8.47, see above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), TI Revive Options (since 0.8.47: a window with the plug-in's options, the ones the Control Center's Options page has for the plug-in; point at one to read what it does and when it takes effect), the MIDI Controller Chart (since 0.8.46, a PDF), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.
@@ -488,7 +497,6 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
 - **The LCD shows the control under the mouse** (since 0.8.34), as in the original: its name, its value, the value stored in the patch in brackets, and the part.
 - **The original's start-up page**: "Starting up" with its filling ring while a project opens; "Syncing memory with
   Virus" only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 "Starting up" goes straight to "Syncing memory with Virus" when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).
-- **Modern skin:** A second look, Modern (alpha, since 0.8.47), drawn by TI Revive itself instead of the original's pictures: sharp at every size, with larger and clearer text and the original's words and layout. Choose it under ? menu > TI Revive Options... > Skin; the original look stays the default and switches back the same way. Please report what looks wrong.
 - **Editor size:** drag the grip in the editor's bottom-right corner (since 0.8.47, both looks; in Logic and
   GarageBand the only way, as they do not resize a plug-in from their own window corner, #37) or the window's edge
   where the DAW allows it, from 100 % to 300 %; right-click on an empty spot > *Editor Back to 100 % Size* goes back
