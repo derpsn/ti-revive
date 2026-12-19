@@ -5,8 +5,8 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19 (0.8.47 released). Round **0.8.48** on branch round-0.8.48, contains main 7149c20d (VERSION 0.8.48,
-not built yet; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on, VMs off.
+Last update: 2026-12-19, end of the day. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
@@ -17,20 +17,18 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session: `git pull` on round-0.8.48; then
-(1) Mac: release package not pushed yet (asleep 12-19): push TI-Revive-0.8.47-mac.zip unpacked + install command, user installs.
-    Site: "New in 0.8.47" box under the hero (build.py NEW_IN, NEW_ITEMS; gone by itself with the next version, so write it
-    anew at each release) is live since 12-19 (main 7149c20d, site files only).
-(2) Pick the round's tasks with the user. Candidates: sync message at preset changes and after a broker restart (#78, E672),
-    Modern fonts (#37), library list refresh in a second plug-in (12-19: shows the other's change only after its own
-    refused save), reports about the Sound School and the Modern skin.
-(3) Not tested in 0.8.47: M6 (USB hub on the Mac), H4 power, H5 sleep, USB resets (15, 16: own yes first), L3 copied part
-    by ear. Checklist: scripts/checklists/round-0.8.47.json.
-    **Issue check 12-19 after the release, replies posted:** #37 grip works; sync problem after 20-30 min (E674: stream
-    stalled 469 ms once, need the full log files); Modern Browser fonts. #41 (reopened): late loop recording in Logic is back
-    on 0.8.46; cause open (E675), no fix to build yet.
-(4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
-    on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
+START HERE next session (planned with the user for 2026-12-20): `git pull` on round-0.8.48; then
+(1) **rc2 in Logic on the Mac** (the test that matters for #41): user wakes the Mac and plugs in the Virus; push
+    TI-Revive-0.8.48-mac.zip (from ~/Downloads/TI-Revive-0.8.48-rc2) unpacked + install command, user installs. Record an
+    arpeggio from a stop several times, "Lower latency" on and off. The Mac never got the 0.8.47 release; rc2 replaces it.
+(2) The private item in work/HANDOFF-private.md comes BEFORE rc2 is installed on this PC.
+(3) rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
+    with the user's OK, then the round's checklist. Nothing of 0.8.48 has run on a real Virus or in Logic yet.
+(4) GitHub with the user: #41 Chris and #65 Funkmastabuzz (both: try rc2), #37 packman83 (full logs for E674; grip).
+    We owe #37: Modern fonts unevenly transparent.
+(5) Before the release: "Not tested yet (0.8.48-rc2)" out of build.yml, What's New entry in infopage.h, site box "New in"
+    (build.py NEW_IN, NEW_ITEMS: written anew at each release). Not tested in 0.8.47: M6, H4, H5, USB resets (15, 16:
+    own yes first), L3 copied part by ear. More candidates: #78 (E672), library list refresh in a second plug-in.
 REAPER/GNOME keyboard test without the Virus: work/reaper-gnome-test (README.txt). New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
 v* tags can no longer be moved or deleted (wrong tag = new number), main takes no force push.
 
