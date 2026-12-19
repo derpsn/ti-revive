@@ -8225,3 +8225,25 @@ Fix idea: at a load the linked values only reach editor-side controls, never a v
 - **Method:** source read; nativehost load and save, states compared byte by byte, control with Select 0
 - **Confidence:** HIGH (the project changes) / open (the points above)
 - **Hardware:** no
+
+### E677
+
+#41 reproduced in part, without a Virus: an arpeggio is late for the first half second after a Play at which the host falls behind, with the
+option "Lower latency (experimental)" on. Setup: the released 0.8.47 (9356b59b, Linux) in nativehost against a pretended Virus (a stand-in for
+broker and device in a sandbox without USB, sound and network) with a simple arpeggiator: a 1/16 step every sixth F8 from F2 + 73 00 23 on while
+a key is held, every message at its stamp. 48 kHz, block 128, notes flagged live, Play at 36 s, the host falls behind at that moment (--ahead).
+Heard in the DAW after the 1/16 grid (the reported latency is 40.0 ms with the option, 77.3 ms without):
+option on, not behind: 40.0 at every step. Behind 40 ms: 70-73 ms for the steps in the first half second (30-33 ms late), then 40.0 (2 runs; with
+keep-rest off the same; block 256: 34 ms late, then 44.0 at every step). Behind 25 ms: 15-18 ms late, then 40.0. Behind 12 ms: 1-4 ms late, for longer, no catch-up.
+Option off, behind 40 ms: 77.3 at every step, with keep-rest on (2 runs) and off.
+Cause: until the follower catches up (half a second beyond JUMP) the timeline is behind by more than the lead's room (A - 1024 = 256 frames at
+A 1280), so the safety net moves clock, F2 and notes later. The log has the pattern of the #41 reporter: "safety net moved 2", "caught up by
+1856 frames", "safety net moved 24" (theirs: 1-2, then 1856 and 26).
+Not explained by this: their "still no change" with the option off, and the buffer change that helps. Not shown: the real arpeggiator, Logic.
+Fix idea: while the timeline is behind by more than that room, catch up at once (faded) instead of after half a second.
+
+- **Date:** 2026-12-19
+- **Pointer:** work/e675 (arpvirus.cpp, run.sh, ana.py, the runs; not in git); native/src/device/timelinefollow.h, stamprule.h StampFloor; issue #41, E675, E496
+- **Method:** simulation, WAV of Out 1, click positions against the 1/16 grid; 12 runs
+- **Confidence:** HIGH (the plug-in's behaviour in this setup) / MEDIUM (that it is part of what the reporter hears) / open (the rest)
+- **Hardware:** no
