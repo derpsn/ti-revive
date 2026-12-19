@@ -31,7 +31,7 @@ START HERE next session: `git pull` on round-0.8.47; then
     12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
     https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
     Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: hil-mac ALL PASS, all pass but M6 (hub, not tested).
-    Linux: all pass but L1, L3 (not tested; L1 to be tried without the Virus). Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
+    Linux: all pass (L1, L3 library half without the Virus); open: L3 copied part by ear. Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
     USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
