@@ -28,8 +28,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
     helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
     (new rights).
-(2) **NEXT: round test** on that build, class C, all systems. First `scripts/hil.sh` on Linux: user asked 12-19, NO YES YET
-    (Virus on USB, REAPER closed; it replaces the edit buffers, stores nothing). Then one checklist (checklist.py) from
+(2) **NEXT: round test** on that build, class C, all systems. `scripts/hil.sh` on Linux: ALL PASS
+    12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Next: one checklist (checklist.py) from
     risk.py + the "to try" notes + space bar in Live (Windows, Mac) and Logic + Windows Classic grip + sound with the TI2,
     asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
