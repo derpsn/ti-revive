@@ -8167,4 +8167,4 @@ either another stall followed or the cause is a different one. The fill rule is 
 - **Pointer:** issue #37 (issuecomment-7863031597, TI-Revive-logs-2026-12-19-0924.txt); src/broker/stallfill.h, vtiusbaudio_libusb.c in_cb; E439, E589, E672
 - **Method:** reporter's log, counted per 10 s window; comparison with the reporter's earlier logs; source read
 - **Confidence:** HIGH (counts, steady margin, 469 ms against 0) / LOW (stall as the cause of the late events) / open (cause of the stalls)
-- **Hardware:** the reporter's TI Desktop; not reproduced by us
+- **Hardware:** yes - the reporter's TI Desktop, macOS Catalina; not reproduced by us

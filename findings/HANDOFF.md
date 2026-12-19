@@ -27,7 +27,7 @@ START HERE next session: `git pull` on round-0.8.48; then
 (3) Not tested in 0.8.47: M6 (USB hub on the Mac), H4 power, H5 sleep, USB resets (15, 16: own yes first), L3 copied part
     by ear. Checklist: scripts/checklists/round-0.8.47.json.
     **Issue check 12-19 after the release, replies drafted, not posted:** #37 grip works; sync problem after 20-30 min (E674: stream
-    stalled 469 ms, need the full log files); Modern Browser fonts. #41 (closed, to reopen): late loop recording in Logic is back
+    stalled 469 ms once, need the full log files); Modern Browser fonts. #41 (closed, to reopen): late loop recording in Logic is back
     on 0.8.46, need a log taken before the buffer change (E580).
 (4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
