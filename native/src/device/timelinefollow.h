@@ -71,6 +71,13 @@ public:
     // on the first notes: a crossfade a second after Play, then a hard jump or 138-174 steps. Now it stays.
     // A lead that leaves no room (Live Mode, Plugin Latency, the experimental low lead: at most 2 * JUMP): off
     void set_room(int64_t frames) { keep_ = frames > 2 * JUMP ? frames - STEP : 0; }
+    // #41 (E677): a lead that leaves no room (the low-latency option) covers a lost host cycle by `frames` only (the
+    // same A - floor_min); behind by more, every stamp goes out late (StampFloor) - clock and notes, for the half second
+    // of the jump window. So there the catch-up comes as soon as the error stayed beyond it for eight blocks in
+    // which the ring grew by LATE, by the lowest error seen. The ring, not our frames: a host that renders at once what
+    // it missed does that while the ring stands still, and is back by then. Never below what a drift step may leave (FADE above HOLD). 0: off
+    static constexpr int64_t LATE = 1024;
+    void set_late(int64_t frames) { late_ = frames <= 0 ? 0 : frames > HOLD + FADE ? frames : HOLD + FADE; }
     int64_t rest() const { return rest_; } // frames the timeline sits behind the ring on purpose (for the log)
 
     // Play (or a loop restart): REAPER then processes 7 blocks ahead at once and stays ahead (Linux, 1792 frames at
@@ -219,6 +226,15 @@ public:
             } else
                 play_frames_ = 0, play_min_ = 0;
         }
+        if (marker && late_ > 0 && err > late_) {
+            if (late_frames_ == 0)
+                late_min_ = late_from_ = err;
+            late_min_ = err < late_min_ ? err : late_min_;
+            late_frames_ += frames;
+            if (late_frames_ >= 8 * frames && err - late_from_ + late_frames_ >= LATE)
+                return moved(late_min_);
+        } else
+            late_frames_ = 0;
         const int side = err > JUMP ? 1 : err < -JUMP ? -1 : 0;
         if (marker && side != 0) {
             if (side != far_side_)
@@ -309,6 +325,7 @@ private:
         mean_frames_ = 0, mean_sum_ = 0, mean_n_ = 0, mean_lo_ = INT64_MAX, mean_hi_ = INT64_MIN, mean_low_n_ = 0;
         tail_sum_ = 0, tail_n_ = 0;
         owed_ = 0;
+        late_frames_ = 0;
         play_left_ = 0, play_frames_ = 0, play_min_ = 0;
         since_lo_ = INT64_MAX;
     }
@@ -338,6 +355,7 @@ private:
     int64_t block_ = 0;    // the last block's frames
     int64_t shift_ = 0;    // the pre-shift of this Play while its burst eats it
     int64_t learn_left_ = 0, learn_sum_ = 0, learn_min_ = 0, base_ = 0;
+    int64_t late_ = 0, late_frames_ = 0, late_min_ = 0, late_from_ = 0; // set_late: the limit, how long beyond it, lowest and first err
     int64_t keep_ = 0;             // the largest rest that may stay (set_room; 0: no room)
     int64_t rest_ = 0;             // frames the timeline sits behind the ring on purpose, 0..keep_
     int64_t late_lo_ = INT64_MAX;  // the lowest err of the learn second's last half (the steady cadence after the burst)

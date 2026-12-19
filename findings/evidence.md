@@ -8218,7 +8218,9 @@ checksums. The same project with Select 0 comes back byte for byte. Path (virusp
 false) -> set_part_value -> keep_in_state, which writes the part's dump; "not full" only means that the Virus is not told. So the editor and the
 project disagree with the Virus until the project is loaded again. Open: what the Virus gets at the load itself, whether other linked
 controls (cutoff with a link, FX switches) are changed the same way, since which version, and what the original does at a load.
-Fix idea: at a load the linked values only reach editor-side controls, never a value of the part's dump.
+Fixed for 0.8.48 (2026-12-19): at a load the linked values only reach editor-side controls, never a value of the part's dump
+(virusplugin.cpp meta_loading_). ctest linked_load loads 20 / 60 with Select 0 and 2 and compares every saved byte: failed before (60 -> 20), passes
+now. What the original does at a load was not looked up. Not tried on the Virus, Windows or macOS.
 
 - **Date:** 2026-12-19
 - **Pointer:** native/plugin/source/virusplugin.cpp meta_init, meta_set, keep_in_state; work/e676 (the four states, not in git)
@@ -8240,7 +8242,12 @@ Cause: until the follower catches up (half a second beyond JUMP) the timeline is
 A 1280), so the safety net moves clock, F2 and notes later. The log has the pattern of the #41 reporter: "safety net moved 2", "caught up by
 1856 frames", "safety net moved 24" (theirs: 1-2, then 1856 and 26).
 Not explained by this: their "still no change" with the option off, and the buffer change that helps. Not shown: the real arpeggiator, Logic.
-Fix idea: while the timeline is behind by more than that room, catch up at once (faded) instead of after half a second.
+Fixed for 0.8.48 (2026-12-19, TimelineFollow::set_late), leads below 3072 only: behind by more than the room for eight blocks in which the ring
+grew by 1024 frames = one faded catch-up. Same setup with the fix: 40.0 at every step after the catch-up, behind 40, 25 and 12 ms (block 256: 44.0);
+the first step, 0.16 s after Play, is on the grid already. A step inside those first ~30 ms can still be off. A host that stalls and renders
+what it missed at once causes no catch-up (unit test).
+Also measured: the default lead has the same gap further out. Behind 70 ms at Play (option off): 25-28 ms late for the first half second. NOT fixed:
+the default path is tuned for Logic's bursts (E584, E589). Could be why switching the option off did not help the reporter; not shown.
 
 - **Date:** 2026-12-19
 - **Pointer:** work/e675 (arpvirus.cpp, run.sh, ana.py, the runs; not in git); native/src/device/timelinefollow.h, stamprule.h StampFloor; issue #41, E675, E496

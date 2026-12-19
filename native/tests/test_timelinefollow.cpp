@@ -814,11 +814,14 @@ struct Hiccup {
     int64_t at_ms = 10000;           // when the dip or the xrun comes (10 s: where a 2 s mean window starts)
     int64_t lost = 0;                // an xrun of any size: from then on the ring is this many frames further
     int block_after = 0;             // from at_ms on this block size (0: as before; Logic's playback -> live mode)
+    int64_t late = 0;                // set_late: the low lead's room (E677)
+    int64_t stall = 0;               // the host stands still this many frames, then renders what it missed at once
 };
 
 struct Moves {
     int jumps = 0, fwd = 0, back = 0, fades = 0; // jumps: hard ones only
     int64_t faded = 0;                           // the crossfaded catch-ups' frames
+    int64_t fade_after = -1;                     // frames from at_ms to the first of them
 };
 
 Moves pipewire(const Hiccup &c, int seconds = 60)
@@ -828,6 +831,7 @@ Moves pipewire(const Hiccup &c, int seconds = 60)
     TimelineFollow f;
     f.set_window(rate / 2);
     f.set_margin(MARGIN);
+    f.set_late(c.late);
     Moves r;
     // err = newest - tl: -96..352; a block of whole chunks sees a steady 128 (HOLD)
     int64_t tl = c.block < chunk ? 96 - chunk + c.block : -128;
@@ -837,11 +841,12 @@ Moves pipewire(const Hiccup &c, int seconds = 60)
             block = c.block_after;
         if (t >= at && t < at + c.xrun * c.block)
             continue; // a dropped host cycle: process() is not called
-        const int64_t newest = t / chunk * chunk - (t >= at && t < at + c.dip_blocks * c.block ? c.dip : 0) +
+        const int64_t now = t >= at && t < at + c.stall ? at + c.stall : t;
+        const int64_t newest = now / chunk * chunk - (t >= at && t < at + c.dip_blocks * c.block ? c.dip : 0) +
                                (t >= at ? c.lost : 0);
         const TimelineFollow::Move m = f.update(newest - tl, block, true);
         if (m.fade)
-            r.fades++, r.faded += m.delta;
+            r.fades++, r.faded += m.delta, r.fade_after = r.fade_after < 0 ? t - at : r.fade_after;
         else if (m.jump)
             r.jumps++;
         else if (m.delta > 0)
@@ -922,6 +927,63 @@ TEST(timeline_large_xrun_catches_up_in_one_crossfade)
             CHECK(m.faded >= lost - 64 && m.faded <= lost + 192);
             CHECK_EQ(m.fwd + m.back, 0);
         }
+}
+
+TEST(timeline_low_lead_catches_up_before_the_next_notes)
+{
+    // #41 (E677): with the low-latency option the lead leaves 256-768 frames of room. A host that fell 12-40 ms behind
+    // at Play kept the timeline back for half a second, and until then the safety net sent clock and notes up to 33 ms
+    // late. Now one crossfade after eight blocks (at least 1024 frames of the ring, seen in steps of 512), at every phase of the windows
+    struct Case {
+        int block;
+        int64_t room;
+    };
+    for (const Case &k : {Case{64, 128}, Case{128, 256}, Case{256, 320}, Case{512, 768}})
+        for (int64_t lost : {1200, 1920, 2400})
+            for (int64_t at_ms : {10000, 10600, 11400}) {
+                Hiccup c;
+                c.block = k.block, c.late = k.room, c.lost = lost, c.at_ms = at_ms;
+                const Moves m = pipewire(c);
+                CHECK_EQ(m.jumps, 0);
+                CHECK_EQ(m.fades, 1);
+                CHECK(m.fade_after >= 0 && m.fade_after <= (k.block > 128 ? 9 * k.block : 1536 + k.block));
+                CHECK(m.faded >= lost - 512 && m.faded <= lost + 192);
+                CHECK_EQ(m.fwd + m.back, 0);
+            }
+}
+
+TEST(timeline_low_lead_keeps_its_place_in_a_stall_that_is_made_up)
+{
+    // a host that stands still for up to 40 ms and then renders what it missed is behind for a few blocks only: a
+    // catch-up there would put the timeline ahead and cost a hard jump back (a click) half a second later
+    for (const int block : {64, 128, 256})
+        for (int64_t stall : {512, 1024, 1920}) {
+            Hiccup c;
+            c.block = block, c.late = block == 256 ? 320 : 256, c.stall = stall;
+            const Moves m = pipewire(c);
+            CHECK_EQ(m.jumps, 0);
+            CHECK_EQ(m.fades, 0);
+        }
+}
+
+TEST(timeline_low_lead_leaves_drift_and_steady_playback_alone)
+{
+    // the mean of a drifting clock may pass STEP a little before the steps start: no catch-up, or the low lead would
+    // crossfade every few seconds
+    for (double ppm : {-500.0, 0.0, 500.0}) {
+        TimelineFollow f;
+        f.set_window(24000);
+        f.set_late(128);
+        int64_t tl = 0;
+        int jumps = 0;
+        for (int64_t k = 0; k < 120LL * 48000 / 64; k++) {
+            const int64_t newest = (int64_t)((double)(k * 64) * (1.0 + ppm * 1e-6)) / 48 * 48;
+            const TimelineFollow::Move m = f.update(newest - tl, 64, true);
+            jumps += m.jump;
+            tl += m.delta + 64;
+        }
+        CHECK_EQ(jumps, 0);
+    }
 }
 
 TEST(timeline_logic_lost_frames_one_crossfade_at_any_phase)

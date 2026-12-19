@@ -2232,6 +2232,8 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // Play burst's rest stays instead of being faded on the first notes). Every block: Live Mode / the block size
     // change the lead from another thread (apply_timing_mode, a_now_), and the follower is this thread's
     tl_follow_.set_room(keep_rest_ ? timing_a() - DeviceOut::floor_min : 0); // 0: off (Control Center option)
+    // #41 (E677): a lower lead (the low-latency option) has no such room: behind by more than it, catch up soon
+    tl_follow_.set_late(timing_a() < 3072 ? timing_a() - DeviceOut::floor_min : 0);
     int64_t newest = ring_newest();
     if (out_ && out_->generation.load() != generation_seen_) { // the Virus came back: a new audio stream
         generation_seen_ = out_->generation.load();
@@ -3610,6 +3612,8 @@ void VirusPlugin::meta_set(const Parameter &m, int part, int mv, const std::stri
         if (ui_value(c.path, part) == cv)
             continue;
         if (dev_.find(c.path)) {
+            if (meta_loading_)
+                continue; // a loaded patch stays as it is, the Virus has it like that too (E676)
             if (full)
                 ui_set(c.path, part, cv); // to the Virus (and on to further metas)
             else
@@ -3682,6 +3686,7 @@ void VirusPlugin::meta_retrigger(int part, bool full)
 void VirusPlugin::meta_init()
 {
     std::lock_guard<std::recursive_mutex> mk(meta_mu_);
+    meta_loading_ = true;
     for (int part = 0; part < 16; part++) {
         for (auto &m : ed_.parameters) {
             if (!m.meta || (!m.catch_always && !meta_cond(m, part))) // e.g. "Trigger On" keeps its default (64)
@@ -3701,6 +3706,7 @@ void VirusPlugin::meta_init()
                 meta_cond_[{m.path, part}] = c;
             }
     }
+    meta_loading_ = false;
 }
 
 // our own bank cache: Linux ~/.local/share/virus-ti-native/cache, Mac ~/Library/Application Support/virus-ti-native/

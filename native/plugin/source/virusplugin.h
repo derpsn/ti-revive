@@ -857,6 +857,7 @@ private:
     std::recursive_mutex meta_mu_;
     void meta_index();
     bool meta_indexed_ = false; // meta_mu_
+    bool meta_loading_ = false; // meta_mu_: meta_init runs, linked values reach the editor's side only
     std::unordered_map<std::string, std::vector<std::pair<const Parameter *, const MetaClient *>>> meta_sources_;
     std::vector<const Parameter *> meta_retriggers_;
     // > 0 while the engine sets linked parameters (no LCD update, no undo step for those). Per thread: the UI

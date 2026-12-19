@@ -48,7 +48,7 @@ Entries: 674. Marks after an entry: its lowest confidence level when below HIGH,
 - [E630](evidence.md#e630) The "garbled" panel bytes of E629 come from the Virus itself: an extra byte in its USB-MIDI packet stream (MED)
 - [E665](evidence.md#e665) Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting ... (MED; open)
 
-## USB transport: endpoints, iso streams, stalls, errors (338)
+## USB transport: endpoints, iso streams, stalls, errors (339)
 
 - [E003](evidence.md#e003) MSI custom action `UpdateFirmware` (CAInstallerHelperDeferred!UpdateTIOS) runs at InstallExecuteSequence 6598 ...
 - [E004](evidence.md#e004) Drivers are installed by CAInstallerHelperDeferred (Prepare/Install/FinishDriverInstall, imports ...
@@ -388,6 +388,7 @@ Entries: 674. Marks after an entry: its lowest confidence level when below HIGH,
 - [E665](evidence.md#e665) Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting ... (MED; open)
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
+- [E677](evidence.md#e677) #41 reproduced in part, without a Virus: an arpeggio is late for the first half second after a Play at which ... (MED; open; not on hardware)
 
 ## SysEx and parameter protocol (160)
 
@@ -1517,7 +1518,7 @@ Entries: 674. Marks after an entry: its lowest confidence level when below HIGH,
 - [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 - [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
-## Windows (220)
+## Windows (221)
 
 - [E001](evidence.md#e001) MSI baseline SHA256 = f9a6f5c929ec894f872052082be9b4abec07e627499549d21c1f362a55e0a466 (47,767,552 B)
 - [E003](evidence.md#e003) MSI custom action `UpdateFirmware` (CAInstallerHelperDeferred!UpdateTIOS) runs at InstallExecuteSequence 6598 ...
@@ -1739,8 +1740,9 @@ Entries: 674. Marks after an entry: its lowest confidence level when below HIGH,
 - [E662](evidence.md#e662) #77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's ...
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
+- [E676](evidence.md#e676) Loading a project or patch with both filters selected (Filters/Select = 2) and two different resonances ... (open; not on hardware)
 
-## macOS and Audio Unit (278)
+## macOS and Audio Unit (279)
 
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
 - [E093](evidence.md#e093) Mac plug-in driver interface (static, symbols kept; thinned x86_64 slices in work/mac/thin via ... (open)
@@ -2019,6 +2021,7 @@ Entries: 674. Marks after an entry: its lowest confidence level when below HIGH,
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
 - [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
+- [E676](evidence.md#e676) Loading a project or patch with both filters selected (Filters/Select = 2) and two different resonances ... (open; not on hardware)
 - [E677](evidence.md#e677) #41 reproduced in part, without a Virus: an arpeggio is late for the first half second after a Play at which ... (MED; open; not on hardware)
 
 ## Linux (276)

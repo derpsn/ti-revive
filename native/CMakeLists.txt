@@ -318,6 +318,13 @@ foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
                      $<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f})
 endforeach()
 
+# a loaded patch is saved as it was, linked controls or not (E676); no display, no Virus
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME linked_load COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/linked_load.py $<TARGET_FILE:nativehost>
+             $<TARGET_FILE_DIR:VirusTINative>/../..)
+    set_tests_properties(linked_load PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 # end-to-end checks in a virtual X display (Linux; skipped without xvfb-run): two editors of a duplicated track (E183),
 # the Control Center's window size and close button (E185)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
