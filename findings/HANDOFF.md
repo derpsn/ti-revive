@@ -30,8 +30,8 @@ START HERE next session: `git pull` on round-0.8.47; then
 (2) **NEXT: round test** on that build, class C, all systems. `scripts/hil.sh` on Linux: ALL PASS
     12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
     https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
-    Linux, VM; no rush (user 12-19; early January suggested). Mac: pkg there, rc9 still installed until the user runs it;
-    then hil-mac in ~/Downloads/TI-Revive-hil-ab2d5914/hil. VM: task tirevive-hil points to C:\vti\0847\hil. Check asio.log
+    Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: ab2d5914 installed, hil-mac ALL PASS,
+    M1-M5 + MC5 pass, M6 (hub) not tested, MC4 to repeat (was on rc9; log). VM: task tirevive-hil points to C:\vti\0847\hil. Check asio.log
     "out queued" ~512 at 2048 (W2). USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
@@ -65,7 +65,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
   in C:\vti\audit (copies in work/vm-audit-20261202). win10 VM: snapshot `pre-i36` only.
 - **Windows bare metal (this PC dual-booted, 2026-12-06):** bootstrap done (round-0.8.46 checkout, Python 3.13,
   hooks, memory); rc14 installed there, Live 12, Microsoft's preview MIDI Tools, midi-preview on. Pull first next time.
-- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** rc9 installed (user 2026-12-17).
+- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** CI build ab2d5914 installed (user 2026-12-19).
   Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
