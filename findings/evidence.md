@@ -8114,7 +8114,7 @@ the hypothesis of E267, not measured. The send path is unchanged in round 0.8.47
 log of ten minutes. (1) 08:46:51, patches chosen in the plug-in, nine in eight seconds after a Play: 9 late events since
 Play. (2) 08:48:58-08:49:02, 14 changes on the Virus in four seconds: 5 late events since Play when the page came, 12 ten
 seconds later. Audio clean: no new drops, no filled block. So choosing patches in the plug-in triggers it as well, and it
-reproduces on our own hardware. The user marked both items as passed and reported nothing audible. The cause is still not measured.
+reproduces on our own hardware. Nothing audible (user, asked: "all sounded good"). The cause is still not measured.
 
 - **Date:** 2026-12-19
 - **Pointer:** #78, comment of 2026-12-18 21:25 UTC (ti-revive-0.8.46-sync-reproduction.log); native/src/model/syncalert.h; native/plugin/source/virusplugin.cpp load_reported_presets
