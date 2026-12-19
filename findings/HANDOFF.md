@@ -133,8 +133,7 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 
 ## Backlog
 
-- **Late events at preset changes (#78, E672, E266/E267):** measure whether the patch dump delays stamped notes, and by
-  how much (usbmon + onsets); then see whether it can be improved. Not for 0.8.47.
+- **Late events at preset changes (#78, E672):** measure if and how much the patch dump delays notes; not for 0.8.47.
 - **#37 known limit (E605):** a burst without a Play window waits 0.5 s; only if users report it with a pre-roll.
 - **Code review 2026-11-25 leftovers:** directmon.h `which`, plug-in 3 s wait on Broker::audio, store_patch "Not
   saved" on an unsynced bank (kept, user 2026-11-26).
@@ -142,8 +141,7 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 - **CI speed (user 2026-12-08: later):** Intel Mac jobs are the slowest path; build their x86_64 on macos-15, ccache
   filled on main for tag runs, ctest -j. Details log 2026-12-08.
 - **Windows setup.exe:** website favicon (bar+TI), Control Center/plug-in icons not done.
-- **Wish #39:** drag-resize (free resize exists in the Modern skin now). Mac install gaps: Open Anyway for pkg +
-  .command, restart after parking drivers.
+- **Mac install gaps:** Open Anyway for pkg + .command, restart after parking drivers (#39 drag-resize: done, E671).
 - **From round 0.8.42:** sim's 53 ms stall on Virus 2 (rerun with VTISIM_WARMUP=1); Mac Core Audio pick by USB
   serial unverified; Live on macOS may host waiting instances in another process; W2's largest ASIO buffer not in the
   log; #50 core_audio_pick second start (E563); update check not run on Windows; sim proposals: freeze guard
