@@ -8110,11 +8110,17 @@ about every 4 to 7 minutes: four of the six without late events near them, two (
 (the patch dump that load_reported_presets sends occupies the link and stamped events behind it arrive late) is still
 the hypothesis of E267, not measured. The send path is unchanged in round 0.8.47 (only a tidied condition, 7691918c).
 
+**Our TI2 Desktop, same day (round test 0.8.47, Linux, REAPER, 48 kHz, block 256, ab2d5914):** the page came twice in a
+log of ten minutes. (1) 08:46:51, patches chosen in the plug-in, nine in eight seconds after a Play: 9 late events since
+Play. (2) 08:48:58-08:49:02, 14 changes on the Virus in four seconds: 5 late events since Play when the page came, 12 ten
+seconds later. Audio clean: no new drops, no filled block. So choosing patches in the plug-in triggers it as well, and it
+reproduces on our own hardware. The user marked both items as passed and reported nothing audible. The cause is still not measured.
+
 - **Date:** 2026-12-19
 - **Pointer:** #78, comment of 2026-12-18 21:25 UTC (ti-revive-0.8.46-sync-reproduction.log); native/src/model/syncalert.h; native/plugin/source/virusplugin.cpp load_reported_presets
 - **Method:** late events counted per log window against the "preset chosen" lines; report lines are at most every 10 s, so the windows are coarse
 - **Confidence:** HIGH (counts, the trigger of the page) / MED (preset changes as the trigger of most events) / LOW (the cause)
-- **Hardware:** yes - the reporter's TI2 Darkstar, macOS, 0.8.46; not run by us
+- **Hardware:** yes - the reporter's TI2 Darkstar, macOS, 0.8.46; reproduced on our TI2 Desktop, Linux, ab2d5914
 
 ### E673
 
