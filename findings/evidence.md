@@ -8254,3 +8254,20 @@ the default path is tuned for Logic's bursts (E584, E589). Could be why switchin
 - **Method:** simulation, WAV of Out 1, click positions against the 1/16 grid; 12 runs
 - **Confidence:** HIGH (the plug-in's behaviour in this setup) / MEDIUM (that it is part of what the reporter hears) / open (the rest)
 - **Hardware:** no
+
+### E678
+
+#65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines). (1) The option free-midi-in works on Windows: four
+broker starts for the ports alone (12:43-13:21 UTC) each log "link off (4E 73 52 00) -> 0" and "free MIDI In: no plug-in connected, Virus unlinked so
+its keys and MIDI In play it"; programs sent up to 2436 messages to "TI Revive Synth" and 0 came from the Virus. He hears the keys and Live records
+nothing: expected, an unlinked Virus does not send its keys to USB (E392, E520, E650). In the plug-in session before (12:30) 399 messages came from
+"TI Revive Synth", so there they reached the ports. (2) A terminal window stays open after every reboot: the Run entry of native.wxs starts
+tirevive-midiports.exe -signin, a console program (native/CMakeLists.txt has no WIN32 for it), so Windows gives it a window; with midi-signin on it
+runs until sign-out. The broker's own start uses CREATE_NO_WINDOW. Closing the window ends the helper and with it the ports. Fix idea: link it as
+a windows program (/SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup); the pipes are handed over by handle and do not need a console.
+
+- **Date:** 2026-12-19
+- **Pointer:** issue #65 (issuecomment-7867876681, log in work/issue65-1219, not in git); native/packaging/windows/native.wxs, native/CMakeLists.txt, src/midiports-win/tirevive-midiports.cpp wmain, src/broker/vtikeyport_win.c
+- **Method:** reporter's log, source read
+- **Confidence:** HIGH (the link state, the console program) / MEDIUM (that this is the window he sees, not seen here) / open (the fix)
+- **Hardware:** yes (the reporter's)
