@@ -77,6 +77,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Open tasks carried over from round 0.8.47
 
+- **BUG, fix in 0.8.48 (E676):** loading a patch with both filters selected sets Filter 2 Reso to Filter 1's, also in the saved project.
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
 3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),

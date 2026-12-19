@@ -8193,3 +8193,21 @@ Open: whether the five are his late recordings, whether Logic flags played keys 
 - **Method:** reporter's description and diag.log; git history between v0.8.44-rc6 and v0.8.47; source read
 - **Confidence:** HIGH (E589 off at this lead; the catch-ups in the log) / open (the cause of the late arpeggio)
 - **Hardware:** no
+
+### E676
+
+Loading a project or patch with both filters selected (Filters/Select = 2) and two different resonances changes Filter 2's resonance to
+Filter 1's in the plug-in, and the changed value goes into the saved project. Found by reading while the logic was rebuilt elsewhere, then
+reproduced with the released 0.8.47 (9356b59b, Linux): nativehost --state/--save in a bubblewrap sandbox without USB, sound and network (no
+Virus, no broker). Part 1 Filter 1 Reso 20, Filter 2 Reso 60, Select 2: saved again as 20 / 20, the only other changed bytes are the dump's two
+checksums. The same project with Select 0 comes back byte for byte. Path (virusplugin.cpp): apply_state_to_params -> meta_init -> meta_set(full =
+false) -> set_part_value -> keep_in_state, which writes the part's dump; "not full" only means that the Virus is not told. So the editor and the
+project disagree with the Virus until the project is loaded again. Open: what the Virus gets at the load itself, whether other linked
+controls (cutoff with a link, FX switches) are changed the same way, since which version, and what the original does at a load.
+Fix idea: at a load the linked values only reach editor-side controls, never a value of the part's dump.
+
+- **Date:** 2026-12-19
+- **Pointer:** native/plugin/source/virusplugin.cpp meta_init, meta_set, keep_in_state; work/e676 (the four states, not in git)
+- **Method:** source read; nativehost load and save, states compared byte by byte, control with Select 0
+- **Confidence:** HIGH (the project changes) / open (the points above)
+- **Hardware:** no
