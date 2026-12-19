@@ -77,6 +77,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Open tasks carried over from round 0.8.47
 
+- **v0.8.48-rc1 (user 12-19: "create an rc for the user", for #41):** tagged before any smoke test; take the "Not tested yet (0.8.48-rc1)" line out of build.yml before the release.
 - **Fixed on the round branch, smoke test + real Virus open:** Filter 2 Reso at a load (E676); clock/notes late after Play with the low-latency option (#41, E677).
   Open: the default lead has the same gap when the host is ~70 ms behind (E677), decide with the user. gui_duplicate_editors in ctest uses the real Virus when it is plugged in.
 - **Candidate (small):** Windows sign-in helper opens a terminal window (#65, E678).
