@@ -217,6 +217,7 @@ h2 { font-size: clamp(1.5rem, 2.8vw, 1.75rem); line-height: 1.2; margin: 0 0 0.7
 .feature h3 { font-size: 1.125rem; margin: 0 0 0.5rem; }
 .feature > div > p { margin: 0; color: var(--body); font-size: var(--prose); }
 .feature > div > p strong { color: var(--text); }
+.feature > div > p + p { margin-top: 0.75rem; }
 /* the groups of a long list: a heading closer to its own items than to the group above */
 .feature h4 { font-size: 1rem; margin: 2rem 0 0.5rem; }
 .feature h4:first-child { margin-top: 0; }

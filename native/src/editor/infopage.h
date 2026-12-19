@@ -71,7 +71,10 @@ inline const std::vector<ChangeNote> &changelog()
           "Sound School (first version): ? > Sound School... opens short lessons in a window you can drag over the "
           "editor. Each step explains a control, frames it and opens its page; \"Set it for me\" puts in the "
           "values a step talks about (one undo step each), Show me turns the knob, Listen says what to listen for, "
-          "and at the end you can have your own sound back. 70 lessons in 19 topics.",
+          "and at the end you can have your own sound back. 70 lessons in 19 topics. Please try them and report what "
+          "does not work or is not correct: ? > Report a Problem.",
+          "Safe library changes: a library that another plug-in or program changed meanwhile is not written over; it is "
+          "loaded again and the display asks you to try again.",
           "Resize grip (#37): drag the small grip in the editor's bottom-right corner to change its size, in both "
           "looks; in Logic and GarageBand it is the way to resize the plug-in.",
           "The space bar reaches the DAW again while the editor is in use (REAPER on Linux).",
@@ -84,7 +87,7 @@ inline const std::vector<ChangeNote> &changelog()
           "drive is followed.",
           "ASIO buffer size (Windows): the TI Revive Audio driver's control panel offers 64 to 2048 samples, for DAWs "
           "that set the ASIO buffer only there, such as Ableton Live and Cubase. At 2048 samples the Virus' "
-          "outputs should no longer be chopped (fixed, not yet tested on the Virus)."}},
+          "outputs are no longer chopped."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "
