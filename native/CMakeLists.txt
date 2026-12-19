@@ -1,6 +1,6 @@
 # virus-ti-native - native rewrite of the Access Virus TI plug-in (docs/plan.md)
 cmake_minimum_required(VERSION 3.25)
-project(virus-ti-native VERSION 0.8.47 LANGUAGES C CXX) # = the TI Revive release it ships with
+project(virus-ti-native VERSION 0.8.48 LANGUAGES C CXX) # = the TI Revive release it ships with
 # what the update check compares with the releases on GitHub: a CI run on a tag "v0.8.47-rc9" builds packages that call
 # themselves 0.8.47 (numeric, MSI), and those were never offered the next rc or the final 0.8.47
 set(TIREVIVE_RELEASE ${PROJECT_VERSION})

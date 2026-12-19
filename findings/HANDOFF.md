@@ -5,10 +5,9 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus on Linux USB). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
-clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
-pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
-have the CI test build of ab2d5914 (12-19). E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
+Last update: 2026-12-19 (0.8.47 released). Round **0.8.48** on branch round-0.8.48 from main 9356b59b (VERSION 0.8.48,
+not built yet; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on, VMs off.
+E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
 native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
@@ -18,23 +17,13 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session: `git pull` on round-0.8.47; then
-(0) **review fixes**: all 87 pushed 12-18 ("to try" notes: work/audit-findings-2026-12-18.md, audit-fixes-...; not in git).
-(1) **CI test build 50456103834** (dispatch without a tag, shows 0.8.47) green on ab2d5914: all review fixes + the space
-    bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: pushed 12-19,
-    ~/Downloads/TI-Revive-0.8.47-spacetest-mac (pkg sha256 ac29749e...; replaces rc10test), user installs. A public
-    v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
-    two instances editing one library in a DAW (the second: "Library changed:" / "please try again", list reloaded),
-    `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
-    helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy.
-(2) **NEXT: round test** on that build, class C, all systems. `scripts/hil.sh` on Linux: ALL PASS
-    12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
-    https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
-    Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: hil-mac ALL PASS, all pass but M6 (hub, not tested).
-    Linux: all pass (L1, L3 library half without the Virus); open: L3 copied part by ear. Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
-    USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
-(3) **RELEASE 0.8.47: user's yes 12-19** ("all worked. you can publish it", CI test build 50465939440 of 7b3101ab on Linux).
-    Merge to main, tag v0.8.47 as its own step, then site.yml by hand, packages on the machines. Then round 0.8.48.
+START HERE next session: `git pull` on round-0.8.48; then
+(1) Mac: release package not pushed yet (asleep 12-19): push TI-Revive-0.8.47-mac.zip unpacked + install command, user installs.
+(2) Pick the round's tasks with the user. Candidates: sync message at preset changes and after a broker restart (#78, E672),
+    Modern fonts (#37), library list refresh in a second plug-in (12-19: shows the other's change only after its own
+    refused save), reports about the Sound School and the Modern skin.
+(3) Not tested in 0.8.47: M6 (USB hub on the Mac), H4 power, H5 sleep, USB resets (15, 16: own yes first), L3 copied part
+    by ear. Checklist: scripts/checklists/round-0.8.47.json.
 (4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
 REAPER/GNOME keyboard test without the Virus: work/reaper-gnome-test (README.txt). New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
@@ -42,7 +31,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 ## Where things stand
 
-- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
+- **0.8.47** = Latest since 2026-12-19 (tag on merge 9356b59b, CI 50467051160, 8 files, site live from 9356b59b; log 12-19).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
 - Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
@@ -52,19 +41,19 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** CI build ab2d5914 since 12-19 (before: c51841d7 in .bak-c51841d7), rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+- **Linux (this PC):** release 0.8.47 (9356b59b) since 12-19 (before: ab2d5914 in .bak-ab2d5914), rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
   .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. in ~/.local/lib/tirevive, from the same install.sh.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** CI build ab2d5914 installed 2026-12-19 (before: c51841d7, rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** release 0.8.47 (9356b59b) installed 2026-12-19, not started in a DAW there (before: ab2d5914, rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
   in C:\vti\audit (copies in work/vm-audit-20261202). win10 VM: snapshot `pre-i36` only.
 - **Windows bare metal (this PC dual-booted, 2026-12-06):** bootstrap done (round-0.8.46 checkout, Python 3.13,
   hooks, memory); rc14 installed there, Live 12, Microsoft's preview MIDI Tools, midi-preview on. Pull first next time.
-- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** CI build ab2d5914 installed (user 2026-12-19).
+- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** CI build ab2d5914 installed (user 2026-12-19), release 0.8.47 still to come.
   Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
@@ -80,7 +69,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
 (#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#76 closed by the reporter 2026-12-14, works; #74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16; #69 reporter then wrote it works now, our question 12-17 open; #67 closed quiet 2026-12-17).
 
-## Round 0.8.47: open tasks
+## Open tasks carried over from round 0.8.47
 
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
@@ -100,7 +89,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    Before that: first alpha 2026-12-12, round 5 5ac81a27, Options window (log 12-12).
    Open: Browser names squeezed (user to look); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
-   rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
+   rc2, not seen drawing Plex); Snow shots. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
    1.20 < 1.22, protocols 1.25 < 1.33). DECIDED (user 2026-12-12): keep it so; maybe move the Linux build to 24.04
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
