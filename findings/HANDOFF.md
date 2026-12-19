@@ -31,8 +31,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
     https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
     Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: hil-mac ALL PASS, all pass but M6 (hub, not tested).
-    Linux: all pass but L1, L3 (not tested; L1 to be tried without the Virus). Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); user's items done, but W2 and W3 with ASIO to repeat (log). Check asio.log
-    "out queued" ~512 at 2048 (W2). USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
+    Linux: all pass but L1, L3 (not tested; L1 to be tried without the Virus). Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
+    USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
     "Safe library changes", the site does not). Cubase cannot be tested any more (user).
@@ -88,7 +88,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),
    preferred size, reset request; Live 11 in the win11 VM follows at once (128/512/2048), Live setup tip on Windows.
    Cubase cannot be tested any more (user 2026-12-14). At 2048 the broker cut each block (outfill.h): fixed 2026-12-14,
-   cushion 512 at every size; check asio.log "out queued" ~512 at 2048 in the round test.
+   cushion 512 at every size; confirmed in the VM 12-19 (336..512 at 2048).
 4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
    skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
    line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
