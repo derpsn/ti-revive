@@ -211,6 +211,8 @@ if(MSVC AND VTI_MIDI2_WINMD AND VTI_CPPWINRT_EXE)
     target_compile_features(tirevive-midiports PRIVATE cxx_std_17)
     target_compile_options(tirevive-midiports PRIVATE /EHsc /bigobj /permissive-)
     target_link_libraries(tirevive-midiports PRIVATE WindowsApp advapi32)
+    # no console: Windows starts it at sign-in (native.wxs) and would open a terminal window for it (#65, E678)
+    target_link_options(tirevive-midiports PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup)
 endif()
 
 # unit tests (no Virus needed; tests on the Access files skip without them): ctest --test-dir build
@@ -317,6 +319,11 @@ foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
              COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/${_f}
                      $<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f})
 endforeach()
+
+if(TARGET tirevive-midiports)
+    add_test(NAME midiports_no_console COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:tirevive-midiports>
+             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_console.cmake)
+endif()
 
 # a loaded patch is saved as it was, linked controls or not (E676); no display, no Virus
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
