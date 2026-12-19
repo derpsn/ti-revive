@@ -26,8 +26,8 @@ START HERE next session: `git pull` on round-0.8.48; then
     refused save), reports about the Sound School and the Modern skin.
 (3) Not tested in 0.8.47: M6 (USB hub on the Mac), H4 power, H5 sleep, USB resets (15, 16: own yes first), L3 copied part
     by ear. Checklist: scripts/checklists/round-0.8.47.json.
-    **Issue check 12-19 after the release, replies drafted, not posted:** #37 grip works; sync problem after 20-30 min (E674: stream
-    stalled 469 ms once, need the full log files); Modern Browser fonts. #41 (closed, to reopen): late loop recording in Logic is back
+    **Issue check 12-19 after the release, replies posted:** #37 grip works; sync problem after 20-30 min (E674: stream
+    stalled 469 ms once, need the full log files); Modern Browser fonts. #41 (reopened): late loop recording in Logic is back
     on 0.8.46, need a log taken before the buffer change (E580).
 (4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
@@ -69,6 +69,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 | #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
+| #41 | christopherdoerr, Snow, Logic, 0.8.46: loop recording from bar 1 late, buffer change fixes it (E580 kind?) | their log on 0.8.47, taken before the buffer change | 2026-12-19 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
