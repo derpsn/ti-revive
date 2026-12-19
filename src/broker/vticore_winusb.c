@@ -31,11 +31,12 @@ struct vti {
     HANDLE stop_ev; // set at the close: the readers cancel their pending reads and end
     HANDLE rd[2];
     int linked; // the last link message sent (E524)
+    char hubs[256]; // the USB hubs between the Virus and the computer, "" = none (hubpath.h, E660)
 };
 
-static int open_iface(const GUID *g, iface *out)
+static int open_iface(const GUID *g, iface *out, DEVINST *inst)
 {
-    wchar_t *path = winslot_path(g, vti_slot); // the interface of this broker's Virus (#45)
+    wchar_t *path = winslot_path(g, vti_slot, inst); // the interface of this broker's Virus (#45)
     if (!path)
         return -1;
     int ok = -1;
@@ -183,11 +184,16 @@ vti *vti_open(vti_rx_cb cb, void *user)
     v->cb = cb;
     v->user = user;
     v->stop_ev = CreateEventW(NULL, TRUE, FALSE, NULL); // manual reset: both readers see it
-    if (!v->stop_ev || open_iface(&GUID_MI03, &v->mi[0]) || open_iface(&GUID_MI04, &v->mi[1])) {
+    DEVINST mi03 = 0;
+    if (!v->stop_ev || open_iface(&GUID_MI03, &v->mi[0], &mi03) || open_iface(&GUID_MI04, &v->mi[1], NULL)) {
         vti_log("vti: Virus TI WinUSB interfaces not found (is vti_winusb.inf installed?)\n");
         vti_close(v);
         return NULL;
     }
+    winslot_hubs(mi03, v->hubs, sizeof v->hubs); // read-only (E660)
+    if (v->hubs[0])
+        vti_log("vti: the Virus is connected through a USB hub: %s - a port on the computer itself is safer (E660)\n",
+                v->hubs);
     // Readers first: if nobody drains EP 0x85/0x86, the device stops accepting OUT data, including the
     // handshake (E042).
     uint8_t eps[2] = {VTI_EP_MI03_IN, VTI_EP_MI04_IN};
@@ -210,6 +216,11 @@ vti *vti_open(vti_rx_cb cb, void *user)
     }
     v->linked = 1;
     return v;
+}
+
+const char *vti_hubs(vti *v)
+{
+    return v ? v->hubs : "";
 }
 
 void vti_close(vti *v)
@@ -326,14 +337,6 @@ int vti_control(vti *v, uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue
     }
     tap_control(bmRequestType, bRequest, wValue, wIndex, len, (int32_t)done, data);
     return (int)done;
-}
-
-int vti_audio(vti *v, int on, const char *event_name) // broker audio exists only behind tirevive-broker
-{
-    (void)v;
-    (void)on;
-    (void)event_name;
-    return -1;
 }
 
 int vti_is_dead(vti *v)

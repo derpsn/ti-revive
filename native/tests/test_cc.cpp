@@ -25,7 +25,7 @@ std::string env(const char *name)
 }
 fs::path scratch()
 {
-    fs::path d = fs::temp_directory_path() / "vtitests-cc";
+    fs::path d = check::temp("vtitests-cc");
     fs::create_directories(d);
     return d;
 }
@@ -157,7 +157,7 @@ TEST(cc_backup_folder_without_permission)
     // macOS user test M2 (0.8.19): the Access installer had created Documents/Access Music as root, and the backup
     // only said "permission denied". The message names the way out; nothing reaches the broker before that.
     if (geteuid() == 0)
-        return; // root may write anywhere
+        SKIP("root may write anywhere");
     const fs::path d = scratch() / "locked";
     fs::create_directories(d);
     fs::permissions(d, fs::perms::owner_read | fs::perms::owner_exec);

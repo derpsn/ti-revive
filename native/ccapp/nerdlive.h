@@ -7,6 +7,7 @@
 #include "access/accessfiles.h"
 #include "cc/capture.h"
 #include "cc/decode.h"
+#include "cc/diag.h"
 #include "cc/nerdview.h"
 #include "device/broker.h"
 #include "model/remotedevice.h"
@@ -15,10 +16,12 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <deque>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -44,44 +47,61 @@ struct LiveLine {
     }
 };
 
+// The broker's log, read on a thread of its own: on Linux that is journalctl, which can take long with a large journal
+// and held the UI up once a second. UI thread only; the destructor waits for a read still running
+class BrokerLog {
+public:
+    void start(size_t n) // does nothing while the last read is still running or not taken
+    {
+        if (!read_.valid())
+            read_ = std::async(std::launch::async, [n] { return vti::cc::broker_log_tail(n); });
+    }
+    // true once for each read that is done; `wait`: at most 200 ms, so a page just opened is mostly filled at once
+    bool take(bool wait, std::vector<std::string> &lines)
+    {
+        if (!read_.valid() || read_.wait_for(std::chrono::milliseconds(wait ? 200 : 0)) != std::future_status::ready)
+            return false;
+        lines = read_.get();
+        return true;
+    }
+
+private:
+    std::future<std::vector<std::string>> read_;
+};
+
 class Live {
 public:
+    Live() = default;
+    explicit Live(std::string endpoint) : endpoint_(std::move(endpoint)) {} // unit tests: a fake broker's socket
     ~Live()
     {
         stop();
-        join(); // stop() does not wait for a connect still running
+        join(); // stop() does not wait for the thread
         stop_record();
     }
     // The full traffic log in a file (cc/capture.h): reconnects to get the broker's pre-roll too, and keeps running on
     // the other tabs, until stop_record().
     bool start_record(const std::string &path, const std::string &version)
     {
-        stop();
         FILE *f = vti::u8fopen(path, "w");
         if (!f)
-            return false;
+            return false; // the live view goes on
+        stop();
+        join(); // the thread before must not end this recording
         {
             std::lock_guard<std::mutex> l(mu_);
-            char stamp[32];
-            time_t now = time(nullptr);
-            strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S", localtime(&now));
+            const std::string stamp = vti::cc::local_time("%Y-%m-%d %H:%M:%S", time(nullptr));
             fprintf(f, "TI Revive capture, Control Center %s, started %s. Not in it: the USB audio stream.\n",
-                    version.c_str(), stamp);
+                    version.c_str(), stamp.c_str());
             rec_file_ = f;
         }
         start();
         return true;
     }
-    void stop_record()
+    bool stop_record() // false: not all of it reached the file (disk full)
     {
         std::lock_guard<std::mutex> l(mu_);
-        if (!rec_file_)
-            return;
-        if (cap_)
-            cap_->summary();
-        cap_.reset();
-        fclose(rec_file_);
-        rec_file_ = nullptr;
+        return end_record("");
     }
     bool recording()
     {
@@ -90,21 +110,21 @@ public:
     }
     void start()
     {
-        if (running_.exchange(true))
+        if (running_)
             return;
-        join();
-        thread_ = std::thread([this] { connect(); });
+        join(); // first: the thread before this one must see running_ false, or both would stay connected
+        running_ = true;
+        thread_ = std::thread([this] { observe(); });
     }
-    // UI thread: never waits for a connect still running (up to seconds while a broker starts, review A32); that one
-    // sees running_ false and drops its connection itself
+    // UI thread: never waits for a connect still running (up to seconds while a broker starts, review A32); the thread
+    // closes its connection itself
     void stop()
     {
-        running_ = false;
-        std::unique_ptr<vti::Broker> b;
         {
-            std::lock_guard<std::mutex> l(conn_);
-            b = std::move(broker_);
+            std::lock_guard<std::mutex> l(wake_mu_);
+            running_ = false;
         }
+        wake_.notify_all();
     }
     // the last `n` lines as text (newest last) and the status; `clock` = with the clock lines (the plain page)
     void snapshot(size_t n, bool clock, std::vector<std::string> &lines, std::string &status)
@@ -146,10 +166,11 @@ public:
     }
 
 private:
-    std::atomic<bool> running_{false};
+    std::string endpoint_;
+    std::atomic<bool> running_{false}; // false: the thread ends (it clears it itself when it gave up)
     std::thread thread_;
-    std::mutex mu_, conn_;
-    std::unique_ptr<vti::Broker> broker_;
+    std::mutex mu_, wake_mu_;
+    std::condition_variable wake_; // stop(): the thread need not wait out its poll
     std::unique_ptr<vti::RemoteDevice> model_;
     std::unique_ptr<vti::cc::TrafficDecoder> dec_;
     FILE *rec_file_ = nullptr;                 // mu_
@@ -163,6 +184,20 @@ private:
     {
         if (thread_.joinable())
             thread_.join();
+    }
+    bool end_record(const std::string &why) // mu_ held; `why`: it ends by itself, the file says so. false: cut
+    {
+        if (!rec_file_)
+            return true;
+        if (!why.empty())
+            fprintf(rec_file_, "ENDED: %s\n", why.c_str());
+        if (cap_)
+            cap_->summary();
+        cap_.reset();
+        const bool written = !ferror(rec_file_); // sticky: also a line lost earlier
+        const bool ok = fclose(rec_file_) == 0 && written;
+        rec_file_ = nullptr;
+        return ok;
     }
     void add(LiveLine &&line) // mu_ held
     {
@@ -191,7 +226,9 @@ private:
                "   Packets to / from the Virus: " + f["to_device"] + " / " + f["from_device"] + "   Dropped here: " +
                f["dropped"] + "\nClients: " + vti::cc::shown_client_names(f["clients"]);
     }
-    void connect()
+    // the thread: one connection, from start() to stop() or the broker's end. The Broker is its own and is closed
+    // without mu_ held: closing waits for the reader thread, whose handler takes mu_
+    void observe()
     {
         if (!model_) { // parameter names from the user's Access files, if they are there
             std::string err;
@@ -201,8 +238,9 @@ private:
                 model_ = std::move(m);
             dec_ = std::make_unique<vti::cc::TrafficDecoder>(model_.get());
         }
-        auto b = std::make_unique<vti::Broker>();
-        b->set_name("TI Revive Control Center (Nerd mode)");
+        vti::Broker b;
+        b.set_name("TI Revive Control Center (Nerd mode)");
+        b.set_endpoint(endpoint_);
         std::string err;
         bool replay = false;
         {
@@ -216,7 +254,7 @@ private:
                 replay = true;
             }
         }
-        bool ok = b->open(err) && b->observe([this](uint16_t type, const uint8_t *d, size_t n) {
+        bool ok = b.open(err) && b.observe([this](uint16_t type, const uint8_t *d, size_t n) {
             std::lock_guard<std::mutex> l(mu_);
             if (cap_) {
                 if (type == VTIMSG_OBS_TRAFFIC)
@@ -260,16 +298,29 @@ private:
                 });
             }
         }, err, replay);
-        std::lock_guard<std::mutex> l(mu_);
-        if (!ok) {
-            status_ = "No live view: " + err;
-            running_ = false;
-            return;
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            if (!ok) {
+                status_ = "No live view: " + err;
+                end_record("no connection to the broker: " + err);
+                running_ = false;
+                return;
+            }
+            status_ = "Connected (read-only observer), waiting for the broker's status...";
         }
-        status_ = "Connected (read-only observer), waiting for the broker's status...";
-        std::lock_guard<std::mutex> lc(conn_);
-        if (running_) // else stop() came while it connected
-            broker_ = std::move(b);
+        {
+            std::unique_lock<std::mutex> l(wake_mu_);
+            while (running_ && b.connected()) // nothing tells when the broker ends (crash, update): asked 5 times a second
+                wake_.wait_for(l, std::chrono::milliseconds(200));
+        }
+        if (!running_)
+            return;
+        std::lock_guard<std::mutex> l(mu_);
+        const bool rec = rec_file_ != nullptr, whole = end_record("the connection to the broker was lost here");
+        status_ = std::string("The connection to the TI Revive broker was lost") +
+                  (!rec ? "." : whole ? ", the recording ended there." : ", the recording could not be written (disk full?).") +
+                  "\nLeave this view and come back to reconnect.";
+        running_ = false;
     }
 };
 

@@ -13,6 +13,9 @@ namespace vti {
 struct FramePacer {
     static constexpr int64_t MIN_FRAME_US = 16000; // ~60 frames a second where drawing is cheap
     static constexpr int64_t SAME_FRAME_US = 2000; // a draw call this soon after the last one belongs to its frame
+    // no frame waits longer than this: a window resize draws the whole editor back to back for seconds, which
+    // looked like one endless frame - and the editor like hung, every repaint held back for twice that time
+    static constexpr int64_t MAX_WAIT_US = 250000;
 
     bool due(int64_t now_us) const { return now_us >= next_us_; }
 
@@ -21,7 +24,8 @@ struct FramePacer {
     {
         cost_us_ = start_us - last_end_us_ <= SAME_FRAME_US ? cost_us_ + (end_us - start_us) : end_us - start_us;
         last_end_us_ = end_us;
-        next_us_ = end_us + std::max(MIN_FRAME_US, 2 * cost_us_);
+        cost_us_ = std::min(cost_us_, MAX_WAIT_US); // (also keeps the sum from growing without end)
+        next_us_ = end_us + std::min(MAX_WAIT_US, std::max(MIN_FRAME_US, 2 * cost_us_));
     }
 
   private:

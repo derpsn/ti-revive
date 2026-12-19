@@ -41,6 +41,7 @@ std::string format_update_state(const UpdateState &s);
 bool parse_update_state(const std::string &text, UpdateState &s); // unknown lines and bad versions are dropped
 
 bool check_due(long long now, const UpdateState &s);                          // a day after the last check
+// `current`: this build's release, with "-rcN" for a test build (TIREVIVE_RELEASE, not the packages' plain number)
 std::string update_available(const std::string &current, const UpdateState &s); // the newer version, or ""
 bool show_update_note(const std::string &current, const UpdateState &s);       // newer and not shown yet
 

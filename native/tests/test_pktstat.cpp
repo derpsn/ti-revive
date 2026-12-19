@@ -148,3 +148,19 @@ TEST(pktstat_nominal_pattern)
     CHECK(vti_pkt_in_range(48000, 47) && vti_pkt_in_range(48000, 49) && !vti_pkt_in_range(48000, 46));
     CHECK(!vti_pkt_in_range(48000, 50));
 }
+
+// #77/E662: at 48 kHz the minute line listed the good 47-49 packets under "out of range (silence)", and at 44.1 kHz
+// the in-range 46 too; the labels must follow the wanted rate like vti_pkt_in_range does
+TEST(pktstat_line_labels_follow_the_rate)
+{
+    vti_pktstat s = {};
+    const uint32_t sizes[] = {0, 12, 43, 44, 44, 45, 46, 48, 49, 64};
+    for (uint32_t f : sizes)
+        vti_pktstat_add(&s, f);
+    char b[200];
+    vti_pktstat_line(&s, b, sizeof b);
+    CHECK(strcmp(b, "packets 43/44/45/46: 1/2/1/1; out of range (silence): empty 1, 1-42 1, 47-49 2, more 1") == 0);
+    vti_pktstat_set_rate(&s, 48000);
+    vti_pktstat_line(&s, b, sizeof b);
+    CHECK(strcmp(b, "packets 47-49: 2; out of range (silence): empty 1, 1-42 1, 43-46 5, more 1") == 0);
+}

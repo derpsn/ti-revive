@@ -25,6 +25,7 @@ struct vti {
     CRITICAL_SECTION wr;
     volatile LONG stop, connected;
     CRITICAL_SECTION ctl_cs; // one outstanding control / audio request at a time
+    CRITICAL_SECTION rep_cs; // the reply's fields below: after a timeout the reader must not write to the caller's buffer
     HANDLE ctl_done;
     uint32_t ctl_seq;
     int32_t ctl_result;
@@ -112,6 +113,7 @@ static DWORD WINAPI reader(LPVOID arg)
                 v->cb(v->user, buf[0], buf + 1, h.len - 1);
             break;
         case VTIMSG_CONTROL_REPLY:
+            EnterCriticalSection(&v->rep_cs);
             if (h.len >= 8 && *(uint32_t *)buf == v->ctl_seq) {
                 v->ctl_result = *(int32_t *)(buf + 4);
                 int n = h.len - 8 < v->ctl_len ? h.len - 8 : v->ctl_len;
@@ -119,6 +121,7 @@ static DWORD WINAPI reader(LPVOID arg)
                     memcpy(v->ctl_buf, buf + 8, n);
                 SetEvent(v->ctl_done);
             }
+            LeaveCriticalSection(&v->rep_cs);
             break;
         case VTIMSG_AUDIO_REPLY:
             v->audio_result = h.len >= 4 ? *(int32_t *)buf : -1;
@@ -256,11 +259,16 @@ vti *vti_open(vti_rx_cb cb, void *user)
         return NULL;
     }
     vti *v = calloc(1, sizeof *v);
+    if (!v) {
+        closesocket(s);
+        return NULL;
+    }
     v->s = s;
     v->cb = cb;
     v->user = user;
     InitializeCriticalSection(&v->wr);
     InitializeCriticalSection(&v->ctl_cs);
+    InitializeCriticalSection(&v->rep_cs);
     v->ctl_done = CreateEventA(NULL, FALSE, FALSE, NULL);
     v->audio_done = CreateEventA(NULL, FALSE, FALSE, NULL);
     uint32_t ver = VTI_PROTO_VERSION;
@@ -309,6 +317,7 @@ void vti_close(vti *v)
     CloseHandle(v->audio_done);
     DeleteCriticalSection(&v->wr);
     DeleteCriticalSection(&v->ctl_cs);
+    DeleteCriticalSection(&v->rep_cs);
     free(v);
 }
 
@@ -328,6 +337,7 @@ int vti_control(vti *v, uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue
 {
     EnterCriticalSection(&v->ctl_cs);
     uint8_t hdr[12];
+    EnterCriticalSection(&v->rep_cs);
     uint32_t seq = ++v->ctl_seq;
     memcpy(hdr, &seq, 4);
     hdr[4] = bmRequestType;
@@ -342,11 +352,14 @@ int vti_control(vti *v, uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue
     v->ctl_len = len;
     v->ctl_result = -1;
     ResetEvent(v->ctl_done);
+    LeaveCriticalSection(&v->rep_cs);
     int r = -1;
     if (!send_msg(v, VTIMSG_CONTROL, hdr, 12, (bmRequestType & 0x80) ? NULL : data, (bmRequestType & 0x80) ? 0 : len) &&
         WaitForSingleObject(v->ctl_done, 3000) == WAIT_OBJECT_0)
         r = v->ctl_result;
+    EnterCriticalSection(&v->rep_cs);
     v->ctl_buf = NULL;
+    LeaveCriticalSection(&v->rep_cs);
     LeaveCriticalSection(&v->ctl_cs);
     return r;
 }

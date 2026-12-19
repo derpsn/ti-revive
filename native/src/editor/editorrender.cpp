@@ -1,6 +1,7 @@
 // editorrender.cpp - see editorrender.h.
 #include "editorrender.h"
 #include "model/utf8.h"
+#include <set>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -77,6 +78,8 @@ void EditorRenderer::text(Canvas &c, const std::string &font, const std::string 
     void *f = c.image(font);
     if (!f || utf8.empty())
         return;
+    if (c.draw_text(f, utf8, x, y, w, h, align, alpha)) // the Modern skin: the whole string in a real typeface
+        return;
     const std::string str = ascii_fold(utf8);
     const int gw = 6, gh = c.image_height(f) / 96;
     int tw = (int)str.size() * gw;
@@ -107,6 +110,8 @@ void EditorRenderer::image(Canvas &c, const std::string &name, void *img, int sy
         c.blit(img, 0, sy, x, y, std::min(w, iw), std::min(h, fh), alpha);
         return;
     }
+    if (c.draw_sized(img, x, y, w, h, alpha))
+        return;
     const auto &in = t->second;
     // source columns/rows: [0,l) [l, iw-r) [iw-r, iw); destination middle filled by repeating the source middle
     int sx[3] = {0, in.left, iw - in.right}, sw[3] = {in.left, iw - in.left - in.right, in.right};
@@ -159,18 +164,18 @@ void EditorRenderer::patch_browser(Canvas &c, const Element &e, int x, int y, in
         bool match = !browser_match || browser_match(bank, p);
         if (hl != highlighted.end() && hl->second.count(p) && !hfont.empty()) {
             // a drag's source and target (E298 (L7)): filled in the selection blue, the name in the white font
-            c.fill(nx - 2, ny, 63, 11, Rgba{66, 111, 204, 255});
+            c.fill(nx - 2, ny, 63, 11, graph.drag);
             text(c, hfont, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", 1.0);
             continue;
         }
         if (on && pane == focused_pane) { // the list has the focus: filled, like a drag's entries
-            c.fill(nx - 2, ny, 63, 11, Rgba{65, 111, 204, 255});
+            c.fill(nx - 2, ny, 63, 11, graph.select);
             text(c, hfont.empty() ? font : hfont, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", 1.0);
             continue;
         }
         text(c, font, bank_patch(bank, p), nx, ny, 60, 9, "Top Left", match ? 1.0 : 0.3);
         if (on) { // without the focus the original frames each selected entry (1 px, measured colour)
-            const Rgba fc{65, 111, 204, 255};
+            const Rgba fc = graph.select;
             double l = nx - 2.5, t = ny - 0.5, r = nx + 60.5, b = ny + 10.5;
             c.line(l, t, r, t, fc), c.line(r, t, r, b, fc), c.line(r, b, l, b, fc), c.line(l, b, l, t, fc);
         }
@@ -192,10 +197,11 @@ void EditorRenderer::remote_browser(Canvas &c, const Element &e, int x, int y, i
     }
 }
 
-// ADSTR envelope display: stage geometry measured on the original (init patch; the original builds its stages in
-// the control factory, not yet decompiled): x0 = 4, top = 3, bottom = h - 4 inside the element, 0.47 px per value
-// unit for attack/decay/release, a hold segment of 62 px at sustain 127 .. 94 px at sustain 0, a ~29 px sustain-time
-// segment (flat at 64), gradient fill under the curve, line in ForeColor, 7x7 handles, a marker at the slope end.
+// ADSTR envelope display, the original's geometry (E657: its layout code read statically, confirmed to the px on
+// captures of Access's plug-in at 209 and 225 px): 452 units across over w - 7 px, a handle drawn at floor(units *
+// scale) + 3 (kept unrounded here, so a dragged handle gives its value back). Attack ends at 3 + A, decay 2 + D further, the sustain point is fixed at 260 and the slope's end at 323, release
+// 2 + R after it - so all of it always fits. Up: 127 units over h - 7 px, the slope's end at sustain + T * 63 / 127
+// - 31. Gradient fill under the curve, line in ForeColor, 7x7 handles, a marker at the slope end.
 EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y, int part) const
 {
     const std::string &first = e.get("Parameter"); // "<Envelope>/Attack"
@@ -203,12 +209,12 @@ EditorRenderer::EnvGeom EditorRenderer::env_geom(const Element &e, int x, int y,
     int A = values(g + "Attack", part), D = values(g + "Decay", part), S = values(g + "Sustain", part);
     int T = values(g + "Sustain Time", part), R = values(g + "Release", part);
     EnvGeom q;
-    const double k = 0.47;
+    q.s = (e.w - 7) / 452.0;
     q.top = y + 3, q.bottom = y + e.h - 4, q.h = q.bottom - q.top;
-    q.x0 = x + 4, q.x1 = q.x0 + A * k, q.x2 = q.x1 + 62 * std::pow(D / 127.0, 1.07);
-    q.x3 = q.x2 + 62 + (127 - S) * 0.252, q.x4 = q.x3 + 29, q.x5 = q.x4 + R * 0.457;
-    q.ys = q.bottom - S / 127.0 * q.h;
-    q.yt = std::max(q.top, std::min(q.bottom, q.ys - (T - 64) / 63.0 * q.h * 0.5)); // slope: up for T > 64
+    auto px = [&](double u) { return x + 3 + u * q.s; };
+    auto py = [&](double v) { return q.top + (127 - std::max(0.0, std::min(127.0, v))) * q.h / 127; };
+    q.x0 = x + 3, q.x1 = px(3 + A), q.x2 = px(5 + A + D), q.x3 = px(260), q.x4 = px(323), q.x5 = px(325 + R);
+    q.ys = py(S), q.yt = py(S + T * 63 / 127.0 - 31);
     return q;
 }
 
@@ -217,8 +223,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
     const EnvGeom q = env_geom(e, x, y, part);
     const double top = q.top, bottom = q.bottom, h = q.h, x0 = q.x0, x1 = q.x1, x2 = q.x2, x3 = q.x3, x4 = q.x4,
                  x5 = q.x5, ys = q.ys, yt = q.yt;
-    // curve y for every column x0..x5
-    auto curve = [&](double px) {
+    auto curve_at = [&](double px) {
         if (px <= x1)
             return x1 > x0 ? bottom - (px - x0) / (x1 - x0) * h : top;
         if (px <= x2) {
@@ -233,27 +238,29 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         return bottom + (yt - bottom) * std::pow(1 - t, 3.0);
     };
     int cx0 = (int)std::floor(x0), cx1 = (int)std::ceil(x5);
-    // gradient fill under the curve, row by row
+    std::vector<double> curve; // y for every column cx0..cx1, once: the fill below asks for each in every row
+    for (int px = cx0; px <= cx1; px++)
+        curve.push_back(curve_at(px));
+    // gradient fill under the curve, row by row; one span per run of columns under the curve (a row can cross it
+    // twice: decay down to a low sustain, then the slope up - the original leaves the gap between them empty)
     for (int row = (int)top; row < (int)bottom; row++) {
-        int a = -1, b = -1;
-        for (int px = cx0; px <= cx1; px++)
-            if (curve(px) <= row) {
-                if (a < 0)
-                    a = px;
-                b = px;
-            }
-        if (a < 0)
-            continue;
         double f = (row - top) / h;
-        Rgba col{(uint8_t)(133 + (38 - 133) * f), (uint8_t)(147 + (42 - 147) * f), (uint8_t)(167 + (48 - 167) * f),
-                 (uint8_t)(255 * alpha)};
-        c.fill(a, row, b - a + 1, 1, col);
+        const Rgba &t = graph.fill_top, &bo = graph.fill_bottom;
+        auto mix = [f](uint8_t p, uint8_t q) { return (uint8_t)std::lround(p + (q - p) * f); };
+        Rgba col{mix(t.r, bo.r), mix(t.g, bo.g), mix(t.b, bo.b), (uint8_t)(mix(t.a, bo.a) * alpha)};
+        for (int px = cx0, a = -1; px <= cx1 + 1; px++) {
+            const bool under = px <= cx1 && curve[(size_t)(px - cx0)] <= row;
+            if (under && a < 0)
+                a = px;
+            else if (!under && a >= 0)
+                c.fill(a, row, px - a, 1, col), a = -1;
+        }
     }
-    Rgba fc = e.fore;
+    Rgba fc = graph.env_line.a ? graph.env_line : e.fore;
     fc.a = (uint8_t)(255 * alpha);
     double py = bottom;
     for (int px = cx0; px <= cx1; px++) {
-        double cy = curve(px);
+        double cy = curve[(size_t)(px - cx0)];
         c.line(px - 1 + 0.5, py + 0.5, px + 0.5, cy + 0.5, fc);
         py = cy;
     }
@@ -262,7 +269,7 @@ void EditorRenderer::envelope(Canvas &c, const Element &e, int x, int y, int par
         int hw = c.image_width(hd), hh = c.image_height(hd);
         double pts[5][2] = {{x1, top}, {x2, ys}, {x3, ys}, {x4, yt}, {x5, bottom}};
         for (auto &pt : pts)
-            c.blit(hd, 0, 0, (int)std::lround(pt[0]) - hw / 2, (int)std::lround(pt[1]) - hh / 2, hw, hh, alpha);
+            c.blit(hd, 0, 0, (int)std::floor(pt[0]) - hw / 2, (int)std::floor(pt[1]) - hh / 2, hw, hh, alpha);
     }
 }
 
@@ -274,7 +281,9 @@ EditorRenderer::FilterGeom EditorRenderer::filter_geom(const Element &e, int x, 
     std::string res = cut.substr(0, cut.rfind('/') + 1) + "Resonance";
     int cv = values(cut, part), rv = values(res, part);
     FilterGeom q;
-    q.top = y + 4, q.base = y + e.h / 2 - 3;
+    // a skin may give the rows of the peak at full resonance and of the level itself (Modern: its scope grid's lines)
+    const std::string &top = e.get("CurveTop"), &base = e.get("CurveBase");
+    q.top = y + (top.empty() ? 4 : atoi(top.c_str())), q.base = y + (base.empty() ? e.h / 2 - 3 : atoi(base.c_str()));
     // the highpass handle sits 5 px right of the lowpass mapping, the bandpass 1 px (measured)
     q.x_off = e.type == "HP4Response" ? 5 : e.type == "BP4Response" ? 1 : 0;
     q.hx = x + 7 + cv / 127.0 * (e.w - 21) + q.x_off, q.hy = q.base - rv / 127.0 * (q.base - q.top);
@@ -384,15 +393,21 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
     if (e.type == "ADSTREnvelope") {
         const EnvGeom q = env_geom(e, x, y, part);
         if (name == "Attack")
-            return clamp((hx - q.x0) / 0.47);
+            return clamp((hx - q.x0) / q.s - 3);
         if (name == "Decay")
-            return clamp(127 * std::pow(std::max(0.0, hx - q.x1) / 62, 1 / 1.07));
+            return clamp((hx - q.x1) / q.s - 2);
+        const int S = values(param.substr(0, param.rfind('/') + 1) + "Sustain", part);
         if (name == "Sustain")
             return clamp((q.bottom - hy) / q.h * 127);
-        if (name == "Sustain Time")
-            return clamp(64 + (q.ys - hy) / (q.h * 0.5) * 63);
+        if (name == "Sustain Time") { // the slope's level back to T: level = S + T * 63 / 127 - 31
+            const int T = values(param, part);
+            const double level = (q.bottom - hy) / q.h * 127, now = S + T * 63 / 127.0 - 31;
+            if (hy == q.yt && (now >= 127 || now <= 0))
+                return T; // grabbed where its clamped level draws it, not moved yet: no jump (dragging on moves it)
+            return clamp((level - S + 31) * 127 / 63);
+        }
         if (name == "Release")
-            return clamp((hx - q.x4) / 0.457);
+            return clamp((hx - q.x4) / q.s - 2);
         return 0;
     }
     const FilterGeom q = filter_geom(e, x, y, part);
@@ -404,7 +419,7 @@ int EditorRenderer::graph_value(const Element &e, int x, int y, int part, const 
 void EditorRenderer::filter_response(Canvas &c, const Element &e, int x, int y, int part)
 {
     const FilterGeom q = filter_geom(e, x, y, part);
-    const Rgba col{0, 25, 65, 255};
+    const Rgba col = graph.filter_line;
     double left = x + 3, right = x + e.w - 3, bottom = y + e.h - 1;
     double base = q.base, hx = q.hx - q.x_off, hy = q.hy;
     double drop = (bottom - base) / 3;
@@ -477,7 +492,7 @@ void EditorRenderer::osc_hypersaw(Canvas &c, const Element &e, int x, int y, int
         double h = i == lines - 1 ? e.h * last : e.h;
         int top = (int)(bottom - h);
         if (bottom > top)
-            c.fill(hypersaw_x(i, s, e.w, x), top, 1, bottom - top, e.fore);
+            c.fill(hypersaw_x(i, s, e.w, x), top, 1, bottom - top, graph.display_fore.a ? graph.display_fore : e.fore);
     }
 }
 
@@ -506,27 +521,33 @@ int EditorRenderer::arp_cell(const Element &e, int x, int px)
     return std::max(0, std::min(31, (px - x - 1) / std::max(1, e.w / 32)));
 }
 
+bool EditorRenderer::arp_step(const Element &e, int x, int y, int part, int i, ArpStep &s) const
+{
+    auto value = [&](int step, const char *what) {
+        return values("Arpeggiator User Pattern/Step " + std::to_string(step + 1) + " " + what, part);
+    };
+    if (!value(i, "Bitfield"))
+        return false;
+    // the note lasts until the next step that is on: the length applies to the step plus the following off steps
+    while (i + s.span < 32 && !value(i + s.span, "Bitfield"))
+        s.span++;
+    arp_step_geometry(e, x, y, i, s.cx, s.bottom);
+    s.cell = std::max(1, e.w / 32);
+    s.vel = std::max(0, std::min(127, value(i, "Velocity")));
+    s.r = std::min(s.span * s.cell - 1, (int)std::lround(arp_step_width(value(i, "Length")) * (double)s.span));
+    return true;
+}
+
 EditorRenderer::ArpGrab EditorRenderer::arp_grab(const Element &e, int x, int y, int part, int px, int py) const
 {
     ArpGrab g;
-    const int cell = std::max(1, e.w / 32);
-    auto on = [&](int i) { return values("Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " Bitfield", part) != 0; };
     for (int i = 0; i < 32; i++) {
-        if (!on(i))
+        ArpStep s;
+        if (!arp_step(e, x, y, part, i, s) || px < s.cx - 1 || px >= s.cx - 1 + s.span * s.cell)
             continue;
-        int span = 1;
-        while (i + span < 32 && !on(i + span))
-            span++;
-        int cx, bottom;
-        arp_step_geometry(e, x, y, i, cx, bottom);
-        if (px < cx - 1 || px >= cx - 1 + span * cell)
-            continue;
-        const std::string st = "Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " ";
-        const int vel = std::max(0, std::min(127, values(st + "Velocity", part)));
-        const int r = std::min(span * cell - 1, (int)std::lround(arp_step_width(values(st + "Length", part)) * (double)span));
-        g.step = i, g.span = span;
-        g.length = px >= cx + r - 8;
-        g.velocity = py <= bottom - vel + 8;
+        g.step = i, g.span = s.span;
+        g.length = px >= s.cx + s.r - 8;
+        g.velocity = py <= s.bottom - s.vel + 8;
         return g;
     }
     return g;
@@ -534,25 +555,15 @@ EditorRenderer::ArpGrab EditorRenderer::arp_grab(const Element &e, int x, int y,
 
 void EditorRenderer::arp_edit(Canvas &c, const Element &e, int x, int y, int part)
 {
-    const Rgba border{192, 192, 192, 255};
+    const Rgba border = graph.arp_border, fore = graph.display_fore.a ? graph.display_fore : e.fore;
     const double a = 0.38;
-    const int cell = std::max(1, e.w / 32); // as arp_grab and arp_step_geometry (review B20: was a fixed 20)
     for (int i = 0; i < 32; i++) {
-        std::string st = "Arpeggiator User Pattern/Step " + std::to_string(i + 1) + " ";
-        if (!values(st + "Bitfield", part))
+        ArpStep s;
+        if (!arp_step(e, x, y, part, i, s))
             continue;
-        int vel = std::max(0, std::min(127, values(st + "Velocity", part)));
-        // the note lasts until the next step that is on: the length applies to the step plus the following off steps
-        int span = 1;
-        while (i + span < 32 &&
-               !values("Arpeggiator User Pattern/Step " + std::to_string(i + span + 1) + " Bitfield", part))
-            span++;
-        int r = std::min(span * cell - 1, (int)std::lround(arp_step_width(values(st + "Length", part)) * (double)span));
-        int cx, bottom;
-        arp_step_geometry(e, x, y, i, cx, bottom);
-        int top = bottom - vel;
+        const int cx = s.cx, bottom = s.bottom, r = s.r, vel = s.vel, top = bottom - vel;
         if (r > 0 && vel > 1) // translucent fill inside the frame
-            c.fill(cx, top + 1, r, vel - 1, Rgba{e.fore.r, e.fore.g, e.fore.b, (uint8_t)std::lround(a * 255)});
+            c.fill(cx, top + 1, r, vel - 1, Rgba{fore.r, fore.g, fore.b, (uint8_t)std::lround(a * 255)});
         c.fill(cx - 1, top, r + 2, 1, border);    // top
         c.fill(cx - 1, bottom, r + 2, 1, border); // bottom
         c.fill(cx - 1, top, 1, vel + 1, border);  // left
@@ -591,7 +602,7 @@ void EditorRenderer::osc_classic(Canvas &c, const Element &e, int x, int y, int 
         int k0 = std::min(63, (int)k), k1 = std::min(63, k0 + 1);
         return sv[k0] + (sv[k1] - sv[k0]) * (k - k0 > 1 ? 1 : k - k0);
     };
-    Rgba fillc{182, 200, 228, 255}, linec{91, 100, 114, 255};
+    const Rgba fillc = graph.osc_fill, linec = graph.osc_line;
     // one curve pixel per column at floor(y) (the original's 2:1 saw shows pixel pairs), fill between curve and centre
     int midrow = (int)std::lround(mid), r = midrow, prev_ry = midrow;
     for (int i = 0; i <= w; i++) { // the curve runs one column past the closing edge
@@ -634,6 +645,86 @@ std::vector<std::string> EditorRenderer::inactive_inputs(const std::string &para
         return {"Soft Knobs/Destination " + param.substr(19)};
     const Parameter *p = cond_.find(param);
     return p ? cond_.inputs(p->condition) : std::vector<std::string>();
+}
+
+std::vector<std::string> EditorRenderer::shown_inputs(const std::string &param) const
+{
+    std::vector<std::string> out;
+    std::vector<const Element *> path;
+    std::function<void(const Element &)> walk = [&](const Element &e) {
+        path.push_back(&e);
+        if (e.get("Parameter") == param)
+            for (const Element *a : path)
+                for (const std::string &in : cond_.inputs(a->get("Condition")))
+                    if (std::find(out.begin(), out.end(), in) == out.end())
+                        out.push_back(in);
+        for (auto &ch : e.children)
+            walk(ch);
+        path.pop_back();
+    };
+    for (auto &e : layout_.elements)
+        walk(e);
+    return out;
+}
+
+std::map<std::string, int> EditorRenderer::best_view(const std::vector<std::string> &params,
+                                                     const std::function<bool(const std::string &)> &switchable,
+                                                     int &shown)
+{
+    std::vector<std::string> sw;
+    for (const std::string &p : params)
+        for (const std::string &in : shown_inputs(p))
+            if (switchable(in) && std::find(sw.begin(), sw.end(), in) == sw.end())
+                sw.push_back(in);
+    const ValueFn keep = values;
+    std::map<std::string, int> now, cur;
+    std::vector<int> lo, hi, v;
+    for (const std::string &s : sw) {
+        now[s] = keep(s, part);
+        const Parameter *q = cond_.find(s);
+        lo.push_back(q ? q->min : 0);
+        hi.push_back(q ? std::min(q->max, q->min + 63) : 0);
+    }
+    v = lo;
+    cur = now;
+    auto count = [&]() {
+        std::set<std::string> seen;
+        for (const Hit &h : visible_controls(true))
+            if (std::find(params.begin(), params.end(), h.element->get("Parameter")) != params.end())
+                seen.insert(h.element->get("Parameter"));
+        return (int)seen.size();
+    };
+    shown = count();
+    std::map<std::string, int> best = now;
+    int best_changes = 0;
+    values = [&](const std::string &path, int pt) {
+        auto it = cur.find(path);
+        return it != cur.end() ? it->second : keep(path, pt);
+    };
+    for (int tried = 0; !sw.empty() && tried < 512; tried++) { // every combination of the switches' values
+        int changes = 0;
+        for (size_t i = 0; i < sw.size(); i++) {
+            cur[sw[i]] = v[i];
+            changes += v[i] != now[sw[i]];
+        }
+        const int n = count();
+        if (n > shown || (n == shown && changes < best_changes))
+            best = cur, shown = n, best_changes = changes;
+        size_t i = 0;
+        for (; i < sw.size(); i++) {
+            if (++v[i] <= hi[i])
+                break;
+            v[i] = lo[i];
+        }
+        if (i == sw.size())
+            break;
+    }
+    values = keep;
+    std::map<std::string, int> out;
+    for (const auto &kv : best)
+        if (kv.second != now[kv.first])
+            out.insert(kv);
+    return out;
 }
 
 // an element's own part: controls with Part >= 0 are bound to that part (the part strips: Part 0..15); containers'
@@ -733,7 +824,7 @@ void EditorRenderer::draw(Canvas &c, const Element &e, int ox, int oy, int inher
     if (is_midi_indicator(param)) // the Snow skin's part meter (E509): the part's MIDI activity, 0..127 like the VUSlider
         v = meter ? meter(pt) : 0;
 
-    if (e.type == "PatchBrowser")
+    if (e.type == "PatchBrowser" && graph.skin_numbers)
         browser_numbers(c, e, x, y);
     // the picture, chosen once (review B19: the bitmap and the name for its tiling were chosen apart and disagreed
     // for a pressed inactive control): inactive controls with a DisabledBack strip use it at full opacity (the
@@ -849,9 +940,15 @@ bool EditorRenderer::hit(const Element &e, int ox, int oy, int inherited, int px
     bool inside = px >= x && px < x + e.w && py >= y && py < y + e.h;
     if (slack < 0) // graph_hit_test: only the filter / envelope displays
         inside = inside && (e.type == "ADSTREnvelope" || is_filter_display(e));
-    if (slack > 0) // the second pass: only the small arrow buttons, a few px taller
+    if (slack > 0) { // the second pass: only the small arrow buttons, a few px taller, and the keys with a HitPad
         inside = (e.type == "IncButton" || e.type == "DecButton") && e.h < 12 && px >= x && px < x + e.w &&
                  py >= y - slack && py < y + e.h + slack;
+        // HitPad="x,y" (the Modern skin's 17 x 13 on/off keys): that much beside, above and below counts too
+        if (const std::string &pad = e.get("HitPad"); !pad.empty()) {
+            const int dx = atoi(pad.c_str()), dy = atoi(pad.c_str() + pad.find(',') + 1);
+            inside = px >= x - dx && px < x + e.w + dx && py >= y - dy && py < y + e.h + dy;
+        }
+    }
     bool disabled = e.get("Enabled") == "false";
     // the Snow's MIDI Indicator is a display (E509), not a control: no drag, no hit
     if (inside && !e.get("Parameter").empty() && !is_midi_indicator(e.get("Parameter")) &&
@@ -959,7 +1056,8 @@ Hit EditorRenderer::hit_test(int px, int py, bool include_disabled) const
     for (auto &e : layout_.elements)
         hit(e, 0, 0, -1, px, py, h, include_disabled);
     // nothing hit: the small arrow buttons (17 x 9 px, the browser's bank arrows) take a click up to 4 px above or
-    // below them - our own addition, the user found them hard to hit (#19)
+    // below them - our own addition, the user found them hard to hit (#19); the Modern skin's on/off keys likewise
+    // by their HitPad (an exact hit on another control keeps priority: no click area overlaps a neighbour's)
     if (!h.element)
         for (auto &e : layout_.elements)
             hit(e, 0, 0, -1, px, py, h, include_disabled, std::string(), false, 4);

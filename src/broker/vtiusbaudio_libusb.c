@@ -46,6 +46,7 @@ static struct {
     struct libusb_transfer *rt[NR], *wt[NW];
     int wfree[NW];
     pthread_mutex_t mx;
+    pthread_mutex_t lead; // held from the first IN submit to the end of the OUT lead-in: in_cb waits for it
     pthread_t ev;
     uint32_t rate;         // the wanted rate (SET_CUR), 44100 or 48000
     unsigned pattern;      // nominal pattern position (44/45 at 44.1 kHz, 48 at 48 kHz)
@@ -58,7 +59,7 @@ static struct {
     int diag;
     uint64_t d_pk, d_ok, d_bad, d_bytes, d_nonzero, d_next;
     uint8_t d_head[16];
-    int16_t pcm[(NP + 5000) * 49 * IN_CH]; // one transfer, or a filled gap of up to 5 s
+    int16_t pcm[NP * 49 * IN_CH]; // one transfer; a filled gap goes out in pieces of that size
 } S;
 
 static double now_ms(void)
@@ -135,6 +136,11 @@ static uint32_t fill_silence(uint64_t packets) // nominal pattern, delivered in 
 
 static void in_cb(struct libusb_transfer *t)
 {
+    // the first IN transfer can come back while stream_start still queues the OUT lead-in: both would take from the out
+    // source and the packet pattern, and the mirror would overtake the lead-in. Here and not in event_thread: vticore's
+    // event thread serves the same libusb context
+    pthread_mutex_lock(&S.lead);
+    pthread_mutex_unlock(&S.lead);
     if (!S.running || t->status == LIBUSB_TRANSFER_CANCELLED || t->status == LIBUSB_TRANSFER_NO_DEVICE) {
         pthread_mutex_lock(&S.mx);
         S.in_flight--;
@@ -213,13 +219,10 @@ static void in_cb(struct libusb_transfer *t)
     S.frames += frames;
     S.delivered_ms += (uint64_t)t->num_iso_packets;
     if (S.frames >= S.next_log) {
-        const uint64_t *z = S.ps.size;
-        vti_log("usbaudio: %llu frames, packets 43/44/45: %llu/%llu/%llu, errors %llu, stalled %llu ms; out of range "
-                "(silence): empty %llu, 1-42 %llu, 46 %llu, 47-49 %llu, more %llu",
-                (unsigned long long)S.frames, (unsigned long long)z[VTI_PKT_43], (unsigned long long)z[VTI_PKT_44],
-                (unsigned long long)z[VTI_PKT_45], (unsigned long long)S.errs, (unsigned long long)S.gaps,
-                (unsigned long long)z[VTI_PKT_EMPTY], (unsigned long long)z[VTI_PKT_SHORT],
-                (unsigned long long)z[VTI_PKT_46], (unsigned long long)z[VTI_PKT_48K], (unsigned long long)z[VTI_PKT_LONG]);
+        char pk[200];
+        vti_pktstat_line(&S.ps, pk, sizeof pk);
+        vti_log("usbaudio: %llu frames, errors %llu, stalled %llu ms; %s", (unsigned long long)S.frames,
+                (unsigned long long)S.errs, (unsigned long long)S.gaps, pk);
         S.next_log += (uint64_t)S.rate * 60;
     }
     if (libusb_submit_transfer(t)) {
@@ -284,6 +287,7 @@ static int stream_start(void)
         return -1;
     }
     int in_ok = 0;
+    pthread_mutex_lock(&S.lead);
     for (int i = 0; i < NR; i++) {
         pthread_mutex_lock(&S.mx);
         S.in_flight++;
@@ -304,6 +308,7 @@ static int stream_start(void)
         send_out(lead, NULL, n);
         done += n;
     }
+    pthread_mutex_unlock(&S.lead);
     vti_log("usbaudio: streaming %.1f kHz on libusb (IN EP 0x82 %d ch, OUT EP 0x01 %d ch, frame pattern mirrored)",
             S.rate / 1000.0, IN_CH, OUT_CH);
     return in_ok ? 0 : -1;
@@ -384,6 +389,7 @@ int vla_start(libusb_context *ctx, libusb_device_handle *h, uint32_t rate, vla_i
         vla_stop();
     memset(&S, 0, sizeof S);
     pthread_mutex_init(&S.mx, NULL);
+    pthread_mutex_init(&S.lead, NULL);
     S.ctx = ctx, S.h = h, S.in = in, S.out = out, S.user = user;
     S.rate = vti_rate_valid(rate);
     S.next_log = (uint64_t)S.rate * 60;

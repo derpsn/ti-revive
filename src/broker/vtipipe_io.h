@@ -5,8 +5,18 @@
 #pragma once
 #include <windows.h>
 
-// Read exactly n bytes. Returns 0, or -1 on error/disconnect.
-static int vtipipe_read(HANDLE h, void *buf, DWORD n)
+// Waits for `ov` as long as *alive is set (looked at twice a second), then cancels it. A CancelIoEx from the thread that
+// drops the client is not enough: it misses an operation that starts just after it, and that one waited for ever.
+static int vtipipe_done(HANDLE h, OVERLAPPED *ov, DWORD *n, volatile LONG *alive)
+{
+    while (WaitForSingleObject(ov->hEvent, 500) == WAIT_TIMEOUT)
+        if (!*alive)
+            CancelIoEx(h, ov);
+    return GetOverlappedResult(h, ov, n, TRUE);
+}
+
+// Read exactly n bytes. Returns 0, or -1 on error/disconnect or when *alive went to 0.
+static int vtipipe_read(HANDLE h, void *buf, DWORD n, volatile LONG *alive)
 {
     OVERLAPPED ov = {0};
     ov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
@@ -19,7 +29,7 @@ static int vtipipe_read(HANDLE h, void *buf, DWORD n)
             rc = -1;
             break;
         }
-        if (!GetOverlappedResult(h, &ov, &r, TRUE) || !r) {
+        if (!vtipipe_done(h, &ov, &r, alive) || !r) {
             rc = -1;
             break;
         }
@@ -29,8 +39,8 @@ static int vtipipe_read(HANDLE h, void *buf, DWORD n)
     return rc;
 }
 
-// Write all n bytes. Returns 0, or -1 on error/disconnect.
-static int vtipipe_write(HANDLE h, const void *buf, DWORD n)
+// Write all n bytes. Returns 0, or -1 on error/disconnect or when *alive went to 0.
+static int vtipipe_write(HANDLE h, const void *buf, DWORD n, volatile LONG *alive)
 {
     OVERLAPPED ov = {0};
     ov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
@@ -38,7 +48,7 @@ static int vtipipe_write(HANDLE h, const void *buf, DWORD n)
     int rc = 0;
     if (!WriteFile(h, buf, n, NULL, &ov) && GetLastError() != ERROR_IO_PENDING)
         rc = -1;
-    else if (!GetOverlappedResult(h, &ov, &w, TRUE) || w != n)
+    else if (!vtipipe_done(h, &ov, &w, alive) || w != n)
         rc = -1;
     CloseHandle(ov.hEvent);
     return rc;

@@ -24,6 +24,7 @@ extern "C" {
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -69,6 +70,18 @@ int main(int argc, char **argv)
             a = b + 1;
         }
     }
+    // note: checked here too. A number above 127 became a status byte in the middle of the message
+    std::vector<uint8_t> note_on, note_off;
+    if (cmd == "note" && argc >= 3) {
+        const int n = atoi(argv[2]), vel = argc > 4 ? atoi(argv[4]) : 100;
+        if (n < 0 || n > 127 || vel < 0 || vel > 127) {
+            fprintf(stderr, "virusctl: note and velocity are 0..127\n");
+            return 1;
+        }
+        note_on = {0x90, (uint8_t)n, (uint8_t)vel}, note_off = {0x80, (uint8_t)n, 0};
+        if (refused(note_on) || refused(note_off))
+            return 1;
+    }
     vti::Broker broker;
     if (const char *ep = getenv("VIRUSCTL_BROKER")) // another socket (tests: one nobody serves, never the Virus)
         broker.set_endpoint(ep);
@@ -106,14 +119,13 @@ int main(int argc, char **argv)
         return ok ? 0 : 1;
     }
     if (cmd == "note" && argc >= 3) {
-        int n = atoi(argv[2]), ms = argc > 3 ? atoi(argv[3]) : 500, vel = argc > 4 ? atoi(argv[4]) : 100;
-        auto on = vti::usbmidi_pack({0x90, (uint8_t)n, (uint8_t)vel}, CABLE_PLUGIN);
-        auto off = vti::usbmidi_pack({0x80, (uint8_t)n, 0}, CABLE_PLUGIN);
-        broker.write(EP_PLUGIN_OUT, on.data(), on.size());
+        const int ms = argc > 3 ? std::max(0, atoi(argv[3])) : 500;
+        const auto on = vti::usbmidi_pack(note_on, CABLE_PLUGIN), off = vti::usbmidi_pack(note_off, CABLE_PLUGIN);
+        bool ok = broker.write(EP_PLUGIN_OUT, on.data(), on.size());
         std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-        broker.write(EP_PLUGIN_OUT, off.data(), off.size());
-        printf("note %d %d ms\n", n, ms);
-        return 0;
+        ok = broker.write(EP_PLUGIN_OUT, off.data(), off.size()) && ok;
+        printf("note %d %d ms%s\n", note_on[1], ms, ok ? "" : ": FAILED");
+        return ok ? 0 : 1;
     }
 #ifdef __linux__
     if (cmd == "timing") {
@@ -148,7 +160,15 @@ int main(int argc, char **argv)
         char name[64];
         snprintf(name, sizeof name, VTI_AUDIO_SHM_LINUX, (unsigned)getuid());
         int fd = shm_open(name, O_RDONLY, 0);
-        auto *shm = (const vti_audio_shm *)mmap(nullptr, sizeof(vti_audio_shm), PROT_READ, MAP_SHARED, fd, 0);
+        void *map = fd < 0 ? MAP_FAILED : mmap(nullptr, sizeof(vti_audio_shm), PROT_READ, MAP_SHARED, fd, 0);
+        if (fd >= 0)
+            close(fd); // the mapping stays
+        if (map == MAP_FAILED) {
+            fprintf(stderr, "virusctl: cannot map the audio ring\n");
+            broker.audio(false);
+            return 1;
+        }
+        auto *shm = (const vti_audio_shm *)map;
         // MIDI clock like the original's (24 ppqn at 120 BPM = every 918.75 frames), each tick stamped with its frame
         std::atomic<bool> clk_stop{false};
         std::mutex wmu;
@@ -250,18 +270,20 @@ int main(int argc, char **argv)
                 }
             }
         });
+        bool ok = true;
         for (auto &one : sysex) {
             auto pk = vti::usbmidi_pack(one, CABLE_PLUGIN);
-            if (!broker.write(EP_PLUGIN_OUT, pk.data(), pk.size())) {
+            if (!(ok = broker.write(EP_PLUGIN_OUT, pk.data(), pk.size()))) {
                 fprintf(stderr, "virusctl: write failed\n");
-                return 1;
+                break;
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-        broker.on_rx(nullptr);
+        if (ok)
+            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+        broker.on_rx(nullptr); // on every way out: the handler uses this block's variables
         if (out)
             fclose(out);
-        return 0;
+        return ok ? 0 : 1;
     }
     fprintf(stderr, "usage: virusctl state | set <path> <value> [part] | note <note> [ms] [velocity] | sysex <hex> [ms] [file]\n");
     return 2;

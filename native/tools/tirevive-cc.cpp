@@ -73,6 +73,9 @@ static int usage()
 #ifndef TIREVIVE_VERSION
 #define TIREVIVE_VERSION "0.0.0"
 #endif
+#ifndef TIREVIVE_RELEASE // with "-rcN" in a test build from a tag (native/CMakeLists.txt): for the update check only
+#define TIREVIVE_RELEASE TIREVIVE_VERSION
+#endif
 
 // The Options page's update check by hand: one request to GitHub, the answer into update.txt (updatecheck.h)
 static int update_check()
@@ -85,8 +88,8 @@ static int update_check()
     }
     if (!vti::cc::write_update_state(s))
         fprintf(stderr, "tirevive-cc: %s not written\n", vti::cc::update_state_path().c_str());
-    const std::string v = vti::cc::update_available(TIREVIVE_VERSION, s);
-    printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_VERSION,
+    const std::string v = vti::cc::update_available(TIREVIVE_RELEASE, s);
+    printf("latest release %s, this is %s: %s\n", s.latest.c_str(), TIREVIVE_RELEASE,
            v.empty() ? "up to date" : ("update available at " + vti::cc::release_page_url(v)).c_str());
     if (!v.empty() && !s.newin.empty())
         printf("%s\n", s.newin.c_str());
@@ -141,25 +144,19 @@ static int info(bool raw)
         return 0;
     }
     vti::MemorySync sync(broker);
-    std::string cache = vti::cc::cache_dir();
     for (int bank = 1; bank <= 4; bank++) {
-        std::string name = std::string("RAM ") + (char)('A' + bank - 1);
-        auto fp = sync.bank_info(bank);
-        if (fp.size() != 128) {
-            printf("%s        no answer\n", name.c_str());
+        std::string first;
+        const int current = vti::cc::cache_current(sync, bank, first);
+        if (current < 0) {
+            printf("RAM %c        no answer\n", 'A' + bank - 1);
             continue;
         }
-        vti::Bank b;
-        int current = 0;
-        if (vti::load_bank_file(cache + "/" + name, b))
-            for (int p = 0; p < 128; p++)
-                current += vti::RemoteDevice::single_fingerprint(b[p]) == fp[p];
-        printf("%s        128 programs, %d up to date in the cache", name.c_str(), current);
+        printf("RAM %c        128 programs, %d up to date in the cache", 'A' + bank - 1, current);
         if (current)
-            printf(" (1: %s)", vti::cc::patch_name(b[0]).c_str());
+            printf(" (1: %s)", first.c_str());
         printf("\n");
     }
-    printf("Cache        %s\n", cache.c_str());
+    printf("Cache        %s\n", vti::cc::cache_dir().c_str());
     return 0;
 }
 
@@ -347,18 +344,23 @@ static int option(int argc, char **argv)
     }
     if (argc != 4 || (strcmp(argv[3], "on") && strcmp(argv[3], "off")))
         return usage();
-    std::string err;
-    if (!vti::cc::set_plugin_option(argv[2], !strcmp(argv[3], "on"), err)) {
+    std::string err, state;
+    if (!vti::cc::set_plugin_option(argv[2], !strcmp(argv[3], "on"), err, &state)) {
         fprintf(stderr, "tirevive-cc: %s\n", err.c_str());
         return 1;
     }
-    printf("%s %s; %s.\n", argv[2], argv[3],
-           !strcmp(argv[2], "free-midi-in")              ? "takes effect when the next TI Revive session ends"
-           : !strcmp(argv[2], "midi-signin")             ? "takes effect at the next sign-in"
-           : !strcmp(argv[2], "ctrl-cc")                 ? "takes effect when TI Revive's service starts next"
-           : vti::cc::option_applies_at_once(argv[2]) ? "TI Revive's service picks it up within a few seconds"
-                                                      : "takes effect when the plug-in starts");
+    printf("%s - %s.\n", state.c_str(), vti::cc::option_when(argv[2]));
     return 0;
+}
+
+// ends an observer's connection; false (and says so) if the broker had gone before: nothing came after that
+static bool connection_kept(vti::Broker &broker)
+{
+    const bool kept = broker.connected();
+    broker.close();
+    if (!kept)
+        fprintf(stderr, "tirevive-cc: the connection to the TI Revive broker was lost\n");
+    return kept;
 }
 
 static int watch(int argc, char **argv)
@@ -407,10 +409,9 @@ static int watch(int argc, char **argv)
     }
     printf("Watching (read-only; %s). Ctrl+C ends.\n", have_model ? "parameter names from the Access files"
                                                                   : "no Access files: parameters as numbers");
-    for (int i = 0; secs == 0 || i < secs * 10; i++)
+    for (int i = 0; broker.connected() && (secs == 0 || i < secs * 10); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    broker.close();
-    return 0;
+    return connection_kept(broker) ? 0 : 1;
 }
 
 static volatile sig_atomic_t g_stop_capture;
@@ -420,10 +421,8 @@ static volatile sig_atomic_t g_stop_capture;
 static int capture(int argc, char **argv)
 {
     int secs = 0;
-    char stamp[32];
-    time_t now = time(nullptr);
-    strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", localtime(&now));
-    std::string path = std::string("TI-Revive-capture-") + stamp + ".txt";
+    const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M%S", time(nullptr));
+    std::string path = "TI-Revive-capture-" + stamp + ".txt";
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--seconds") && i + 1 < argc)
             secs = atoi(argv[++i]);
@@ -446,7 +445,7 @@ static int capture(int argc, char **argv)
         fprintf(f, "%s\n", l.c_str());
         fflush(f); // a crash or a pulled cable must not cost the last lines
     });
-    fprintf(f, "TI Revive capture, tirevive-cc %s, started %s. Not in it: the USB audio stream.\n", TIREVIVE_VERSION, stamp);
+    fprintf(f, "TI Revive capture, tirevive-cc %s, started %s. Not in it: the USB audio stream.\n", TIREVIVE_VERSION, stamp.c_str());
     vti::Broker broker;
     broker.set_name("tirevive-cc capture");
     if (!broker.open(err) || !broker.observe([&](uint16_t type, const uint8_t *d, size_t n) {
@@ -466,16 +465,22 @@ static int capture(int argc, char **argv)
            secs ? "It stops by itself." : "Ctrl+C ends.");
     fflush(stdout);
     signal(SIGINT, [](int) { g_stop_capture = 1; });
-    for (int i = 0; !g_stop_capture && (secs == 0 || i < secs * 10); i++)
+    for (int i = 0; !g_stop_capture && broker.connected() && (secs == 0 || i < secs * 10); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    broker.close();
+    const bool kept = connection_kept(broker);
     {
         std::lock_guard<std::mutex> l(mu);
+        if (!kept)
+            fprintf(f, "ENDED: the connection to the broker was lost here\n");
         cap.summary();
         printf("Done: %s (%llu messages lost)\n", path.c_str(), (unsigned long long)cap.lost());
     }
-    fclose(f);
-    return 0;
+    const bool written = !ferror(f); // sticky: also a line lost earlier
+    if (fclose(f) != 0 || !written) {
+        fprintf(stderr, "tirevive-cc: not all of it could be written to %s (disk full?)\n", path.c_str());
+        return 1;
+    }
+    return kept ? 0 : 1;
 }
 
 int main(int argc, char **argv)

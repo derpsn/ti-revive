@@ -25,6 +25,13 @@ inline bool lcd_hover_shows(const std::string &path)
     return !starts("Internal") || starts("Internal MIDI Standard Parameters");
 }
 
+// The LCD's third field: the value before an edit in brackets, like the original's. A message without one ("Virus
+// in use / by another plug-in") leaves the field empty: the brackets alone stood there like a box (user 2026-12-11).
+inline std::string lcd_before(const std::string &before)
+{
+    return before.empty() ? std::string() : "[" + before + "]";
+}
+
 class LcdHover {
 public:
     // the mouse over a shown control: true if the LCD changed

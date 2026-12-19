@@ -242,6 +242,10 @@ terminal or a browser during the render. Two short freezes in the same tests wer
 measured). This is a bug in REAPER's window layer, not in TI Revive: it happens with REAPER's own ReaSynth as well,
 without TI Revive in the project. Until Cockos fixes it, stay in REAPER until the render window has closed.
 
+**The space bar in the DAW (Linux).** Since 0.8.47, keys the editor does not use go on to the DAW, so space starts and
+stops the playback while the TI Revive window is in use; before, they were lost after a click into the editor or with
+the mouse over it. While you type in a text field, the keys stay there. Tested in REAPER 7.86.
+
 **REAPER: a part's volume jumps to the maximum at Stop.** If your MIDI items contain volume controllers (CC 7, as many
 imported MIDI files do at the start), REAPER's *Reset MIDI CC/Pitch to neutral on playback stop* sends CC 7 = 127 when
 you stop, and the Virus turns it into part volume 127; Play brings the item's value back. TI Revive passes every
@@ -278,9 +282,27 @@ control says why, for example "Inactive now: Chorus Type is Off." or "depends on
   <sub>Help note on a greyed-out control. TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</sub>
 </p>
 
+**Sound School (first version, since 0.8.47).** Short guided lessons in the plug-in: ? menu > Sound School... opens them in a window of its own beside the editor, which you can drag anywhere on the screen. 70 lessons in 19 topics, from the oscillators and filters to the effects, the vocoder, the Atomizer, setup and recipes. Each step explains a control, frames it and opens its page. "Set it for me" builds the lesson's sound from the Init patch, as one undo step, and "Hear it before" switches back to the sound before it. Try steps wait while you turn a control through its range, "Show me" turns it slowly for you, and a step can say what to listen for. "Play a note" sounds a note on the lesson's part, for a Virus without keys. A lesson stays on the part it started on and pauses while the editor shows another, and one that changed the sound offers it back at the end. Nothing is stored on the Virus. The texts are our own.
+
+**This is the first version, and it needs your help:** please try the lessons and tell us what does not work and where an explanation is not correct, in a [GitHub report](https://github.com/derpsn/ti-revive/issues/new/choose). Tested with our TI2 on Linux and macOS; on Windows we opened the window and went through steps of one lesson without a Virus.
+
+<p align="center">
+  <img src="docs/images/plugin-sound-school.png" alt="Sound School beside the filter page: step 2 of 7, Hear Filter 1 alone, with the filter controls it talks about framed and the buttons Set it for me and Play a note" width="680"><br>
+  <sub>Sound School: a step of the first filter lesson (Linux). TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</sub>
+</p>
+
+**Modern skin (alpha, since 0.8.47).** A second look for the plug-in window, drawn by TI Revive itself instead of the original's pictures: sharp at every size from 100 to 300 %, with larger and clearer text, and with the original's words and layout on every page. Choose it under ? menu > TI Revive Options... > Skin. The original look stays the default, and you switch back the same way.
+
+**It is an alpha:** used on Linux, macOS and Windows 11 (VM), but not every page was checked on each. Please tell us what looks wrong in a [GitHub report](https://github.com/derpsn/ti-revive/issues/new/choose).
+
+<p align="center">
+  <img src="docs/images/plugin-modern-skin.png" alt="The filter page in the Modern skin: dark panels, round dials with orange marks, the original page tabs and the 16 parts on the left" width="680"><br>
+  <sub>The filter page in the Modern skin (Linux). Not affiliated with Access Music or Kemper.</sub>
+</p>
+
 **Libraries by drag and drop.** Drag a library's .mid or .syx file from Explorer, Finder or your file manager onto one of the two browser panes (since 0.8.35, our own addition: the original takes no file drops). While you drag, the LCD says "Drop to add a library". The file is copied into Personal Libraries (Access Music/Virus TI/Patches in your Documents folder), never over an existing file, and the pane you dropped it on shows it at once; a .syx is saved as a .mid so the original finds it too. Dropping the same library again only shows it. Tested on Linux (REAPER) and Windows 11 (VM, Ableton Live 11); not tested on macOS yet.
 
-**The ? menu.** Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), the MIDI Controller Chart (since 0.8.46, a PDF), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.
+**The ? menu.** Since 0.8.36 the ? at the bottom right opens a menu: Explain the Controls (the help mode above), Sound School (since 0.8.47, see above), Setup Tips for Your DAW (since 0.8.38), the Access manuals (since 0.8.39: Reference, Quickstart, Atomizer and the tutorials, opened from your own Access installation, as the original's menu lists them; a Snow gets its own manuals), the Welcome page and What's New in TI Revive (since 0.8.39), TI Revive Options (since 0.8.47: a window with the plug-in's options, the ones the Control Center's Options page has for the plug-in; point at one to read what it does and when it takes effect), the MIDI Controller Chart (since 0.8.46, a PDF), the TI Revive website, Report a Problem (the GitHub issues), Prepare a Bug Report (since 0.8.42; before: Save Logs for a Bug Report): one text file with the system, the versions and the ends of the plug-in and broker logs, home folder and user name replaced, then GitHub's bug form opens with the version filled in and you attach the file there; nothing is sent by TI Revive. Since 0.8.42 also Download TI Revive (version), when the opt-in update check found a newer release (see Options). Then the detailed log for the next start, and Panic, which sends sustain off and all notes off on all 16 channels.
 
 <p align="center">
   <img src="docs/images/plugin-help-menu.png" alt="The ? menu: Explain the Controls, website, Report a Problem, Save Logs, Detailed Log, Panic" width="680"><br>
@@ -293,6 +315,8 @@ control says why, for example "Inactive now: Chorus Type is Off." or "depends on
   <img src="docs/images/plugin-edit-menu.png" alt="The right-click menu after Randomize Medium: Undo Randomize Medium (Part 1), Compare, the three Randomize amounts, Panic and the editor sizes; the LCD shows 271 parameters, 25 %" width="680"><br>
   <sub>The right-click menu after Randomize (Linux). TI Revive ships no Access files; it draws this look at runtime from the skin in your own Access installer. Not affiliated with Access Music or Kemper.</sub>
 </p>
+
+**Safe library changes.** (since 0.8.47) If another plug-in instance or program changed a library in the meantime, TI Revive does not write over it: it loads the library again and the display asks you to try again. Before the first change to a library file that also holds data TI Revive cannot keep (damaged patches, multis, other SysEx), the original stays next to it as `<file>.bak`.
 
 **RAM backup.** Before TI Revive writes patches into the Virus' RAM banks (SAVE, a drop, swap, rename or sort in the browser, Undo last operation), it saves the patches that would be overwritten in a library of the day, "RAM Backup 2026-10-31" in Personal Libraries (since 0.8.36, our own addition). To get a patch back, drag it from that library onto a RAM slot. If the backup cannot be written, nothing is written to the Virus. Since 0.8.44 a slot about to be overwritten is read from the Virus first whenever the plug-in's copy may be old (always for a SAVE), so a patch you stored on the Virus itself is backed up too; a swap, sort or drop of several patches backs up every slot it overwrites, and closing the plug-in lets queued RAM writes finish first (up to 20 s). Tested on Linux with a TI2 Desktop: the backup and the drag back restored the slot byte for byte; the backup and the restore also on Windows 11 (VM, Ableton Live 11) and macOS (Ableton Live 12). The 0.8.44 changes were tested on Linux (REAPER).
 
@@ -326,7 +350,13 @@ for the Virus.
 
 **"A sync error occurred. Press Stop and Play to clear."** Like the original, the editor shows this when the Virus
 reports several notes in a row that arrived too late for their time stamp while your DAW plays. Stop and Play clears
-it. If it comes back, use a USB port the Virus does not share with other devices; the original gives the same advice. On macOS, notes could come late after an export in 0.8.25 and 0.8.26; since 0.8.27 the plug-in fills the audio cycles Core Audio skips during an export. In 0.8.30 a few notes of an export at a small buffer size (128 samples) still came 3-6 ms late and the message appeared; fixed in 0.8.31 (an export at 48 kHz and 128 samples: 256 of 256 notes on the grid).
+it. If it comes back, use a USB port the Virus does not share with other devices and that is not behind a hub (see "The Virus is behind a USB hub" below). On macOS, notes could come late after an export in 0.8.25 and 0.8.26; since 0.8.27 the plug-in fills the audio cycles Core Audio skips during an export. In 0.8.30 a few notes of an export at a small buffer size (128 samples) still came 3-6 ms late and the message appeared; fixed in 0.8.31 (an export at 48 kHz and 128 samples: 256 of 256 notes on the grid).
+
+**"The Virus is behind a USB hub"** (since 0.8.47). When the Virus is connected through a USB hub (a separate hub,
+a dock, or a hub inside the computer: front-panel ports often go through one, some rear ports too), the plug-in says so on its display after the bank sync, and the
+broker log names the hubs. The Virus works through a hub, but a hub is one more link that can drop: if notes hang or
+the Virus stops answering, connect it to another port on the computer; when the message stays away after the next start, that port is direct. In #77 a rear port behind a hub on the mainboard lost USB audio at 44.1 and 48 kHz, the port next to it played without errors. The original Virus Control checks the same
+at every start; TI Revive only tells you.
 
 **Start playback a bar or two before the first note (pre-roll or count-in).** The plug-in sends notes to the Virus
 ahead of time to make up for the USB round trip; right at Play, notes in the first quarter second can come late or be
@@ -374,7 +404,7 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
   previous patch, Left and Right to the next or previous column, and load it into the selected part. Holding a key
   runs through the list, and the patch it stops on is loaded. Up and Down tested on Linux (REAPER), Windows 11 (VM,
   Ableton Live 11) and macOS (Ableton Live 12), and by a user on macOS (Logic Pro); Left and Right on Linux (REAPER) and by a user on macOS.
-- **Library folders like the original's** (since 0.8.29): Patch libraries from the original's three places, each its own menu: Personal Libraries (your Documents folder), User Libraries and Public Libraries. On the Mac the factory libraries that Access installs in /Library/Application Support appear under Public Libraries. On Linux only Personal Libraries. To add a library, drop its .mid or .syx file from Explorer, Finder or your file manager onto the browser (since 0.8.35, our own addition: the original takes no file drops). It is copied into Access Music/Virus TI/Patches in your Documents folder, never over an existing file, and the browser shows it at once; a .syx is saved as a .mid so the original finds it too. Copying the file into that folder yourself works as well; it shows up the next time the plug-in is loaded. Damaged patches in a library (dumps of the wrong length) are left out, as in the original; since 0.8.35 the plug-in's log names the library and how many.
+- **Library folders like the original's** (since 0.8.29): Patch libraries from the original's three places, each its own menu: Personal Libraries (your Documents folder), User Libraries and Public Libraries. On the Mac the factory libraries that Access installs in /Library/Application Support appear under Public Libraries. On Linux only Personal Libraries. To add a library, drop its .mid or .syx file from Explorer, Finder or your file manager onto the browser (since 0.8.35, our own addition: the original takes no file drops). It is copied into Access Music/Virus TI/Patches in your Documents folder, never over an existing file, and the browser shows it at once; a .syx is saved as a .mid so the original finds it too. Copying the file into that folder yourself works as well; it shows up the next time the plug-in is loaded. Damaged patches in a library (dumps of the wrong length) are left out, as in the original; since 0.8.35 the plug-in's log names the library and how many. Since 0.8.47 the Control Center has a LIBRARIES page (in its plain window: at the end of Options): choose another folder to save libraries in (imports, dropped files and Create Empty Library go there; DEFAULT goes back to Documents), and add up to five more folders. The plug-in lists the libraries of all of them, and of the Documents folder, in one Personal Libraries menu; a name found in more than one folder gets a number, such as My Patches (1) and My Patches (2). On Windows the Documents folder is the one Windows names, so a Documents folder moved to another drive is followed (before 0.8.47 it was always the one in your user folder on C:).
 - **Bank sync** takes about one second per preset - the synth itself sends dumps at that speed. Each preset is read
   once; after that every start and reconnect checks the banks and fetches only the presets that changed. Like the
   original, notes you play while it runs are not played.
@@ -467,8 +497,10 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
 - **The LCD shows the control under the mouse** (since 0.8.34), as in the original: its name, its value, the value stored in the patch in brackets, and the part.
 - **The original's start-up page**: "Starting up" with its filling ring while a project opens; "Syncing memory with
   Virus" only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 "Starting up" goes straight to "Syncing memory with Virus" when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).
-- **Editor size:** right-click on an empty spot of the editor (or of the Control Center's Access look; there also
-  *View > Size*) and choose 100 % to 200 %; the plug-in also follows Windows' display scaling. The original images
+- **Editor size:** drag the grip in the editor's bottom-right corner (since 0.8.47, both looks; in Logic and
+  GarageBand the only way, as they do not resize a plug-in from their own window corner, #37) or the window's edge
+  where the DAW allows it, from 100 % to 300 %; right-click on an empty spot > *Editor Back to 100 % Size* goes back
+  (the Control Center's Access look: *View > Size*). The plug-in also follows Windows' display scaling. The original images
   are made for 100 %: at larger sizes and on high-resolution screens (Retina) the system scales them (since 0.8.46),
   and each plug-in keeps its decoded images while it is loaded, so its window reopens fast. The Control Center's
   Access look stretches them too.
@@ -507,7 +539,7 @@ info work next to your DAW; for the RAM bank list, a backup or a restore close t
 such a backup and converts libraries between `.mid` and `.syx`. **Nerd mode** (button or *View > Nerd mode*) shows live what goes between
 TI Revive and the Virus (decoded: notes, parameter changes by name, dumps, bank sync), which programs use the Virus,
 the plug-in's and the broker's logs, and saves all logs for a bug report in
-one file. Since 0.8.42 Nerd mode, the Options page and the RAM banks (on BACKUP & RESTORE) are pages of the Access look, with a scrolling table and the plug-in log's switch on the Options page; the plain window is only used when the Access files are missing. **Record...** writes all traffic to and from the Virus to a file (raw and decoded, with endpoint and cable, from the Virus' first reply on), for bug reports; the audio stream is not in it. It only watches: it never sends anything to the Virus. Its *Options* page (since 0.8.41; also *View > Options*) switches the plug-in's options: lower latency (experimental), the restart of scrambled audio, notes played live skipping the delay (on by default since 0.8.39), even rhythm for played notes, the plug-in log (on by default since 0.8.41), the update check (since 0.8.42, off by default: once a day, when the Control Center opens, it asks GitHub for the newest release, with nothing about you or your setup; the plug-in itself never goes online, it shows a note once and a Download entry in its ? menu; since 0.8.46 What's New in its ? menu starts with that release's "New in" text, and *Include test builds* (off by default) offers test builds too), a Virus TI Snow setting (since 0.8.42, off by default, macOS and Linux: after a quiet second TI Revive's service asks an idle Snow every 4 ms instead of every 1 ms, for less CPU; the first MIDI message after a pause can then come up to 3 ms later), clean first notes after Play (since 0.8.44, on by default: when the DAW reads ahead at Play, TI Revive keeps the difference instead of correcting it on the first notes; notes you play live can then sound up to about 40 ms later until the next correction), and two switches for comparisons with the original (the output delays only on change instead of at every Play/Stop, the timing as before 0.8.35). A change applies from the next start of the plug-in; the update check runs at once and the Snow setting within a few seconds.
+one file. Since 0.8.42 Nerd mode, the Options page and the RAM banks (on BACKUP & RESTORE) are pages of the Access look, with a scrolling table and the plug-in log's switch on the Options page; the plain window is only used when the Access files are missing. **Record...** writes all traffic to and from the Virus to a file (raw and decoded, with endpoint and cable, from the Virus' first reply on), for bug reports; the audio stream is not in it. It only watches: it never sends anything to the Virus. Its *Options* page (since 0.8.41; also *View > Options*) switches the plug-in's options: lower latency (experimental), the restart of scrambled audio, notes played live skipping the delay (on by default since 0.8.39), even rhythm for played notes, the plug-in log (on by default since 0.8.41), the update check (since 0.8.42, off by default: once a day, when the Control Center opens, it asks GitHub for the newest release, with nothing about you or your setup; the plug-in itself never goes online, it shows a note once and a Download entry in its ? menu; since 0.8.46 What's New in its ? menu starts with that release's "New in" text, and *Include test builds* (off by default) offers test builds too), a Virus TI Snow setting (since 0.8.42, off by default, macOS and Linux: after a quiet second TI Revive's service asks an idle Snow every 4 ms instead of every 1 ms, for less CPU; the first MIDI message after a pause can then come up to 3 ms later), clean first notes after Play (since 0.8.44, on by default: when the DAW reads ahead at Play, TI Revive keeps the difference instead of correcting it on the first notes; notes you play live can then sound up to about 40 ms later until the next correction), and two switches for comparisons with the original (the output delays only on change instead of at every Play/Stop, the timing as before 0.8.35). A change applies from the next start of the plug-in; the update check runs at once and the Snow setting within a few seconds. Its *LIBRARIES* page (since 0.8.47) sets where the plug-in saves libraries and which other folders its browser lists in Personal Libraries.
 
 **Restore** (since 0.8.30): *Restore...* (in the Access look: RESTORE) asks for a backup's `RAM B.mid` (or any library), then for the RAM bank to overwrite. Only the programs that differ are written, into the Virus' RAM, the way the plug-in's browser writes them, and each one is read back. Since 0.8.44 it first saves the bank as it is on the Virus to the library "RAM B before restore <date time>" in the Backups folder (if that fails, nothing is written), and a backup reads again what was stored on the Virus while it ran. Unlike Access' Control Center it never writes the Virus' flash. The same from a terminal: `tirevive-cc restore B "RAM B.mid"`.
 
@@ -541,7 +573,13 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 
 - REAPER loads and connects the plug-in; make sure the track is record-armed with a MIDI input and monitoring on.
 - **Virus as sound card**: choose the ASIO device **"TI Revive Audio"** to play your DAW through the Virus
-  outputs and record its inputs (analog in, USB 1, USB 2); buffer 256 samples. No Access driver is needed.
+  outputs and record its inputs (analog in, USB 1, USB 2). No Access driver is needed. Buffer: 64 to 2048
+  samples, 256 by default. DAWs with a buffer field of their own (REAPER) use it; Ableton Live and Cubase take the
+  size from the driver's control panel (Live: *Hardware Setup* in the audio preferences), a menu of sizes since
+  0.8.47 (before, always 256). Tested in Live 11 with our TI2 (128, 512, 2048: Live follows at once); Cubase not
+  tried. Up to 0.8.46 the outputs were chopped at 2048; since 0.8.47 they keep a 512-sample cushion at every size,
+  the output latency the driver reports (checked at 2048 with our TI2 in Live 11, in our
+  Windows 11 VM).
 - **No Windows (WDM) sound card**: the Virus audio function runs on WinUSB and is streamed by TI Revive itself
   (as with the old Access driver), so "Line (Virus TI)" / "Speakers (Virus TI)" no longer appear in Windows;
   use the ASIO device in your DAW. When you update from TI Revive 0.2.x, the audio part of the Virus switches to
@@ -560,7 +598,8 @@ the Virus' flash and can brick it. Since 0.8.43 their buttons are gone from the 
 - Access' **Virus Control Center** (32-bit) does not run on current macOS; for backups use `tirevive-cc` (above).
 - The Virus' audio comes from macOS' own USB audio driver (the "Virus TI" audio device, 44.1 or 48 kHz like the project); unplugging and
   replugging the Virus is detected by the plug-in.
-- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-broker.log`.
+- Logs for bug reports: the plug-in's `diag.log` (see above) and `/tmp/tirevive-broker-<user id>.log` (`id -u` in
+  Terminal prints the id, usually 501; up to 0.8.46 `/tmp/tirevive-broker.log`).
 
 ## Performance and improvements
 
@@ -601,7 +640,7 @@ hardware (TI2 Desktop) - details and raw numbers in [`findings/evidence.md`](fin
   automation lanes) passes. One extreme note flood in a test of ours hung it too.
 - **macOS, after a sleep:** On macOS the Virus' audio can have dropouts after the Mac wakes from sleep: macOS's USB audio can leave it with gaps until the Virus is plugged in again. Since 0.8.39 the plug-in then reconnects the Virus by itself, at most once a minute. If dropouts remain after waking, unplug and replug the Virus.
 - **Dense projects:** with three heavy patches (Main LD, Hrd LD 1, Super Saw) on three channels some notes are lost; any two of them play cleanly. The original Virus Control loses the same notes on the same Virus, so this is the Virus' own limit, not TI Revive's.
-- Checked with ThreadSanitizer and AddressSanitizer (one race in the broker connection found and fixed); 1247 unit
+- Checked with ThreadSanitizer and AddressSanitizer (one race in the broker connection found and fixed); 1364 unit
   tests run with every release build on Windows and Linux, plus four end-to-end tests on Linux in a virtual display
   (two editors of a duplicated track; the Control Center's window, close button and 200 % scaling; the editor reopened).
 
@@ -814,7 +853,7 @@ workflow (job `native-linux`). Details: [`native/README.md`](native/README.md).
 **Broker and Windows tools.** Cross-compiled on Linux with mingw-w64 (the Linux broker with gcc and libusb):
 
 ```sh
-make -C src/broker      # tirevive-broker.exe + test tools (vtiprobe, vtisend, vtiflash), Linux broker / libusb probe
+make -C src/broker      # tirevive-broker.exe + test tools (vtiprobe, vtisend), Linux broker / libusb probe
 make -C src/wrapper     # the 0.7.x wrapper for the original under Wine + the test host vtihost (measurements only)
 make -C src/vtihook     # research tools: IOCTL tracer, injector
 ```
@@ -908,6 +947,7 @@ gives the same as a citation.
 
 [MIT](LICENSE) © 2026 derpsn. Provided as is, without warranty: on Windows this installs a driver
 package and a certificate on your computer; use at your own risk. The programs contain third-party code under its
-own licenses (VST3 SDK, VSTGUI, pugixml, AudioUnitSDK, libusb, winpthreads): see
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which every package includes. The screenshots in `docs/images/`
-and `site/` show the Access look of the plug-in and are not covered by the MIT license.
+own licenses (VST3 SDK, VSTGUI, pugixml, AudioUnitSDK, libusb, winpthreads) and the plug-in carries the typeface IBM
+Plex Sans (SIL Open Font License 1.1): see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which every package
+includes. The screenshots in `docs/images/` and `site/` show the Access look of the plug-in and are not covered by
+the MIT license.

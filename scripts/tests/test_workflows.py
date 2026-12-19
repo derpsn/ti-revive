@@ -37,6 +37,12 @@ class Workflows(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 self.assertRegex(f.read(), r"(?m)^permissions:", os.path.basename(path))
 
+    def test_only_the_deploy_job_may_publish_the_site(self):  # security review 2026-12-18 C8; only the text shows it
+        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "site.yml"), encoding="utf-8") as f:
+            before, deploy = f.read().split("\n  deploy:\n", 1)
+        self.assertNotRegex(before, r":\s*write\b")
+        self.assertEqual(re.findall(r"(?m)^ +([a-z-]+): write$", deploy), ["pages", "id-token"])
+
     def test_no_version_written_into_a_workflow(self):  # audit #34: dev-mac built "0.8.18-dev" for months
         for where, line in lines():
             self.assertNotRegex(line, r"\b\d+\.\d+\.\d+-dev\b", where)
@@ -80,6 +86,27 @@ class ReleaseTag(unittest.TestCase):
         with open(os.path.join(HERE, "..", "..", ".github", "workflows", "build.yml"), encoding="utf-8") as f:
             after = f.read().split("- name: The tag matches the plug-in's version and the release text\n", 1)[1]
         self.assertEqual(after.splitlines()[0].strip(), "if: github.ref_type == 'tag'")
+
+
+@unittest.skipIf(os.name == "nt", "the step runs on ubuntu only")
+class ReleaseNotes(unittest.TestCase):
+    """review item 49: the shell ran what the release text had in `backticks` or $(...); it is text only."""
+
+    def test_the_text_is_not_run_by_the_shell(self):
+        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "build.yml"), encoding="utf-8") as f:
+            block = f.read().split("- name: Create release\n", 1)[1].split("run: |\n", 1)[1]
+        script = "\n".join(line[10:] for line in block.split("          pre=\n", 1)[0].splitlines())
+        self.assertIn("**New in ", script)
+        script = script.replace("**New in ", "Press `touch ran`, $(touch ran) or $HOME.\n**New in ", 1)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["bash", "-e", "-c", script], cwd=d, check=True,
+                           env=dict(os.environ, GITHUB_REF_NAME="v1.2.3-rc4", GITHUB_REPOSITORY="owner/repo"))
+            self.assertEqual(os.listdir(d), ["notes.md"])
+            with open(os.path.join(d, "notes.md"), encoding="utf-8") as f:
+                notes = f.read()
+        self.assertTrue(notes.startswith("**TI Revive 1.2.3-rc4** - "))
+        self.assertIn("(https://github.com/owner/repo#readme)", notes)
+        self.assertIn("Press `touch ran`, $(touch ran) or $HOME.\n", notes)
 
 
 if __name__ == "__main__":

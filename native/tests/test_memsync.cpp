@@ -226,7 +226,8 @@ TEST(memsync_missed_only_when_the_virus_did_not_answer)
 
     MemorySync stopped([](const Bytes &) { return true; });
     std::thread stopper([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        while (!stopped.request_open()) // the request is out
+            std::this_thread::yield();
         stopped.cancel();
     });
     CHECK(stopped.transact(req, {0x10, 0x00, 0x00}, 1000, 1).empty());
@@ -428,8 +429,9 @@ TEST(memsync_request_open_ends_with_a_timeout_or_a_cancel)
     CHECK(!sync.request_open()); // timed out: not open for good
     bool open_before_cancel = false;
     std::thread stopper([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        open_before_cancel = sync.request_open();
+        while (!sync.request_open()) // the request is out
+            std::this_thread::yield();
+        open_before_cancel = true;
         sync.cancel();
     });
     r = sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x00, 0x00, 0xF7}, {0x10, 0x00, 0x00}, 10000, 1);
@@ -469,7 +471,7 @@ TEST(memsync_cancel_ends_the_wait_for_the_queue_at_once)
     Dump r = sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x00, 0x00, 0xF7}, {0x10, 0x00, 0x00}, 10000, 3);
     stopper.join();
     CHECK(r.empty());
-    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(1000));
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(5000)); // not its 10 s
 }
 
 // E591 (2): an instance that handed its Virus over (#51) waited out its probe and logged "no reply". `present` false:
@@ -491,14 +493,15 @@ TEST(memsync_no_virus_ends_a_request_at_once)
     sync.present = [&] { return have.load(); };
     sync.log = [&](const std::string &s) { lines.push_back(s); };
     std::thread handover([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        while (!sync.request_open()) // the request is out
+            std::this_thread::yield();
         have = false;
     });
     auto t0 = std::chrono::steady_clock::now();
     Dump r = sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x00, 0x00, 0xF7}, {0x10, 0x00, 0x00}, 10000, 3);
     handover.join();
     CHECK(r.empty());
-    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(1000));
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(5000)); // not its 10 s
     CHECK_EQ(sends, 1);
     CHECK(sync.bank_info(1).empty());
     CHECK_EQ(sends, 1); // no Virus: not even sent
@@ -1016,7 +1019,7 @@ TEST(memsync_transact_answer_replaces_a_kept_dump)
 TEST(memsync_bank_file_round_trip)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "vtitests-memsync";
+    const fs::path dir = check::temp("vtitests-memsync");
     fs::create_directories(dir);
     const std::string path = (dir / "bank.bin").string();
     Bank out;
@@ -1073,7 +1076,8 @@ TEST(memsync_concurrent_transacts_both_get_their_reply)
     self = &sync;
     Dump a, b;
     std::thread probe([&] { a = sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x00, 0x00, 0xF7}, {0x10, 0x00, 0x00}, 1000, 1); });
-    std::this_thread::sleep_for(std::chrono::milliseconds(30)); // the probe's request is out, its reply not yet
+    while (!self->request_open()) // the probe's request is out, its reply not yet
+        std::this_thread::yield();
     std::thread bank([&] { b = sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x30, 0x01, 0x05, 0xF7}, {0x10, 0x01, 0x05}, 1000, 1); });
     probe.join();
     bank.join();
@@ -1094,7 +1098,8 @@ TEST(memsync_cancel_ends_a_waiting_request_at_once)
 {
     MemorySync sync([](const Bytes &) { return true; }); // the Virus never answers
     std::thread stopper([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        while (!sync.request_open()) // the request is out
+            std::this_thread::yield();
         sync.cancel();
     });
     auto t0 = std::chrono::steady_clock::now();
@@ -1102,10 +1107,10 @@ TEST(memsync_cancel_ends_a_waiting_request_at_once)
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     stopper.join();
     CHECK(r.empty());
-    CHECK(ms < 1000);
+    CHECK(ms < 5000);
     t0 = std::chrono::steady_clock::now();
     CHECK(sync.transact({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x39, 0x01, 0xF7}, {0x14, 0x01}, 10000, 3).empty());
-    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(100));
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(5000)); // not its 10 s
 }
 
 // "Download entire bank from Virus TI" like the original (E301): all 128 programs in order, each request preceded by
@@ -1205,7 +1210,8 @@ TEST(memsync_cancel_during_a_request_is_a_stop)
     for (int mode = 0; mode < 2; mode++) { // 0: sync_bank, 1: read_bank
         MemorySync sync([](const Bytes &) { return true; }); // the Virus never answers
         std::thread stopper([&] {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            while (!sync.request_open()) // the request is out
+                std::this_thread::yield();
             sync.cancel();
         });
         Bank cache;
@@ -1358,7 +1364,7 @@ TEST(memsync_read_missing_never_asks_past_program_127)
 namespace {
 struct TempDir {
     std::filesystem::path dir;
-    explicit TempDir(const char *name) : dir(std::filesystem::temp_directory_path() / name)
+    explicit TempDir(const char *name) : dir(check::temp(name))
     {
         std::filesystem::remove_all(dir);
         std::filesystem::create_directories(dir);

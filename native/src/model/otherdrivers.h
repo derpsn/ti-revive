@@ -5,8 +5,6 @@
 // Header only: the plug-in and the tests use it (the folders are parameters, so the tests use their own).
 #pragma once
 #include "model/utf8.h"
-#include <algorithm>
-#include <cctype>
 #include <filesystem>
 #include <string>
 #include <vector>

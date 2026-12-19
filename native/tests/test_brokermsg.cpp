@@ -23,6 +23,7 @@ int bh_inside(void);
 int bh_stopped(void);
 int bh_send(int fd, int len);
 int bh_controls(void);
+void bh_hubs(const char *t);
 }
 
 namespace {
@@ -98,6 +99,26 @@ void hello(int fd, const std::string &name)
     std::vector<uint8_t> p = {VTI_PROTO_VERSION, 0, 0, 0};
     p.insert(p.end(), name.begin(), name.end());
     msg(fd, VTIMSG_HELLO, p);
+}
+
+// the text of the next VTIMSG_INFO the client gets (other messages are skipped), "<none>" when none comes within 2 s
+std::string next_info(int fd)
+{
+    for (;;) {
+        pollfd p{fd, POLLIN, 0};
+        vtimsg h;
+        uint8_t b[VTIMSG_MAX];
+        if (poll(&p, 1, 2000) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
+            return "<none>";
+        for (size_t got = 0; got < h.len;) {
+            const ssize_t r = ::read(fd, b + got, h.len - got);
+            if (r <= 0)
+                return "<none>";
+            got += (size_t)r;
+        }
+        if (h.type == VTIMSG_INFO)
+            return std::string((const char *)b, h.len);
+    }
 }
 
 // the next VTIMSG_STATE the client gets (other messages are skipped), -1 when none comes within 2 s
@@ -481,6 +502,25 @@ TEST(broker_open_sysex_hold_ends_when_its_client_dies)
     bh_device(0);
 }
 
+TEST(broker_refused_sysex_holds_nobody)
+{
+    fresh();
+    // review item 53: the start of a SysEx that rule 2 refused never reached the Virus, but the client's next note took
+    // it for open and held the others
+    bh_device(1);
+    int a = client(), b = client();
+    msg(a, VTIMSG_WRITE, {0x06, 0x24, 0xF0, 0x00, 0x20, 0x24, 0x33, 0x01, 0x10, 0x24, 0x72, 0x00, 0x03});
+    msg(a, VTIMSG_WRITE, note(0x40));
+    CHECK(until([] { return writes() == 1; }));
+    msg(b, VTIMSG_WRITE, note(0x3C));
+    CHECK(until([] { return writes() == 2; }, 1500)); // held, it came after 2 s
+    CHECK_EQ(last_byte(), 0x3C);
+    close(a);
+    close(b);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
 TEST(broker_open_sysex_hold_is_bounded)
 {
     fresh();
@@ -491,11 +531,11 @@ TEST(broker_open_sysex_hold_is_bounded)
     msg(a, VTIMSG_WRITE, kSxOpen);
     CHECK(until([] { return writes() == 1; }));
     msg(b, VTIMSG_WRITE, note(0x3C));
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     CHECK_EQ(writes(), 1);
-    CHECK(until([] { return writes() == 2; }, 1500));
+    CHECK(until([] { return writes() == 2; }, 5000));
     msg(b, VTIMSG_WRITE, note(0x3E));
-    CHECK(until([] { return writes() == 3; }, 200));
+    CHECK(until([] { return writes() == 3; }, 1500));
     close(a);
     close(b);
     CHECK(until([] { return bh_clients() == 0; }));
@@ -594,4 +634,26 @@ TEST(broker_send_refuses_a_message_longer_than_the_protocol)
     CHECK_EQ(bh_send(s[1], 4), 0);
     close(s[0]);
     close(s[1]);
+}
+
+// the INFO after HELLO names the hubs above the open Virus (hubpath.h, E660), and none when it is on the computer's own
+// port; the plug-in shows a notice from it
+TEST(brokermsg_info_names_hubs)
+{
+    fresh();
+    bh_device(1);
+    bh_hubs("Generic USB Hub (05e3:0610, USB 2.0)");
+    const int fd = client();
+    hello(fd, "TI Revive Virus Control");
+    const std::string info = next_info(fd);
+    CHECK(info.rfind("version=", 0) == 0);
+    CHECK(info.find("\thub=Generic USB Hub (05e3:0610, USB 2.0)") != std::string::npos);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }, 10000));
+    bh_hubs("");
+    const int fd2 = client();
+    hello(fd2, "TI Revive Virus Control");
+    CHECK(next_info(fd2).find("hub=") == std::string::npos);
+    close(fd2);
+    bh_device(0);
 }

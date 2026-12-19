@@ -5,12 +5,13 @@
 // list (sim S124; #36's log has it at a 12 s drop-off). Plain numbers so the rule can be tested off Windows.
 #pragma once
 
-// e = GetLastError() of a failed WinUsb_ReadPipe (not a timeout); fails = error-31 reads in a row, this one included
+// e = GetLastError() of a failed WinUsb_ReadPipe (not a timeout); fails = failed reads in a row, this one
+// included. Any error counts: one we do not know was retried, and logged, without end
 static inline int vti_read_error_dead(unsigned long e, int fails)
 {
     return e == 22 /* ERROR_BAD_COMMAND */ || e == 1167 /* ERROR_DEVICE_NOT_CONNECTED */ ||
            e == 6 /* ERROR_INVALID_HANDLE */ || e == 433 /* ERROR_NO_SUCH_DEVICE */ ||
-           (e == 31 /* ERROR_GEN_FAILURE */ && fails > 50); // removed, or stalled beyond recovery
+           fails > 50; // removed, or broken beyond recovery (31 ERROR_GEN_FAILURE: a stall)
 }
 
 // The libusb reader (vticore.c, macOS and Linux) by the same rule. Why: it retried every error but NO_DEVICE at once,

@@ -79,3 +79,12 @@ TEST(lcdhover_release_keeps_a_message)
     CHECK(!h.leave(lcd));
     CHECK(lcd.param == "Library added");
 }
+
+// a status message has no value before it: the field stays empty instead of "[]" (it showed as a box after
+// "by another plug-in", user 2026-12-11); an edit's old value keeps its brackets
+TEST(lcd_before_has_brackets_only_around_a_value)
+{
+    CHECK(lcd_before("") == "");
+    CHECK(lcd_before("64") == "[64]");
+    CHECK(lcd_before(" ") == "[ ]"); // a blank name (an unnamed REMOTE template) is still a value
+}

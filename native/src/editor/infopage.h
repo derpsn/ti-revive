@@ -60,6 +60,34 @@ struct ChangeNote {
 inline const std::vector<ChangeNote> &changelog()
 {
     static const std::vector<ChangeNote> notes = {
+        {"0.8.47",
+         {"Modern skin (alpha): a second look drawn by TI Revive itself, sharp at every size and freely resizable, "
+          "with larger text. Choose it under ? > TI Revive Options... > Skin; the original look stays the default. "
+          "Patch names a little too wide for the browser's columns get narrower letters instead of being cut.",
+          "Envelope displays drawn like the original's: the sustain point stays in its place, only the decay "
+          "handle moves with the decay; the wider amplifier display spreads the stages over its width.",
+          "TI Revive Options: the plug-in's own settings now open from the ? menu in a window of their own; the "
+          "CONFIG page shows only the original's controls again.",
+          "Sound School (first version): ? > Sound School... opens short lessons in a window you can drag over the "
+          "editor. Each step explains a control, frames it and opens its page; \"Set it for me\" puts in the "
+          "values a step talks about (one undo step each), Show me turns the knob, Listen says what to listen for, "
+          "and at the end you can have your own sound back. 70 lessons in 19 topics. Please try them and report what "
+          "does not work or is not correct: ? > Report a Problem.",
+          "Safe library changes: a library that another plug-in or program changed meanwhile is not written over; it is "
+          "loaded again and the display asks you to try again.",
+          "Resize grip (#37): drag the small grip in the editor's bottom-right corner to change its size, in both "
+          "looks; in Logic and GarageBand it is the way to resize the plug-in.",
+          "The space bar reaches the DAW again while the editor is in use (REAPER on Linux).",
+          "Sound in hosts that pass only the first output, such as Maschine (#74).",
+          "Plug-in scans no longer hang in hosts that do not read the plug-in's messages (#75).",
+          "Behind a USB hub, the display says so after the bank sync and the broker log names the hubs: if notes "
+          "hang or the Virus stops answering, use a USB port on the computer itself (#77).",
+          "Library folders (#76): choose where libraries are saved and add more folders on the Control Center's "
+          "LIBRARIES page; all of them are listed in Personal Libraries. On Windows a Documents folder moved to another "
+          "drive is followed.",
+          "ASIO buffer size (Windows): the TI Revive Audio driver's control panel offers 64 to 2048 samples, for DAWs "
+          "that set the ASIO buffer only there, such as Ableton Live and Cubase. At 2048 samples the Virus' "
+          "outputs are no longer chopped."}},
         {"0.8.46",
          {"MIDI ports in both directions (#65): what a program sends to \"TI Revive Synth\" plays the Virus, what it "
           "sends to \"TI Revive MIDI\" goes out of its MIDI Out. Port messages keep TI Revive's service running; with "

@@ -1,6 +1,7 @@
 // diag.h - Control Center "Nerd mode", part 1: TI Revive's logs and debug switches without a terminal.
 // Only local files and the broker's log are touched; nothing is sent to the Virus.
 #pragma once
+#include <cstdint>
 #include <ctime>
 #include <string>
 #include <vector>
@@ -40,10 +41,14 @@ struct PluginOption {
 };
 const std::vector<PluginOption> &plugin_options();
 bool plugin_option(const std::string &name);                                  // false for an unknown name
-bool set_plugin_option(const std::string &name, bool on, std::string &error); // refuses an unknown name
+// refuses an unknown name. `state` gets the start of the status message: "<title>: on", and ", <title>: off" for the
+// option this really switched off (option_excludes); option_when says how it goes on
+bool set_plugin_option(const std::string &name, bool on, std::string &error, std::string *state = nullptr);
 // true for an option TI Revive's service reads by itself (snow-idle-slow every 2 s, free-midi-in when a session
 // ends), so a change applies without restarting the plug-in
 bool option_applies_at_once(const std::string &name);
+// when a change of the option applies, the end of "<title>: on - ..." (no full stop)
+const char *option_when(const std::string &name);
 // the option switched off when `name` is switched on (free-midi-in vs ctrl-cc, #70/#64), else nullptr
 const char *option_excludes(const std::string &name);
 
@@ -52,11 +57,18 @@ const char *option_excludes(const std::string &name);
 // normal package never takes this path.
 bool mac_usb_audio();
 
-// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker.log), the user
+// the Modern skin: skin-modern=on in the settings file (the plug-in's Options window; skin-modern.on until 0.8.45) or
+// $VTI_SKIN_MODERN ("0" = off). It has no files: every picture is drawn live (src/editor/modernskin.inc).
+bool skin_modern();
+bool set_skin_modern(bool on, std::string &error);
+// Linux: the editor offers Wayland to the host: the option "wayland" or $VTI_NATIVE_WAYLAND ("0" = off)
+bool wayland_editor();
+
+// Where the broker logs: a file on Windows (%TEMP%\tirevive-broker.log) and macOS (/tmp/tirevive-broker-<uid>.log), the user
 // journal on Linux (systemd unit tirevive-broker). For display.
 std::string broker_log_location();
-// macOS: the user's own broker logs to /tmp; the libusb package's root service to a root-only folder (audit #6)
-std::string mac_broker_log(bool usb_audio);
+// macOS: the broker of user `uid` logs to /tmp; the libusb package's root service to a root-only folder (audit #6)
+std::string mac_broker_log(bool usb_audio, unsigned uid);
 
 // The last `n` lines of a text file / of the broker's log (empty if there is none).
 std::vector<std::string> tail_file(const std::string &path, size_t n);

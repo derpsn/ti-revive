@@ -13,6 +13,7 @@
 // The IASIO interface is declared here from the ASIO ABI (a COM-style vtable; the CLSID doubles as the interface id,
 // as every ASIO host expects). Registration: regsvr32 (DllRegisterServer) writes the COM class and
 // HKLM\SOFTWARE\ASIO\TI Revive Audio (until 0.8.42 "TI Revive Virus Audio").
+#include "cc/settings.h"
 #include "device/asioclock.h"
 #include "device/audioin.h"
 #include "device/broker.h"
@@ -30,6 +31,7 @@
 #include <condition_variable>
 #include <new>
 #include <string>
+#include <memory>
 #include <mutex>
 #include <system_error>
 #include <thread>
@@ -121,12 +123,11 @@ const int IN_CH = 6, OUT_CH = 2;
 const double RATE = 44100; // before the ring is open
 const char *IN_NAMES[IN_CH] = {"Analog In L", "Analog In R", "USB 1 L", "USB 1 R", "USB 2 L", "USB 2 R"};
 const char *OUT_NAMES[OUT_CH] = {"Virus Out L", "Virus Out R"};
-const int OUT_PREFILL = 512; // the broker starts playing with this much queued (vtibroker.c)
+const int OUT_PREFILL = VTI_OUT_PREFILL; // the cushion the outputs keep (outfill.h, asio_out_pad)
 // the largest buffer the driver offers and takes: the read loop re-syncs when it falls 8192 frames behind, so 8192
 // blocks re-synced (muted) almost every time (audit #25)
 const long MAX_BUF = 2048;
 thread_local const void *t_clock; // the Driver whose clock thread this is (a host callback calling stop())
-thread_local bool t_detached;     // this clock thread was detached by stop() and holds a reference (Driver::start)
 const int64_t START_MUTE = 4410; // frames of silence after a (re)start: the first USB block can carry a full-scale spike
 
 void split64(uint64_t v, unsigned long &hi, unsigned long &lo)
@@ -233,8 +234,14 @@ public:
     // IASIO
     ASIOBool init(void *) override
     {
-        if (inited_)
+        if (inited_ && !stream_lost())
             return 1;
+        if (inited_) { // a host that answers our reset request with init() on the same instance: everything again
+            stop();
+            inited_ = false;
+            if (ev_)
+                CloseHandle(ev_), ev_ = nullptr;
+        }
         std::string err;
         broker_.set_name("TI Revive Virus Audio (ASIO)"); // the broker's internal name for it (owner.h): unchanged
         if (!broker_.open(err)) { // starts tirevive-broker.exe on demand, like the plug-in
@@ -245,6 +252,7 @@ public:
             error_ = "no Virus TI connected";
             return 0;
         }
+        arrivals_ = broker_.device_arrivals(); // before audio(): a Virus that goes and comes back from here on is seen
         // no wish (0): the rate that is set stays - the host's setSampleRate decides right after (review step 4)
         // the flag as soon as the broker streams: a failed open() below must still get its audio off (audit #33)
         audio_on_ = broker_.audio(true, vti::Broker::kAudioWaitMs, 0) == 1;
@@ -283,12 +291,12 @@ public:
                         : dlog("%p start: buffer %ld", (void *)this, bufsize_);
         const unsigned run = ++run_;
         try {
-            thread_ = std::thread([this, run] {
+            auto hold = std::make_shared<std::atomic<int>>(kNoHold);
+            hold_ = hold;
+            thread_ = std::thread([this, run, hold] {
                 clock(run);
-                if (t_detached) { // stop() from a callback gave this thread a reference (review A23)
-                    t_detached = false;
-                    Release(); // last: may delete this
-                }
+                if (hold->exchange(kEnded) == kHolds) // stop() from a callback gave this thread a reference (review A23)
+                    Release();                        // last: may delete this
             });
         } catch (const std::system_error &) { // review A24: no thread, no clock
             running_ = false;
@@ -309,7 +317,8 @@ public:
             thread_.detach();          // callback and reads members until then, so it keeps us alive (review A23: a
             if (!dying_) {             // Release in the same callback freed what it read)
                 AddRef();
-                t_detached = true;
+                if (hold_->exchange(kHolds) == kEnded) // it is past its last look at us already
+                    Release();
             }
         }
         return ASE_OK;
@@ -332,7 +341,9 @@ public:
     }
     ASIOError getBufferSize(long *mn, long *mx, long *pref, long *gran) override
     {
-        *mn = 64, *mx = MAX_BUF, *pref = 256, *gran = -1; // powers of two; 256 like the original
+        // powers of two; the preferred one is the panel's choice (256 like the original, E086): Live and Cubase take
+        // it, hosts with a field of their own (REAPER, Bitwig) pick in the range
+        *mn = 64, *mx = MAX_BUF, *pref = vti::asio_buffer_choice(vti::cc::setting("asio-buffer")), *gran = -1;
         return ASE_OK;
     }
     ASIOError canSampleRate(double r) override { return r == 44100 || r == 48000 ? ASE_OK : ASE_NoClock; }
@@ -438,13 +449,51 @@ public:
         callbacks_ = nullptr;
         return ASE_OK;
     }
+    // Live and Cubase have no buffer field for ASIO, only the driver's panel: a menu of the sizes at the mouse (no
+    // dialog resource in the DLL). A new choice goes into the settings file and asks the host to reset, which makes
+    // it read getBufferSize again.
     ASIOError controlPanel() override
     {
-        MessageBoxA(nullptr,
-                    "TI Revive Audio (ASIO)\n\n44.1 or 48 kHz, the buffer size is set in your DAW (256 recommended).\n"
-                    "Inputs: Virus analog in, USB 1, USB 2. Outputs: the Virus outputs.\n\n"
-                    "The Virus is the clock master; the audio runs through the TI Revive broker.",
-                    DRIVER_NAME, MB_OK | MB_ICONINFORMATION);
+        const long cur = vti::asio_buffer_choice(vti::cc::setting("asio-buffer"));
+        HWND owner = CreateWindowExA(WS_EX_TOOLWINDOW, "STATIC", "", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module,
+                                     nullptr); // TrackPopupMenu needs a window of this thread
+        HMENU m = CreatePopupMenu();
+        AppendMenuA(m, MF_STRING | MF_GRAYED, 0, "TI Revive Audio: buffer size");
+        AppendMenuA(m, MF_SEPARATOR, 0, nullptr);
+        for (long b = 64; b <= MAX_BUF; b *= 2) {
+            char t[48];
+            snprintf(t, sizeof t, "%ld samples%s", b, b == vti::ASIO_BUFFER_DEFAULT ? " (recommended)" : "");
+            AppendMenuA(m, MF_STRING | (b == cur ? MF_CHECKED : 0), (UINT_PTR)b, t);
+        }
+        AppendMenuA(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuA(m, MF_STRING, 1, "About TI Revive Audio...");
+        POINT p;
+        GetCursorPos(&p);
+        if (owner)
+            SetForegroundWindow(owner); // else the menu stays open after a click beside it
+        const long pick = (long)TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, p.x, p.y, 0, owner,
+                                               nullptr);
+        DestroyMenu(m);
+        if (owner)
+            DestroyWindow(owner);
+        if (pick == 1)
+            MessageBoxA(nullptr,
+                        "TI Revive Audio (ASIO)\n\n44.1 or 48 kHz. Buffer size: Live and Cubase take the one chosen in "
+                        "this menu (256 recommended); DAWs with a buffer field of their own use that.\n"
+                        "Inputs: Virus analog in, USB 1, USB 2. Outputs: the Virus outputs.\n\n"
+                        "The Virus is the clock master; the audio runs through the TI Revive broker.",
+                        DRIVER_NAME, MB_OK | MB_ICONINFORMATION);
+        if (pick < 64 || pick == cur)
+            return ASE_OK;
+        std::string err;
+        if (!vti::cc::set_settings({{"asio-buffer", std::to_string(pick)}}, err)) {
+            MessageBoxA(nullptr, ("The buffer size could not be saved: " + err).c_str(), DRIVER_NAME, MB_OK | MB_ICONWARNING);
+            return ASE_OK;
+        }
+        dlog("%p panel: buffer %ld -> %ld", (void *)this, cur, pick);
+        ASIOCallbacks *cb = callbacks_;
+        if (cb && cb->asioMessage && cb->asioMessage(kAsioSelectorSupported, kAsioResetRequest, nullptr, nullptr) == 1)
+            cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
         return ASE_OK;
     }
     ASIOError future(long, void *) override { return ASE_InvalidParameter; }
@@ -456,6 +505,7 @@ private:
     vti::AudioIn audio_;
     HANDLE ev_ = nullptr;
     bool inited_ = false, audio_on_ = false, dying_ = false;
+    uint32_t arrivals_ = 0; // Broker::device_arrivals() when init() asked for the audio
     std::string error_;
     std::vector<ASIOBufferInfo> bufs_;
     std::vector<std::vector<int32_t>> mem_;
@@ -464,6 +514,10 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<unsigned> run_{0}; // the clock thread that may go on: a stop() and start() inside a callback starts another
     std::thread thread_;
+    // the reference of thread_ after stop() detached it, one for each clock thread: a host that stops, starts and stops
+    // inside one callback detaches two, and the second one's was never released
+    enum { kNoHold, kHolds, kEnded };
+    std::shared_ptr<std::atomic<int>> hold_;
     std::atomic<uint64_t> samples_{0}, stamp_ns_{0};
     std::atomic<uint32_t> pair_seq_{0}; // odd while the clock thread writes the two above
     long index_ = 0;
@@ -475,6 +529,9 @@ private:
     char log_line_[256] = {};
     bool log_full_ = false, log_stop_ = false;
     std::thread log_thread_;
+
+    // the broker ended or the Virus went and came back since init(): the stream we asked for is over for good
+    bool stream_lost() const { return !broker_.connected() || broker_.device_arrivals() != arrivals_; }
 
     void rt_log(const char *fmt, ...)
     {
@@ -520,6 +577,7 @@ private:
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         const long bs = bufsize_;
         std::vector<int16_t> raw((size_t)bs * vti::AudioIn::IN_CHANNELS), out((size_t)bs * OUT_CH);
+        const std::vector<int16_t> pad((size_t)VTI_OUT_PREFILL * OUT_CH); // silence (vti::asio_out_pad)
         bool reset_sent = false;
         int64_t mute_until = 0;
         // stats per 5 s: largest gap between switches, longest host callback, output queue before each write
@@ -542,6 +600,14 @@ private:
                     cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
                     reset_sent = true;
                 }
+                if (!live())
+                    break;
+            }
+            if (can_reset && !reset_sent && stream_lost()) {
+                rt_log("%p the stream is lost (%s): reset request", (void *)this,
+                       broker_.connected() ? "the Virus came back" : "the broker ended");
+                cb->asioMessage(kAsioResetRequest, 0, nullptr, nullptr); // the host opens us again: init() starts over
+                reset_sent = true;
                 if (!live())
                     break;
             }
@@ -594,6 +660,8 @@ private:
                     }
                 int64_t q = audio_.out_queued();
                 q_min = std::min(q_min, q), q_max = std::max(q_max, q);
+                if (const long n = vti::asio_out_pad(q))
+                    audio_.write_out(pad.data(), (int)n);
                 audio_.write_out(out.data(), bs);
                 st_n++;
                 done += bs;

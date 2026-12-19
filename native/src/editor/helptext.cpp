@@ -19,9 +19,13 @@ const Entry ENTRIES[] = {
     // --- editor, pages, browser --------------------------------------------------------------------------------
     {"VirusControl/Help Menu", "Help menu",
      "Opens TI Revive's menu: Explain the Controls (this help mode: point at a control to read about it, click to "
-     "keep the note on screen, click ? again or press Esc to leave; clicks change no value meanwhile), Setup Tips "
-     "for Your DAW, the Access manuals (Reference, Quickstart, Atomizer, tutorials; your own copies, listed only "
-     "when TI Revive's setup found them in your Access installer), Download (only when the Control Center's opt-in "
+     "keep the note on screen, click ? again or press Esc to leave; clicks change no value meanwhile), Sound "
+     "School (short lessons in a window you can drag anywhere over the editor: each step explains a control and "
+     "frames it, Set it for me puts in the values it talks about; a lesson stays on the part it started on and "
+     "pauses when you switch to another, and one that changed the sound offers it back at the end), Setup Tips "
+     "for Your DAW, TI Revive Options (a window with the skin, original or Modern, and the plug-in's options; "
+     "point at one to read what it does), the Access manuals (Reference, Quickstart, Atomizer, tutorials; your own "
+     "copies, listed only when TI Revive's setup found them in your Access installer), Download (only when the Control Center's opt-in "
      "update check found a newer release, a test build too with its option \"Include test builds\"; What's New "
      "then starts with that release and what is new in it), the MIDI Controller Chart (a PDF: which CC and channel "
      "each Virus parameter sends with the option \"Panel as MIDI controller\"), the website, Report a Problem, "
@@ -55,7 +59,8 @@ const Entry ENTRIES[] = {
      "The banks of the Virus (RAM and ROM) and your patch libraries. Click a patch to select it, double-click to "
      "load it into the current part, or drag it onto a part strip. A RAM bank marked \"(not checked)\" could not be "
      "compared with the Virus since it connected, or the Control Center changed it since: before a patch there is "
-     "overwritten, it is read from the Virus for the RAM backup."},
+     "overwritten, it is read from the Virus for the RAM backup. Where libraries are saved, and more folders listed "
+     "in Personal Libraries: the Control Center's LIBRARIES page."},
     {"Repository Actions/Search", "Search",
      "Type to filter the browser by patch name; only matching patches stay bright."},
     {"Repository Actions/Category Filter", "Category filter",
@@ -82,7 +87,8 @@ const Entry ENTRIES[] = {
     {"VirusControl Links/Vocoder Link", "Vocoder link",
      "Links the vocoder's carrier and modulator spread and Q, so one knob moves both."},
     {"Locks/*", "Section lock",
-     "Double-click the header to lock this section of the part (red), again to unlock it. A locked section keeps its "
+     "Double-click the section's header (its title) to lock this section of the part: it turns red, or gets an "
+     "accent frame with the Modern skin. Double-click again to unlock it. A locked section keeps its "
      "settings when you load another patch, in the browser or on the Virus. Right-click for more: all sections, all "
      "parts and presets per page. Locks are not saved with the project, like in the original."},
     {"LockView/Part Lock Indicator", "Lock indicator", "This part has locked sections."},

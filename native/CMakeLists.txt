@@ -1,6 +1,13 @@
 # virus-ti-native - native rewrite of the Access Virus TI plug-in (docs/plan.md)
 cmake_minimum_required(VERSION 3.25)
-project(virus-ti-native VERSION 0.8.46 LANGUAGES C CXX) # = the TI Revive release it ships with
+project(virus-ti-native VERSION 0.8.47 LANGUAGES C CXX) # = the TI Revive release it ships with
+# what the update check compares with the releases on GitHub: a CI run on a tag "v0.8.47-rc9" builds packages that call
+# themselves 0.8.47 (numeric, MSI), and those were never offered the next rc or the final 0.8.47
+set(TIREVIVE_RELEASE ${PROJECT_VERSION})
+if("$ENV{GITHUB_REF_NAME}" MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)-rc[0-9]+$" AND CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
+    string(SUBSTRING "$ENV{GITHUB_REF_NAME}" 1 -1 TIREVIVE_RELEASE)
+endif()
+message(STATUS "TI Revive ${TIREVIVE_RELEASE}")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Windows: static C/C++ runtime, so the plug-in and the ASIO driver run without the VC++ redistributable
@@ -15,37 +22,64 @@ set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SMTG_ENABLE_VSTGUI_SUPPORT ON CACHE BOOL "" FORCE)
 set(SMTG_CREATE_PLUGIN_LINK OFF CACHE BOOL "" FORCE)
 set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
+# Linux: VSTGUI's Wayland frame for hosts that embed plug-ins natively on Wayland (Bitwig 6.2); used only with the
+# option "wayland" (viruseditor.h), X11/XWayland stays the default (#73, E652)
+# VSTGUI's Wayland code needs wayland-client 1.22 (preferred_buffer_scale) and the stable linux-dmabuf protocol
+# (wayland-protocols 1.33); Ubuntu 22.04, which the release build uses, has older ones (rc1 failed there): without
+# them the plug-in is built without its Wayland frame and always answers X11
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(VTI_WL QUIET "wayland-client>=1.22" "wayland-protocols>=1.33")
+    endif()
+    if(VTI_WL_FOUND)
+        set(SMTG_ENABLE_WAYLAND_SUPPORT ON CACHE BOOL "" FORCE)
+    else()
+        set(SMTG_ENABLE_WAYLAND_SUPPORT OFF CACHE BOOL "" FORCE)
+        message(STATUS "Wayland frame off: wayland-client >= 1.22 and wayland-protocols >= 1.33 not found")
+    endif()
+endif()
 set(vst3sdk_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/vst3sdk)
 # Linux: VSTGUI's drop code ignores REAPER's forwarded drags and keeps the position the drag came in at (E358);
-# patched at configure time, once (an applied patch reverses cleanly). Linux code only, so applied only there.
+# its Wayland frame does not compile without upstream's later header fix (vstgui-wayland-build.patch). Patched at
+# configure time, once each (an applied patch reverses cleanly). Linux code only, so applied only there.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
     find_package(Git REQUIRED)
-    execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
-                    WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
-    if(NOT vti_patched EQUAL 0)
-        execute_process(COMMAND ${GIT_EXECUTABLE} apply ${VTI_VSTGUI_PATCH}
-                        WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patch_failed)
-        if(NOT vti_patch_failed EQUAL 0)
-            message(FATAL_ERROR "VSTGUI patch ${VTI_VSTGUI_PATCH} does not apply (submodule changed?)")
+    # vstgui-x11-motion.patch: the plug-in window asks for every mouse move, not for one and then "more" (motion
+    # hint): Bitwig Studio 6.1 delivered the first move only, the help mode's notes did not follow (2026-12-13)
+    # vstgui-x11-keys.patch: keys the editor does not use go on to the host's window (the space bar in REAPER, E673)
+    foreach(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-wayland-build.patch
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-motion.patch
+                             ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-keys.patch)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
+        execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
+                        WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
+        if(NOT vti_patched EQUAL 0)
+            execute_process(COMMAND ${GIT_EXECUTABLE} apply ${VTI_VSTGUI_PATCH}
+                            WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patch_failed)
+            if(NOT vti_patch_failed EQUAL 0)
+                message(FATAL_ERROR "VSTGUI patch ${VTI_VSTGUI_PATCH} does not apply (submodule changed?)")
+            endif()
         endif()
-    endif()
+    endforeach()
 endif()
 add_subdirectory(external/vst3sdk ${CMAKE_BINARY_DIR}/vst3sdk)
 smtg_enable_vst3_sdk()
 
 # pugixml (MIT) for the Access XML files
 include(FetchContent)
-FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml.git GIT_TAG v1.15 GIT_SHALLOW TRUE)
+# v1.15, as its commit: a tag can be moved to other code
+FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml.git
+                     GIT_TAG ee86beb30e4973f5feffe3ce63bfa4fbadf72f38 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(pugixml)
 
 # core library: Access files + device model (no Access material in this repo; loaded at runtime)
-add_library(vticore STATIC src/access/accessfiles.cpp src/model/remotedevice.cpp src/model/state.cpp src/device/broker.cpp src/device/memsync.cpp src/device/audioin.cpp src/device/sidechain.cpp src/editor/editormodel.cpp src/editor/editorrender.cpp src/access/firmware.cpp src/access/library.cpp src/cc/controlcenter.cpp src/cc/diag.cpp src/cc/settings.cpp src/cc/updatecheck.cpp src/cc/decode.cpp src/cc/capture.cpp src/cc/ccskin.cpp src/model/panelfollow.cpp src/editor/helptext.cpp src/model/sysinfo.cpp src/model/remotetemplates.cpp src/editor/popupmenu.cpp src/model/utf8.cpp)
+add_library(vticore STATIC src/access/accessfiles.cpp src/model/remotedevice.cpp src/model/state.cpp src/device/broker.cpp src/device/memsync.cpp src/device/audioin.cpp src/device/sidechain.cpp src/editor/editormodel.cpp src/editor/editorrender.cpp src/access/firmware.cpp src/access/library.cpp src/cc/controlcenter.cpp src/cc/diag.cpp src/cc/settings.cpp src/cc/updatecheck.cpp src/cc/decode.cpp src/cc/capture.cpp src/cc/ccskin.cpp src/model/panelfollow.cpp src/editor/helptext.cpp src/model/sysinfo.cpp src/model/remotetemplates.cpp src/editor/popupmenu.cpp src/model/utf8.cpp src/editor/modernlayout.cpp src/editor/editorsize.cpp src/editor/soundschool.cpp src/editor/soundschool_lessons.cpp)
 # TI Revive's broker headers (vtiproto.h, vtiaudioshm.h) from the repository's src/broker
 target_include_directories(vticore PUBLIC src ${CMAKE_CURRENT_SOURCE_DIR}/../src/broker)
 find_package(Threads REQUIRED)
-target_link_libraries(vticore PUBLIC Threads::Threads $<$<PLATFORM_ID:Linux>:rt>)
+target_link_libraries(vticore PUBLIC Threads::Threads $<$<PLATFORM_ID:Linux>:rt> $<$<PLATFORM_ID:Windows>:shell32>)
 if(APPLE)
     target_link_libraries(vticore PUBLIC "-framework CoreAudio" "-framework CoreFoundation")
 endif()
@@ -62,7 +96,7 @@ add_executable(virussync tools/virussync.cpp)
 target_link_libraries(virussync PRIVATE vticore)
 add_executable(tirevive-cc tools/tirevive-cc.cpp)
 target_link_libraries(tirevive-cc PRIVATE vticore $<$<PLATFORM_ID:Windows>:shell32>)
-target_compile_definitions(tirevive-cc PRIVATE TIREVIVE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(tirevive-cc PRIVATE TIREVIVE_VERSION="${PROJECT_VERSION}" TIREVIVE_RELEASE="${TIREVIVE_RELEASE}")
 # Control Center app (ccapp/, docs/controlcenter.md): a window around src/cc, VSTGUI's standalone library
 vstgui_add_executable(TIReviveControlCenter "ccapp/ccapp.cpp;ccapp/nerdmode.cpp;ccapp/optionspage.cpp;ccapp/skinpage.cpp;ccapp/skinview.cpp")
 target_link_libraries(TIReviveControlCenter PRIVATE vticore)
@@ -96,7 +130,7 @@ endif()
 if(APPLE AND VTI_NATIVE_AU)
     include(FetchContent)
     FetchContent_Declare(audiounitsdk GIT_REPOSITORY https://github.com/apple/AudioUnitSDK.git
-                         GIT_TAG AudioUnitSDK-1.4.0 GIT_SHALLOW TRUE)
+                         GIT_TAG bd98b31feff57a15989fcfab4cd86dc63382b1ac GIT_SHALLOW TRUE) # AudioUnitSDK-1.4.0
     FetchContent_GetProperties(audiounitsdk)
     if(NOT audiounitsdk_POPULATED)
         FetchContent_Populate(audiounitsdk)
@@ -182,20 +216,20 @@ endif()
 # unit tests (no Virus needed; tests on the Access files skip without them): ctest --test-dir build
 enable_testing()
 add_executable(vtitests tests/main.cpp tests/test_usbmidi.cpp tests/test_state.cpp tests/test_model.cpp
-               tests/test_access.cpp tests/test_automation.cpp tests/test_upgrade.cpp tests/test_resampler.cpp tests/test_sidechain.cpp tests/test_helptext.cpp tests/test_devicestatus.cpp $<$<PLATFORM_ID:Linux>:tests/test_resetguard.cpp> tests/test_giveback.cpp tests/test_freemidi.cpp tests/test_midipreview.cpp tests/test_stallfill.cpp tests/test_ccrestore.cpp
+               tests/test_access.cpp tests/test_automation.cpp tests/test_upgrade.cpp tests/test_resampler.cpp tests/test_sidechain.cpp tests/test_helptext.cpp tests/test_devicestatus.cpp $<$<PLATFORM_ID:Linux>:tests/test_resetguard.cpp> tests/test_giveback.cpp tests/test_hubpath.cpp tests/test_freemidi.cpp tests/test_midipreview.cpp tests/test_stallfill.cpp tests/test_ccrestore.cpp
                tests/test_library.cpp tests/test_decode.cpp tests/test_ccskin.cpp tests/test_memsync.cpp
                tests/test_cc.cpp tests/test_arpactions.cpp tests/test_broker.cpp tests/test_audioin.cpp tests/test_asioclock.cpp tests/test_panelfollow.cpp tests/test_editor.cpp
                tests/test_accessfiles.cpp tests/test_firmware.cpp tests/test_diag.cpp tests/test_virusrate.cpp
                tests/test_protocol.cpp tests/test_ctrlguard.cpp tests/test_pktstat.cpp tests/test_owner.cpp tests/test_sysinfo.cpp tests/test_flashinfo.cpp tests/test_remotetemplates.cpp tests/test_popupmenu.cpp tests/test_workarea.cpp
                tests/test_offlinepace.cpp tests/test_syncalert.cpp tests/test_patchhistory.cpp tests/test_stallwatch.cpp tests/test_noteprobe.cpp tests/test_liverule.cpp tests/test_directmon.cpp tests/test_setuptips.cpp
-               tests/test_presencewatch.cpp tests/test_keepalive.cpp tests/test_sendbudget.cpp tests/test_writeretry.cpp
+               tests/test_out2route.cpp tests/test_hostlog.cpp tests/test_presencewatch.cpp tests/test_keepalive.cpp tests/test_sendbudget.cpp tests/test_writeretry.cpp
                tests/test_stamprule.cpp tests/test_hostclock.cpp tests/test_midiin.cpp tests/test_sendguard.cpp tests/test_cablerule.cpp tests/test_dumppacer.cpp tests/test_startprogress.cpp tests/test_userrom.cpp tests/test_transport.cpp
-               tests/test_gapfill.cpp tests/test_crossfade.cpp tests/test_audiogate.cpp tests/test_dragsend.cpp tests/test_hostmidi.cpp tests/test_textfield.cpp tests/test_logicfill.cpp
+               tests/test_gapfill.cpp tests/test_crossfade.cpp tests/test_audiogate.cpp tests/test_dragsend.cpp tests/test_ringdrag.cpp tests/test_hostmidi.cpp tests/test_textfield.cpp tests/test_logicfill.cpp
                tests/test_bankdrop.cpp tests/test_hostgestures.cpp tests/test_editgestures.cpp tests/test_gesturelog.cpp tests/test_ratesw.cpp tests/test_timelinefollow.cpp
                tests/test_blockevents.cpp tests/test_outputdelay.cpp tests/test_lcdhover.cpp
                tests/test_heldnotes.cpp tests/test_factoryorder.cpp tests/test_ratemeter.cpp tests/test_sectionlock.cpp tests/test_resync.cpp tests/test_slipwatch.cpp tests/test_freezewatch.cpp tests/test_outfill.cpp
-               tests/test_editormenus.cpp tests/test_infopage.cpp tests/test_rambackup.cpp tests/test_undohistory.cpp
-               tests/test_comparestate.cpp tests/test_randomizer.cpp tests/test_trafficring.cpp tests/test_capture.cpp tests/test_keyport.cpp tests/test_ctrlcc.cpp tests/test_portout.cpp tests/test_closeseq.cpp tests/test_answerwatch.cpp tests/test_bankcheck.cpp tests/test_utf8.cpp tests/test_winusb_errors.cpp tests/test_markerscan.cpp tests/test_rxqueue.cpp tests/test_linkrule.cpp tests/test_optionslayout.cpp tests/test_owneruid.cpp tests/test_macgiveback.cpp tests/test_seqevent.cpp tests/test_updatecheck.cpp tests/test_midiports.cpp tests/test_nerdview.cpp tests/test_keyporthelper.cpp tests/test_latencywatch.cpp tests/test_idlepace.cpp tests/test_devslot.cpp tests/test_slotpick.cpp tests/test_awayqueue.cpp tests/test_ramqueue.cpp tests/test_statehold.cpp tests/test_idleedits.cpp tests/test_framepace.cpp tests/test_textprobe.cpp tests/test_auprobe.cpp tests/test_auname.cpp tests/test_idleexit.cpp tests/test_portwait.cpp tests/test_porthelper.cpp $<$<NOT:$<PLATFORM_ID:Windows>>:tests/test_sendtimeout.cpp>)
+               tests/test_editormenus.cpp tests/test_infopage.cpp tests/test_settingspage.cpp tests/test_soundschool.cpp tests/test_rambackup.cpp tests/test_undohistory.cpp
+               tests/test_comparestate.cpp tests/test_randomizer.cpp tests/test_trafficring.cpp tests/test_capture.cpp tests/test_keyport.cpp tests/test_ctrlcc.cpp tests/test_portout.cpp tests/test_closeseq.cpp tests/test_answerwatch.cpp tests/test_bankcheck.cpp tests/test_utf8.cpp tests/test_winusb_errors.cpp tests/test_markerscan.cpp tests/test_rxqueue.cpp tests/test_linkrule.cpp tests/test_optionslayout.cpp tests/test_owneruid.cpp tests/test_macgiveback.cpp tests/test_seqevent.cpp tests/test_updatecheck.cpp tests/test_midiports.cpp tests/test_nerdview.cpp tests/test_nerdlive.cpp tests/test_keyporthelper.cpp tests/test_latencywatch.cpp tests/test_idlepace.cpp tests/test_devslot.cpp tests/test_slotpick.cpp tests/test_awayqueue.cpp tests/test_ramqueue.cpp tests/test_statehold.cpp tests/test_idleedits.cpp tests/test_framepace.cpp tests/test_modernlayout.cpp tests/test_editorsize.cpp tests/test_textprobe.cpp tests/test_auprobe.cpp tests/test_auname.cpp tests/test_idleexit.cpp tests/test_portwait.cpp tests/test_porthelper.cpp tests/test_hoverpoll.cpp tests/test_pipeio.cpp $<$<NOT:$<PLATFORM_ID:Windows>>:tests/test_sendtimeout.cpp>)
 target_link_libraries(vtitests PRIVATE vticore)
 add_test(NAME vtitests COMMAND vtitests)
 # the libusb audio stream (src/broker/vtiusbaudio_libusb.c) against stub libusb functions: its own binary, built with
@@ -216,6 +250,12 @@ if(NOT WIN32)
             target_link_libraries(brokertests PRIVATE Threads::Threads)
             add_dependencies(vtitests brokertests)
             add_test(NAME brokertests COMMAND brokertests)
+            # opening and giving back the Virus (src/broker/vticore.c), stub libusb as in vlatests
+            add_executable(coretests tests/main.cpp tests/test_vticore.cpp ../src/broker/vticore.c ../src/broker/vticore_midi.c)
+            target_include_directories(coretests PRIVATE ${VTI_LIBUSB_INC} ../src/broker)
+            target_link_libraries(coretests PRIVATE Threads::Threads)
+            add_dependencies(vtitests coretests)
+            add_test(NAME coretests COMMAND coretests)
         endif()
     endif()
 endif()
@@ -238,11 +278,24 @@ endif()
 # offscreen render of the original editor layout (R4 checks)
 find_package(PkgConfig)
 if(PkgConfig_FOUND)
-    pkg_check_modules(CAIRO IMPORTED_TARGET cairo)
+    pkg_check_modules(CAIRO IMPORTED_TARGET cairo fontconfig)
 endif()
 if(CAIRO_FOUND)
     add_executable(vtirender tools/vtirender.cpp)
     target_link_libraries(vtirender PRIVATE vticore PkgConfig::CAIRO)
+    # the Modern skin's typeface, from the files the plug-in's bundle carries: the tool measures the real font
+    target_compile_definitions(vtirender PRIVATE VTI_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts")
+    # the Modern skin draws every picture live: one without a drawing (TI or Snow layout, plug-in pages) fails
+    foreach(_m TI Snow)
+        set(_snow "")
+        if(_m STREQUAL "Snow")
+            set(_snow "VTIRENDER_SNOW=1")
+        endif()
+        add_test(NAME skin_live_complete_${_m}
+                 COMMAND ${CMAKE_COMMAND} -E env VTI_SKIN_MODERN=1 VTIRENDER_LIVE_CHECK=1 ${_snow}
+                         $<TARGET_FILE:vtirender> ${CMAKE_CURRENT_BINARY_DIR}/skin_live_check.png)
+        set_tests_properties(skin_live_complete_${_m} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
 endif()
 
 # the plug-in's VST3 classes: its own id and the original's (old projects in Live 11, E221)
@@ -257,6 +310,14 @@ add_test(NAME factory_classes
                  -DORIGINAL=D9909FB45F730543AC5397BE8958CD31 -DSNOW=8A5A112538534D61B902C28802DBCE2C
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/factory_classes.cmake)
 
+# the bundle carries the Modern skin's typeface where VSTGUI looks for fonts (plugin/CMakeLists.txt): without the
+# files every system would draw the skin with a fallback of its own, which the layout checks never measured
+foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
+    add_test(NAME bundle_font_${_f}
+             COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/${_f}
+                     $<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f})
+endforeach()
+
 # end-to-end checks in a virtual X display (Linux; skipped without xvfb-run): two editors of a duplicated track (E183),
 # the Control Center's window size and close button (E185)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -265,6 +326,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_duplicate_editors
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh duplicate $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
+    add_test(NAME gui_pages_after_resize
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh pages $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
+    add_test(NAME gui_resize_grip
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh grip $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
+    add_test(NAME gui_keys_to_host
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh keys $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../..)
+    add_test(NAME gui_skin_switch
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh skin $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
     add_test(NAME gui_controlcenter_close
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh ccclose $<TARGET_FILE:TIReviveControlCenter>
                      $<TARGET_FILE:xclose>)
@@ -278,10 +351,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
              COMMAND ${CMAKE_COMMAND} -DHOST=$<TARGET_FILE:nativehost> -DBUNDLE=$<TARGET_FILE_DIR:VirusTINative>/../..
                      -DDIR=${CMAKE_CURRENT_BINARY_DIR}/no_access_home -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/no_access_files.cmake)
     set_tests_properties(no_access_files PROPERTIES TIMEOUT 60)
+    if(SMTG_ENABLE_WAYLAND_SUPPORT) # only where the Wayland frame is built (see above)
+        add_test(NAME gui_wayland_answer
+                 COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh wayland $<TARGET_FILE:nativehost>
+                         $<TARGET_FILE_DIR:VirusTINative>/../..)
+        set_tests_properties(gui_wayland_answer PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endif()
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_skin_switch gui_resize_grip gui_keys_to_host PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 
@@ -303,6 +382,9 @@ if(NOT WIN32)
     add_test(NAME virusctl_rule2_half COMMAND virusctl sysex "f0 00 20 33 01 00 72 00 03 00")
     set_tests_properties(virusctl_rule2_half PROPERTIES ENVIRONMENT "VIRUSCTL_BROKER=/nonexistent/vtibroker-test.sock"
                          PASS_REGULAR_EXPRESSION "rule 2: refused, not one complete")
+    add_test(NAME virusctl_note_range COMMAND virusctl note 200)
+    set_tests_properties(virusctl_note_range PROPERTIES ENVIRONMENT "VIRUSCTL_BROKER=/nonexistent/vtibroker-test.sock"
+                         PASS_REGULAR_EXPRESSION "note and velocity are 0..127")
 endif()
 
 # the test tooling's Python scripts (risk classes -> checklist items, findings/testing.md); skipped without Python 3
@@ -331,7 +413,8 @@ if(NOT MSVC)
         list(APPEND _vti_warn -Wno-error=stringop-overread -Wno-error=stringop-overflow -Wno-error=array-bounds
              -Wno-error=restrict)
     endif()
-    foreach(_t vticore vtimodel virusctl virusmon virussync tirevive-cc TIReviveControlCenter vtitests nativehost
+    foreach(_t vticore vtimodel virusctl virusmon virussync tirevive-cc TIReviveControlCenter vtitests vlatests brokertests
+               coretests nativehost
                vtirender xclose VirusTINative VirusTINative_AU VirusTINative_ASIO asiohost)
         if(NOT TARGET ${_t})
             continue()

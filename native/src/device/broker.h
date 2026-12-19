@@ -38,6 +38,12 @@ public:
         std::lock_guard<std::mutex> g(info_mu_);
         return broker_version_;
     }
+    // the USB hubs between the Virus and the computer from the broker's INFO ("" = none or an older broker; E660)
+    std::string usb_hubs() const
+    {
+        std::lock_guard<std::mutex> g(info_mu_);
+        return usb_hubs_;
+    }
     // the Virus is there, but another program's plug-in has it (state 2): wait, like a second instance (E166)
     bool in_use_elsewhere() const { return elsewhere_; }
     // shown in the broker's status for observers ("TI Revive Virus Control", "tirevive-cc", ...); before open()
@@ -140,7 +146,7 @@ private:
     int owner_reply_ = -1; // ctl_: the last VTIMSG_OWNER_REPLY, -1 = none since the request
     std::vector<uint8_t> flash_;
     uint32_t observe_reply_ = 0;
-    std::string name_, endpoint_, broker_version_;
+    std::string name_, endpoint_, broker_version_, usb_hubs_;
     int slot_ = 1;
     mutable std::mutex info_mu_;
     std::thread reader_;

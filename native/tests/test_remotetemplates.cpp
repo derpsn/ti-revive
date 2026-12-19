@@ -3,6 +3,7 @@
 // ...", value list "Val MIDI Channel Behaviour": Disable MIDI channel / Enable MIDI Channel).
 #include "check.h"
 #include "model/remotetemplates.h"
+#include "model/utf8.h"
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -181,6 +182,49 @@ TEST(remote_templates_file)
     RemoteTemplates c;
     CHECK(!c.load_file((dir / "missing").string()) && c.name(9) == "Init Template");
     CHECK(!a.save_file((dir / "no" / "such" / "dir" / "RemoteSets").string()));
+    std::filesystem::remove_all(dir);
+}
+
+// two instances in one DAW: each kept its own copy and wrote all 32 templates, so the second one's save undid the
+// first one's edit
+TEST(remote_templates_two_instances_keep_each_others_edits)
+{
+    const auto dir = std::filesystem::path(u8temp_name((std::filesystem::temp_directory_path() / "vtitests-remote").string()));
+    const std::string path = (dir / "cache" / "RemoteSets").string(); // the folder is made by the first save
+    std::string err;
+    RemoteTemplates a, b;
+    CHECK(a.edit_file(path, [](RemoteTemplates &t) { t.set_name(3, "From A"); return true; }, err) && err.empty());
+    CHECK(b.edit_file(path, [](RemoteTemplates &t) { t.set_name(5, "From B"); return true; }, err) && err.empty());
+    CHECK(b.name(3) == "From A");
+    CHECK(!b.edit_file(path, [](RemoteTemplates &) { return false; }, err)); // nothing edited
+    RemoteTemplates c;
+    CHECK(c.load_file(path) && c.name(3) == "From A" && c.name(5) == "From B");
+    CHECK(!std::filesystem::exists(path + ".bak"));
+    std::filesystem::remove_all(dir);
+}
+
+// a damaged RemoteSets was replaced by the defaults plus the edit: all templates gone
+TEST(remote_templates_keeps_an_unreadable_file)
+{
+    const auto dir = std::filesystem::path(u8temp_name((std::filesystem::temp_directory_path() / "vtitests-remote").string()));
+    std::filesystem::create_directories(dir);
+    const std::string path = (dir / "RemoteSets").string();
+    std::ofstream(path) << "not a container";
+    std::string err;
+    RemoteTemplates a;
+    auto edit = [](RemoteTemplates &t) { t.set_name(3, "Mine"); return true; };
+    std::filesystem::create_directories(dir / "RemoteSets.bak" / "x"); // no backup possible: the file stays
+    CHECK(a.edit_file(path, edit, err) && !err.empty());
+    err.clear();
+    CHECK(a.edit_file(path, edit, err) && !err.empty() && a.name(3) == "Mine"); // and stays the second time
+    std::vector<uint8_t> d;
+    CHECK(u8read(path, d) && std::string(d.begin(), d.end()) == "not a container");
+    std::filesystem::remove_all(dir / "RemoteSets.bak");
+    err.clear();
+    CHECK(a.edit_file(path, edit, err) && err.empty());
+    CHECK(u8read(path + ".bak", d) && std::string(d.begin(), d.end()) == "not a container");
+    RemoteTemplates b;
+    CHECK(b.load_file(path) && b.name(3) == "Mine");
     std::filesystem::remove_all(dir);
 }
 

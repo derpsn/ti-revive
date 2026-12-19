@@ -13,6 +13,7 @@
 #include <fstream>
 #include <chrono>
 #include <thread>
+#include <sys/wait.h>
 #include <unistd.h>
 using namespace vti::cc;
 namespace fs = std::filesystem;
@@ -82,12 +83,60 @@ TEST(diag_switch_and_paths)
     (void)broker_log_tail(5); // the user journal: read-only, may be empty (CI)
 }
 
+// the Modern skin: skin-modern=on in the settings, or $VTI_SKIN_MODERN; "0" switches it off even when chosen
+// (vtirender's renders of the original look on a machine where the skin is on)
+TEST(diag_skin_modern_switch)
+{
+    Home h("vtester");
+    const char *old = getenv("VTI_SKIN_MODERN");
+    const std::string keep = old ? old : "";
+    unsetenv("VTI_SKIN_MODERN");
+    CHECK(!skin_modern());
+    fs::create_directories(h.dir / ".local/share/virus-ti-native");
+    std::ofstream(h.dir / ".local/share/virus-ti-native/skin-modern.on").put('\n'); // 0.8.45's switch file
+    settings_look_for_old_files_again(); // an earlier test's read found none (review finding 18)
+    CHECK(skin_modern() && setting("skin-modern") == "on");
+    std::string err;
+    CHECK(set_skin_modern(false, err) && !skin_modern() && set_skin_modern(true, err) && skin_modern());
+    setenv("VTI_SKIN_MODERN", "0", 1);
+    CHECK(!skin_modern());
+    setenv("VTI_SKIN_MODERN", "1", 1);
+    CHECK(skin_modern());
+    old ? setenv("VTI_SKIN_MODERN", keep.c_str(), 1) : unsetenv("VTI_SKIN_MODERN");
+}
+
 // the Control Center's options (nerd mode): flag files in the plug-in's folder, read when a plug-in instance starts
 TEST(diag_plugin_options)
 {
     Home h("vtester");
     const auto &opts = plugin_options();
-    CHECK(opts.size() == 15);
+    CHECK(opts.size() == 16);
+    // wayland (0.8.47): the editor offers Wayland to a Wayland host (Bitwig 6.2), OFF by default (X11/XWayland, #73
+    // E652); read when an editor opens, so not at once; $VTI_NATIVE_WAYLAND overrides it either way
+    CHECK(std::string(opts[15].name) == "wayland" && !opts[15].default_on && !plugin_option("wayland"));
+    CHECK(!option_applies_at_once("wayland"));
+    {
+        const char *old = getenv("VTI_NATIVE_WAYLAND");
+        const std::string keep = old ? old : "";
+        unsetenv("VTI_NATIVE_WAYLAND");
+        std::string err;
+        CHECK(!wayland_editor() && set_plugin_option("wayland", true, err) && wayland_editor());
+        setenv("VTI_NATIVE_WAYLAND", "0", 1);
+        CHECK(!wayland_editor());
+        CHECK(set_plugin_option("wayland", false, err));
+        setenv("VTI_NATIVE_WAYLAND", "1", 1);
+        CHECK(wayland_editor());
+        old ? setenv("VTI_NATIVE_WAYLAND", keep.c_str(), 1) : unsetenv("VTI_NATIVE_WAYLAND");
+    }
+    // review item 38: what the service or sign-in reads was said to wait for the next start of the plug-in
+    for (auto &o : opts) {
+        const std::string n = o.name, when = option_when(n);
+        const bool plugin = when.find("start of the plug-in") != std::string::npos;
+        CHECK(plugin == (n != "free-midi-in" && n != "midi-signin" && n != "ctrl-cc" && n != "snow-idle-slow" &&
+                         n != "update-check" && n != "update-check-rc"));
+        const std::string line = std::string(o.title) + ": off - " + when + ".";
+        CHECK(fit_text(line, 107) == line); // the skin's status line
+    }
     // update-check-rc (0.8.46, #71): the update check also offers test builds (pre-releases), OFF by default; the
     // Control Center's own job like update-check, and the hint says it needs the update check
     CHECK(std::string(opts[14].name) == "update-check-rc" && !opts[14].default_on && !plugin_option("update-check-rc"));
@@ -203,6 +252,18 @@ TEST(diag_free_midi_in_and_ctrl_cc_exclude_each_other)
     CHECK(set_plugin_option("free-midi-in", false, err) && !plugin_option("free-midi-in") && !plugin_option("ctrl-cc"));
     CHECK(std::string(option_excludes("ctrl-cc")) == "free-midi-in" && std::string(option_excludes("free-midi-in")) == "ctrl-cc");
     CHECK(option_excludes("live-notes") == nullptr);
+    // the status message names the option that really went off with it, whole in the Access look's 107 characters
+    std::string state;
+    CHECK(set_plugin_option("ctrl-cc", true, err, &state) && state == "Panel as MIDI controller: on");
+    CHECK(set_plugin_option("free-midi-in", true, err, &state));
+    CHECK(state == "Keys and MIDI In play the Virus: on, Panel as MIDI controller: off");
+    std::string line = state + " - " + option_when("free-midi-in") + ".";
+    CHECK(fit_text(line, 107) == line);
+    CHECK(set_plugin_option("ctrl-cc", true, err, &state));
+    CHECK(state == "Panel as MIDI controller: on, Keys and MIDI In play the Virus: off");
+    line = state + " - " + option_when("ctrl-cc") + ".";
+    CHECK(fit_text(line, 107) == line);
+    CHECK(set_plugin_option("ctrl-cc", false, err, &state) && state == "Panel as MIDI controller: off");
 }
 
 TEST(diag_tail_file)
@@ -297,6 +358,14 @@ TEST(diag_collect_logs)
     // a folder as the target: cannot be written
     err.clear();
     CHECK(!collect_logs(h.dir.string(), "0.0.1", err) && !err.empty());
+#ifdef __linux__ // a full disk shows when the last buffer is written (review item 41)
+    err.clear();
+    const std::string path = getenv("PATH") ? getenv("PATH") : "";
+    setenv("PATH", "/nonexistent", 1); // no journalctl: the text then fits in the stream's buffer
+    fs::remove(plugin_log_path());
+    CHECK(!collect_logs("/dev/full", "0.0.1", err) && !err.empty());
+    setenv("PATH", path.c_str(), 1);
+#endif
 }
 
 // a settings file that cannot be read or replaced (here: a folder with something in it sits at its name) is reported,
@@ -474,8 +543,8 @@ TEST(diag_broker_log_tail_line_ends)
 // (not root) keeps /tmp. Nerd mode and the bug report read the one that runs.
 TEST(diag_mac_broker_log_of_the_root_service_is_not_in_tmp)
 {
-    CHECK(mac_broker_log(false) == "/tmp/tirevive-broker.log");
-    CHECK(mac_broker_log(true) == "/Library/Logs/TI Revive/tirevive-broker.log");
+    CHECK(mac_broker_log(false, 501) == "/tmp/tirevive-broker-501.log"); // the user's own file (C3)
+    CHECK(mac_broker_log(true, 501) == "/Library/Logs/TI Revive/tirevive-broker.log");
 }
 
 // review B24: without a plug-in folder (HOME not set) nothing is written to the current directory, the calls fail
@@ -612,11 +681,37 @@ TEST(updatecheck_run_falls_back_to_wget)
     UpdateState s;
     std::string err;
     CHECK(!run_update_check(s, err) && err == "neither curl nor wget found");
-    t.tool("wget", kRelease);
+    // one try only (review item 47): wget tries 20 times by default, each up to the time limit
+    t.tool("wget", "case \"$*\" in *\"-t 1 \"*) ;; *) exit 1 ;; esac\n" + std::string(kRelease));
     err.clear();
     CHECK(run_update_check(s, err) && s.latest == "0.8.99");
 }
 #endif
+
+// review item 46: the Control Center closed while the check runs. Its thread went on into destroyed statics; now it does
+// nothing more once exit() has begun. The child's first atexit handler runs last: time for the thread's answer.
+// Before every other test that starts a check: the handler under test is registered by the first one
+TEST(updatecheck_exit_during_the_check_stops_it)
+{
+    Home h("vtester");
+    FakeTools t(h.dir);
+    t.tool("curl", "/bin/sleep 0.3\n" + std::string(kRelease));
+    std::string err;
+    CHECK(set_plugin_option("update-check", true, err));
+    fflush(nullptr);
+    const pid_t pid = fork();
+    if (pid == 0) {
+        std::atexit([] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            _exit(update_check_running() && read_update_state().latest.empty() ? 0 : 1);
+        });
+        start_update_check_if_due(true);
+        exit(2);
+    }
+    int st = -1;
+    CHECK(pid > 0 && waitpid(pid, &st, 0) == pid);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0);
+}
 
 TEST(updatecheck_start_writes_the_answer_only_when_switched_on)
 {

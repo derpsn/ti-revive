@@ -17,19 +17,20 @@ struct OptionsLayout {
     bool scrolls = false;
 };
 
-// n options, max_height = the tallest page that fits on the screen
-inline OptionsLayout options_layout(int n, int max_height)
+// n options, max_height = the tallest page that fits on the screen; `extra` = height of a block in the list under the
+// rows (the library folders, #76), scrolled with them
+inline OptionsLayout options_layout(int n, int max_height, int extra = 0)
 {
     OptionsLayout l;
     const int gap = 6, bottom = 12;
     const int fixed = l.rows_top + gap + l.message_h + bottom;
-    const int all = (n > 0 ? n : 0) * l.row;
+    const int all = (n > 0 ? n : 0) * l.row + (extra > 0 ? extra : 0);
     l.list_h = all;
     if (fixed + all > max_height && n > 0) {
         int rows = (max_height - fixed) / l.row; // whole rows only, the rest by the scrollbar
         if (rows < 1)
             rows = 1;
-        if (rows < n) {
+        if (rows * l.row < all) {
             l.list_h = rows * l.row;
             l.scrolls = true;
         }

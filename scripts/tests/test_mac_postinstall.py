@@ -30,11 +30,12 @@ def run(console_user, libusb, bootstrap_fails=False, home=None):
         stubs = {"stat": f'echo "{console_user}"', "id": 'echo 501',
                  "launchctl": f'echo "launchctl $*" >> "{log}"; {fail}',
                  "killall": "true", "sleep": "true", "chown": "true", "chmod": "true",
-                 "install": "true", "find": "true", "mkdir": "true",
+                 "install": "true", "find": "true",
+                 "sudo": '[ "$1" = -u ] || exit 1; AS_USER=$2; export AS_USER; shift 2; exec "$@"',
                  # what the account database says the home folder is (none: the command fails, as for no user)
                  "dscl": f'echo "NFSHomeDirectory: {home}"' if home else "false"}
-        for name in ("rm", "touch", "chown", "pkill"):  # logged: where the script would delete, create and hand over
-            stubs[name] = f'echo "{name} $*" >> "{log}"'
+        for name in ("rm", "touch", "chown", "pkill", "mkdir"):  # logged: where the script would delete, create, hand over
+            stubs[name] = f'echo "{name} $*${{AS_USER:+ (as $AS_USER)}}" >> "{log}"'
         for name, body in stubs.items():
             p = os.path.join(bin_, name)
             with open(p, "w") as f:
@@ -80,7 +81,13 @@ class MacPostinstall(unittest.TestCase):
     def test_no_tree_is_handed_over(self):
         code, out = run("user", libusb=True)
         self.assertNotIn("chown -R", out)
-        self.assertIn("chown -h user /Users/user/Library/Application Support/virus-ti-native ", out)
+
+    # security review 2026-12-18 C7: the folder is the user's, so a link there could point root's write anywhere
+    def test_switch_file_is_written_as_the_user(self):
+        code, out = run("user", libusb=True)
+        opt = "/Users/user/Library/Application Support/virus-ti-native"
+        self.assertEqual([line for line in out.splitlines() if opt in line],
+                         [f"mkdir -p {opt} (as user)", f"touch {opt}/mac-usb-audio.on (as user)"])
 
     def test_libusb_bootstrap_success(self):
         code, out = run("alice", libusb=True)
@@ -96,17 +103,23 @@ class MacPostinstall(unittest.TestCase):
         self.assertGreater(out.index("launchctl bootstrap gui/501 /Library/LaunchAgents/io.github.derpsn.tirevive.midiports.plist"), kill)
 
     # review finding 21 (round 0.8.46): only root's old /tmp log (name until 0.8.45) goes, never the user broker's
-    # current /tmp/tirevive-broker.log
+    # current /tmp/tirevive-broker-<uid>.log
     def test_old_root_log_removed_current_log_kept(self):
         code, out = run("alice", libusb=True)
         self.assertEqual(code, 0)
         self.assertIn("rm -f /tmp/tirevive-vtibroker.log", out)
-        self.assertNotIn("/tmp/tirevive-broker.log", out)
+        self.assertNotIn("/tmp/tirevive-broker", out)
         uninstall = os.path.join(os.path.dirname(POSTINSTALL), "..", "Uninstall TI Revive.command")
         for path in (POSTINSTALL, uninstall):
             for line in open(path):
                 if "rm " in line:
-                    self.assertNotIn("/tmp/tirevive-broker.log", line, path)
+                    self.assertNotIn("/tmp/tirevive-broker", line, path)
+
+    # security review 2026-12-18 P2: launchd opened one fixed name in /tmp for every account, and through a link there;
+    # the helper opens its own log (porthelper_posix.c)
+    def test_launchd_logs_to_no_file_in_tmp(self):
+        with open(POSTINSTALL) as f:
+            self.assertNotRegex(f.read(), r"<key>Standard(Error|Out)Path</key>\s*<string>/tmp/")
 
     def test_normal_package_without_a_console_user_still_succeeds(self):
         code, _ = run("root", libusb=False)

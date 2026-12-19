@@ -3,7 +3,8 @@
 // ports "TI Revive Synth" / "TI Revive MIDI" never reached Logic. So a root broker that serves a user starts a helper in
 // that user's session (launchctl asuser UID tirevive-broker -midiports UID); the helper gives up root, makes the sources and
 // gets the messages on its standard input in midifeed.h frames, as the Windows helper. A broker of the user itself (the
-// normal package) makes the sources as before. Read-only as before: the helper has no destination (rule 2).
+// normal package) makes the sources as before. Since #65 it also makes the destinations: what programs send to them goes
+// back to the broker on its standard output, and the broker checks every message (vti_port_write, rule 2).
 // Plain C, no I/O: the unit test calls it.
 #pragma once
 #include <stdint.h>

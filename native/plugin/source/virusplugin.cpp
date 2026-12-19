@@ -1,5 +1,6 @@
 // virusplugin.cpp - see virusplugin.h.
 #include "virusplugin.h"
+#include "editor/soundschool.h" // school_dump
 #include "model/utf8.h"
 #include "model/devicestatus.h"
 #include <cstdarg>
@@ -61,12 +62,6 @@ const FUID kVirusTIClassId(0xB49F90D9, 0x735F4305, 0xAC5397BE, 0x8958CD31 ^ 0x5A
 const FUID kOriginalClassId(0xD9909FB4, 0x5F730543, 0xAC5397BE, 0x8958CD31);
 // the Snow plug-in (round 0.8.35): its own id on every platform, nothing older to replace
 const FUID kSnowClassId(0x8A5A1125, 0x38534D61, 0xB902C288, 0x02DBCE2C);
-
-static bool env_debug()
-{
-    static const bool on = getenv("VTI_NATIVE_DEBUG") != nullptr; // read once (called on hot paths)
-    return on;
-}
 
 static bool env_panellog()
 {
@@ -206,12 +201,6 @@ bool DeviceOut::other_owner() const
 // #51: the newest block the DAW processed in an instance of this process that has no Virus (steady ms, -1 = none)
 static std::atomic<int64_t> g_waiting_played_ms{-1};
 
-static int64_t steady_ms()
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-}
-
 void DeviceOut::note_processed(int64_t ms)
 {
     processed_ms_.store(ms, std::memory_order_relaxed);
@@ -221,7 +210,7 @@ void DeviceOut::note_processed(int64_t ms)
 
 bool DeviceOut::yield_due() const
 {
-    const int64_t now = steady_ms(), mine = processed_ms_.load(std::memory_order_relaxed),
+    const int64_t now = now_ms(), mine = processed_ms_.load(std::memory_order_relaxed),
                   other = g_waiting_played_ms.load(std::memory_order_relaxed);
     auto ago = [now](int64_t t) { return t < 0 ? -1 : (int)std::min<int64_t>(now - t, 1 << 30); };
     return vti::slot_yield(ago(mine), ago(other));
@@ -478,9 +467,7 @@ bool DeviceOut::send_rt(const uint8_t *msg, size_t n, int64_t stamp, bool live)
         return true;
     }
     if (n >= 3 && (msg[0] & 0xF0) == 0x90 && msg[2] != 0) // a note is due soon: FreezeWatch's "nothing came" (E493)
-        last_note_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(
-                               std::chrono::steady_clock::now().time_since_epoch()).count(),
-                           std::memory_order_relaxed);
+        last_note_ms.store(now_ms(), std::memory_order_relaxed);
     size_t w = rt_w_.load(std::memory_order_relaxed);
     if (n > sizeof rt_[0].data || w - rt_r_.load(std::memory_order_acquire) >= RT_SLOTS) {
         // full (a runaway host while the budget holds the flood back): counted, and a lost note-off is answered with
@@ -546,7 +533,7 @@ void DeviceOut::log(const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
-    fputs(line, stderr);
+    vti::errf("%s", line);
     if (diag_on_.load(std::memory_order_acquire))
         if (FILE *f = vti::u8fopen(diag_path_, "a")) {
             fprintf(f, "%ld %s", (long)std::time(nullptr), line);
@@ -718,11 +705,23 @@ bool DeviceOut::request_rate(int want, int timeout_ms)
     if (rate.load() == want)
         return true;
     const unsigned seq = rate_req_seq_.fetch_add(1) + 1;
-    rate_req_ = want;
+    rate_req_ = (uint64_t)seq << 32 | (uint32_t)want;
     cv_.notify_one();
     for (int t = 0; t < timeout_ms && rate_done_seq_.load(std::memory_order_acquire) < seq && !stop_; t += 5)
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     return rate.load() == want;
+}
+
+void DeviceOut::idle_wait_2s(bool drop_events)
+{
+    for (int i = 0; i < 200 && !stop_; i++) {
+        if (drop_events)
+            rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
+        if (idle_)
+            idle_();
+        std::unique_lock<std::mutex> lk(mu_);
+        cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
+    }
 }
 
 void DeviceOut::run()
@@ -763,11 +762,11 @@ void DeviceOut::run()
             if (!rx_set_) {
                 auto parser = std::make_shared<UsbMidiParser>([this](uint8_t ep, int cable, const std::vector<uint8_t> &m) {
                     if (klog_ && cable != 2 && cable != 3) { // R5: what else does the Virus send (time stamps?)
-                        fprintf(stderr, "klog rx ep %02x cable %d:", ep, cable);
+                        vti::errf("klog rx ep %02x cable %d:", ep, cable);
                         for (auto x : m)
-                            fprintf(stderr, " %02x", x);
+                            vti::errf(" %02x", x);
                         AudioGate::Use ring(audio_gate_); // the reader thread: the worker may unmap meanwhile
-                        fprintf(stderr, " (newest %lld)\n", (long long)(ring ? audio_.newest_frame() : -1));
+                        vti::errf(" (newest %lld)\n", (long long)(ring ? audio_.newest_frame() : -1));
                     }
                     if (ep == 0x86 && cable == 2 && panel_)
                         panel_(m);
@@ -800,15 +799,9 @@ void DeviceOut::run()
                         on_waiting_(true);
                     report_status();
                 }
-                for (int i = 0; i < 200 && !stop_; i++) { // keep the state current, try again in 2 s
-                    // notes played meanwhile are dropped: sent at a takeover they would sound late, a full ring would
-                    // lose their note-offs
-                    rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
-                    if (idle_)
-                        idle_();
-                    std::unique_lock<std::mutex> lk(mu_);
-                    cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                }
+                // notes played meanwhile are dropped: sent at a takeover they would sound late, a full ring would
+                // lose their note-offs
+                idle_wait_2s(true);
                 continue;
             }
             tried_wait_since_ = std::chrono::steady_clock::time_point{}; // a slot claimed: the wait clock restarts
@@ -829,20 +822,15 @@ void DeviceOut::run()
             open_ = broker_.open(err);
             if (open_ && !audio_ok()) { // the owner starts the Virus audio stream (Linux: shm ring)
                 const int r = start_audio();
-                fprintf(stderr, "Virus TI native: audio %s (%d)\n", audio_ok() ? "streaming" : "not available", r);
+                vti::errf("Virus TI native: audio %s (%d)\n", audio_ok() ? "streaming" : "not available", r);
             }
             if (!open_) {
-                fprintf(stderr, "Virus TI native: %s\n", err.c_str());
+                vti::errf("Virus TI native: %s\n", err.c_str());
                 if (present_seen_ < 0) { // no broker at all (its socket stopped, E179 handover): the "No Virus TI can
                     present_seen_ = 0;   // be found" page instead of none (user, REAPER, round 0.8.20)
                     report_status();
                 }
-                for (int i = 0; i < 200 && !stop_; i++) { // keep the state current while there is no broker
-                    if (idle_)
-                        idle_();
-                    std::unique_lock<std::mutex> lk(mu_);
-                    cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                }
+                idle_wait_2s(false); // no broker: the events stay in their ring (as ever, unlike the other two waits)
                 continue;
             }
         }
@@ -879,13 +867,7 @@ void DeviceOut::run()
                     absent_since_ = std::chrono::steady_clock::time_point{};
                     lose_broker();
                     release_owner();
-                    for (int i = 0; i < 200 && !stop_; i++) { // as a second instance: try again in 2 s
-                        rt_r_.store(rt_w_.load(std::memory_order_acquire), std::memory_order_release);
-                        if (idle_)
-                            idle_();
-                        std::unique_lock<std::mutex> lk(mu_);
-                        cv_.wait_for(lk, std::chrono::milliseconds(10), [this] { return stop_.load(); });
-                    }
+                    idle_wait_2s(true); // as a second instance
                     continue;
                 }
             } else if (wait_reported_ && skip_slot_ && absent_since_ == std::chrono::steady_clock::time_point{})
@@ -977,12 +959,7 @@ void DeviceOut::run()
                 } else
                     piece_wait_ns = std::max<int64_t>(dump_.wait_ns(now_ns), 1);
             } else {
-                if ((held || !budget_ok) && !rt && queue_.empty()) {
-                    lk.unlock();
-                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-                    continue;
-                }
-                if (held && !rt) {
+                if (!rt && (held || (!budget_ok && queue_.empty()))) {
                     lk.unlock();
                     std::this_thread::sleep_for(std::chrono::milliseconds(5));
                     continue;
@@ -1022,8 +999,7 @@ void DeviceOut::run()
         scan_audio();
         if (slip_fired_) { // E488: the Virus delivers this stream byte-slipped - no marker, notes off time, until it restarts
             slip_fired_ = false;
-            const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                    std::chrono::steady_clock::now().time_since_epoch()).count();
+            const int64_t now = now_ms();
             // the slipped sync marker found it in silence (E561), else two slipped windows (ratio)
             char how[48];
             if (slip_.marker_seen())
@@ -1070,9 +1046,7 @@ void DeviceOut::run()
         }
         // E493: the Virus' audio froze (the same frame for a second while a note was due); only a power cycle of the
         // Virus helped, so the editor tells the user (its alert page) - nothing is sent to the Virus
-        if (audio_ok() && freeze_.check(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                            std::chrono::steady_clock::now().time_since_epoch()).count(),
-                                        last_note_ms.load(std::memory_order_relaxed), (int)rate.load())) {
+        if (audio_ok() && freeze_.check(now_ms(), last_note_ms.load(std::memory_order_relaxed), (int)rate.load())) {
             freezes.fetch_add(1, std::memory_order_relaxed);
             log("Virus TI native: the Virus stopped sending audio (the same frame for %.1f s while notes were due, "
                 "E493) - switch the Virus off and on again\n", (double)freeze_.run_frames() / std::max(1, (int)rate.load()));
@@ -1080,9 +1054,7 @@ void DeviceOut::run()
         // the stream stood still while time went on and runs on (macOS sleep pauses Core Audio, E207): the Virus'
         // stamp clock did not stop, so the anchor is off by the pause - a new timeline and sync ping, as after a
         // reconnect (process() re-anchors on the generation change)
-        if (audio_ok() && stall_.update(audio_.newest_frame(),
-                                       std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now().time_since_epoch()).count(),
+        if (audio_ok() && stall_.update(audio_.newest_frame(), now_ms(),
                                        (int)rate.load(std::memory_order_relaxed))) { // frames, not only time (S089)
             log("Virus TI native: the Virus' audio stood still (sleep?) - set-up, state and a new timeline again\n");
             generation++;
@@ -1090,8 +1062,7 @@ void DeviceOut::run()
             // E472: macOS may keep the Virus' stream gapped after a sleep until it re-enumerates the device (a replug
             // cured it every time); ask the broker for that software replug, at most once a minute (ReplugGate)
             if (!audio_.broker_ring() && // the libusb-audio test: the broker holds the device, no replug (E511)
-                replug_gate_.allow(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                       std::chrono::steady_clock::now().time_since_epoch()).count()) &&
+                replug_gate_.allow(now_ms()) &&
                 broker_.reenumerate())
                 log("Virus TI native: asked the broker to re-enumerate the Virus after the sleep (E472)\n");
 #endif
@@ -1102,9 +1073,7 @@ void DeviceOut::run()
         // the Virus streams at the other rate than Core Audio says (E377: after a power cycle or another program): away
         // and back, as a rate change in the DAW does; the ring's new rate gives a new timeline below (rate_changed)
         if (uint32_t to = 0; audio_ok()) {
-            const int step = audio_.check_rate(
-                (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now().time_since_epoch()).count(), to);
+            const int step = audio_.check_rate((uint32_t)now_ms(), to);
             if (step == VTI_RELOCK_AWAY)
                 log("Virus TI native: the Virus streams at the other rate than Core Audio says - %u Hz, then back\n", to);
             else if (step == VTI_RELOCK_BACK)
@@ -1115,8 +1084,9 @@ void DeviceOut::run()
 #endif
         // setActive asked for another Virus rate (request_rate, design-rate.md step 5): Linux/Windows through the
         // broker (it switches in the driver's order, debounced, the owner only), macOS on the Core Audio device
-        bool req_handled = false;
-        if (int req = rate_req_.exchange(0); req) {
+        unsigned req_handled = 0;
+        if (const uint64_t asked = rate_req_.exchange(0); asked) {
+            const int req = (int)(uint32_t)asked;
             if (audio_ok()) {
 #ifdef __APPLE__
                 if (!audio_.broker_ring()) {
@@ -1131,7 +1101,7 @@ void DeviceOut::run()
                 log("Virus TI native: %d Hz asked from the broker -> %d, ring %d Hz\n", req, r, audio_.rate());
 #endif
             }
-            req_handled = true;
+            req_handled = (unsigned)(asked >> 32);
         }
         // the Virus' rate changed (our request above, or the broker / another program): the stream starts again at the
         // new rate - a new timeline and sync ping, as after a reconnect; process() switches its converters (both are
@@ -1145,7 +1115,8 @@ void DeviceOut::run()
             generation++;
         }
         if (req_handled)
-            rate_done_seq_.fetch_add(1, std::memory_order_release);
+            rate_done_seq_.store(req_handled, std::memory_order_release); // counted, it stayed behind for good after one
+                                                                          // request that another one replaced
         check_presence();
         if ((env_stats() || diag_on_.load(std::memory_order_acquire)) && std::chrono::steady_clock::now() >= stats_next_) { // endurance tests
             stats_next_ = std::chrono::steady_clock::now() + std::chrono::seconds(10);
@@ -1185,7 +1156,7 @@ void DeviceOut::run()
             audio_retry_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
             start_audio();
             if (audio_ok())
-                fprintf(stderr, "Virus TI native: audio streaming (retry)\n");
+                vti::errf("Virus TI native: audio streaming (retry)\n");
         }
         if (int b = blocked_.load(std::memory_order_relaxed); b != blocked_logged_) {
             log("Virus TI native: dropped %d message(s) rule 2 forbids (multi header 72 xx 00-03 or F4; sendguard.h)\n",
@@ -1289,11 +1260,11 @@ void DeviceOut::run()
                 }
             }
             if (env_debug()) {
-                fprintf(stderr, "send %02x stamp %lld newest %lld", m[0], (long long)st,
+                vti::errf("send %02x stamp %lld newest %lld", m[0], (long long)st,
                         (long long)(audio_ok() ? audio_.newest_frame() : -1));
                 for (size_t i = 1; i < m.size() && i < 12; i++) // which SysEx (parameter, dump) or controller value
-                    fprintf(stderr, " %02x", m[i]);
-                fprintf(stderr, "\n");
+                    vti::errf(" %02x", m[i]);
+                vti::errf("\n");
             }
             // a live stamp may lie below 0 right after the marker: it wraps in the F5's 14 bits like any stamp
             if ((st >= 0 || live_stamped) && !inherits && needs_stamp(m.data(), m.size(), from_process) && (ping || stamps.fresh(st))) {
@@ -1383,6 +1354,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     tresult r = SingleComponentEffect::initialize(context);
     if (r != kResultOk)
         return r;
+    reset_members();
     // the host's UI thread (initialize runs there): knob moves -> host edits, window open or not (gesture_timer_)
     auto tick = [this] {
         gesture_timer_ran_.store(true, std::memory_order_relaxed);
@@ -1401,7 +1373,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
             gesture_loop_ = nullptr;
         }
     }
-    fprintf(stderr, "Virus TI native: gesture timer %s\n", gesture_tick_ ? "on the host's run loop" : "off (no run loop)");
+    vti::errf("Virus TI native: gesture timer %s\n", gesture_tick_ ? "on the host's run loop" : "off (no run loop)");
 #else
     gesture_timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([tick](VSTGUI::CVSTGUITimer *) { tick(); }, 50, true);
 #endif
@@ -1426,10 +1398,11 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     // the device type's files: the Snow plug-in the Snow's editor (4 parts), description and automation list (E361)
     const DeviceFiles df = files ? files->files_for(type_) : device_files(type_);
     if (type_ == DeviceType::Snow)
-        fprintf(stderr, "Virus TI native: Snow plug-in, %s (%d parts)\n", df.editor, df.parts);
+        vti::errf("Virus TI native: Snow plug-in, %s (%d parts)\n", df.editor, df.parts);
     if (!files || !dev_.load(files->get(df.remotedevice), err) || !load_automation(files->get(df.automation), autom, err)) {
         // without the user's Access installation there is nothing to show; the host still gets a valid instance
-        fprintf(stderr, "Virus TI native: %s\n", err.c_str());
+        err = vti::cc::anonymize(err); // it names the DLL's path (rule 5)
+        vti::errf("Virus TI native: %s\n", err.c_str());
         if (diag_enabled()) // no device worker (and so no log) without the files: the reason, e.g. a 32-bit DLL (E345)
             if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
                 fprintf(f, "%ld Virus TI native: no Access files: %s\n", (long)std::time(nullptr), err.c_str());
@@ -1446,10 +1419,11 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     load_remote_templates();
     if (ed_.load(files->get(df.editordevice), err) && layout_.load(files->get(df.editor), err)) {
         cond_ = std::make_unique<Conditions>(dev_, ed_);
+        set_modern_skin(vti::cc::skin_modern());
         lock_sections_ = SectionLock::sections(ed_);
     }
     else
-        fprintf(stderr, "Virus TI native: no editor (%s)\n", err.c_str());
+        vti::errf("Virus TI native: no editor (%s)\n", err.c_str());
     // a new instance's state like the original's: empty record, the fixed multi, 16 parts = the init patch,
     // Output Control 2/3 globals, 14 controllers x 16 channels (formats.md); a Snow 4 parts and 4 channels (R8-3)
     auto multi = files->init_multi();
@@ -1627,7 +1601,13 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
     });
     out_->on_status([this](bool present, bool elsewhere) { // worker thread
         // the original's status pages: "No Virus TI can be found" (3), "Virus unavailable" (2), none (0)
-        const DeviceStatus st = device_status(present, elsewhere);
+        DeviceStatus st = device_status(present, elsewhere);
+        // tests of the editor's look without the Virus (it is in a DAW, or not there): the pages as if connected
+        static const bool fake = getenv("VTI_NATIVE_FAKE_PRESENT") != nullptr;
+        if (fake)
+            st = device_status(true, false);
+        if (fake && elsewhere) // a waiting instance never reads the banks: not its "syncing" page either (side-by-side looks)
+            set_start_pages(127, 127);
         bool changed = false;
         for (const char *p : {"SystemStatus/Error", "Internal System Info/USB Communication",
                               "Internal System Info/MIDI Communication", "Internal System Info/Audio Communication"})
@@ -1708,6 +1688,25 @@ std::vector<std::vector<uint8_t>> VirusPlugin::startup_messages() const
         if (m.size() == 11 && m[6] == 0x73 && m[7] == 0x00 && m[8] == 0x09)
             m[9] = (uint8_t)usb_io_.load();
     return msgs;
+}
+
+// A host may initialize the same object again after terminate() (the SDK's validator does): what would stay stopped
+// (no bank sync, no reconnect), double up (libraries, the default state, the host's name) or belong to the project
+// before. No thread runs here: shutdown() has joined them. The first time everything is empty already
+void VirusPlugin::reset_members()
+{
+    stop_warm_ = false, sync_started_ = false, device_seen_ = false, absent_at_start_ = false;
+    ready_ = false, starting_ = false, syncing_ = false, downloading_ = false;
+    reconnect_busy_ = false, reconnect_again_ = false;
+    host_name_.clear();
+    default_.clear(), dump_paths_.clear(), params_.clear(), ids_.clear();
+    cond_.reset(); // before ed_: it and the meta index point into it
+    meta_indexed_ = false, meta_sources_.clear(), meta_retriggers_.clear();
+    banks_.clear(), cat_cache_.clear(), results_.clear(), drop_.forget();
+    libs_.clear();
+    state_.clear(), state_index_data_ = nullptr, state_loaded_ = false, unread_.clear();
+    part_values_.clear(), stored_values_.clear(), ed_part_.clear(), meta_vals_.clear(), meta_cond_.clear();
+    undo_.clear(), compare_.clear();
 }
 
 tresult PLUGIN_API VirusPlugin::terminate()
@@ -1925,6 +1924,8 @@ tresult PLUGIN_API VirusPlugin::setupProcessing(ProcessSetup &setup)
     }
     for (auto &b : rs_src_)
         b.assign(src, 0.0f);
+    for (auto &b : spare_out2_)
+        b.assign((size_t)std::max(block_.load(), 1), 0.0f);
     rs_valid_ = false;
     vrate_seen_ = 0; // the first block sets the active ones up
     fe_.set_rate(virus_rate());
@@ -2024,6 +2025,7 @@ void VirusPlugin::set_part_value(int part, const std::string &path, int value)
         if (ended)
             set_editor_value(DM_PATH, part, 0, false);
     }
+    keep_in_state(part, path, value); // before the value itself: apply_state_to_params() rebuilds the values from it
     {
         std::lock_guard<std::mutex> lk(values_mu_);
         part_values_[part][path] = value;
@@ -2033,6 +2035,10 @@ void VirusPlugin::set_part_value(int part, const std::string &path, int value)
             changed_overflow_ = true;
     }
     values_dirty_ = true; // a partial repaint of the controls showing it (was a full repaint per change)
+}
+
+void VirusPlugin::keep_in_state(int part, const std::string &path, int value)
+{
     if (!single_template_)
         return;
     std::lock_guard<std::mutex> lk(state_mu_);
@@ -2079,8 +2085,6 @@ void VirusPlugin::set_part_value(int part, const std::string &path, int value)
     state_index_size_ = state_.size();
 }
 
-static std::string own_cache_dir();
-
 vti::TipsFacts VirusPlugin::tips_facts() const
 {
     vti::TipsFacts f;
@@ -2116,6 +2120,15 @@ void VirusPlugin::info_save_state(const vti::InfoState &s) const
 {
     std::string err; // not saved: the page shows again next time
     vti::cc::set_settings(vti::info_state_settings(s), err);
+}
+
+void VirusPlugin::set_modern_skin(bool on)
+{
+    if (on && modern_layout_.elements.empty()) {
+        modern_layout_ = layout_;
+        apply_modern(modern_layout_);
+    }
+    modern_skin_ = on;
 }
 
 bool VirusPlugin::has_history() const
@@ -2575,9 +2588,16 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // the ring stays mapped while this block reads it and feeds the sidechain (audiogate.h); never waits for the worker
     static AudioGate no_device;
     AudioGate::Use ring(out_ ? out_->audio_gate() : no_device);
-    if (ring && data.numOutputs >= 2 && data.outputs[0].numChannels >= 2 &&
-        data.outputs[1].numChannels >= 2 && data.numSamples > 0) {
-        float **o1 = data.outputs[0].channelBuffers32, **o2 = data.outputs[1].channelBuffers32;
+    if (ring && data.numOutputs >= 1 && data.outputs[0].numChannels >= 2 && data.numSamples > 0) {
+        float **o1 = data.outputs[0].channelBuffers32;
+        // Out 2 is inactive by default: a host may leave it out or pass it without buffers (Maschine 3, #74); USB 2
+        // goes to the spare then and Out 1 plays. `o2` is always two valid pointers below, or the block stays silent
+        const bool has2 = data.numOutputs >= 2;
+        float *usb2[2] = {nullptr, nullptr};
+        const bool o2_ok =
+            vti::usb2_target(has2 ? data.outputs[1].channelBuffers32 : nullptr, has2 ? data.outputs[1].numChannels : 0,
+                             spare_out2_[0].data(), spare_out2_[1].data(), spare_out2_[0].size(), data.numSamples, usb2);
+        float **o2 = usb2;
         float **o3 = usb_io_.load(std::memory_order_relaxed) >= 1 && data.numOutputs >= 3 &&
                              data.outputs[2].numChannels >= 2 && data.outputs[2].channelBuffers32 &&
                              data.outputs[2].channelBuffers32[0] && data.outputs[2].channelBuffers32[1]
@@ -2585,7 +2605,7 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                          : nullptr;
         float *l3 = o3 ? o3[0] : nullptr, *r3 = o3 ? o3[1] : nullptr;
         // a host may pass a bus with null channel pointers (an inactive output): every one is checked (review M8)
-        const bool stereo = o1 && o2 && o1[0] && o1[1] && o2[0] && o2[1];
+        const bool stereo = o1 && o1[0] && o1[1] && o2_ok;
         if (stereo && resampling())
             read_resampled(o1, o2, o3, data.numSamples, ratio, avail,
                            tl_valid_ && out_->marker.load() >= 0
@@ -3214,6 +3234,104 @@ bool VirusPlugin::randomize(int part, int amount)
     return true;
 }
 
+int VirusPlugin::lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label,
+                            bool &changed, int &total)
+{
+    changed = false;
+    total = 0;
+    if (part < 0 || part > 15 || !single_template_ || values.empty())
+        return -1;
+    for (const auto &kv : values) { // a lesson's value outside the parameter list goes nowhere (test_access checks ours)
+        const Parameter *p = dev_.find(kv.first);
+        if (!p || !dump_paths_.count(kv.first) || kv.second < p->min || kv.second > p->max) {
+            if (out_)
+                out_->log("Virus TI native: sound school: %s = %d refused\n", kv.first.c_str(), kv.second);
+            return -1;
+        }
+    }
+    const std::vector<uint8_t> before = part_dump(part);
+    const std::vector<uint8_t> d =
+        vti::school_dump(dev_, *single_template_, init_single_.size() == 524 ? init_single_ : before, part, values);
+    if (d.size() != 524)
+        return -1;
+    std::map<std::string, int> built, got;
+    std::string err;
+    const bool known = dev_.decode_dump(*single_template_, d, built, err);
+    if (!lesson_restore(part, d, label))
+        return -1;
+    // locked sections keep their values (load_dump merges them): count what the part really has now
+    const std::vector<uint8_t> now = part_dump(part);
+    changed = now != before;
+    if (!known || !dev_.decode_dump(*single_template_, now, got, err))
+        return total = (int)values.size();
+    int have = 0;
+    for (const auto &kv : values)
+        if (built.count(kv.first) && built[kv.first] == kv.second) { // not replaced by a later value
+            total++;
+            have += got.count(kv.first) && got[kv.first] == kv.second;
+        }
+    return have;
+}
+
+bool VirusPlugin::lesson_note(int part, bool on)
+{
+    if (!out_ || !out_->connected() || part < 0 || part > 15)
+        return false;
+    static constexpr uint8_t kNote = 48, kVelocity = 100; // C3: low enough for basses, high enough for leads
+    if (lesson_note_ch_ >= 0) { // one note at most
+        out_->send({(uint8_t)(0x80 | lesson_note_ch_), kNote, 0});
+        lesson_note_ch_ = -1;
+    }
+    if (on) {
+        out_->send({(uint8_t)(0x90 | part), kNote, kVelocity});
+        lesson_note_ch_ = part;
+    }
+    return true;
+}
+
+bool VirusPlugin::lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label)
+{
+    if (part < 0 || part > 15 || copy.size() != 524)
+        return false;
+    end_compare(part); // as Randomize: while the part compares, what plays changes; the edit stays an undo step
+    const std::vector<uint8_t> before = part_dump(part);
+    {
+        NoUndo g; // recorded below as one step with its own name
+        t_keep_reference++; // an edit, not a patch load: Compare keeps the loaded patch
+        load_dump(copy, part);
+        t_keep_reference--;
+    }
+    {
+        std::lock_guard<std::mutex> lk(undo_mu_);
+        undo_.patch(part, before, part_dump(part), label, now_ms());
+    }
+    if (out_)
+        out_->log("Virus TI native: sound school: %s\n", label.c_str());
+    ui_dirty_ = true;
+    return true;
+}
+
+bool VirusPlugin::lesson_hear(int part, const std::vector<uint8_t> &copy)
+{
+    if (part < 0 || part > 15 || copy.size() != 524)
+        return false;
+    end_compare(part);
+    {
+        NoUndo g;
+        t_keep_reference++; // as lesson_restore: Compare keeps the loaded patch
+        load_dump(copy, part);
+        t_keep_reference--;
+    }
+    ui_dirty_ = true;
+    return true;
+}
+
+void VirusPlugin::lesson_turn(int part, const std::string &path, int value)
+{
+    NoUndo g; // the lesson's end offers the sound from before it back
+    ui_set(path, part, value);
+}
+
 void VirusPlugin::end_compare(int part)
 {
     std::vector<uint8_t> edited;
@@ -3347,8 +3465,10 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
         std::vector<uint8_t> rec;
         {
             std::lock_guard<std::mutex> lk(remote_mu_);
-            remote_.set_channel_enabled(sel < 0 ? 0 : sel, value != 0);
-            save_remote_templates();
+            edit_remote_templates([&](RemoteTemplates &r) {
+                r.set_channel_enabled(sel < 0 ? 0 : sel, value != 0);
+                return true;
+            });
             rec = remote_edit_record(path, remote_, sel, 0);
         }
         send_remote({rec});
@@ -3419,7 +3539,7 @@ void VirusPlugin::ui_set(const std::string &path, int part, int value)
     }
     set_part_value(part, path, value);
     if (env_debug())
-        fprintf(stderr, "ui_set %s part %d = %d -> parts 0..2: %d %d %d\n", path.c_str(), part, value,
+        vti::errf("ui_set %s part %d = %d -> parts 0..2: %d %d %d\n", path.c_str(), part, value,
                 ui_value(path, 0), ui_value(path, 1), ui_value(path, 2));
     if (part >= 0) { // linked parameters (filter link, FX switches, LFO clocks)
         std::lock_guard<std::recursive_mutex> mk(meta_mu_);
@@ -3617,14 +3737,13 @@ void VirusPlugin::load_remote_templates()
 #endif
 }
 
-void VirusPlugin::save_remote_templates()
+bool VirusPlugin::edit_remote_templates(const std::function<bool(RemoteTemplates &)> &edit)
 {
-    if (remote_path_.empty())
-        return;
-    std::error_code ec;
-    std::filesystem::create_directories(vti::u8path(remote_path_).parent_path(), ec);
-    if (!remote_.save_file(remote_path_))
-        fprintf(stderr, "Virus TI native: cannot write %s\n", remote_path_.c_str());
+    std::string err;
+    const bool done = remote_.edit_file(remote_path_, edit, err);
+    if (!err.empty())
+        vti::errf("Virus TI native: REMOTE templates not saved: %s\n", err.c_str());
+    return done;
 }
 
 bool VirusPlugin::set_remote_text(const std::string &param, const std::string &text)
@@ -3633,9 +3752,8 @@ bool VirusPlugin::set_remote_text(const std::string &param, const std::string &t
     std::vector<uint8_t> rec;
     {
         std::lock_guard<std::mutex> lk(remote_mu_);
-        if (!remote_set_text(param, remote_, sel, knob, text))
+        if (!edit_remote_templates([&](RemoteTemplates &r) { return remote_set_text(param, r, sel, knob, text); }))
             return false;
-        save_remote_templates();
         rec = remote_edit_record(param, remote_, sel, knob);
     }
     send_remote({rec});
@@ -3680,7 +3798,8 @@ void VirusPlugin::choose_remote_template(int t)
 
 static std::string remote_template_dir()
 {
-    std::string lib = library_dir(); // .../Access Music/Virus TI/Patches
+    // next to the Documents library folder, also when the user saves libraries elsewhere (#76)
+    std::string lib = documents_library_dir(); // .../Access Music/Virus TI/Patches
     return lib.empty() ? std::string() : vti::u8str(vti::u8path(lib).parent_path() / "Remote Templates");
 }
 
@@ -3704,9 +3823,8 @@ bool VirusPlugin::load_remote_template(const std::string &path)
     std::vector<std::vector<uint8_t>> records;
     {
         std::lock_guard<std::mutex> lk(remote_mu_);
-        if (remote_.load_template_file(d, sel < 0 ? 0 : sel) == 0)
+        if (!edit_remote_templates([&](RemoteTemplates &r) { return r.load_template_file(d, sel < 0 ? 0 : sel) > 0; }))
             return false;
-        save_remote_templates();
         records = remote_.template_records(sel < 0 ? 0 : sel);
     }
     send_remote(records); // the original sends the loaded template's records (E200)
@@ -3763,6 +3881,14 @@ std::string VirusPlugin::bank_cache_dir() const
     return vti::ram_cache_dir(own_cache_dir(), out_ ? out_->slot() : 0);
 }
 
+int VirusPlugin::add_library(Library lib, const std::vector<std::vector<uint8_t>> &dumps)
+{
+    const int i = (int)libs_.size();
+    libs_.push_back(std::move(lib));
+    banks_[LIB_BASE + i] = dumps;
+    return i;
+}
+
 void VirusPlugin::load_banks()
 {
     // the original's three places (E307): on the Mac the factory libraries are in "Public Libraries"
@@ -3770,7 +3896,7 @@ void VirusPlugin::load_banks()
         for (auto &lib : load_libraries(root.dir, files_ ? files_->default_page_b() : std::vector<uint8_t>())) {
             if (lib.skipped > 0) { // the original skips them silently (E356); the name only, no path (rule 5)
                 const std::string why = skip_summary(lib); // sizes / versions (#36)
-                fprintf(stderr, "Virus TI native: library %s/%s: %d patch(es) skipped (damaged or unknown format: %s)\n",
+                vti::errf("Virus TI native: library %s/%s: %d patch(es) skipped (damaged or unknown format: %s)\n",
                         root.menu.c_str(), lib.name.c_str(), lib.skipped, why.c_str());
                 if (diag_enabled())
                     if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
@@ -3780,11 +3906,31 @@ void VirusPlugin::load_banks()
                         fclose(f);
                     }
             }
-            banks_[LIB_BASE + (int)lib_names_.size()] = lib.dumps;
-            lib_names_.push_back(lib.name);
-            lib_paths_.push_back(lib.path);
-            lib_roots_.push_back(root.menu);
+            add_library({lib.name, lib.path, root.menu, lib.print}, lib.dumps);
         }
+    // Personal Libraries come from several folders (#76): a name found more than once gets its number
+    std::vector<size_t> personal;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < libs_.size(); i++)
+        if (libs_[i].root == "Personal Libraries")
+            personal.push_back(i), names.push_back(libs_[i].name);
+    names = vti::numbered_library_names(names);
+    for (size_t k = 0; k < personal.size(); k++)
+        libs_[personal[k]].name = names[k];
+    // sorted by name like one folder (#76: several folders in one menu); the menus group by root. Nothing refers to a
+    // library's index yet (only load_banks has run), so the list and its banks move together
+    names.clear();
+    for (auto &l : libs_)
+        names.push_back(l.name);
+    std::vector<Library> sorted;
+    std::map<int, std::vector<std::vector<uint8_t>>> b2;
+    for (size_t i : vti::library_order(names)) {
+        b2[LIB_BASE + (int)sorted.size()] = std::move(banks_[LIB_BASE + (int)i]);
+        sorted.push_back(libs_[i]);
+    }
+    for (auto &[b, v] : b2)
+        banks_[b] = std::move(v);
+    libs_.swap(sorted);
     // like the original: only the plug-in's own cache; without one the first start syncs the whole RAM
     // the Virus is not chosen yet: Virus 1's folder; sync_banks() loads the right one once it is (#50)
     ram_cache_from_ = bank_cache_dir();
@@ -3806,12 +3952,12 @@ int VirusPlugin::load_rom_banks()
             product += (char)sd[i];
         model = bcd >= 0x300 ? VirusModel::TI2 : product.find("Snow") != std::string::npos ? VirusModel::Snow : VirusModel::TI;
         model_ = model == VirusModel::TI2 ? 0 : model == VirusModel::TI ? 1 : 2;
-        fprintf(stderr, "Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
+        vti::errf("Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
     }
     std::string err;
     auto roms = vti::load_rom_banks(firmware_path(files_ ? files_->source() : std::string()), model, err);
     if (roms.empty())
-        fprintf(stderr, "Virus TI native: no ROM banks (%s)\n", err.c_str());
+        vti::errf("Virus TI native: no ROM banks (%s)\n", err.c_str());
     if (!out_ || stop_warm_)
         return 0;
 
@@ -4032,11 +4178,14 @@ void VirusPlugin::after_reconnect()
     std::lock_guard<std::mutex> g(reconnect_mu_); // terminate() joins under it
     if (stop_warm_)
         return;
-    ready_ = false;
-    starting_ = true;
-    if (out_)
-        out_->marker = -1; // the old marker belongs to the stream before: the wait below is for the new one
-    reconnect_again_ = true;
+    {
+        std::lock_guard<std::mutex> lk(probe_mu_);
+        ready_ = false;
+        starting_ = true;
+        if (out_)
+            out_->marker = -1; // the old marker belongs to the stream before: the wait below is for the new one
+        reconnect_again_ = true;
+    }
     if (reconnect_busy_.exchange(true))
         return; // the running probe goes once more
     if (reconnect_thread_.joinable())
@@ -4046,12 +4195,18 @@ void VirusPlugin::after_reconnect()
             do {
                 while (!stop_warm_ && reconnect_again_.exchange(false))
                     probe_virus_ready();
-                ready_ = true;
+                // a reconnect in the meantime has put both back for its own probe, which runs next: not overwritten
+                const auto unless_again = [this](std::atomic<bool> &flag, bool v) {
+                    std::lock_guard<std::mutex> lk(probe_mu_);
+                    if (!reconnect_again_)
+                        flag = v;
+                };
+                unless_again(ready_, true);
                 // process() anchors and pings now; notes wait for its marker like at a first start (at most 3 s)
                 const int64_t tm = now_ms();
-                while (!stop_warm_ && out_ && out_->marker.load() < 0 && now_ms() - tm < 3000)
+                while (!stop_warm_ && !reconnect_again_ && out_ && out_->marker.load() < 0 && now_ms() - tm < 3000)
                     std::this_thread::sleep_for(std::chrono::milliseconds(20));
-                starting_ = false;
+                unless_again(starting_, false);
                 reconnect_busy_ = false;
             } while (!stop_warm_ && reconnect_again_.load() && !reconnect_busy_.exchange(true));
         });
@@ -4327,6 +4482,16 @@ void VirusPlugin::sync_banks(bool at_start)
             n += s.size();
         lcd_message("RAM banks may be out of date", std::to_string(n) + (n == 1 ? " patch" : " patches") + " not read");
     }
+    // behind a USB hub (E660): said after the sync, which would overwrite it; the messages above and "does not
+    // answer" below win. The original checks the same at every open (it re-enumerates the Virus, we only tell).
+    const std::string hubs = out_->usb_hubs();
+    if (!hubs.empty()) {
+        out_->log("Virus TI native: the Virus is connected through a USB hub (%s) - if notes hang or it stops "
+                  "answering, use a USB port on the computer itself (E660)\n",
+                  hubs.c_str());
+        if (result >= 0 && sync_->given_up == 0)
+            lcd_message("The Virus is behind a USB hub", "a port on the computer is safer");
+    }
     // after the display above: a sync that ended because the Virus did not answer (not a stop or a wrong size, E591)
     if (result >= 0 || sync_->missed())
         note_answer(result >= 0);
@@ -4361,10 +4526,11 @@ bool VirusPlugin::load_patch(int bank, int program, int part)
 std::vector<uint8_t> VirusPlugin::part_dump(int part)
 {
     std::lock_guard<std::mutex> lk(state_mu_);
+    std::vector<uint8_t> d;
     for (auto &r : state_.empty() ? default_ : state_)
         if (is_part_dump(r, part))
-            return r;
-    return {};
+            d = r; // of two in a project the last one, as everywhere (the Virus gets them in this order)
+    return d;
 }
 
 bool VirusPlugin::load_patch_remembered(int bank, int program, int part)
@@ -4488,15 +4654,7 @@ bool VirusPlugin::copy_part(int from, int to)
     if (from == to || from < 0 || from > 15 || to < 0 || to > 15)
         return false;
     back_to_edit(from);
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, from))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(from);
     return d.size() == 524 && load_dump(d, to);
 }
 
@@ -4586,15 +4744,7 @@ bool VirusPlugin::store_patch(int part, int bank, int program)
         }
     }
     back_to_edit(part); // after the refusals: a refused SAVE leaves the compare on
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, part))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(part);
     if (d.empty())
         return false;
     BankDrop::address(d, bank, program); // a dump into RAM bank 1..4 = store
@@ -4686,31 +4836,26 @@ bool VirusPlugin::rename_in_ram(int bank, int program, const std::string &name)
     return send_ram_writes({{bank, program, std::move(d)}}, name); // renames what the Virus holds (research T2)
 }
 
-bool VirusPlugin::save_library_file(int library)
+LibraryWrite VirusPlugin::commit_bank(int library, const std::vector<std::vector<uint8_t>> &after, std::string &err)
 {
     PatchLibrary lib;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        if (library < 0 || library >= (int)lib_paths_.size())
-            return false;
-        lib.name = lib_names_[library], lib.path = lib_paths_[library], lib.dumps = banks_[LIB_BASE + library];
-    }
-    std::string err;
-    bool ok = save_library(lib, err);
-    if (!ok && out_)
-        out_->log("Virus TI native: %s\n", err.c_str());
-    return ok;
+    lib.path = libs_[library].path, lib.print = libs_[library].print;
+    const LibraryWrite r = commit_library(lib, banks_[LIB_BASE + library], after, err,
+                                          files_ ? files_->default_page_b() : std::vector<uint8_t>());
+    libs_[library].print = lib.print;
+    if (r == LibraryWrite::Changed)
+        drop_.forget_library(library);
+    return r;
 }
 
 bool VirusPlugin::edit_library(int library, const char *what,
                                const std::function<LibraryEdit::Lib(const LibraryEdit::Lib &)> &op)
 {
-    PatchLibrary lib;
-    std::string err;
-    bool ok;
+    std::string err, name;
+    LibraryWrite r;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        if (library < 0 || library >= (int)lib_paths_.size())
+        if (library < 0 || library >= (int)libs_.size())
             return false;
         auto &cur = banks_[LIB_BASE + library];
         LibraryEdit::Lib after = op(cur);
@@ -4719,15 +4864,15 @@ bool VirusPlugin::edit_library(int library, const char *what,
                 out_->log("Virus TI native: %s in library %d refused\n", what, library + 1);
             return false;
         }
-        lib.name = lib_names_[library], lib.path = lib_paths_[library];
+        name = libs_[library].name;
         const LibraryEdit::Lib before = cur;
-        ok = commit_library(lib, cur, after, err); // #41: kept only when the file was written
-        if (ok)
+        r = commit_bank(library, after, err); // #41: kept only when the file was written
+        if (r == LibraryWrite::Written)
             drop_.remember_library(library, before, after);
     }
-    library_saved(ok, lib.name, err, what); // outside banks_mu_: it takes values_mu_
+    library_saved(r, name, err, what); // outside banks_mu_: it takes values_mu_
     ui_dirty_ = true;
-    return ok;
+    return r == LibraryWrite::Written;
 }
 
 bool VirusPlugin::drop_to_library(int src_bank, const std::vector<int> &programs, int library, int slot)
@@ -4808,8 +4953,10 @@ bool VirusPlugin::download_bank(int bank)
     try {
         download_thread_ = std::thread([this, bank] {
             Bank old, cache;
+            std::string dir; // the cache of the Virus these banks are from: a handover meanwhile changes the slot
             {
                 std::lock_guard<std::mutex> lk(banks_mu_);
+                dir = ram_cache_from_;
                 auto &b = banks_[bank];
                 b.resize(128);
                 for (int p = 0; p < 128; p++)
@@ -4849,7 +4996,6 @@ bool VirusPlugin::download_bank(int bank)
                 if (n == 128) // every slot read from the Virus just now
                     ram_confirmed_[bank] = true;
             }
-            std::string dir = bank_cache_dir();
             if (!dir.empty())
                 save_bank_file(dir + "/RAM " + (char)('A' + bank), old);
             if (out_)
@@ -4933,20 +5079,23 @@ bool VirusPlugin::undo_drop()
 {
     std::vector<BankDrop::Write> w;
     int library = -1;
+    std::string err, name;
+    LibraryWrite r = LibraryWrite::Failed;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
         library = drop_.undo_library();
-        if (library >= 0 && library < (int)lib_paths_.size())
-            banks_[LIB_BASE + library] = drop_.take_library_undo();
-        else
+        if (library >= 0) {
+            name = libs_[library].name;
+            r = commit_bank(library, drop_.take_library_undo(), err);
+            if (r == LibraryWrite::Failed)
+                drop_.take_library_undo(); // not written: the undo stays possible (a second call puts it back)
+        } else
             w = drop_.take_undo();
     }
     if (library >= 0) { // a library operation was the last one (E298 (L4))
-        if (out_)
-            out_->log("Virus TI native: undo of the last operation in library %d\n", library + 1);
-        bool ok = save_library_file(library);
+        library_saved(r, name, err, "undo of the last operation");
         ui_dirty_ = true;
-        return ok;
+        return r == LibraryWrite::Written;
     }
     if (w.empty())
         return false;
@@ -5035,45 +5184,35 @@ bool VirusPlugin::backup_ram(std::vector<BankDrop::Write> &w, const std::string 
     std::filesystem::create_directories(vti::u8path(dir), ec);
     // a backup library is found by its file in the Personal Libraries folder, listed or not
     auto path_of = [&dir](const std::string &name) { return vti::u8str(vti::u8path(dir) / vti::u8path(name + ".mid")); };
-    auto listed = [this](const std::string &path) { // index in lib_paths_ or -1 (banks_mu_ held)
-        auto it = std::find(lib_paths_.begin(), lib_paths_.end(), path);
-        return it == lib_paths_.end() ? -1 : (int)(it - lib_paths_.begin());
+    auto listed = [this](const std::string &path) { // index in libs_ or -1 (banks_mu_ held)
+        auto it = std::find_if(libs_.begin(), libs_.end(), [&](const Library &l) { return l.path == path; });
+        return it == libs_.end() ? -1 : (int)(it - libs_.begin());
     };
     const std::vector<uint8_t> page_b = files_ ? files_->default_page_b() : std::vector<uint8_t>();
-    // false: a file of that name exists but cannot be read - never written over (it holds earlier backups)
-    auto read = [&](const std::string &name, std::vector<RamBackup::Patch> &dumps) {
-        const std::string path = path_of(name);
+    // always from the file: another instance may have added its backups since ours was read (C1); the listed copy only
+    // when the file is gone. false: it exists but cannot be read - never written over (it holds earlier backups)
+    auto read = [&](const std::string &name, PatchLibrary &lib) {
+        lib.name = name, lib.path = path_of(name);
         {
             std::lock_guard<std::mutex> lk(banks_mu_);
-            if (int i = listed(path); i >= 0) {
-                dumps = banks_[LIB_BASE + i];
-                return true;
-            }
+            if (int i = listed(lib.path); i >= 0)
+                lib.dumps = banks_[LIB_BASE + i];
         }
-        PatchLibrary lib;
-        dumps.clear();
-        std::error_code fe;
-        if (!std::filesystem::exists(vti::u8path(path), fe))
-            return true;
-        if (!load_library_file(path, lib, page_b))
-            return false;
-        dumps = lib.dumps;
-        return true;
+        return refresh_library(lib, page_b);
     };
     auto count_of = [&](const std::string &name) { // an unreadable file counts as full: the next name is used
-        std::vector<RamBackup::Patch> d;
-        return read(name, d) ? (int)d.size() : RamBackup::kPerLibrary;
+        PatchLibrary lib;
+        return read(name, lib) ? (int)lib.dumps.size() : RamBackup::kPerLibrary;
     };
     size_t next = 0;
     for (const auto &t : RamBackup::plan(date, count_of, (int)lost.size())) {
         PatchLibrary lib;
-        lib.name = t.name, lib.path = path_of(t.name);
-        if (!read(t.name, lib.dumps))
-            lib.dumps.clear(); // not reached: plan() skipped it (counted as full)
+        read(t.name, lib); // not readable any more: commit_library refuses
+        std::vector<RamBackup::Patch> after = lib.dumps;
         for (int k = 0; k < t.count; k++)
-            lib.dumps.push_back(lost[next++]);
+            after.push_back(lost[next++]);
         std::string err;
-        if (!save_library(lib, err)) {
+        if (commit_library(lib, lib.dumps, after, err, page_b) != LibraryWrite::Written) {
             if (out_)
                 out_->log("Virus TI native: RAM backup failed (%s), nothing written to RAM\n", err.c_str());
             lcd_message("RAM not written:", "backup failed");
@@ -5081,13 +5220,11 @@ bool VirusPlugin::backup_ram(std::vector<BankDrop::Write> &w, const std::string 
         }
         std::lock_guard<std::mutex> lk(banks_mu_);
         int i = listed(lib.path);
-        if (i < 0) { // listed like a new library (create_library)
-            i = (int)lib_names_.size();
-            lib_names_.push_back(lib.name);
-            lib_paths_.push_back(lib.path);
-            lib_roots_.push_back("Personal Libraries");
-        }
+        if (i < 0) // listed like a new library (create_library)
+            i = add_library({lib.name, lib.path, "Personal Libraries", 0}, {});
         banks_[LIB_BASE + i] = lib.dumps;
+        libs_[i].print = lib.print;
+        drop_.forget_library(i); // its undo would remove these patches again
         // by name, not path: users post their logs (no home folders, AGENTS.md rule 5)
         where += (where.empty() ? "\"" : "\" and \"") + lib.name;
         if (out_)
@@ -5143,8 +5280,10 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
             out_->send_ram(x.dump, where); // a close lets them go out first (T11)
     std::set<int> touched;
     std::map<int, Bank> caches;
+    std::string dir;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
+        dir = ram_cache_from_; // not bank_cache_dir(): after a handover that is another Virus' folder
         for (auto &x : w) {
             auto &b = banks_[x.bank];
             b.resize(128);
@@ -5155,7 +5294,6 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
             for (int p = 0; p < 128; p++)
                 caches[bank][p] = banks_[bank][p];
     }
-    std::string dir = bank_cache_dir();
     if (!dir.empty()) {
         std::error_code ec;
         std::filesystem::create_directories(vti::u8path(dir), ec);
@@ -5166,6 +5304,16 @@ bool VirusPlugin::write_ram(std::vector<BankDrop::Write> &w, const std::string &
     return true;
 }
 
+// a copy, so the file system is not asked under banks_mu_; the list only grows, an index into it stays valid
+std::vector<std::string> VirusPlugin::library_paths()
+{
+    std::lock_guard<std::mutex> lk(banks_mu_);
+    std::vector<std::string> paths;
+    for (auto &l : libs_)
+        paths.push_back(l.path);
+    return paths;
+}
+
 bool VirusPlugin::create_library(const std::string &chosen)
 {
     const std::string path = library_file_name(chosen);
@@ -5173,24 +5321,25 @@ bool VirusPlugin::create_library(const std::string &chosen)
     std::error_code ec;
     // ".mid" added here: the dialog asked about overwriting "Pads", not "Pads.mid" (zenity), so an existing one stays
     if (path != chosen && std::filesystem::exists(vti::u8path(path), ec)) {
-        library_saved(false, vti::u8str(vti::u8path(path).stem()), "file exists", "");
+        library_saved(LibraryWrite::Failed, vti::u8str(vti::u8path(path).stem()), "file exists", "");
         return false;
     }
     if (!write_empty_library(path, err)) {
-        library_saved(false, vti::u8str(vti::u8path(path).stem()), err, "");
+        library_saved(LibraryWrite::Failed, vti::u8str(vti::u8path(path).stem()), err, "");
         return false;
     }
-    library_saved(true, vti::u8str(vti::u8path(path).stem()), err, "created (" + path + ")");
+    library_saved(LibraryWrite::Written, vti::u8str(vti::u8path(path).stem()), err, "created"); // no path (rule 5)
+    PatchLibrary lib; // for its print; should the read fail, the first edit reads it again
+    load_library_file(path, lib);
+    const int listed = listed_library(library_paths(), path);
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        auto it = std::find(lib_paths_.begin(), lib_paths_.end(), path);
-        if (it != lib_paths_.end()) { // replaced a listed library: now empty
-            banks_[LIB_BASE + (int)(it - lib_paths_.begin())].clear();
+        if (listed >= 0) { // replaced a listed library: now empty
+            banks_[LIB_BASE + listed] = lib.dumps;
+            libs_[listed].print = lib.print;
+            drop_.forget_library(listed); // its undo would bring the replaced patches back
         } else { // listed by its file name, as the original adds it (wherever the file was saved)
-            banks_[LIB_BASE + (int)lib_names_.size()].clear();
-            lib_names_.push_back(vti::u8str(vti::u8path(path).stem()));
-            lib_paths_.push_back(path);
-            lib_roots_.push_back("Personal Libraries");
+            add_library({vti::u8str(vti::u8path(path).stem()), path, "Personal Libraries", lib.print}, lib.dumps);
         }
     }
     ui_dirty_ = true;
@@ -5206,40 +5355,26 @@ LibraryImport VirusPlugin::import_library_file(const std::string &src, int &libr
         if (r.error.empty())
             r.error = "Cannot read file";
         // the file name only, no path (rule 5); the LCD has only room for the reason
-        fprintf(stderr, "Virus TI native: dropped file %s not added: %s\n",
+        vti::errf("Virus TI native: dropped file %s not added: %s\n",
                 vti::u8str(vti::u8path(src).filename()).c_str(), r.error.c_str());
         return r;
     }
-    // already listed (a drop of a library that is there)? The same file whatever the separators (Windows): the file
-    // system is asked outside banks_mu_, the strings first. The list only grows, so an index stays valid
-    std::vector<std::string> paths;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        paths = lib_paths_;
-    }
-    int listed = -1;
-    for (size_t i = 0; i < paths.size() && listed < 0; i++)
-        if (paths[i] == r.path)
-            listed = (int)i;
-    for (size_t i = 0; i < paths.size() && listed < 0; i++) {
-        std::error_code ec;
-        if (std::filesystem::equivalent(paths[i], r.path, ec))
-            listed = (int)i;
-    }
+    // already listed (a drop of a library that is there)?
+    const int listed = listed_library(library_paths(), r.path);
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
         if (listed >= 0) {
             library = listed;
+            if (libs_[library].print != lib.print)
+                drop_.forget_library(library);
         } else {
-            library = (int)lib_names_.size();
-            lib_names_.push_back(r.name);
-            lib_paths_.push_back(r.path);
-            lib_roots_.push_back("Personal Libraries");
+            library = add_library({r.name, r.path, "Personal Libraries", 0}, {});
         }
         banks_[LIB_BASE + library] = lib.dumps;
+        libs_[library].print = lib.print;
     }
     // the name only, no path (rule 5)
-    fprintf(stderr, "Virus TI native: library %s %s: %d patch(es), %d skipped\n", r.name.c_str(),
+    vti::errf("Virus TI native: library %s %s: %d patch(es), %d skipped\n", r.name.c_str(),
             r.existed ? "already there" : "added from a dropped file", r.patches, r.skipped);
     ui_dirty_ = true;
     return r;
@@ -5273,23 +5408,14 @@ void VirusPlugin::lcd_hint(bool on, const std::string &line1, const std::string 
 bool VirusPlugin::store_to_library(int part, int library, int slot)
 {
     back_to_edit(part);
-    std::vector<uint8_t> d;
-    {
-        std::lock_guard<std::mutex> lk(state_mu_);
-        if (state_.empty())
-            state_ = default_;
-        for (auto &r : state_)
-            if (is_part_dump(r, part))
-                d = r;
-    }
+    std::vector<uint8_t> d = part_dump(part);
     if (d.empty())
         return false;
-    PatchLibrary lib;
-    std::string err;
-    bool ok;
+    std::string err, name;
+    LibraryWrite r;
     {
         std::lock_guard<std::mutex> lk(banks_mu_);
-        if (library < 0 || library >= (int)lib_paths_.size())
+        if (library < 0 || library >= (int)libs_.size())
             return false;
         auto &b = banks_[LIB_BASE + library];
         if (slot < 0 || slot > (int)b.size() || slot >= 128)
@@ -5299,23 +5425,26 @@ bool VirusPlugin::store_to_library(int part, int library, int slot)
             after.push_back(d);
         else
             after[slot] = d;
-        lib.name = lib_names_[library], lib.path = lib_paths_[library];
-        ok = commit_library(lib, b, after, err); // #41: kept only when the file was written
-        if (ok)
+        name = libs_[library].name;
+        r = commit_bank(library, after, err); // #41: kept only when the file was written
+        if (r == LibraryWrite::Written)
             drop_.forget(); // an undo of an earlier operation must not write over this SAVE
     }
-    library_saved(ok, lib.name, err, "patch saved to slot " + std::to_string(slot + 1));
+    library_saved(r, name, err, "patch saved to slot " + std::to_string(slot + 1));
     ui_dirty_ = true;
-    return ok;
+    return r == LibraryWrite::Written;
 }
 
 // one log line per library write, and a failed one on the Virus display too (#41: failures went to stderr only)
-void VirusPlugin::library_saved(bool ok, const std::string &name, const std::string &err, const std::string &what)
+void VirusPlugin::library_saved(LibraryWrite r, const std::string &name, const std::string &err, const std::string &what)
 {
+    const bool ok = r == LibraryWrite::Written;
     if (out_)
         out_->log(ok ? "Virus TI native: library %s: %s\n" : "Virus TI native: library %s NOT saved: %s\n",
                   name.c_str(), ok ? what.c_str() : err.c_str());
-    if (!ok)
+    if (r == LibraryWrite::Changed) // the slots the user meant were the old list's: shown new, not applied
+        lcd_message("Library changed:", "please try again");
+    else if (!ok)
         lcd_message("Library not saved:", name);
 }
 
@@ -5426,7 +5555,7 @@ void VirusPlugin::set_lcd(const std::string &param, const std::string &value, co
 {
     std::lock_guard<std::mutex> lk(values_mu_);
     if (param != lcd_param_ || part != lcd_part_)
-        lcd_orig_ = "[" + before + "]";
+        lcd_orig_ = lcd_before(before);
     lcd_param_ = param, lcd_value_ = value, lcd_part_ = part;
     lcd_dirty_ = true; // only the LCD (value changes set ui_dirty_ themselves)
 }
@@ -5448,23 +5577,17 @@ void VirusPlugin::update_results()
     int cat = ui_value("Repository Actions/Category Filter", -1);
     std::string q = search();
     bool active = cat != 0 || !q.empty();
-    std::vector<int> ids;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        for (auto &kv : banks_)
-            if (kv.first != SEARCH_BANK)
-                ids.push_back(kv.first);
-    }
+    const auto ids = searched_banks();
     // copies of the same sound in several banks count once: key = page A without its first two bytes (dump bytes
     // 11..264; checked against the original's results: RAM + ROM + all libraries, 70 piano patches, same doubles)
     std::vector<std::vector<uint8_t>> found;
     std::set<std::string> seen;
-    for (int b = 0; active && b < (int)ids.size(); b++)
-        for (int p = 0; p < 128; p++) {
-            if (!patch_matches(ids[b], p, cat, q))
+    for (size_t b = 0; active && b < ids.size(); b++)
+        for (int p = 0; p < ids[b].second; p++) {
+            if (!patch_matches(ids[b].first, p, cat, q))
                 continue;
             std::lock_guard<std::mutex> lk(banks_mu_);
-            auto it = banks_.find(ids[b]);
+            auto it = banks_.find(ids[b].first);
             if (it == banks_.end() || p >= (int)it->second.size() || it->second[p].size() != 524)
                 continue;
             const auto &d = it->second[p];
@@ -5525,23 +5648,28 @@ std::string VirusPlugin::results_title()
     return "Search Results/" + t + " (page " + std::to_string(results_page_ + 1) + " of " + std::to_string(pages) + ")";
 }
 
+// every bank a search goes through and its size: a library (.syx of several banks) can hold more than 128 patches
+std::vector<std::pair<int, int>> VirusPlugin::searched_banks()
+{
+    std::vector<std::pair<int, int>> out;
+    std::lock_guard<std::mutex> lk(banks_mu_);
+    for (auto &kv : banks_)
+        if (kv.first != SEARCH_BANK)
+            out.push_back({kv.first, (int)kv.second.size()});
+    return out;
+}
+
 // decode the categories of all stored patches in the background (after the bank sync), so the first category
 // filter does not stall the editor (~11000 patches with the factory backups)
 void VirusPlugin::warm_categories()
 {
-    std::vector<int> ids;
-    {
-        std::lock_guard<std::mutex> lk(banks_mu_);
-        for (auto &kv : banks_)
-            if (kv.first != SEARCH_BANK)
-                ids.push_back(kv.first);
-    }
+    const auto ids = searched_banks();
     auto t0 = std::chrono::steady_clock::now();
-    for (int b : ids)
-        for (int p = 0; p < 128 && !stop_warm_; p++)
+    for (auto [b, patches] : ids)
+        for (int p = 0; p < patches && !stop_warm_; p++)
             patch_matches(b, p, 1, std::string());
     if (env_debug())
-        fprintf(stderr, "Virus TI native: categories of %zu banks decoded in %.0f ms\n", ids.size(),
+        vti::errf("Virus TI native: categories of %zu banks decoded in %.0f ms\n", ids.size(),
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 
@@ -5568,19 +5696,22 @@ bool VirusPlugin::patch_matches(int bank, int program, int cat, const std::strin
     }
     if (d.size() != 524)
         return false;
-    if (cat && single_template_) { // categories of a stored patch, decoded once per dump (checksum)
-        std::array<int, 3> c{-1, 0, 0};
+    if (cat && single_template_) { // categories of a stored patch, decoded once per dump (by its content: the dump's
+        // own 7-bit checksum is the same for one in 128 other patches)
+        const size_t print = std::hash<std::string_view>{}({(const char *)d.data(), d.size()});
+        PatchCategories c;
+        bool known = false;
         {
             std::lock_guard<std::mutex> lk(values_mu_);
             auto it = cat_cache_.find({bank, program});
-            if (it != cat_cache_.end() && it->second[0] == d[522])
-                c = it->second;
+            if (it != cat_cache_.end() && it->second.print == print)
+                c = it->second, known = true;
         }
-        if (c[0] < 0) {
+        if (!known) {
             std::map<std::string, int> v;
             std::string err;
             dev_.decode_dump(*single_template_, d, v, err);
-            c = {d[522], v["Categories/Category 1"], v["Categories/Category 2"]};
+            c = {print, v["Categories/Category 1"], v["Categories/Category 2"]};
             std::lock_guard<std::mutex> lk(values_mu_);
             cat_cache_[{bank, program}] = c;
         }
@@ -5591,16 +5722,11 @@ bool VirusPlugin::patch_matches(int bank, int program, int cat, const std::strin
             for (auto &en : vl->second.entries)
                 if (en.index == cat && en.value >= 0)
                     want = en.value;
-        if (c[1] != want && c[2] != want)
+        if (c.first != want && c.second != want)
             return false;
     }
     if (!q.empty()) {
-        std::string name(d.begin() + 249, d.begin() + 259), a = name, b = q;
-        for (auto &ch : a)
-            ch = (char)tolower(ch);
-        for (auto &ch : b)
-            ch = (char)tolower(ch);
-        if (a.find(b) == std::string::npos)
+        if (ascii_lower(std::string(d.begin() + 249, d.begin() + 259)).find(ascii_lower(q)) == std::string::npos)
             return false;
     }
     return true;
@@ -5629,10 +5755,10 @@ void VirusPlugin::panel_message(const std::vector<uint8_t> &msg)
     if (env_panellog()) {
         static int n;
         if (n++ < 40) {
-            fprintf(stderr, "panel:");
+            vti::errf("panel:");
             for (auto b : msg)
-                fprintf(stderr, " %02x", b);
-            fprintf(stderr, "\n");
+                vti::errf(" %02x", b);
+            vti::errf("\n");
         }
     }
     // one controller can stand for several parameters (CC 40: Filter 1 Cutoff / Vocoder Carrier Center Frequency):
@@ -5674,7 +5800,7 @@ void VirusPlugin::panel_message(const std::vector<uint8_t> &msg)
                 sync_alert_.event();
             }
             if (env_debug() && out_) // when it arrives, next to the 'send' lines (which message was late)
-                fprintf(stderr, "sync report %d from the Virus, newest %lld\n", c.value,
+                vti::errf("sync report %d from the Virus, newest %lld\n", c.value,
                         (long long)ring_newest());
             continue;
         }
@@ -5818,7 +5944,8 @@ void VirusPlugin::apply_state_to_params(int stored)
     std::map<int, std::map<std::string, int>> parts;
     std::vector<std::pair<std::pair<std::string, int>, int>> editor_vals;
     {
-        std::lock_guard<std::mutex> lk(state_mu_);
+        // held until the values are replaced too: a knob moved in between was put back to the state's older value
+        std::lock_guard<std::mutex> sl(state_mu_);
         for (auto &r : state_) {
             if (multi_template_) // the stored multi's Detune/Output Select; later page-0x72 records win (R8-2)
                 multi_routing_values(*multi_template_, r, parts);
@@ -5839,8 +5966,6 @@ void VirusPlugin::apply_state_to_params(int stored)
                 for (auto &c : dev_.decode(r))
                     parts[state_part(c.path, c.part)][c.path] = c.value;
         }
-    }
-    {
         std::lock_guard<std::mutex> lk(values_mu_);
         keep_unset_values(parts, part_values_);
         part_values_ = parts;
@@ -5856,12 +5981,17 @@ void VirusPlugin::apply_state_to_params(int stored)
     }
     ui_dirty_ = true;
     for (auto &kv : params_) {
-        auto part = parts.find(kv.second.part);
-        if (part == parts.end())
-            continue;
-        auto v = part->second.find(kv.second.path);
-        if (v != part->second.end())
-            setParamNormalized(kv.first, v->second / 127.0);
+        int now = -1; // the value of this moment, not of the copy above
+        {
+            std::lock_guard<std::mutex> lk(values_mu_);
+            auto part = part_values_.find(kv.second.part);
+            if (part == part_values_.end() || !parts.count(kv.second.part))
+                continue;
+            if (auto v = part->second.find(kv.second.path); v != part->second.end())
+                now = v->second;
+        }
+        if (now >= 0)
+            setParamNormalized(kv.first, now / 127.0);
     }
     meta_init();
 }

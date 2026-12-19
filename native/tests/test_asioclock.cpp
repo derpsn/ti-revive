@@ -38,3 +38,19 @@ TEST(asioclock_input_latency_counts_the_usb_path)
     CHECK_EQ(asio_in_latency(64, 44100), 64 + 132);
     CHECK_EQ(asio_in_latency(2048, 48000), 2048 + 144);
 }
+
+// Live and Cubase take the driver's preferred buffer size and offer no field of their own: the size chosen in the
+// driver's panel (setting asio-buffer) becomes the preferred one; anything else than a power of two in 64..2048 is
+// the default 256 (a hand-edited 300 would be a size the host may refuse, 4096 one the read loop re-syncs at)
+TEST(asio_buffer_choice)
+{
+    CHECK(vti::asio_buffer_choice("") == 256);
+    CHECK(vti::asio_buffer_choice("64") == 64);
+    CHECK(vti::asio_buffer_choice("128") == 128);
+    CHECK(vti::asio_buffer_choice("2048") == 2048);
+    CHECK(vti::asio_buffer_choice("32") == 256);
+    CHECK(vti::asio_buffer_choice("300") == 256);
+    CHECK(vti::asio_buffer_choice("4096") == 256);
+    CHECK(vti::asio_buffer_choice("512x") == 256);
+    CHECK(vti::asio_buffer_choice("-512") == 256);
+}

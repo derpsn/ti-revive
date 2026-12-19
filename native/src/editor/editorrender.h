@@ -28,6 +28,18 @@ public:
     // (envelope, filter, oscillators) never draw outside their element
     virtual void push_clip(int x, int y, int w, int h) { (void)x, (void)y, (void)w, (void)h; }
     virtual void pop_clip() {}
+    // a tiled picture drawn whole at w x h by the canvas itself (live drawings); false: blit its tiles
+    virtual bool draw_sized(void *img, int x, int y, int w, int h, double alpha)
+    {
+        return (void)img, (void)x, (void)y, (void)w, (void)h, (void)alpha, false;
+    }
+    // `text` of the bitmap font `font` drawn whole by the canvas itself in the w x h field (the Modern skin's real
+    // typeface, sized to the field); false: the renderer blits the font's glyphs in the original's 6 px grid
+    virtual bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                           double alpha)
+    {
+        return (void)font, (void)text, (void)x, (void)y, (void)w, (void)h, (void)align, (void)alpha, false;
+    }
     // text in the system font (`size` points, left aligned, vertically centred) for fields without a bitmap font
     virtual void label(int x, int y, int w, int h, const std::string &text, int size, Rgba c)
     {
@@ -78,6 +90,22 @@ public:
     // the visible conditional static elements right now (compare with static_key to know if the cache is valid)
     std::vector<const Element *> static_signature() const;
     double disabled_alpha = 95.0 / 255; // the original's inactive controls without a Disabled picture (E360)
+    // colours of the displays drawn in code: the original's by default; the Modern skin sets its own (vtiskin)
+    struct GraphColors {
+        Rgba fill_top{133, 147, 167, 255}, fill_bottom{38, 42, 48, 255}; // envelope gradient
+        Rgba env_line{0, 0, 0, 0};                                        // a = 0: the element's ForeColor
+        Rgba filter_line{0, 25, 65, 255};
+        Rgba drag{66, 111, 204, 255}, select{65, 111, 204, 255}; // browser: a drag's entries, the selection
+        bool skin_numbers = true; // the browser's numbers come from the page bitmap (E299); own skins draw them
+        Rgba osc_fill{182, 200, 228, 255}, osc_line{91, 100, 114, 255}; // classic oscillator view
+        Rgba arp_border{192, 192, 192, 255};                            // arpeggiator steps
+        Rgba display_fore{0, 0, 0, 0}; // a = 0: the element's ForeColor (HyperSaw lines, arpeggiator fill)
+    } graph;
+    static GraphColors modern_graph() // concept 5: the accent (#ff5a36), its fill fading out downwards
+    {
+        const Rgba a{255, 90, 54, 255};
+        return {{255, 90, 54, 80}, {255, 90, 54, 8}, a, a, a, a, false, {255, 90, 54, 70}, a, a, a};
+    }
     // the element held down by the mouse (drawn with PressedBack)
     const Element *pressed = nullptr;
 
@@ -111,6 +139,14 @@ public:
     static int remote_entry(const Hit &h, int x, int y);
     // every visible control with a parameter (absolute position, effective part), in drawing order (help mode)
     std::vector<Hit> visible_controls(bool include_disabled = false) const;
+    // the parameters the conditions on the way to `param`'s controls test (each control's own and its containers'),
+    // once each: what decides whether a control of it is drawn at all (Sound School looks for its page and tabs)
+    std::vector<std::string> shown_inputs(const std::string &param) const;
+    // the editor's own switches (page and tabs: the inputs of shown_inputs that `switchable` accepts) set so that the
+    // most of `params` are shown, ties to the fewest switches changed; only the switches that change (empty: the view
+    // shown is as good as any). `shown`: how many of `params` that view shows. At most 512 views are tried.
+    std::map<std::string, int> best_view(const std::vector<std::string> &params,
+                                         const std::function<bool(const std::string &)> &switchable, int &shown);
     // false for inactive controls (the parameter's own condition is false; soft knobs without destination): they are
     // drawn translucent and ignore the mouse
     bool param_active(const std::string &param, int part) const;
@@ -187,6 +223,7 @@ private:
     void remote_browser(Canvas &c, const Element &e, int x, int y, int selected);
     struct EnvGeom { // the ADSTR display's stage points (envelope())
         double x0, x1, x2, x3, x4, x5, top, bottom, h, ys, yt;
+        double s; // px per unit across (452 units over the width less the handle)
     };
     EnvGeom env_geom(const Element &e, int x, int y, int part) const;
     struct FilterGeom { // the filter display's handle and levels (filter_response())
@@ -211,6 +248,10 @@ public:
         int step = -1, span = 1;
         bool length = false, velocity = false;
     };
+    struct ArpStep { // a step's bar: its place, the cells it spans, width and height (velocity) in px
+        int cx = 0, bottom = 0, cell = 1, span = 1, r = 0, vel = 0;
+    };
+    bool arp_step(const Element &e, int x, int y, int part, int i, ArpStep &s) const; // false: the step is off
     ArpGrab arp_grab(const Element &e, int x, int y, int part, int px, int py) const;
     static int arp_cell(const Element &e, int x, int px); // the cell (0..31) under px, for Alt+click
 };

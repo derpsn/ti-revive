@@ -23,6 +23,7 @@ smtg_add_vst3plugin(VirusTINative PACKAGE_NAME "TI Revive"
     source/entry.cpp
     source/virusplugin.cpp
     source/viruseditor.cpp
+    source/modernvector.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstguieditor.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstsinglecomponenteffect.cpp
 )
@@ -39,6 +40,27 @@ if(MSVC)
                 "$<TARGET_FILE_DIR:VirusTINative>/../Resources/controller-cc.pdf")
 else()
     smtg_target_add_plugin_resource(VirusTINative ../docs/controller-cc.pdf)
+endif()
+# the Modern skin's typeface (IBM Plex Sans, SIL Open Font License) in Contents/Resources/Fonts, the folder VSTGUI
+# adds to the system's fonts on every platform; its licence beside the folder, not in it (the Windows loader hands
+# every file there to DirectWrite as a font). The Windows MSI lists the files (native/packaging/windows/native.wxs).
+set(VTI_FONTS IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
+if(MSVC) # copied by hand for the same reason as the chart
+    add_custom_command(TARGET VirusTINative POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/../resources/fonts/IBM-Plex-Sans-LICENSE.txt"
+                "$<TARGET_FILE_DIR:VirusTINative>/../Resources/IBM-Plex-Sans-LICENSE.txt")
+    foreach(_f ${VTI_FONTS})
+        add_custom_command(TARGET VirusTINative POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../resources/fonts/${_f}"
+                    "$<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f}")
+    endforeach()
+else()
+    smtg_target_add_plugin_resource(VirusTINative ../resources/fonts/IBM-Plex-Sans-LICENSE.txt)
+    foreach(_f ${VTI_FONTS})
+        smtg_target_add_plugin_resource(VirusTINative ../resources/fonts/${_f} Fonts)
+    endforeach()
 endif()
 # the commit in diag.log, so test builds of one version can be told apart (#50, E563)
 # shortcut: read at configure time only; a local build reconfigured later keeps the old commit (CI configures fresh)
@@ -61,8 +83,11 @@ else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(XCB_RANDR REQUIRED IMPORTED_TARGET xcb-randr)
     target_link_libraries(VirusTINative PRIVATE PkgConfig::XCB_RANDR)
+    if(SMTG_ENABLE_WAYLAND_SUPPORT)
+        target_compile_definitions(VirusTINative PRIVATE VTI_WAYLAND=1)
+    endif()
 endif()
-target_compile_definitions(VirusTINative PRIVATE VTI_NATIVE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(VirusTINative PRIVATE VTI_NATIVE_VERSION="${PROJECT_VERSION}" TIREVIVE_RELEASE="${TIREVIVE_RELEASE}")
 if(MSVC) # crash analysis: debug info + a linker map (function RVAs) next to the build, uploaded by CI
     target_compile_options(VirusTINative PRIVATE /Zi)
     target_link_options(VirusTINative PRIVATE /DEBUG /OPT:REF /OPT:ICF /MAP:$<TARGET_FILE_DIR:VirusTINative>/VirusTINative.map)

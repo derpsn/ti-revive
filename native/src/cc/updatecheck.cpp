@@ -9,6 +9,8 @@
 #include <fstream>
 #include <sstream>
 #include <atomic>
+#include <cstdlib>
+#include <mutex>
 #include <system_error>
 #include <thread>
 #include <vector>
@@ -69,18 +71,24 @@ bool valid_version(const std::string &v) // a final or an rc ("update-check-rc",
     return parse_version(v, n, rc);
 }
 
-// the value of "key": "..." (a string) or "key": true/false in a flat JSON object; no full parser needed for the
-// three fields we read, and nothing from the answer is ever run or shown unchecked
-bool json_field(const std::string &json, const char *key, std::string &value)
+// where the value of "key" begins (npos: no such field)
+size_t json_value(const std::string &json, const char *key)
 {
     const std::string k = std::string("\"") + key + "\"";
     size_t p = json.find(k);
     if (p == std::string::npos)
-        return false;
+        return p;
     p = json.find_first_not_of(" \t\r\n", p + k.size());
     if (p == std::string::npos || json[p] != ':')
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + 1);
+        return std::string::npos;
+    return json.find_first_not_of(" \t\r\n", p + 1);
+}
+
+// the value of "key": "..." (a string) or "key": true/false in a flat JSON object; no full parser needed for the
+// three fields we read, and nothing from the answer is ever run or shown unchecked
+bool json_field(const std::string &json, const char *key, std::string &value)
+{
+    const size_t p = json_value(json, key);
     if (p == std::string::npos)
         return false;
     if (json[p] == '"') {
@@ -98,14 +106,7 @@ bool json_field(const std::string &json, const char *key, std::string &value)
 // a string field with its escapes decoded (the release text has quotes, line breaks and \uXXXX in it)
 bool json_string(const std::string &json, const char *key, std::string &out)
 {
-    const std::string k = std::string("\"") + key + "\"";
-    size_t p = json.find(k);
-    if (p == std::string::npos)
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + k.size());
-    if (p == std::string::npos || json[p] != ':')
-        return false;
-    p = json.find_first_not_of(" \t\r\n", p + 1);
+    size_t p = json_value(json, key);
     if (p == std::string::npos || json[p] != '"')
         return false;
     out.clear();
@@ -514,7 +515,7 @@ bool run_update_check(UpdateState &s, std::string &error, bool test_builds)
     if (!ok && missing) {
         json.clear();
         missing = false;
-        ok = run_capture({"wget", "-q", "-T", "20", "-O", "-", "--header=Accept: application/vnd.github+json", url},
+        ok = run_capture({"wget", "-q", "-T", "20", "-t", "1", "-O", "-", "--header=Accept: application/vnd.github+json", url},
                          json, cap, missing);
         if (!ok && missing)
             error = "neither curl nor wget found";
@@ -555,7 +556,24 @@ bool clear_test_build_offer()
 
 namespace {
 std::atomic<bool> g_check_running{false}; // one check at a time
+
+// The check's thread is detached: the program does not wait for curl when it ends. What it does besides curl (options,
+// files) runs under this mutex, and not any more once exit() has begun, where the statics it uses are destroyed
+std::mutex &exit_mutex()
+{
+    static std::mutex &m = *new std::mutex; // never destroyed: the thread may outlive every static
+    return m;
 }
+bool g_exiting = false; // exit_mutex()
+
+template <class F> bool unless_exiting(F f)
+{
+    std::lock_guard<std::mutex> l(exit_mutex());
+    if (!g_exiting)
+        f();
+    return !g_exiting;
+}
+} // namespace
 
 bool update_check_running() { return g_check_running; }
 
@@ -566,21 +584,34 @@ bool start_update_check_if_due(bool now)
         return false;
     if (g_check_running.exchange(true))
         return false;
+    static const int at_exit = std::atexit([] { // here: plugin_options' list exists, so it is destroyed after this ran
+        std::lock_guard<std::mutex> l(exit_mutex());
+        g_exiting = true;
+    });
+    (void)at_exit;
     try {
         std::thread([] {
             // "Include test builds" switched during the check: a second start is refused while this one runs, so this
             // thread asks again with the option as it is now (once: a second switch has its own start then)
             for (int run = 0; run < 2; run++) {
-                const bool rc = plugin_option("update-check-rc");
+                bool rc = false, again = false;
                 UpdateState s;
                 std::string err;
-                if (run_update_check(s, err, rc))
-                    store_update_result(s);
-                if (plugin_option("update-check-rc") == rc)
+                if (!unless_exiting([&] { rc = plugin_option("update-check-rc"); }))
+                    return;
+                const bool ok = run_update_check(s, err, rc);
+                if (!unless_exiting([&] {
+                        if (ok)
+                            store_update_result(s);
+                        const bool on = plugin_option("update-check-rc");
+                        again = on != rc;
+                        if (!on) // switched off during the check: its test build is not offered
+                            clear_test_build_offer();
+                    }))
+                    return;
+                if (!again)
                     break;
             }
-            if (!plugin_option("update-check-rc")) // switched off during the check: its test build is not offered
-                clear_test_build_offer();
             // no answer (offline, no curl): nothing written, so the next start of the Control Center tries again
             g_check_running = false;
         }).detach();

@@ -379,7 +379,7 @@ Vendor control requests through WinUSB: interface-recipient requests (0x41/0xC1)
 
 - **Date:** 2026-10-10
 - **Pointer:** captures/p3-winusb-flash.pcapng (setup packets), vtiflash output
-- **Method:** src/broker/vtiflash.c, usbmon
+- **Method:** src/broker/vtiflash.c (removed 2026-12-18, in git before that; flashinfo.h reads the same), usbmon
 - **Confidence:** HIGH
 
 ### E041
@@ -4153,7 +4153,7 @@ Plugin Latency in the original has no control in the plug-in's editor, the Contr
 
 ### E459
 
-**Firmware/bootloader path of the original, seen on the wire, for TI Revive to NEVER send (AGENTS.md rule 2).** The maintainer drove the Virus Control Center 5.1.7 in win10ref on the maintainer's own TI2 Desktop; usbmon on the host (captures/vcc-084111.pcapng). OK on the first page (device select) sends OUT bmRequestType 0x41, bRequest 1, wIndex 0x27, 1 byte 0x55, twice, 2 s apart (after flash reads by wIndex 0x12 addresses FF7FA0..800050 and reads on 0xC1/0x81, already known); about 1-2 s later the unit disconnects and re-enumerates with the same descriptors (133e:0815, bcdDevice 3.00) in a bootloader menu ('Backup & Restore', 'Burn to Flash ROM', 'OS Updater'). In that mode the traffic is OUT 0x41 req 1 wIndex 0x11 (4-byte addresses, 36-byte data blocks, 1- and 2-byte commands) and IN 0xC1 req 0x81 wIndex 0x10 (34-, 4- and 2-byte answers). A library burned to ROM bank Z (maintainer's choice; display 'WRITING ROM BANKS', 'CONNECTED'): commands 65 72, then 7a about every 6-8 s, 73 f2, 73 f3, 65 7e, a second phase the same way, 65 00, 65 7e; 377 two-byte status polls; it ended with 'Applying device settings'. Device > Switch device reboots the unit back to normal mode (re-enumerated, worked in the VM again). The OS Updater page (bundled and installed OS both 5.1.7.00) was looked at, not run. Meanings of the commands not established; wIndex 0x27 maps to the driver's IOCTL 0x22009C in spec.md's table. Side effect: each reboot left a stale hostdev in libvirt, so re-attaching needed detach-device-alias first.
+**Firmware/bootloader path of the original, seen on the wire, for TI Revive to NEVER send (AGENTS.md rule 2).** The maintainer drove the Virus Control Center 5.1.7 in win10ref on the maintainer's own TI2 Desktop; usbmon on the host (captures/vcc-084111.pcapng). OK on the first page (device select) sends OUT bmRequestType 0x41, bRequest 1, wIndex 0x27, 1 byte 0x55, twice, 2 s apart (after flash reads by wIndex 0x12 addresses FF7FA0..800050 and reads on 0xC1/0x81, already known); about 1-2 s later the unit disconnects and re-enumerates with the same VID/PID (133e:0815, bcdDevice 3.00 here, 1.00 in the 2026-12-14 run: E665) in a bootloader menu ('Backup & Restore', 'Burn to Flash ROM', 'OS Updater'). In that mode the traffic is OUT 0x41 req 1 wIndex 0x11 (4-byte addresses, 36-byte data blocks, 1- and 2-byte commands) and IN 0xC1 req 0x81 wIndex 0x10 (34-, 4- and 2-byte answers). A library burned to ROM bank Z (maintainer's choice; display 'WRITING ROM BANKS', 'CONNECTED'): commands 65 72, then 7a about every 6-8 s, 73 f2, 73 f3, 65 7e, a second phase the same way, 65 00, 65 7e; 377 two-byte status polls; it ended with 'Applying device settings'. Device > Switch device reboots the unit back to normal mode (re-enumerated, worked in the VM again). The OS Updater page (bundled and installed OS both 5.1.7.00) was looked at, not run. Meanings of the commands not established; wIndex 0x27 maps to the driver's IOCTL 0x22009C in spec.md's table. Side effect: each reboot left a stale hostdev in libvirt, so re-attaching needed detach-device-alias first.
 
 - **Date:** 2026-11-08
 - **Pointer:** capture, the maintainer's screens
@@ -7588,3 +7588,562 @@ offers and in X11.
 - **Method:** code reading of the VST3 SDK and VSTGUI in our submodule; GUI test in Xvfb
 - **Confidence:** HIGH (cause from the code; the fix confirmed by the reporter in Bitwig 6.2 beta 1, both Wayland modes and X11)
 - **Hardware:** yes (reporter: TI Desktop, Ubuntu 26.10, rc25)
+
+### E653
+
+#74 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: the plug-in connects, but Out 1 is silent
+(his diag.log: aligned blocks 0). Cause from the code: process() wrote audio only when the host passed two output
+buses with two channels each, and its "stereo" check also wanted Out 2's channel pointers
+(native/plugin/source/virusplugin.cpp). Out 2 and Out 3 are added as inactive buses, so a host may pass Out 1 only, or
+Out 2 without buffers; the whole block was skipped then, Out 1 and the sidechain included. That Maschine does one of
+these is the reporter's finding (his patch made Out 1 play on his Virus); which of the two it is we have not seen
+ourselves. Change, after the reporter's patch idea: where USB 2 goes is decided by native/src/device/out2route.h -
+the host's Out 2 when it has two channels with buffers, else a spare buffer of one block (sized in setupProcessing,
+never read), so the ring reads, the resampler and the crossfade always get two valid pointers; a block larger than
+the spare without Out 2 stays silent as before (no allocation on the audio thread). nativehost got `--outs N` (only
+the first N output buses reach process()) and `--null-out2` (Out 2 without channel buffers). Test: vtitests
+out2route_* (red against the old rule: all five host cases without a usable Out 2 got no target); nativehost with
+`--outs 1` and with `--null-out2` at block 32 and 48 kHz (`--outs 1` at 44.1 kHz too) ran without a crash on Linux with no Virus attached
+(VTI_NATIVE_FAKE_PRESENT, so no audio: that Out 1 carries the notes there is not tested by us).
+Our TI2 Desktop on Linux (2026-12-12, user's go; nativehost --notes --seconds 16 --block 32 --rate 48000, build of
+d7901c91): `--outs 1`: aligned blocks 8187, Out 1 peaks 0.080-0.098 per second from t=13 s (after the bank sync,
+silent before like the reporter's); `--null-out2`: aligned blocks 8261, Out 1 peaks 0.077-0.107 from t=11 s. The old
+rule gave aligned blocks 0 in the reporter's log; we did not run the 0.8.46 build with these options.
+
+- **Date:** 2026-12-12
+- **Pointer:** #74; native/src/device/out2route.h, native/plugin/source/virusplugin.cpp (process, setupProcessing), native/tools/nativehost.cpp, native/tests/test_out2route.cpp
+- **Method:** the reporter's report, log and patch; code reading; unit test; nativehost without the Virus
+- **Confidence:** HIGH for the fix on our Virus (both host cases play Out 1); MEDIUM for Maschine (which case it passes not seen; the reporter's own patch with the same idea played there)
+- **Hardware:** yes (TI2 Desktop, Linux, nativehost --outs 1 / --null-out2; not in Maschine)
+
+### E654
+
+#75 (joelcarlo): Windows 11, Maschine 3.7.2, TI Revive 0.8.46: Maschine's plug-in scan hangs on TI
+Revive. Reporter's analysis: the scan runs in a helper process (ni-plugin-info.exe) whose stderr is a pipe that is not
+read; the plug-in wrote one stderr line per library with skipped patches when it loads the libraries (load_banks),
+about 10 kB with his 42 such libraries, the pipe filled and the write blocked. Our code reading confirms the writes:
+that line, every DeviceOut::log() line, 40 stderr writes in all in the plug-in and the vticore parts
+in it (remotedevice.cpp, audioin.cpp); the pipe behaviour of the helper is the reporter's observation, not checked by
+us. Change: every one of these goes through vti::errf() (native/src/model/hostlog.h), which writes only when
+VTI_NATIVE_STDERR is set and not "0"; nativehost sets it for itself before the plug-in loads (hil.sh, hil_check.py
+and the ctest checks read the lines from its stderr). A DAW gets nothing on stderr; the diag.log copies are unchanged.
+The debug variables (VTI_NATIVE_DEBUG, _STATS, _PANELLOG, _DRAWTIME) now need VTI_NATIVE_STDERR=1 next to them in a
+host other than nativehost. Test: vtitests hostlog_stderr_is_closed_unless_a_tool_asks (red against "always
+write"); ctest no_access_files runs nativehost a second time with VTI_NATIVE_STDERR=0 and fails on any "Virus TI
+native" line on stderr (red against the old plug-in: the gesture timer and the missing-files lines). Linux only; not
+run in Maschine by us.
+
+- **Date:** 2026-12-12
+- **Pointer:** #75; native/src/model/hostlog.h, native/plugin/source/virusplugin.cpp, native/plugin/source/viruseditor.cpp, native/src/model/remotedevice.cpp, native/src/device/audioin.cpp, native/tools/nativehost.cpp, native/tests/no_access_files.cmake
+- **Method:** the reporter's report (scan with ni-plugin-info.exe); code reading; unit test and nativehost run on Linux
+- **Confidence:** MEDIUM (the stderr writes are in the code and are gone for hosts; that the full pipe was the hang is the reporter's analysis and his test with ni-plugin-info.exe, not repeated by us)
+- **Hardware:** no (not tested on hardware by us; no Virus needed for the scan)
+
+### E655
+
+#37 (packman83, 2026-12-12): Logic 10.6.3 on Catalina, mac-libusb 0.8.46 (6f234876), a project automated under rc21
+(same part 1 "Ligaya MS", 10462-byte state, in both sessions of the log): the [1] Filter1 lane header shows "(free)"
+0.0000 and the automation has no effect. diag.log: the rc21 session (f998ff22) logged 170 probe lines with automation
+on id 153 (part 1 Filter1 Cutoff, values 0.30..0.36); the 0.8.46 session (about 78 s, playback with audio) logged no
+AU probe and no value text probe line at all, i.e. Logic called SetParameter for no global parameter. The AU probe
+counts every global SetParameter, filler ids included (tirevive_au.mm). Explanation (from the code, not tested by us
+on 10.6.3): rc21 put its 28 fillers (ids 100..127) in front of ids 128.., so id 153 sat at list position 53 (25 + 28,
+E648); 0.8.46 lists 0..10371 with position == id (E649), so the lane now points to id 53, a "(free)" filler that is
+neither readable nor writable, and Logic sends nothing to it. This is the announced one-time move of projects saved
+with TI Revive (E649), the same thing the maintainer saw on 10.7.4 with an rc19 project. Not yet tested: a project
+made with the original Access AU (the case 0.8.46 aims at); asked again in #37 issuecomment-7667189426.
+
+- **Date:** 2026-12-13
+- **Pointer:** #37 2026-12-12 comment (screenshot + TI-Revive-logs-2026-12-13-0306.txt); native/src/device/logicfill.h (v0.8.46-rc21 and v0.8.46), native/au/tirevive_au.mm (SetParameter probe)
+- **Method:** reporter's log and screenshot; code reading of both tags
+- **Confidence:** HIGH (no SetParameter in 0.8.46, "(free)" lane, same project as rc21) / MEDIUM (position 53: from E648's position 25 plus 28 fillers, the rc21 id list not walked one by one)
+- **Hardware:** yes (reporter's Virus, Logic 10.6.3, Catalina); not by us
+
+### E656
+
+Help mode ("? > Explain the Controls") in Bitwig Studio 6.1.10 on Linux (maintainer's desktop, GNOME on Wayland, the
+plug-in under X11/XWayland): after the pointer entered the editor, the first control reached showed its note, then no
+further hover updates; same in both looks (original and Modern), so not a skin matter. REAPER 7.86 on the same
+desktop: works. Cause in code: VSTGUI's X11 plug-in window selects XCB_EVENT_MASK_POINTER_MOTION_HINT
+(vstgui4/vstgui/lib/platform/linux/x11utils.cpp:54): the X server sends one MotionNotify, then waits until the client
+asks again; VSTGUI only sent an xcb_get_motion_events request after each move and never xcb_query_pointer. Why that
+re-arm works in REAPER and under Xvfb but not in Bitwig is not proven (no embedding reproduction). Our local vstgui
+edits (drag and drop, Wayland headers) do not touch event masks. Change: native/patches/vstgui-x11-motion.patch
+(applied at configure time on Linux like the other two) drops the motion hint from the window's mask and the unused
+get_motion_events request; plus a host-independent fallback: the editor's 50 ms timer queries the pointer
+(hoverpoll.h, viruseditor.cpp poll_hover) and runs the hover path when the pointer moved inside the editor without an
+event (help notes, bottom display, Options rows; nothing at rest, outside, during a drag or on the audio thread).
+Maintainer's test with the installed build (2026-12-13): hover works in Bitwig 6.1.10 ("its working"); whether the
+patch or the fallback did it was not separated (open: one test in Bitwig with VTI_NATIVE_NO_HOVER_POLL=1, the
+poll off - if hover still follows, the patch alone is the fix and the poll can go). Review 2026-12-13: the polled
+place was taken in window pixels while mouse events come through the frame's zoom, so at any size but 100 % the
+hover jumped to another control once the mouse rested (fixed: the frame's inverse transform); the poll runs on
+Linux only now (no host on Windows or macOS was seen to hold moves back).
+
+- **Date:** 2026-12-13
+- **Pointer:** native/patches/vstgui-x11-motion.patch, native/CMakeLists.txt (patch list), native/src/editor/hoverpoll.h, native/plugin/source/viruseditor.cpp (poll_hover, hover_at), native/tests/test_hoverpoll.cpp
+- **Method:** maintainer's live test in Bitwig 6.1.10 and REAPER 7.86 (Linux), code reading of VSTGUI's X11 frame, unit test (seen red against a stub), Xvfb probe with move events dropped (help followed through the poll alone)
+- **Confidence:** HIGH (symptom and fix in Bitwig, maintainer's test) / MEDIUM (motion hint as the cause: matches the symptom exactly, Bitwig's side not reproduced)
+- **Hardware:** yes (maintainer's TI2 Desktop with REAPER and Bitwig on Linux); Windows/macOS: the fallback is compiled out there (Linux only since the review)
+
+### E657
+
+The ADSTR envelope display of the original: its code says a fixed sustain point, and a capture of Access's plug-in shows exactly that (HIGH, 2026-12-14). (A) Static
+reading (the user's own Virus Control.dll 5.1.7 x64, a622f9a2.., REA/Ghidra, nothing run): the factory 0x180038070
+builds a KEnvelope (constructor 0x180038900) with 6 stages from tables at 0x180153dd0..0x180153ebc (per stage: has X /
+has Y, X and Y link mode, an offset and a range in units, value and default with a bend; setters 0x180038c50,
+0x180038cb0, 0x180038d10, 0x180038d60, 0x180038dd0); 0x18005b1e0 binds Attack to stage 1 X, Decay to 2 X, Sustain to
+3 Y, Sustain Time to 4 Y, Release to 5 X; 0x180038fa0 stores a changed parameter's value in its stage unchanged;
+0x180039290 adds the stages up to the display's range (0..452 across, 0..127 up); 0x180039480 (layout) places each
+stage's end from the previous one and scales to the element less the handle picture. Read that way: attack ends at
+3 + attack units, decay 2 + decay further at the sustain level, the sustain point at a fixed 260 (X link mode 1 =
+not relative), the slope's end at 323 and sustain time x 63 / 127 - 31 units above the sustain level, release
+2 + release further at 0 - so a longer decay would not move what follows, and all of it would always fit. The draw
+routine 0x180039df0 steps a stage per pixel column with t -> t * m + a (m from 0x1807ed560(1000.0, bend / width),
+taken to be pow; bends -0.5 for decay and release, 0 else). (B) Seen: the maintainer's seven pictures of the
+original's display (2026-12-13; attack 0, release 127, decay / sustain / sustain time at 0 or 127) and their
+statement that the decay knob moves the sustain marker, the sustain segment's end and the release as a whole - the
+stages lie one after the other. Measured on those pictures (px of the 209 px element, +-1): decay end 0 or 62 after
+the attack's end, sustain point 62 (sustain 127) or 94 (sustain 0) after it, slope end 29 further and half the
+height above / below the sustain level at sustain time 127 / 0, release end 58 further (it runs out at the right
+edge in four of the seven). That is the geometry TI Revive has drawn since 2026-10 (commit c6938493, measured on
+the original then). Whether the pictures come from Access's plug-in itself or from TI Revive's original look was
+not established in this session; if the former, the reading (A) of the link mode is wrong somewhere; if the latter,
+(A) may be right and TI Revive's geometry a misfit of two measured states (decay 64 / sustain 0 and decay 127 /
+sustain 127 both put the sustain point near 122 px, which a fixed 260 units would also give). 
+
+(C) Decided by a capture (2026-12-14): Access's own plug-in ("Virus TI.vst3" with Virus Control.dll, run under
+Wine through the 0.7.x wrapper `src/wrapper`, vtihost, the Virus on the Linux broker with VTI_BROKER_TCP=1; its flash
+reads answered from the local replay table; only edit-buffer state loaded), FILTER page, both envelopes set alike,
+five states (A/D/S/T/R: 0/0/127/64/127, 0/127/127/64/127, 0/0/0/64/127, 0/127/0/127/64, 127/64/64/0/64). Handle
+centres read by pixel, in the 209 px filter display and the 225 px amplifier display: every one equals
+floor(units x (w - 7) / 452) + 3 across and 3 + floor((127 - level) x 73 / 127) up, with the units of reading (A):
+attack 3 + A, decay 2 + D further, sustain point FIXED at 260 (119 px / 128 px in all five), slope end at 323
+(147 / 158), release 2 + R after it (R 127 ends at 205 / 221 = the right edge), the slope's level sustain + T x 63 /
+127 - 31, clamped. So reading (A) is right, and the seven pictures of 2026-12-13 showed TI Revive's own original look
+(its 2026-10 geometry), not Access's. The 225 px display scales like the others. Built (user 2026-12-14: "both like
+Access"): env_geom uses this geometry in both looks (graph.scale_stages removed), the handles are drawn at the
+floored px, the fill under the curve leaves the gap between the decay and the slope empty as the original does.
+Unit test editor_graph_handles_round_trip holds the eight captured handle sets (seen red with the old geometry:
+33 failed checks). The captures stay outside git (rule 1).
+
+- **Date:** 2026-12-14
+- **Pointer:** native/src/editor/editorrender.cpp (env_geom, envelope, graph_value), native/tests/test_editor.cpp (editor_graph_handles_round_trip: the eight captured handle sets)
+- **Method:** REA static analysis (pseudocode of the functions named, table bytes at 0x180153dd0); captures of Access's plug-in under Wine measured by pixel (2026-12-14); unit test seen red against the old geometry, green with (A)
+- **Confidence:** HIGH (geometry, captured in five states at two widths, matches the static reading to the px)
+- **Hardware:** yes (Access's plug-in ran against our TI2 for the captures; edit buffer only), the drawing itself needs none
+
+### E658
+
+The Modern skin drew about ten times as long as the original look, which showed as hitches while a knob was
+dragged; three causes, measured in the real plug-in, and what each fix brought. Setup: nativehost with the plug-in
+from a copy of the bundle, fake device, own Xvfb display, VTI_NATIVE_DRAWTIME=1; 12 drags of the Easy page's RESO
+knob and 12 of its filter wheel in 7 s; times per draw call of the editor, while dragging. Before: Modern partial
+repaints 1.35 ms on average (median 0.76, longest 8.97), full repaints 10.4 ms (median 7.4, longest 25), 20 calls
+over 8 ms; the original look 0.63 ms (median 0.10) and 4.8 ms, none over 8 ms. (The user's own window, a real X
+server: about 2 ms per area and up to 33 ms with Modern, 0.12-0.28 ms with the original.) Causes: (1) a small
+repaint drew its part of the page's background anew - with Modern that is a drawing of hundreds of shapes and
+names replayed under a small clip, where the original copies a bitmap; (2) a key asks for the width of the words
+of all keys in its row at every repaint to pick their common size, 0.1 ms per key, and a full repaint has about
+50 such keys; (3) every knob frame was drawn as vector shapes at every repaint. Fixes: (1) Modern's small repaints
+copy the editor's static layer like full ones; (2) a string's width per font is remembered (skincairo.h); (3) a
+drawing without text is drawn once per frame, editor scale and place on the pixel grid into a bitmap and copied
+from then on (editor/stripcache.h, modernvector.cpp picture(); on Linux as an X pixmap like the original's
+bitmaps). After: partial 0.20 ms (median 0.14, longest 1.40), full 4.1 ms (median 3.5, longest 8.7), 1 call over
+8 ms (a full repaint at a mouse click; the editor repaints fully at mouse down and up with both looks). With fix 3
+switched off (VTI_NATIVE_NO_KEEP=1): partial 0.32 ms, full 5.5 ms - on Xvfb most of the gain is (1) and (2); a
+real X server draws vector shapes far slower than Xvfb does, so (3) should count for more there (not measured
+there by us). Kept pictures after that session: 55, 2.9 MB; the limit is 96 MB (a big wheel's 128 frames are
+16 MB at 100 %). Text is never kept as a bitmap: drawn into a bitmap, on an empty ground or on a key's solid face,
+its edges came out stronger and tinted compared with text drawn into the window (the smoothing per colour stripe
+of the screen's pixels; seen in screenshot comparisons, up to 97 of 255 levels per channel), so every drawing
+with text is drawn live as before. Same picture: screenshots with and without kept pictures differ by at most 5
+levels per channel at 100 % on ten pages (edge pixels of smoothed shapes: the window and a bitmap are rastered by
+different code), at most 16 at 125 % and 150 % (Easy page); a screenshot after the drags equals one made with full
+repaints only (0 pixels). At 125 % a first version darkened the last pixel column of panels (clipped twice at an
+edge that ends inside a pixel): the bitmap is now clipped to its bounds when made and not again when copied.
+
+- **Date:** 2026-12-13
+- **Pointer:** native/src/editor/stripcache.h, native/plugin/source/modernvector.cpp (picture, kept), native/plugin/source/skincairo.h (cairo_text_extents), native/plugin/source/viruseditor.cpp (drawRect: static layer for Modern's partial repaints; VTI_NATIVE_NO_KEEP), native/tests/test_modernlayout.cpp (strip_cache_frames_scale_and_budget)
+- **Method:** nativehost runs as described (Linux, Xvfb, fake device, no Virus involved), the editor's own draw times; screenshot comparisons by pixel; unit test seen red against a stub
+- **Confidence:** HIGH (the times on this machine under Xvfb, the comparisons) / LOW (how much of it carries over to a real X server, Windows and macOS: not measured, not built)
+- **Hardware:** no (drawing only)
+
+### E659
+
+#77 (Windows 11 Pro 26H2, TI Desktop OS 5.1.7.00, Ableton Live 12.4.17, TI Revive 0.8.46 release, direct USB,
+44.1 kHz / 128; reporter's logs of 2026-12-13 19:44-21:15 local = UTC-7). The same failure as E641, but repeated:
+five times in 90 minutes both MIDI IN endpoints fail in the same millisecond (`19:47:58.772 vticore: vti: read ep
+85: error 31`, `read ep 86: error 31`), while the isochronous audio keeps running with `errors 0, stalled 0 ms`.
+Unlike E641 the write endpoint keeps working for a while (first `write ep 06: error 31` 6 min later), then every
+write is refused for 30 s and the broker reopens the Virus every 31 s. Each failure came 6 to 70 s after a plug-in
+start or a bank sync (first one inside the RAM B fetch: `single RAM B 34: no reply`, bank sync failed, E591 warning).
+A power cycle (Virus absent 19:55:54-19:56:18, "WinUSB interfaces not found") cleared it for 6.5 min only. Nothing
+unusual sent before (plain sync, part output 10, no flood). The MIDI port helper's return path ended at start
+(`way back ended (109)`), unrelated as far as seen. Trigger still unknown; the usbinfo script was blocked on the
+reporter's PC, so the USB controller is not known.
+
+- **Date:** 2026-12-14
+- **Pointer:** #77 (kphaimany 2026-12-14 04:42 UTC; logs in work/issue77-1214, not in git); E641 (#68)
+- **Method:** reporter's plug-in diag.log and broker log, timestamps matched (diag UTC, broker local)
+- **Confidence:** HIGH (what happened, when) / open (why: controller, power saving or the Virus; LOW)
+- **Hardware:** yes (reporter's TI Desktop on Windows 11)
+
+### E660
+
+How the original handles hubs on Windows (static, REA/Ghidra 12.1.4 on the user's Virus Control.dll 5.1.7 x64, sha256
+a622f9a2..., and the Access driver decompile work/decomp/virususb). Two separate things:
+(1) **Hub walk at device open, no message.** The open routine 0x180106940 checks the device's VID/PID against a list
+of other devices of the shared Ploytec framework (0x180102a00, VID 0x0a4a and others; the Virus 133E:0815 is not on it,
+so the walk always runs for the Virus), then walks from the Virus up through its parents (0x1801040e0, recursive with
+CM_Get_Device_IDA + CM_Get_Parent loaded from cfgmgr32.dll). For each parent hub, 0x180103db0 opens the hub
+(GUID_DEVINTERFACE_USB_HUB), reads its port count (0x180103c10, IOCTL_USB_GET_NODE_INFORMATION) and each port's device
+descriptor (0x180103ca0, IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION), and looks for the child below it: a match that
+is a hub (bDeviceClass 9) with bcdUSB >= 0x0200 sets a flag. So the flag means "the Virus sits behind an external
+USB 2.0 (high-speed) hub", i.e. behind a transaction translator; root hubs are never on a port and never match. With the
+flag set the plug-in sends driver IOCTL 0x220070 (spec.md: "read value"). In VirusUSB.sys (dispatch case 0x1c) that
+stops the streaming (FUN_f1023d20 "PGDevice::stopStreaming") and sends IOCTL_INTERNAL_USB_CYCLE_PORT (0x22001f,
+FUN_f102f880, debug text "cycle port"): the Virus is re-enumerated once. No dialog or log text for the user. Why
+Access re-enumerates behind a hub is not documented (inference, LOW: a first enumeration behind a TT that comes up wrong).
+(2) **Root-hub conflict dialog.** The device timer 0x18007ec30 shows "USB conflict warning" (strings 0x180169dc0 and
+0x180169ec0; buttons "Rescan" / "Ignore"; preference "ShowUSBConflictWarning") naming another device that shares the
+Virus' USB root hub ("might cause sync errors and audible artefacts ... use another USB port"), see E205. The name
+looked like it came from the scan, but the instructions show the sprintf gets a NULL name (`xor r8d,r8d` before the call
+at 0x18007f368), and the only condition is "a device was picked and the GUI object exists": the dialog object is built
+at every connect. The timer polls it only while the flag +0xcd0f5 is set, and no instruction in .text sets that flag
+(byte search for the displacement: the destructor 0x18006d480 reads it, the timer reads and clears it). IOCTL
+0x220410 (port descriptors) is used only by the hub walk of (1), so there is no separate root-hub device scan. So in
+5.1.7 the root-hub warning is very likely dead code (MEDIUM: a write through another base register would not be
+found this way); the working check is the silent hub walk of (1).
+TI Revive does neither (no hub walk, no port cycle, no conflict message; grep of native/ and src/broker: none). Relevant
+to E641/E659: a "direct" port can still be behind a hub on the mainboard or in the case's front panel, which only the
+device's parent chain shows; scripts/tirevive-usbinfo.ps1 does not list the parents.
+
+- **Date:** 2026-12-14
+- **Pointer:** Virus Control.dll 0x180106940, 0x180102a00, 0x1801040e0, 0x180103db0, 0x180103c10, 0x180103ca0, 0x18007ec30; VirusUSB.sys dispatch case 0x1c, FUN_f1023d20, FUN_f102f880; E036, E153, E205, E641, E659
+- **Method:** static analysis (REA, Ghidra 12.1.4), not seen at runtime
+- **Confidence:** HIGH (hub walk and its condition, the IOCTL, cycle port in the driver) / MEDIUM (the root-hub dialog is never shown) / LOW (why Access cycles the port)
+- **Hardware:** no
+
+### E661
+
+TI Revive's USB hub notice (round 0.8.47, option A chosen by the user 2026-12-14 after E660: detect and tell, no port
+cycle). At every open the broker walks up from the Virus, read-only (src/broker/hubpath.h; libusb: libusb_get_parent,
+a parent with port number 0 is the root hub, descriptors only, nothing opened; Windows: winslot.h, CM_Get_Parent from
+the MI_03 interface's composite device, "USB\ROOT_HUB..." or any non-USB node ends the walk, name from Device Manager).
+It logs `vti: the Virus is connected through a USB hub: <hubs> - a port on the computer itself is safer (E660)` and
+sends the hubs in INFO (`hub=...`, at HELLO and again to every client when the Virus opens; an INFO without it clears
+the plug-in's copy). The plug-in logs `the Virus is connected through a USB hub (...)` to diag.log at the end of every
+bank sync and, after a clean sync, shows "The Virus is behind a USB hub / a port on the computer is safer" on the LCD;
+"does not answer" (E591) and "RAM banks may be out of date" win over it. Tested: unit tests test_hubpath (6, red
+against a stub first), broker_info_hubs (red against a stub), brokermsg_info_names_hubs (red with the broker's INFO
+broken on purpose); full ctest 19/19 on Linux (gui_duplicate_editors skipped without a Virus). The libusb walk run
+read-only on this PC's real USB tree with a scratch program using the same callbacks: a 12 Mbit/s audio device behind
+three hubs gave 3 hubs nearest first, devices on the computer's own ports 0, root hubs 0 (matches `lsusb -t`).
+Windows broker cross-compiled with mingw-w64 without warnings; macOS not built. **Windows with our TI2 (2026-12-14,
+win11 VM, the new broker swapped in for the run, rc2 broker restored after):** a QEMU usb-hub on xHCI port 5 (shown
+as "Generic USB Hub", USB\VID_0409&PID_55AA), the Virus attached on port 5.1: parent chain Virus -> Generic USB Hub ->
+USB Root Hub (USB 3.0) -> xHCI (the #77 one-liner, also run here with the Virus); broker log `vti: the Virus is
+connected through a USB hub: Generic USB Hub (0409:55aa) - a port on the computer itself is safer (E660)`, then
+`device open, handshake sent`. Re-attached directly (parent USB\ROOT_HUB30\...): no hub line. The plug-in's notice was
+not part of it (the VM has the rc2 plug-in).
+
+- **Date:** 2026-12-14
+- **Pointer:** src/broker/hubpath.h, winslot.h (winslot_hubs), vticore.c (open_slot), vticore_winusb.c, vtibroker.c, vtibroker_posix.c (send_infos); native/src/device/broker.cpp (INFO hub=); native/plugin/source/virusplugin.cpp (end of the bank sync); native/tests/test_hubpath.cpp, test_broker.cpp, test_brokermsg.cpp; #77, E660
+- **Method:** unit tests, a read-only libusb run on the Linux host, builds
+- **Confidence:** HIGH (Linux walk, Windows walk with the Virus behind a virtual hub, messages, tests) / LOW (macOS: not built; the plug-in's LCD notice not seen)
+- **Hardware:** yes (our TI2 in the win11 VM behind QEMU's usb-hub; the Linux walk on the host's USB tree without a Virus)
+
+### E662
+
+#77 follow-up logs (reporter, 2026-12-14, Windows 11 26H2, TI Desktop, Live 12.4, 0.8.46): the reporter's title and
+test report blame 44.1 kHz ("works at 48 kHz", "a different USB port made no difference"), but the broker log ties
+the fix to the USB port, not to the rate. 19:44-21:25 at 44.1 kHz: error 31 on ep 85/86 five times (E659). 21:31:35
+the stream starts at 48.0 kHz on the same port: `read ep 86: error 31` / `read ep 85: error 31` at 21:31:36, 0.2 s
+later, and again `IN read 14 failed (error 31)` at 21:54:38. Then "WinUSB interfaces not found" 21:54:40-21:56:01
+(the Virus unplugged and replugged; the reporter wrote that they moved to a rear USB 3.2 Gen 1 port), and from 21:56:03
+to the end of the log (23:24) at 48 kHz no error 31 and no failed write in about 1.5 h, with several plug-in
+connects and a broker restart. 44.1 kHz on the new port was not tried, so the rate is not ruled out completely
+(LOW), but 48 kHz alone did not stop the errors. Side finding: at 48 kHz the broker's minute line prints the correct
+47-49 frame packets under "out of range (silence)": the label is fixed text from the 44.1 kHz case
+(src/broker/vtiusbaudio.c, vtiusbaudio_libusb.c), while pktstat.h counts them as in range; misleading when reading
+a 48 kHz log, no effect on the audio (fixed in round 0.8.47: `vti_pktstat_line` labels the packets for the wanted
+rate, and 46 frames now count as good at 44.1 kHz, as `vti_pkt_in_range` always did).
+Second follow-up (reporter, 2026-12-14 08:15 UTC, new tirevive-broker.log + device parent chains): 44.1 kHz on the
+new port works. The log has two 44.1 kHz sessions after the port change, 00:25:34-00:40:34 (15 min) and 00:43:32 to
+the end (5 min), each with `errors 0` in every minute line and no error 31 while streaming. The two error 31 bursts
+of that night (00:23:44 after the plug-in had left, 00:40:34 mid-stream) both come with error 433 / 995 / 22 and
+"WinUSB interfaces not found" for 30 s to 2 min: the device left the bus, most likely the reporter replugging to read
+the other port's chain (our reading, not stated by them). Parent chains: the failing port is `Generic USB Hub
+VID_174C PID_2074` (ASMedia vendor ID) -> `USB Root Hub (USB 3.0)` -> Intel USB 3.20 xHCI (PCI 8086:7AE0, subsystem
+vendor 1043 = ASUS), the working one goes straight to the same root hub. So both rear ports share one Intel
+controller; the failing one sits behind an on-board ASMedia hub. Error 31 at both rates behind the hub, none at
+either rate on the direct port: the hub is the cause, not the rate.
+
+- **Date:** 2026-12-14
+- **Pointer:** #77 comments of 2026-12-14 06:23-06:38 and 08:15 (tirevive-broker.log, diag.log, test report); E641, E659, E660, E661; src/broker/pktstat.h
+- **Method:** user log analysis
+- **Confidence:** HIGH (error 31 at both rates behind the ASMedia hub, none at either rate on the direct port; 20 min at 44.1 kHz on the direct port)
+- **Hardware:** yes (reporter's TI Desktop)
+
+### E663
+
+Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in lists
+everything in one browser like the original's roots). (1) Windows Documents: documents_library_dir() asks Windows
+for the Documents folder (SHGetFolderPathW CSIDL_PERSONAL, the original's {mydocuments}, E307) instead of
+%USERPROFILE%\Documents, so a Documents folder moved to D: (#76) is followed; %USERPROFILE% only when Windows names
+none. (2) Settings lines (cc/settings.h) `library-store` = the save place ("Personal Libraries": imports, drops,
+Create Empty Library, RAM backup libraries) and `library-folder-1`.. (no gaps) = more places. library_roots(): the
+original's three, and the Documents folder when it is not the save place (user's choice: keep it listed) and each
+library-folder in "Personal Libraries" too: one list (user 2026-12-14, after seeing rc5's "More Libraries" submenu
+per folder: "it all under personal libraries ... concatenated", replacing the per-folder submenus); a folder equal to
+or inside one listed already is left out (load_libraries reads subfolders), compared as written. A name found more
+than once in Personal Libraries gets " (1)", " (2)".. in the list's order (save place, Documents, the folders;
+numbered_library_names, test library_names_numbered, red with the numbering removed); a library dropped or created
+later keeps its plain name until the next load. Since rc7 (user after rc6: "can we add sorting too?") the
+libraries are sorted by name after loading, ASCII case ignored, equal names in their order (library_order, test
+library_order_by_name, red without the sort); one added while the plug-in runs goes to the end until the next load. Remote Templates and the Control Center's Backups stay
+next to the Documents folder (documents_library_dir). (3) The Control Center's Options pages: the plain look has a Library
+folders block in its scrolling list (Save in: Choose... / Restore default; up to five More Libraries folders: Add
+folder... / Remove); the Access look (its own pages, skinpage.cpp; missing in rc3; rc4's rows after the options were
+"really bad and hard to grasp" for the user) has a LIBRARIES page of its own since 2026-12-14 (fourth footer button, user's
+choice): a path field with CHANGE... / DEFAULT, a table Name | Folder (Documents always, then the user's folders; a
+click selects a row) with ADD FOLDER... / REMOVE, a message line. Both use more_library_folders / set_more_library_folders (no gaps, test
+library_more_folders_without_gaps, red with the old last line left). LIBRARIES page checked on Xvfb with the user's Access
+files: drawn, row selection, REMOVE and DEFAULT change the settings file as expected and grey out when not possible. Tested: unit tests library_store_and_more_folders (red with the Documents folder dropped
+from More Libraries on purpose) and options_layout_extra_block; vtitests 1299 checks, ctest 19/19 on Linux; Windows
+part only syntax-checked with mingw-w64 (the plug-in builds with MSVC in CI); the Options page and the browser menu
+not looked at yet, macOS not built.
+
+- **Date:** 2026-12-14
+- **Pointer:** native/src/access/library.cpp (documents_library_dir, library_dir, library_roots_for, library_roots); native/ccapp/optionspage.cpp; native/src/cc/optionslayout.h; native/plugin/source/virusplugin.cpp (load_banks, remote_template_dir), virusplugin.h (library_menus); #76; E307
+- **Method:** code + unit tests
+- **Confidence:** HIGH (Linux logic, tests) / LOW (Windows known folder untested at runtime; the Options page and the menu not seen)
+- **Hardware:** no
+
+### E664
+
+Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed text
+("Puffergröße 512 Samples") taken from the driver's preferred size in getBufferSize, not from min/max, and its
+"Hardware Setup" button ("Einrichten") calls controlPanel(). After kAsioResetRequest from inside controlPanel Live
+reads getBufferSize again and restarts the driver within ~0.15 s: asio.log "panel: buffer 512 -> 128" at 13:33:20.659,
+"start: buffer 128" at 13:33:20.815 (Live released and re-created the driver object that time; 128 -> 2048 and
+2048 -> 256 were a stop/start on the same object), and the preferences page showed the new size and latency at once.
+Steady switch rates on our TI2 at 44.1 kHz: 128 = 1724 / 5 s, 256 = 862, 512 = 431, 2048 = 108, no resync after the
+first block. asiohost: preferred 256 without the setting, 512 with asio-buffer=512 (85.7 switches/s). Side finding: at 2048 the output queue towards the Virus is at 0 before each write ("out queued 0..108", 256: 127..353).
+Cause (our code, 2026-12-14): the brokers' outfill.h cut the queue back to the 512 prefill whenever it held more than
+2048, and a 2048 block always does right after its write, so most of each block was dropped and the queue ran dry
+before the next one (chopped outputs at 2048); and a block of 512 or more started playing at once with no cushion.
+Fixed: the limit judges the lowest level over a 4096-frame window, and the driver writes 512 frames of silence before
+a block when the queue is empty (asio_out_pad), so the cushion is 512 at every size, as getLatencies reports. Unit
+tests (outfill_large_blocks_on_a_cushion_play_through, outfill_asio_writes_keep_a_cushion_at_every_buffer_size) red
+before, green after; NOT tested on hardware or by ear. The original driver always reports 256 (E086).
+
+- **Date:** 2026-12-14
+- **Pointer:** native/asio/asiodriver.cpp controlPanel/getBufferSize/clock, src/broker/outfill.h, native/src/device/asioclock.h asio_out_pad, native/tests/test_outfill.cpp; win11 VM asio.log 13:30-13:34, screenshots in the session scratchpad; CI run 49284643218 (0.8.47 test build); E086
+- **Method:** hardware test (win11 VM, Live 11 driven by in-guest clicks), asiohost
+- **Confidence:** HIGH (Live 11 on Windows 11; Cubase not tried)
+- **Hardware:** yes (our TI2 Desktop in the win11 VM)
+
+### E665
+
+Second look at the original Virus Control Center's bootloader entry (maintainer's question: does selecting the
+device really put the Virus into its bootloader, or is ROM burning a normal-mode write?). win10ref, Virus Control
+Center 5.1.7 + Access driver 2.9.66, our TI2 Desktop passed through; the maintainer clicked, usbmon on the host
+(captures/vcc-bootloader-20261214.pcapng, local). (1) Selecting the Virus and OK on the first page sends OUT 0x41
+req 1 wIndex 0x27, 1 byte 0x55 (once this time; twice in E459) at 16:27:46; the unit disconnects at once and
+re-enumerates 6 s later as 133e:0815 with **bcdDevice 0x0100** (9 descriptor reads on that address), where normal
+mode reports 0x0300 before and after (E099). In E459's capture (vcc-084111) the bootloader address reported 0x0300,
+so bcdDevice is not a reliable bootloader marker (why it changed is open; between the two runs ROM Z was burned,
+E459/E500). (2) In bootloader mode, with nothing chosen on the Burn or OS pages, the Control Center sent only:
+`fe` status queries, `72` + address reads of the identification blocks (FF7FA0..FF7FE0, 800000..800040, E026), and
+`75` + 16-bit address + 32 bytes into 0x7300..0x7680 followed by `7a`, three times: 5-byte pixel columns that spell
+"CONNECTED" - the bootloader's display memory, i.e. command 0x75 is a plain RAM write and 0x7a shows the display
+(the same 0x75 carries SRAM pages in a restore, E313). No erase, no flash write. (3) Device > Switch device: the
+unit disconnects at 16:30:28 and comes back in normal mode (0x0300), plug-in path working; libvirt kept a stale
+hostdev for the bootloader address again (removed with detach-device-alias). (4) The Access Quickstart (Virus TI
+Quickstart, "Virus Control Center" > "Burn To Flash") documents ROM burning as a normal user feature (filling the
+26 ROM banks, user-bank icon, factory banks back via the Advanced menu) - but it runs only in this bootloader mode,
+so it stays out of TI Revive (AGENTS.md rule 2, maintainer 2026-12-14: users keep their own sounds in RAM for now).
+
+- **Date:** 2026-12-14
+- **Pointer:** captures/vcc-bootloader-20261214.pcapng (+ .meta), host kernel log 16:23-16:31; E459, E313, E099
+- **Method:** hardware test (win10ref, original Control Center, maintainer clicking) + usbmon
+- **Confidence:** HIGH (bootloader entry on OK, bcdDevice 0x0100 this run, read-only traffic) / MED (0x75 = display RAM, from the glyphs) / open (why bcdDevice differs from E459)
+- **Hardware:** yes (our TI2 Desktop in win10ref)
+
+### E666
+
+The Virus TI's "patch complexity meter" (top right of the display, 5 segments; Access Quickstart "About Polyphony")
+cannot be shown by TI Revive from known messages (maintainer's question 2026-12-14; answered by the simulator
+session virus-ti-sim-92, virus-ti-sim docs/FINDINGS.md S154, commit 661ff8e, static reading + runs on the model,
+nothing sent to a unit). (1) The DSP computes it: the host CPU's INT0 handler (FUN_2e80 -> FUN_2644, TI2 host bank00)
+takes a DSP word starting 0xF5, reads one more byte from the DSP port and stores it at XDATA 0x04ab (0x266e); the
+display element at XDATA 0x10d7 (drawn by FUN_5a51) reads 0x04ab and draws 1-5 segments for 0-4. No host routine
+with weights over patch parameters exists, so there is no formula to copy into the plug-in. (2) On the model the
+value differs per ROM patch and rises when the DSP gets less time per sample (full speed vs VTISIM_DSP_SPEED=40),
+held notes changed nothing: a measured or estimated DSP cost per patch, not a parameter formula (inferred). The
+model's DSP timing is not the real unit's, so its levels say nothing about real ones. (3) It does not leave the
+device: the F5 branch forwards nothing to USB, every read of 0x04ab on the model is the display element, it is not
+in a single dump (host RAM only). (4) One value for the unit (no part number in the message); updated within 0.8 s
+of a program change on the model; live response to edits not tested. Only route for TI Revive: an approximation,
+e.g. a table of levels read off a real unit's display per patch. Relates to E376 (voice bookkeeping never sent);
+whether the F5 value is E376's load governor figure is open.
+
+- **Date:** 2026-12-14
+- **Pointer:** virus-ti-sim docs/FINDINGS.md S154 (661ff8e), tool build/m3 METER (src/meter_checks.inc); E376
+- **Method:** static reading of the TI2 host CPU image + simulator runs (no unit)
+- **Confidence:** HIGH (host only draws a DSP-sent byte; no USB path found) / MED (DSP measures its own cost) / LOW (model levels vs a real unit)
+- **Hardware:** no
+
+
+### E667
+
+How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: Ctrl+click on
+Osc 1/2 Shape in TI Revive gives pulse, not saw). Static REA/Ghidra 12.1.4 on Virus Control.dll 5.1.7 x64
+(a622f9a2..), nothing run. (1) The reset is Ctrl+left-click only (VSTGUI maps Cmd to the same flag on macOS):
+KKnob (vtable 0x18015c508) mouse-down 0x18003e850 goes through VSTGUI's knob mouse-down 0x180011510, which first calls
+the CControl default-value check 0x18000d840 (left button alone, Ctrl bit set): value = the control's default
+(+0x90, getter 0x180003f90), listener notified, edit ended. Alt changes the drag mode instead; no double-click test on
+this path; no "default" context-menu entry found. (2) The default is the parameter's `defaultValue` from
+remotedevice.xml: the parser 0x18007b650 reads min/max/defaultValue and passes them to the CMetaParameter init
+0x18005f630 (clamps into [min, max]); per-part copies 0x180023c00; the refresh loop 0x180055b30 (0x180055e62..e6e)
+hands (default - min) / range (+0x138, 0x1800679f0) to the control's setDefaultValue (0x180003f80). Not a fixed
+centre and not the Init patch. (3) So for Oscillator 1/Shape and Oscillator 2/Shape (defaultValue 127) the original
+also resets to 127 = pulse, although both manuals call the centre (64, saw) the default; the float-to-integer
+rounding of 127/128 was not followed. TI Revive (viruseditor.cpp, Ctrl+click or double click -> Conditions::
+default_value) uses the same XML value, so it matches the original; its double click is our own addition.
+Not checked: sliders and other control classes (likely the same CControl check), the KKnob flag at +0x174.
+
+- **Date:** 2026-12-14
+- **Pointer:** Virus Control.dll 5.1.7 x64 addresses above; remotedevice.xml Oscillator 1/2 Shape; native/plugin/source/viruseditor.cpp (knob reset)
+- **Method:** static analysis (REA subagent), no run
+- **Confidence:** HIGH (Ctrl+click, XML defaultValue as source) / MED (lands on 127 for Shape)
+- **Hardware:** no
+
+### E668
+
+Several single-patch parameter names are one byte of the single dump, read differently by the oscillator model (and
+other modes): Oscillator 1/Shape, Oscillator 1 HyperSaw/Density and Oscillator 1 Wavetable/WaveTableIndex share
+control 17 (cc page); likewise the Filter Bank's Frequency / Filter Frequency / Vowel Frequency / Comb Frequency
+(Bank C ctl 21) and Shape L / Filter Type / Poles (ctl 23). Putting several of them into one dump at once (a
+std::map, alphabetical) let the wrong one win: Sound School's "Set it for me" gave Shape 79 instead of 64 after an
+earlier step's Wavetable value (test access_sound_school_steps_land_and_show, before the fix). Since 2026-12-16
+lesson_set puts the values in one by one in the lesson's order onto the init patch, so the later step wins, and the
+test checks every step of the shipped lessons (171 Set steps) on the real parameter list: each own value lands, each
+earlier one lands unless a later value on the same byte replaced it, and the step's controls are shown (with page
+and tab switched, e.g. Env 3 behind the Envelope/Select tab).
+
+- **Date:** 2026-12-16
+- **Pointer:** `vtimodel params` (ctl column); native/src/editor/soundschool.h school_values; VirusPlugin::lesson_set; native/tests/test_access.cpp
+- **Method:** the user's own Access parameter list (remotedevice.xml via vtimodel), unit test on it
+- **Confidence:** HIGH
+- **Hardware:** no (the TI2 run of the lessons is open)
+
+### E669
+
+A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound School's
+"Set it for me") does not change a note that is already sounding: the held note keeps its old sound until it is
+played again, while turning a knob in the editor during the same note (one parameter message) changes it at once
+(user on our TI2 Desktop, Linux, REAPER, 2026-12-16, with Sound School's "Play a note" held). Consistent with E160's
+live parameter changes on held notes; the dump's effect on sounding voices was not measured in a recording, and
+whether some parameters of a dump do reach held notes is open. TI Revive: after a Set step with its own note
+sounding, Sound School sends note off + note on again once the dump is written (sent at once they went out between
+the dump's pieces, R12-8, and the user still heard the old sound; viruseditor.cpp tick_school).
+
+- **Date:** 2026-12-16
+- **Pointer:** native/plugin/source/viruseditor.cpp (SchoolHit::Set); VirusPlugin::lesson_set / lesson_note
+- **Method:** user observation by ear on hardware
+- **Confidence:** MED (one user, by ear, one patch path)
+- **Hardware:** yes (TI2 Desktop)
+
+### E670
+
+Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus (user
+2026-12-16 on our TI2: the arp never came on, "always put back to off"; effects and vibrato values "not set"). The
+init patch from the Access files is a stored patch at format version 9; lesson_set wrote the lesson's values into
+it, and load_dump then addressed it to the edit buffer and upgraded it to version 12 (E369/E174), and that upgrade
+sets the fields added since version 9 to their defaults - over the values just written. Found from diag.log: the
+Arpeggiator Mode never came back from the part's dump, and access_sound_school_steps_land_and_show, run through
+load_dump's addressing + upgrade, showed 69 such faults (Arpeggiator Mode, Envelope 3, Ring Modulator Volume,
+Unison Pan Spread, ...). Fix: soundschool.h school_dump() addresses and upgrades the init patch first, then the
+values go in; lesson_set and the test both build the dump with school_dump (0 faults; without the upgrade 69). A first guess (send each value again as its own
+parameter message, the Virus ignoring dump values) was wrong and is removed. Randomize and edits work on the part's
+own dump, already at version 12: not affected.
+
+- **Date:** 2026-12-16
+- **Pointer:** native/src/editor/soundschool.h school_dump; VirusPlugin::lesson_set / load_dump; RemoteDevice::upgrade_single; native/tests/test_access.cpp
+- **Method:** diag.log of the user's run, unit test on the user's own Access files
+- **Confidence:** HIGH (cause and fix in the test; the fix confirmed by the user on the TI2)
+- **Hardware:** yes (TI2 Desktop, Linux, REAPER: the symptom, and the fix of ed771896 on the arp lesson "works", then "as far as I could tell everything was working", user 2026-12-16; which lessons and steps were tried not listed)
+
+### E671
+
+#37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's
+bottom-right corner does not change the editor's size. In Logic the Audio Unit's editor is the VST3 SDK AU wrapper's
+Cocoa view (aucocoaview.mm, SMTG_AUView): it passes a frame change of its NSView to the editor's onSize, and the
+editor's own resize request (IPlugFrame::resizeView) sets that frame, which Logic follows. It never answers a
+window drag by itself; whether Logic resizes the view from its own window corner is up to Logic. Public reports on
+Apple's Core Audio list (2010/2011: "in Logic I can't drag the border of a window to resize the plugin"; the window
+grows by about 40 px while the view keeps its size) describe exactly the symptom. Change: a resize grip in the
+editor's bottom-right corner in both looks (editorsize.h in_resize_grip / grip_fit, VirusEditor::grip_start /
+grip_move): the drag computes the size in window units and asks the host through the same path as the size menu,
+so Logic only has to follow the view's frame.
+
+- **Date:** 2026-12-17
+- **Pointer:** #37 (comment of 2026-12-15); native/external/vst3sdk/public.sdk/source/vst/auwrapper/aucocoaview.mm (AUPlugFrame::resizeView, setFrame); native/src/editor/editorsize.h; native/plugin/source/viruseditor.cpp; native/tests/test_editorsize.cpp, gui_test.sh grip; lists.apple.com/archives/coreaudio-api/2010/Dec/msg00184.html, 2011/Jan/msg00004.html
+- **Method:** SDK source reading, public mailing-list reports, unit tests, nativehost drag under Xvfb (both looks: 907x513 -> 1363x771 step by step)
+- **Confidence:** LOW (that Logic 10.6.3 / 13 never resizes the view from its window corner: old third-party reports, not seen by us) / HIGH (the grip asks the host for the size: GUI test on Linux)
+- **Hardware:** yes for the editor on macOS (user 2026-12-17, rc9 4dde625d on our Mac, macOS 27.2.1: "the grip works in Logic and ableton"; Logic version and looks not named); not seen: Logic 10.6.3 on Catalina (the reporter), Windows
+
+### E672
+
+#78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, lead 3072): the
+sync error page reproduced by switching presets quickly on the Virus during playback. The reporter's filtered diag.log
+(about 50 minutes, 299 stats lines): 44 late events (Sync Information Events, E251) in total, 59 preset changes (52 on
+the Virus, 7 in the plug-in). 38 of the 44 fall in log windows with at least one preset change, 6 in windows without one,
+each a single event (about one per Play is normal, E267). The page came at +4 events (35 -> 39) between seconds 2793 and
+2794, with five preset changes in the same two seconds; that is SyncAlert's rule (20 per event, -1 per 50 ms, above 60:
+at least four within about a second, E205). Not every preset change gives an event. The audio side was clean: no filled
+blocks, no drops after the start, no process call over the block time; timeline steps of 129-137 frames came
+about every 4 to 7 minutes: four of the six without late events near them, two (1274, 2775) in the same stretch as some. Same pattern as E266/E267 on Linux, so it is not a platform matter. The cause
+(the patch dump that load_reported_presets sends occupies the link and stamped events behind it arrive late) is still
+the hypothesis of E267, not measured. The send path is unchanged in round 0.8.47 (only a tidied condition, 7691918c).
+
+**Our TI2 Desktop, same day (round test 0.8.47, Linux, REAPER, 48 kHz, block 256, ab2d5914):** the page came twice in a
+log of ten minutes. (1) 08:46:51, patches chosen in the plug-in, nine in eight seconds after a Play: 9 late events since
+Play. (2) 08:48:58-08:49:02, 14 changes on the Virus in four seconds: 5 late events since Play when the page came, 12 ten
+seconds later. Audio clean: no new drops, no filled block. So choosing patches in the plug-in triggers it as well, and it
+reproduces on our own hardware. Nothing audible (user, asked: "all sounded good"). The cause is still not measured.
+
+- **Date:** 2026-12-19
+- **Pointer:** #78, comment of 2026-12-18 21:25 UTC (ti-revive-0.8.46-sync-reproduction.log); native/src/model/syncalert.h; native/plugin/source/virusplugin.cpp load_reported_presets
+- **Method:** late events counted per log window against the "preset chosen" lines; report lines are at most every 10 s, so the windows are coarse
+- **Confidence:** HIGH (counts, the trigger of the page) / MED (preset changes as the trigger of most events) / LOW (the cause)
+- **Hardware:** yes - the reporter's TI2 Darkstar, macOS, 0.8.46; reproduced on our TI2 Desktop, Linux, ab2d5914
+
+### E673
+
+REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or after a click
+into it. Reproduced in REAPER 7.86 (a copy with its own home, Xvfb, no broker) with the installed build c51841d7, keys
+and clicks through XTest, the play state logged by a ReaScript: main window focused: works; FX window focused, mouse on
+its title strip: works; mouse over the editor without a click, after a click on an empty spot, after a click on a page
+tab: nothing. Cause, in VSTGUI's X11 frame and not in our editor: (1) it sets the X input focus to its own window after
+every click a view used; (2) it selects key events, and X11 delivers a key to the window under the pointer when a window
+above it has the focus, so the click is not even needed; (3) a key no view used was dropped. VSTGUI's macOS frame hands
+such a key to the next responder and its Windows frame to the window that had the focus before (source reading). Change
+(patches/vstgui-x11-keys.patch): an unused key press or release is sent on to the parent window the host gave us, each
+key once only (same time, key code and type: no loop with hosts that pass keys down); VSTGUI's own text field now keeps every key except
+Tab, because Delete at the end of the text counted as unused and would have reached the host. With Num Lock on
+(modifier bit 0x10 in the key event) REAPER does not act on the space itself but sends it down to the plug-in's window
+(a sent event, traced in the plug-in), also when its own title bar was clicked, and acts on it when it comes back. The
+first version (156ae4d3) did not send such keys back: it worked in the first tests (Num Lock off) and failed for the
+user (Num Lock on). With the second version all cases work in REAPER with Num Lock on and off, floating and in the FX
+chain; a space typed into the Browser's search field does not start the playback, and Down in a browser list
+stays ours. Only hosts that read key events sent to the window they gave us profit; REAPER does.
+
+- **Date:** 2026-12-19
+- **Pointer:** vstgui4 x11frame.cpp onEvent(xcb_key_press_event_t), generictextedit.cpp onKeyboardEvent; win32frame.cpp WM_KEYDOWN; cocoa/nsviewframe.mm keyDown; native/tests/gui_test.sh keys (ctest gui_keys_to_host)
+- **Method:** REAPER 7.86 under Xvfb, then in a separate headless GNOME Wayland session (XWayland, input through the compositor), before and after; nativehost printing the keys that reach its window; source reading for Windows and macOS
+- **Confidence:** HIGH (Linux, REAPER 7.86) / LOW (Windows and macOS pass the keys on: source only, no DAW tried) / open (Bitwig, Ardour)
+- **Hardware:** n/a for the Virus; user on their desktop (REAPER on GNOME Wayland, Num Lock on, build 87947be3, 2026-12-19): "works"

@@ -14,6 +14,8 @@ struct PatchLibrary {
     std::vector<std::vector<uint8_t>> dumps; // 524-byte single dumps (TI format) by position; empty = a gap
     int skipped = 0; // single dumps left out: not 267/524 bytes (damaged), Virus C without page B, not convertible
     std::map<std::string, int> skip_why; // the same, by reason ("200 bytes", "version 127", "Virus C without page B")
+    int other = 0; // SysEx that is no single dump (multis, other makers): not loaded, so a rewrite would lose it
+    uint64_t print = 0; // the file's content (a hash) when it was last read or written; 0 = never, matches no file
 };
 
 // "2 x 200 bytes, 1 x version 127": what the log line names after the skipped count (#36); empty without skips
@@ -28,10 +30,18 @@ std::vector<PatchLibrary> load_libraries(const std::string &dir, const std::vect
 // delta 120, bank byte 1, program = position, division 96); gaps are left out. A .syx path gets the same dumps as raw
 // SysEx. Refused (false, nothing written) when a patch sits past position 127 (a .syx of several banks)
 bool save_library(const PatchLibrary &lib, std::string &error);
-// a library change kept only when its file was written (#41): `after` goes to lib.path (lib.dumps is ignored); true and
-// `cur` = `after` when written, else `cur` stays as it was (the browser then shows what the file holds) and `error` says why
-bool commit_library(const PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
-                    const std::vector<std::vector<uint8_t>> &after, std::string &error);
+// `lib.dumps` and `lib.print` as the file at `lib.path` is now. A file that is gone leaves `lib` as it is (its patches
+// are then only here) and is no error; false: the file is there but cannot be read
+bool refresh_library(PatchLibrary &lib, const std::vector<uint8_t> &page_b = {});
+enum class LibraryWrite { Written, Failed, Changed };
+// a library change kept only when its file was written (#41): `after` goes to lib.path (lib.dumps is ignored). Written:
+// `cur` = `after`. Failed: `cur` stays as it was, `error` says why. Changed: another instance or program wrote the file
+// since `lib.print` was taken, so nothing is written and `cur` = the file's patches now. lib.print follows `cur`.
+// A file that is gone is written again; one that cannot be read is not replaced. Before dumps we cannot read or other SysEx
+// are lost with the first rewrite, the file is kept as "<file>.bak" (".2.bak".. when that name is taken by other content)
+LibraryWrite commit_library(PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
+                            const std::vector<std::vector<uint8_t>> &after, std::string &error,
+                            const std::vector<uint8_t> &page_b = {});
 // the original's "Create Empty Library" (E217): the name chosen in its save dialog ends in ".mid" (".midi" loses the
 // "i", any other name gets ".mid"; case-sensitive like the original)
 std::string library_file_name(const std::string &chosen);
@@ -48,24 +58,46 @@ bool importable_library(const std::string &path);
 // the original's .mid (it reads no .syx), a larger .syx as it is; a free name ("Bank", "Bank 2", ...) - never
 // overwrites; a file without Virus patches is not copied
 LibraryImport import_library(const std::string &src, const std::string &dir, const std::vector<uint8_t> &page_b = {});
+// the index in `paths` (UTF-8) of the same file as `path`, however it is written (separators, "..", a link), -1 if none.
+// Asks the file system: not under a lock
+int listed_library(const std::vector<std::string> &paths, const std::string &path);
 // writes the original's empty library file to `path` (SMF type 0, one track with only its end, division 480),
 // replacing an existing file
 bool write_empty_library(const std::string &path, std::string &error);
-// the folder for this platform. Linux: an existing ~/Documents/... (earlier installs), else the XDG documents folder
-// (localized, e.g. ~/Dokumente), else the Wine prefix's Documents when that one exists, else ~/Documents/...
+// <Documents>/Access Music/Virus TI/Patches for this platform. Windows: the Documents folder Windows names
+// (CSIDL_PERSONAL like the original, E307: follows a Documents folder moved to another drive, #76). Linux: an existing
+// ~/Documents/... (earlier installs), else the XDG documents folder (localized, e.g. ~/Dokumente), else the Wine
+// prefix's Documents when that one exists, else ~/Documents/...
+std::string documents_library_dir();
+// where libraries are saved ("Personal Libraries": imports, Create Empty Library): the settings file's
+// "library-store" (the Control Center's Options page, #76), else documents_library_dir()
 std::string library_dir();
-// a place the original lists libraries from: its menu name and folder
+// a place libraries are listed from: its menu name and folder
 struct LibraryRoot {
     std::string menu, dir;
 };
 // the original's roots (E307) in its order: "Personal Libraries" = `personal`, "User Libraries" and "Public
 // Libraries" = `user` / `shared` + "/Access Music/Virus TI/Patches"; an empty base or a folder already listed is
 // left out
+// `more`: further folders, listed in "Personal Libraries" too (#76: one list, user 2026-12-14); one inside a folder
+// listed already is left out (its libraries are listed there)
 std::vector<LibraryRoot> library_roots_for(const std::string &personal, const std::string &user,
-                                           const std::string &shared);
+                                           const std::string &shared, const std::vector<std::string> &more = {});
 // this platform's roots: Windows %APPDATA% / %PROGRAMDATA%, macOS ~/Library/Application Support and /Library/
-// Application Support (where the Access installer puts the factory libraries); Linux only library_dir()
+// Application Support (where the Access installer puts the factory libraries); Linux only library_dir(). Also in
+// Personal Libraries: the Documents folder when it is not the save place, and the settings file's "library-folder-1"..
+// (#76)
 std::vector<LibraryRoot> library_roots();
+// the settings file's more library folders (library-folder-1.., up to the first missing number; #76) and their
+// writer for the Control Center's Options pages: 1..n without gaps, every later number removed
+constexpr int kMaxLibraryFolders = 5;
+std::vector<std::string> more_library_folders();
+bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error);
+// names that occur more than once get " (1)", " (2)".. in their order (#76: one list from several folders)
+std::vector<std::string> numbered_library_names(const std::vector<std::string> &names);
+// the order to list `names` in: by name, ASCII case ignored, equal names in their order (#76: one list from several
+// folders, sorted like one folder)
+std::vector<size_t> library_order(const std::vector<std::string> &names);
 // XDG_DOCUMENTS_DIR from the text of user-dirs.dirs ($HOME expanded); empty if missing, relative or the home itself
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs);
 

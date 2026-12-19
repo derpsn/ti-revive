@@ -48,7 +48,7 @@ namespace {
 
 const CColor kBack(43, 43, 43), kText(230, 230, 230), kDim(160, 160, 160), kAccent(240, 170, 60);
 constexpr CCoord W = 640, H = 470, M = 20;
-enum Tag { kRefresh = 1, kBackup, kCancel, kFolder, kExport, kNerd, kSkin, kRestore, kOptionsBtn };
+enum Tag { kRefresh = 1, kBackup, kCancel, kFolder, kExport, kNerd, kRestore, kOptionsBtn };
 enum UiPage { kPlainPage, kSkinPage, kNerdPage, kOptionsPage };
 const Command kNerdCommand{"View", "Nerd mode"};
 const Command kOptionsCommand{"View", "Options"};
@@ -110,24 +110,22 @@ public:
         main_->setBackgroundColor(kBack);
         frame_->addView(main_);
         build();
-        nerd_ = tirevive::make_nerd_page(TIREVIVE_VERSION, [this] { show_page(look_); });
+        nerd_ = tirevive::make_nerd_page(TIREVIVE_VERSION, [this] { show_page(look_); },
+                                          [this] { show_page(kOptionsPage); });
         frame_->addView(nerd_);
         options_ = tirevive::make_options_page([this] { show_page(look_); });
         frame_->addView(options_);
         // the look of Access' Virus Control Center, when the user's installer has it (else the plain page)
         std::string err;
         skin_ = tirevive::make_skin_page(vti::AccessFiles::open_control_center(err), TIREVIVE_VERSION,
-                                         {[this] { show_page(kNerdPage); }, [this] { export_library(); },
-                                          [this] { show_page(kPlainPage); }, [this](CPoint p) { size_menu(p); },
+                                         {[this] { export_library(); }, [this](CPoint p) { size_menu(p); },
                                           [this](std::function<void(const std::string &)> st) {
                                               choose_restore(std::move(st));
                                           },
-                                          [this] { show_page(kOptionsPage); }, [this] { stop_ = true; }},
+                                          [this] { stop_ = true; }},
                                          err);
         if (skin_)
             frame_->addView(skin_);
-        else
-            buttons_[6]->setVisible(false);
         window_->setContentView(frame_);
         window_->registerWindowListener(this);
         set(&Shared::folder, vti::cc::default_backup_dir());
@@ -189,7 +187,6 @@ public:
         case kRestore: choose_restore(); break;
         case kNerd: show_page(kNerdPage); break;
         case kOptionsBtn: show_page(kOptionsPage); break;
-        case kSkin: show_page(kSkinPage); break;
         }
     }
 
@@ -201,6 +198,7 @@ private:
     void release_ui()
     {
         stop_ = true;
+        join(); // before the pages go: a restore's status also goes to the skin page, which locked its freed mutex
         timer_ = nullptr;
         // the pages' own timers too (review A28): theirs ran on after the platform layer was gone like the app's did
         if (skin_)
@@ -269,7 +267,7 @@ private:
     bool plain_refreshed_ = false;
     SharedPointer<CVSTGUITimer> timer_;
     CTextLabel *device_ = nullptr, *banks_[4] = {}, *status_ = nullptr, *folder_ = nullptr;
-    CTextButton *buttons_[8] = {};
+    CTextButton *buttons_[7] = {};
     Shared sh_;
     std::thread worker_;
     std::atomic<bool> stop_{false}; // busy: tirevive::cc_busy(), shared with the Access look
@@ -308,7 +306,7 @@ private:
         buttons_[3] = button(W - M - 100, 213, 100, kFolder, "Change...");
         buttons_[0] = button(M, 256, 100, kRefresh, "Refresh");
         buttons_[1] = button(M + 110, 256, 160, kBackup, "Back up RAM banks");
-        buttons_[7] = button(M + 280, 256, 110, kRestore, "Restore...");
+        buttons_[6] = button(M + 280, 256, 110, kRestore, "Restore...");
         buttons_[2] = button(M + 400, 256, 70, kCancel, "Cancel");
         buttons_[4] = button(W - M - 130, 256, 130, kExport, "Convert library...");
         status_ = new CMultiLineTextLabel(CRect(M, 298, W - M, 360));
@@ -319,7 +317,6 @@ private:
         static_cast<CMultiLineTextLabel *>(status_)->setLineLayout(CMultiLineTextLabel::LineLayout::wrap);
         main_->addView(status_);
         buttons_[5] = button(W - M - 110, 14, 110, kNerd, "Nerd mode");
-        buttons_[6] = button(W - M - 230, 14, 110, kSkin, "Access look");
         button(W - M - 320, 14, 80, kOptionsBtn, "Options");
         auto *note = new CMultiLineTextLabel(CRect(M, 372, W - M, H - 10));
         note->setText("Only Restore writes to the Virus: programs into a RAM bank, never its flash. Close the plug-in "
@@ -372,7 +369,7 @@ private:
             fflush(stdout);
         }
         bool busy = tirevive::cc_busy(); // also an action of the Access look (review A26)
-        for (int i : {0, 1, 2, 3, 4, 7}) { // while an action runs only Cancel; otherwise everything but Cancel
+        for (int i : {0, 1, 2, 3, 4, 6}) { // while an action runs only Cancel; otherwise everything but Cancel
             bool on = (i == 2) == busy;
             buttons_[i]->setMouseEnabled(on);
             buttons_[i]->setAlphaValue(on ? 1.f : 0.4f);
@@ -452,24 +449,8 @@ private:
             if (!vti::cc::virus_free(broker, err)) // the bank list is 4 requests: not next to a playing plug-in
                 return set(&Shared::status, err);
             vti::MemorySync sync(broker);
-            std::string cache = vti::cc::cache_dir();
-            for (int bank = 1; bank <= 4 && !stop_; bank++) {
-                std::string name = std::string("RAM ") + (char)('A' + bank - 1);
-                auto fp = sync.bank_info(bank);
-                if (fp.size() != 128) {
-                    set_bank(bank - 1, name + ":  no answer");
-                    continue;
-                }
-                vti::Bank b;
-                int current = 0;
-                if (vti::load_bank_file(cache + "/" + name, b))
-                    for (int p = 0; p < 128; p++)
-                        current += vti::RemoteDevice::single_fingerprint(b[p]) == fp[p];
-                std::string s = name + ":  128 programs, " + std::to_string(current) + " current in the cache";
-                if (current)
-                    s += "  (1: " + vti::cc::patch_name(b[0]) + ")";
-                set_bank(bank - 1, s);
-            }
+            for (int bank = 1; bank <= 4 && !stop_; bank++)
+                set_bank(bank - 1, vti::cc::bank_line(sync, bank));
             set(&Shared::status, "Ready. A backup takes a few seconds for programs that are current in the cache, "
                                  "about 1 s for each other one.");
         });
@@ -518,7 +499,8 @@ private:
             std::lock_guard<std::mutex> lk(sh_.mu);
             dir = sh_.folder;
         }
-        dir = fs::exists(vti::u8path(dir)) ? dir : vti::u8str(vti::u8path(dir).parent_path()); // the backups folder
+        std::error_code ec; // an unreadable folder: no exception on the UI thread
+        dir = fs::exists(vti::u8path(dir), ec) ? dir : vti::u8str(vti::u8path(dir).parent_path()); // the backups folder
         open->setInitialDirectory(dir.c_str());
         open->addFileExtension(CFileExtension("Patch library", "mid"));
         open->addFileExtension(CFileExtension("SysEx file", "syx"));
@@ -556,7 +538,7 @@ private:
         menu->addEntry("Cancel");
         CPoint where;
         if (page_ == kPlainPage) {
-            CRect r = buttons_[7]->getViewSize();
+            CRect r = buttons_[6]->getViewSize();
             where = CPoint(r.left, r.bottom);
         } else
             frame_->getCurrentMouseLocation(where);
@@ -604,10 +586,12 @@ private:
         auto sel = owned(CNewFileSelector::create(frame_, CNewFileSelector::kSelectDirectory));
         if (!sel)
             return;
-        sel->setTitle("Backup folder");
+        sel->setTitle("Backup folder (a dated folder is created inside)");
         if (!sel->run([this](CNewFileSelector *s) {
+                // the dated folder as on the Access look: an older backup in the chosen folder was overwritten
                 if (s->getNumSelectedFiles())
-                    set(&Shared::folder, s->getSelectedFile(0));
+                    set(&Shared::folder, vti::u8str(vti::u8path(s->getSelectedFile(0)) /
+                                                    vti::u8path(vti::cc::default_backup_dir()).filename()));
             }))
             no_dialog();
     }
@@ -644,17 +628,23 @@ private:
                     return;
                 std::string out = s2->getSelectedFile(0), e;
                 bool ok;
+                long left_out = 0;
                 if (to_syx) {
                     ok = vti::cc::write_syx(lib.dumps, out, e);
                 } else {
-                    if (lib.dumps.size() > 128)
-                        lib.dumps.resize(128); // a library holds 128 patches
+                    if (lib.dumps.size() > 128) { // a library holds 128 patches
+                        left_out = std::count_if(lib.dumps.begin() + 128, lib.dumps.end(), [](auto &d) { return !d.empty(); });
+                        lib.dumps.resize(128);
+                    }
                     lib.path = out;
                     ok = vti::save_library(lib, e);
                 }
                 // a library keeps empty slots between its programs: those are no patches
                 const auto n = std::count_if(lib.dumps.begin(), lib.dumps.end(), [](auto &d) { return !d.empty(); });
-                set(&Shared::status, ok ? std::to_string(n) + " patches saved: " + out : "Not saved: " + e);
+                set(&Shared::status, ok ? std::to_string(n) + " patches saved" +
+                                               (left_out ? " (a .mid library holds 128, " + std::to_string(left_out) + " left out)"
+                                                         : std::string()) + ": " + out
+                                        : "Not saved: " + e);
             });
             if (!saved)
                 no_dialog();

@@ -18,7 +18,6 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
-#include "settingsline.h"
 
 #define VTI_PACE_NS 1000000ull      // 1 ms between paced reads while idle
 #define VTI_PACE_SLOW_NS 4000000ull  // the option: 4 ms once the Snow has been quiet ...
@@ -141,6 +140,3 @@ static inline int vti_pace_option_path(char *buf, size_t size, const char *home,
     memcpy(buf + a + b, VTI_PACE_OPTION, c + 1);
     return 0;
 }
-
-// 1 when the settings file's text has the line snow-idle-slow=on (a CR before the line end is fine)
-static inline int vti_pace_option_on(const char *text) { return vti_settings_flag_on(text, "snow-idle-slow"); }

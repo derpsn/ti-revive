@@ -70,7 +70,7 @@ static int open_dev(dev *d)
 {
     // MI_00 of the same Virus as the broker's MIDI interfaces (winslot.h: by the USB port of the parent device);
     // no path (none there, no memory): the caller falls back to WASAPI
-    wchar_t *path = winslot_path(&GUID_MI00, g_slot);
+    wchar_t *path = winslot_path(&GUID_MI00, g_slot, NULL);
     if (!path)
         return -1;
     int ok = -1;
@@ -470,13 +470,10 @@ int vua_run(volatile LONG *running, vua_in_fn in, void *user, vua_log_fn log)
         }
         cur = (cur + 1) % NR;
         if (total >= next_log) {
-            const uint64_t *z = ps.size;
-            LOG("usbaudio: %llu frames, packets 43/44/45: %llu/%llu/%llu, errors %llu, stalled %llu ms; out of range "
-                "(silence): empty %llu, 1-42 %llu, 46 %llu, 47-49 %llu, more %llu",
-                (unsigned long long)total, (unsigned long long)z[VTI_PKT_43], (unsigned long long)z[VTI_PKT_44],
-                (unsigned long long)z[VTI_PKT_45], (unsigned long long)errs, (unsigned long long)gaps,
-                (unsigned long long)z[VTI_PKT_EMPTY], (unsigned long long)z[VTI_PKT_SHORT],
-                (unsigned long long)z[VTI_PKT_46], (unsigned long long)z[VTI_PKT_48K], (unsigned long long)z[VTI_PKT_LONG]);
+            char pk[200];
+            vti_pktstat_line(&ps, pk, sizeof pk);
+            LOG("usbaudio: %llu frames, errors %llu, stalled %llu ms; %s", (unsigned long long)total,
+                (unsigned long long)errs, (unsigned long long)gaps, pk);
             next_log += (uint64_t)d.rate * 60;
         }
     }

@@ -1,0 +1,238 @@
+{
+ "round": "0.8.47",
+ "core": "core.json",
+ "core_items": [
+  "LC4",
+  "LC5",
+  "WC4",
+  "MC4",
+  "MC5"
+ ],
+ "lead": "Test of 0.8.47 with the CI test build ab2d5914 (run 50456103834). New since rc9: the space bar fix for REAPER on Linux and the fixes of the big code review; most items below try those. Already done by Claude on this build: unit tests, and the automated hardware run on Linux (cold start, reopen twice, export, broker killed: all pass). No hurry: do a few items at a time, the marks stay on this page. Mark each item and add a note where something looks different; Claude reads the marks from here.",
+ "rules": [
+  "Order: the Mac first, then Linux, then the Windows VM. Close the DAW before the Virus moves.",
+  "Never switch the Virus off while it is attached to the VM without telling Claude first (Claude attaches it again afterwards).",
+  "For library items use a library you can lose: make one with <b>Create Empty Library</b>. Nothing here stores to the Virus itself.",
+  "The Windows computer without a VM (dual boot) is not part of this list."
+ ],
+ "sections": [
+  {
+   "id": "mac",
+   "title": "macOS",
+   "where": "MacBook Air M3, Ableton Live 12 and Logic Pro, CI build ab2d5914",
+   "prep": [
+    "Close Live, Logic and the Control Center. In Terminal: <code>sudo installer -pkg \"$HOME/Downloads/TI-Revive-0.8.47-spacetest-mac/TI Revive 0.8.47.pkg\" -target /</code> (or double-click <b>Install test build.command</b> in that folder).",
+    "Connect the Virus to the Mac and switch it on. Then double-click <code>~/Downloads/TI-Revive-hil-ab2d5914/hil/hil-mac.command</code>: the automated run, hands off the Virus until it says ALL PASS or names a failure. Tell Claude when it is done."
+   ],
+   "items": [
+    {
+     "id": "M1",
+     "title": "Space bar in Live",
+     "steps": [
+      "Open a disposable Live set with TI Revive and some notes, open the editor.",
+      "Click an empty spot in the editor, press space. Click a knob, press space. Do it twice.",
+      "Open the browser's search field, type two words with a space between them."
+     ],
+     "expect": "space starts and stops Live every time; in the search field it types a space and Live does not start."
+    },
+    {
+     "id": "M2",
+     "title": "Space bar in Logic",
+     "steps": [
+      "The same as M1 in Logic Pro with the Audio Unit."
+     ],
+     "expect": "as M1."
+    },
+    {
+     "id": "M3",
+     "title": "Plays, editor, both looks",
+     "steps": [
+      "Play in Live or Logic, move some knobs, change pages.",
+      "? menu > TI Revive Options...: switch the skin to the other look and back.",
+      "Drag the grip in the bottom-right corner."
+     ],
+     "expect": "clean sound, knobs change it, both looks draw correctly, the size follows the grip."
+    },
+    {
+     "id": "M4",
+     "title": "Sidechain at buffer 2048",
+     "steps": [
+      "Live: buffer size 2048. CONFIG page: the 3 Outs / 1 Input setting.",
+      "Send a drum or noise track to TI Revive's sidechain input and use it on the Virus (a patch with Input as source)."
+     ],
+     "expect": "the input sounds even, not chopped or crackling. Put the CONFIG setting back after it."
+    },
+    {
+     "id": "M5",
+     "title": "Recording ends when the broker ends",
+     "steps": [
+      "DAW closed. Control Center > NERD MODE > RECORD..., save the file anywhere.",
+      "Turn some knobs on the Virus, then in Terminal: <code>pkill tirevive-broker</code>."
+     ],
+     "expect": "within a second the page says that the recording ended; the Control Center does not hang, and the file is there."
+    },
+    {
+     "id": "M6",
+     "title": "Hub notice (only if the Virus is connected through a hub or dock)",
+     "steps": [
+      "Open the plug-in with the Virus on the hub and wait for the bank sync."
+     ],
+     "expect": "the plug-in's display shows \"The Virus is behind a USB hub\" for a moment. Without a hub: not tested."
+    }
+   ]
+  },
+  {
+   "id": "linux",
+   "title": "Linux",
+   "where": "this PC, REAPER, CI build ab2d5914 (installed by Claude)",
+   "prep": [
+    "Connect the Virus to this PC. Plug-in and broker are already installed, nothing to do.",
+    "The space bar was confirmed by you in REAPER and passes the automated test on this build."
+   ],
+   "items": [
+    {
+     "id": "L1",
+     "title": "Two plug-ins, one library",
+     "steps": [
+      "REAPER: two tracks with TI Revive, both editors open. In the first, create an empty library.",
+      "Second editor: open the same library. First editor: SAVE a patch into slot 1 of it. Then in the second: SAVE another patch into slot 2."
+     ],
+     "expect": "the second one says \"Library changed: please try again\" and shows the new list; trying again works, and both patches are in the library in both editors."
+    },
+    {
+     "id": "L2",
+     "title": "Library menus and search",
+     "steps": [
+      "Open the LOAD and SAVE menus and step through banks with the arrows.",
+      "Search for a patch in a library with more than 128 patches."
+     ],
+     "expect": "the menus show your libraries as before, and the search also finds patches after number 128."
+    },
+    {
+     "id": "L3",
+     "title": "Copy a part, store to a library",
+     "steps": [
+      "Copy a part to another part and play both.",
+      "SAVE an edited patch to the test library, load something else, then load it back."
+     ],
+     "expect": "both parts sound the same; the saved patch comes back as you edited it."
+    },
+    {
+     "id": "L4",
+     "title": "Randomize Subtle by ear",
+     "steps": [
+      "Pick a patch you know. Right-click an empty spot in the editor and use <b>Randomize Unlocked Sections: Subtle</b> four or five times, Undo after each."
+     ],
+     "expect": "a variation of the same sound each time, no wild jumps; Undo brings the sound back."
+    },
+    {
+     "id": "L5",
+     "title": "Knobs while patches load",
+     "steps": [
+      "While a track plays, step quickly through about ten patches and turn the cutoff knob on the Virus at the same time."
+     ],
+     "expect": "no hang; afterwards the editor shows the cutoff the Virus has."
+    },
+    {
+     "id": "L6",
+     "title": "Virus off and on twice, quickly",
+     "steps": [
+      "While playing: Virus off, on, and as soon as it is up off and on once more. Then wait and press Play."
+     ],
+     "expect": "the plug-in finds the Virus again by itself and plays in time."
+    },
+    {
+     "id": "L7",
+     "title": "Control Center",
+     "steps": [
+      "DAW closed. Open the Control Center and click OPTIONS right away.",
+      "BACKUP & RESTORE: start a <b>backup</b>, press CANCEL at once, then start it again and let it finish.",
+      "NERD MODE > BROKER LOG: scroll up and wait."
+     ],
+     "expect": "OPTIONS stays open; CANCEL stops the first backup and the second one completes; the log stays where you scrolled."
+    },
+    {
+     "id": "L8",
+     "title": "Esc in the plug-in's windows",
+     "steps": [
+      "Open one after the other: the Options window, Sound School, What's New, Welcome Page, Setup Tips, a menu. Press Esc in each."
+     ],
+     "expect": "Esc closes only the window on top, never the editor."
+    }
+   ]
+  },
+  {
+   "id": "vm",
+   "title": "Windows 11 VM",
+   "where": "win11, Ableton Live 11, CI build ab2d5914 (installed by Claude)",
+   "prep": [
+    "Close REAPER and tell Claude: it starts the VM, attaches the Virus and first does the automated run.",
+    "Live: driver TI Revive Audio (ASIO)."
+   ],
+   "items": [
+    {
+     "id": "W1",
+     "title": "Space bar in Live",
+     "steps": [
+      "Open a set with TI Revive, click an empty spot in the editor and then a knob, press space after each.",
+      "Type two words with a space in the browser's search field."
+     ],
+     "expect": "space starts and stops Live; in the search field it types a space."
+    },
+    {
+     "id": "W2",
+     "title": "ASIO buffer 2048 and change while playing",
+     "steps": [
+      "Live > Preferences > Audio > Hardware Setup: choose 2048, play a minute.",
+      "While it plays choose 256, then 2048 again.",
+      "Then switch Live to another audio device and back."
+     ],
+     "expect": "no hang or crash, sound comes back after each change, no steady crackling (single VM dropouts are known)."
+    },
+    {
+     "id": "W3",
+     "title": "Broker ends while Live plays",
+     "steps": [
+      "While playing: Task Manager > Details > end <code>tirevive-broker.exe</code>.",
+      "Wait 10 s, press Play again if needed."
+     ],
+     "expect": "sound comes back without picking the driver again. If Live stays silent, note it and pick the driver once more."
+    },
+    {
+     "id": "W4",
+     "title": "Grip in the Classic look",
+     "steps": [
+      "Classic look: drag the grip in the bottom-right corner bigger and smaller, then right-click an empty spot: <b>Editor Back to 100 % Size</b>."
+     ],
+     "expect": "the window follows, the picture stays sharp and complete, no grey border."
+    },
+    {
+     "id": "W5",
+     "title": "Close the plug-in window with a dialog open",
+     "steps": [
+      "? menu > Prepare a Bug Report...: leave the file dialog open and close the plug-in's window (or remove the plug-in), then cancel the dialog."
+     ],
+     "expect": "Live does not crash."
+    },
+    {
+     "id": "W6",
+     "title": "Library with an umlaut in its path",
+     "steps": [
+      "Put a library file into a folder called <code>Müller</code> that the Control Center's LIBRARIES page lists.",
+      "Drop the same file from Explorer onto the plug-in."
+     ],
+     "expect": "the library is not listed twice."
+    },
+    {
+     "id": "W7",
+     "title": "Control Center next to the plug-in",
+     "steps": [
+      "With Live open: open and close the Control Center a few times, also while playing.",
+      "Live closed: NERD MODE > RECORD..., then end <code>tirevive-broker.exe</code> in Task Manager."
+     ],
+     "expect": "no hang in either program; the recording says that it ended."
+    }
+   ]
+  }
+ ]
+}

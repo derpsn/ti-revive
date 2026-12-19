@@ -6,7 +6,8 @@
 set -u
 WANT=derpsn
 
-cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
+# -I: no json.py from the current folder (it may be an unpacked download)
+cmd=$(python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
 [ -n "$cmd" ] || exit 0
 
 # which commands reach GitHub (or create commits that will)

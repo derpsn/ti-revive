@@ -3,8 +3,8 @@
 // "?" menu. Our own words. Every point was checked against TI Revive or says that it is Access' advice for the original
 // (E406, E408): the manuals' list cannot be copied, e.g. offline bounces work here. Built from plain state, no drawing.
 #pragma once
+#include "model/utf8.h"
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -13,17 +13,11 @@ namespace vti {
 
 enum class TipsHost { Logic, GarageBand, Live, Cubase, Reaper, FlStudio, Other };
 
-inline std::string tips_lower(std::string s)
-{
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-    return s;
-}
-
 // vst_name: IHostApplication::getName. In an Audio Unit that is only Steinberg's wrapper, so the process' name decides.
 inline TipsHost tips_host(const std::string &vst_name, const std::string &process)
 {
     const auto is = [](const std::string &s, const char *what) { return s.find(what) != std::string::npos; };
-    for (const std::string &n : {tips_lower(vst_name), tips_lower(process)}) {
+    for (const std::string &n : {ascii_lower(vst_name), ascii_lower(process)}) {
         if (is(n, "logic"))
             return TipsHost::Logic;
         if (is(n, "garageband"))
@@ -115,6 +109,8 @@ inline TipsPage setup_tips(const TipsFacts &f)
         // #65: the input exists on all three systems; on Windows only with Microsoft's preview for now
         add("live-keys", std::string("A Virus with keys: choose the MIDI input TI Revive Synth under MIDI From on an armed track.") +
                              (f.mac || f.on_linux ? "" : " On Windows it needs the option Windows MIDI ports (preview) in the Control Center."));
+        if (!f.mac && !f.on_linux) // Live has no ASIO buffer field of its own (E664)
+            add("live-buffer", "With the audio device TI Revive Audio (ASIO), choose the buffer under Settings > Audio > Hardware Setup.");
         break;
     case TipsHost::Reaper:
         add("compensation", "Keep plug-in delay compensation on, or the Virus sounds " + delay + " late against other tracks.");

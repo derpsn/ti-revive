@@ -11,8 +11,9 @@ namespace tirevive {
 
 constexpr VSTGUI::CCoord kNerdWidth = 860, kNerdHeight = 620;
 
-// The page (kNerdWidth x kNerdHeight at 0,0), hidden. `back` is called by its "Back" button.
-VSTGUI::CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back);
+// The page (kNerdWidth x kNerdHeight at 0,0), hidden. `back` and `options` are called by its buttons.
+VSTGUI::CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back,
+                                      std::function<void()> options);
 // Shows / hides it; it reads the logs only while shown.
 void set_nerd_page_active(VSTGUI::CViewContainer *page, bool on);
 

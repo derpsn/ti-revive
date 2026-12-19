@@ -1,6 +1,7 @@
 // entry.cpp - VST3 factory of the native Virus TI plug-in.
 #include "public.sdk/source/main/pluginfactory.h"
 #include "virusplugin.h"
+#include "viruseditor.h"
 #include "device/factoryorder.h"
 #include <string>
 
@@ -74,5 +75,9 @@ SMTG_EXPORT_SYMBOL IPluginFactory *PLUGIN_API GetPluginFactory()
                     {&snowClass, vti::VirusPlugin::create_snow}};
     for (int i : vti::class_order(snow_first()))
         gPluginFactory->registerClass(classes[i].info, classes[i].create);
+#if SMTG_OS_LINUX
+    // the factory's host context: where the SDK documents IWaylandHost (IPluginFactory3::setHostContext)
+    gPluginFactory->addHostContextCallback([](FUnknown *context) { vti::VirusEditor::factory_context = context; });
+#endif
     return gPluginFactory;
 }

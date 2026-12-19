@@ -315,6 +315,21 @@ TEST(bankdrop_undo_library)
     CHECK(drop.undo_library() == -1 && drop.take_library_undo().empty() && drop.take_undo().size() == 1);
 }
 
+// C1 (2026-12-18): a library read again from its file drops its own undo (it would write the old patches back), not
+// the undo of another library or of a RAM operation
+TEST(bankdrop_forget_library_keeps_other_undos)
+{
+    BankDrop drop;
+    drop.remember_library(3, library({{0, "Old"}}), library({{0, "New"}}));
+    drop.forget_library(2);
+    CHECK(drop.undo_library() == 3);
+    drop.forget_library(3);
+    CHECK(!drop.can_undo());
+    drop.drop({patch("A", 0)}, 0, 0, ram_bank(0));
+    drop.forget_library(3);
+    CHECK(drop.can_undo());
+}
+
 // "Sort alphabetically" on a RAM bank (E302): by name, only the slots whose patch changes are written (in slot order),
 // and it cannot be undone - an earlier operation's undo is gone too (it would write over the sorted bank)
 TEST(bankdrop_sort_ram_writes_changed_only)

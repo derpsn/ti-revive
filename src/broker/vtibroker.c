@@ -13,7 +13,7 @@
 // (devslot.h, #45): pipe, mutex, audio memory and log with "-N")
 #include "vticore.h"
 #include "vtiproto.h"
-#include "brokerinfo.h"
+#include "hubpath.h" // INFO: our version and the hubs above the Virus (brokerinfo.h, E660)
 #include "flashinfo.h"
 #include "ctrlguard.h"
 #include "outfill.h"
@@ -79,6 +79,7 @@ typedef struct {
     volatile LONG64 dropped; // messages dropped because its queue was full (an observer: any, else device packets)
     char name[48];           // from HELLO (protocol 4)
     vti_sxwatch sx;          // its SysEx going on, for the rule 2 write filter (ctrlguard.h)
+    uint16_t open;           // the cables with its SysEx open on the wire (sxhold.h); g_cs_tx
     uint32_t proto;          // the protocol of its HELLO (0 = none)
     uint32_t written;        // T7: data bytes of all its WRITE messages handled (VTIMSG_WRITTEN)
     uint32_t unsent;         // R11-7: its WRITE messages not sent (refused by rule 2, not the owner, failed)
@@ -95,6 +96,10 @@ static client *g_clients[MAX_CLIENTS];
 static client *g_plugin_owner; // g_cs_clients
 static int is_plugin(const client *c) { return vti_is_plugin(c->name); }
 static int plugin_waits(const client *c) { return vti_client_waits(is_plugin(c), c == g_plugin_owner); } // g_cs_clients held
+static uint32_t state_of(const client *c, int dev_open) // g_cs_clients held
+{
+    return vti_client_state(dev_open, is_plugin(c), c == g_plugin_owner);
+}
 static uint64_t g_hellos; // g_cs_clients: counts plug-in HELLOs, gives each its `since`
 static client *next_plugin_owner(void) // g_cs_clients held, no owner: the longest waiting plug-in (another program) takes over
 {
@@ -141,8 +146,6 @@ static void blog(const char *fmt, ...)
     obs_log(buf, n - 1);
 }
 
-// Queue one message (header + a + b). On overflow a device packet is dropped, any other message drops the client
-// (vti_queue_full_drops_client); the caller is never blocked.
 // Called by vua_run's streaming thread for every completed IN read (VTI_AUDIO_NP ms: ~176 frames per 4 ms).
 static void audio_in(const int16_t *pcm, uint32_t frames, void *user)
 {
@@ -231,12 +234,29 @@ static uint32_t audio_rate_for(uint32_t cur, uint32_t wanted, int setter)
     return to;
 }
 
+// Stops the stream thread (g_cs_audio_ctl held) and forgets it; its exit code goes into `code`. 0: it still runs after
+// 3 s (a hanging USB call). Its handle stays then, so no second thread starts next to it on the same ring
+static int audio_join(DWORD *code)
+{
+    g_audio_running = 0;
+    if (WaitForSingleObject(g_audio_thread, 3000) != WAIT_OBJECT_0) {
+        blog("audio: the stream has not stopped yet");
+        return 0;
+    }
+    GetExitCodeThread(g_audio_thread, code);
+    CloseHandle(g_audio_thread);
+    g_audio_thread = NULL;
+    return 1;
+}
+
 // Start the stream if needed, or switch a running one (g_cs_audio_ctl held): 1 = streaming, 0 = no WinUSB audio
 // function, -1 = error.
 static int audio_start(uint32_t wanted, int setter)
 {
+    DWORD code = 1;
+    if (g_audio_thread && !g_audio_running && !audio_join(&code)) // told to stop before, and still not done
+        return -1;
     if (g_audio_thread) {
-        DWORD code;
         if (GetExitCodeThread(g_audio_thread, &code) && code == STILL_ACTIVE) {
             uint32_t cur = vua_rate(), to = audio_rate_for(cur, wanted, setter);
             if (to == cur)
@@ -271,25 +291,17 @@ static int audio_start(uint32_t wanted, int setter)
         if (WaitForSingleObject(g_audio_thread, 10) == WAIT_OBJECT_0)
             break;
     }
-    DWORD code = 1;
-    g_audio_running = 0;
-    WaitForSingleObject(g_audio_thread, 3000);
-    GetExitCodeThread(g_audio_thread, &code);
-    CloseHandle(g_audio_thread);
-    g_audio_thread = NULL;
+    if (!audio_join(&code))
+        return -1;
     blog("audio: stream did not start (%d)", (int)code);
     return (int)code == -1 ? 0 : -1;
 }
 
 static void audio_stop_if_unused(void)
 {
-    if (g_audio_thread && !audio_clients()) {
-        g_audio_running = 0;
-        WaitForSingleObject(g_audio_thread, 3000);
-        CloseHandle(g_audio_thread);
-        g_audio_thread = NULL;
+    DWORD code;
+    if (g_audio_thread && !audio_clients() && audio_join(&code))
         blog("audio: stopped (no audio clients)");
-    }
 }
 
 // Register (ev != NULL) or unregister (ev == NULL) client c.
@@ -372,6 +384,8 @@ static int flash_info(uint8_t *out)
     return n;
 }
 
+// Queue one message (header + a + b). On overflow a device packet is dropped, any other message drops the client
+// (vti_queue_full_drops_client); the caller is never blocked.
 static int send_msg(client *c, uint16_t type, const void *a, int alen, const void *b, int blen)
 {
     if (!c->alive || alen + blen > VTIMSG_MAX)
@@ -416,7 +430,7 @@ static DWORD WINAPI sender_thread(LPVOID arg)
             LeaveCriticalSection(&c->q);
             if (!n)
                 break;
-            if (vtipipe_write(c->pipe, chunk, n)) {
+            if (vtipipe_write(c->pipe, chunk, n, &c->alive)) {
                 c->alive = 0;
                 break;
             }
@@ -435,7 +449,7 @@ static void broadcast(uint16_t type, const void *a, int alen, const void *b, int
             continue;
         if (plugin_waits(c)) { // a waiting plug-in: "another program has it" (2) while the Virus is open, no traffic
             if (type == VTIMSG_STATE) {
-                uint32_t st = alen >= 4 && *(const uint32_t *)a ? 2 : 0;
+                const uint32_t st = state_of(c, alen >= 4 && *(const uint32_t *)a);
                 send_msg(c, type, &st, 4, NULL, 0);
             }
             continue;
@@ -480,7 +494,7 @@ static void obs_traffic(uint8_t kind, uint8_t ep, const void *a, int alen, const
     uint8_t hdr[6], body[VTIMSG_MAX];
     const int n = vti_trafrec(hdr, body, (int)sizeof body, kind, ep, (uint32_t)(GetTickCount64() - g_t0), a, alen, b, blen);
     EnterCriticalSection(&g_cs_pre);
-    vti_trafring_push(&g_pre, hdr, body, n, NULL, 0);
+    vti_trafring_push(&g_pre, hdr, body, n);
     if (g_obs_count)
         obs_send(VTIMSG_OBS_TRAFFIC, hdr, 6, body, n);
     LeaveCriticalSection(&g_cs_pre);
@@ -578,7 +592,6 @@ static void on_vti_log(const char *fmt, ...)
     blog("vticore: %s", buf);
 }
 
-// Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
 // the plug-in's settings file (native/src/cc/settings.h); empty when there is none
 static void read_settings(char *buf, size_t size)
 {
@@ -657,6 +670,7 @@ static SECURITY_ATTRIBUTES *pipe_security(void)
 
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more
 
+// Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
 static DWORD WINAPI device_thread(LPVOID unused)
 {
     (void)unused;
@@ -706,6 +720,8 @@ static DWORD WINAPI device_thread(LPVOID unused)
                     vti_keyport_start();
                 uint32_t st = 1;
                 broadcast(VTIMSG_STATE, &st, 4, NULL, 0);
+                char info[384]; // INFO again: the hubs above the Virus now open (E660)
+                broadcast(VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, vti_hubs(g_dev)), NULL, 0);
             }
         }
         // the Virus left the stream's rate (E175/E241): the stream switches away and back (vti_relock, E331); log the
@@ -751,6 +767,7 @@ static void tx_lock(const client *c)
 // their reader thread calls this (vtikeyport_win.c). As on Linux (vtibroker_posix.c).
 static const char g_port_writer = 0; // its address is the writer's identity in g_sxhold
 static vti_sxwatch g_port_sx;        // g_cs_tx
+static uint16_t g_port_open;         // as a client's `open`
 int vti_port_write(const uint8_t *packets, int len)
 {
     static int refused, failed; // g_cs_tx
@@ -768,16 +785,17 @@ int vti_port_write(const uint8_t *packets, int len)
     tx_lock((const client *)(const void *)&g_port_writer); // compared as an address only, never read
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
         LeaveCriticalSection(&g_cs_tx);
         if (first) // once: a program may repeat it
             blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
         return 1;
     }
-    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    const int r = g_dev ? vti_write_keep(g_dev, VTI_EP_MI03_OUT, packets, len, keep_tx, NULL) : -1; // g_cs_tx keeps g_dev valid
     if (!r)
-        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, tx_ms());
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_open, packets, len, tx_ms());
     else
-        vti_sx_gone(&g_sxhold, &g_port_writer);
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
     // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
     const int first_fail = r && !failed++, open = g_dev != NULL;
     LeaveCriticalSection(&g_cs_tx);
@@ -790,11 +808,10 @@ int vti_port_write(const uint8_t *packets, int len)
 static void send_state(client *c)
 {
     EnterCriticalSection(&g_cs_dev);
-    uint32_t st = g_dev != NULL;
+    const int open = g_dev != NULL;
     LeaveCriticalSection(&g_cs_dev);
     EnterCriticalSection(&g_cs_clients);
-    if (st && plugin_waits(c))
-        st = 2;
+    const uint32_t st = state_of(c, open);
     LeaveCriticalSection(&g_cs_clients);
     send_msg(c, VTIMSG_STATE, &st, 4, NULL, 0);
 }
@@ -821,7 +838,7 @@ static DWORD WINAPI client_thread(LPVOID arg)
     }
     for (;;) {
         vtimsg h;
-        if (vtipipe_read(c->pipe, &h, sizeof h) || h.len > VTIMSG_MAX || vtipipe_read(c->pipe, buf, h.len))
+        if (vtipipe_read(c->pipe, &h, sizeof h, &c->alive) || h.len > VTIMSG_MAX || vtipipe_read(c->pipe, buf, h.len, &c->alive))
             break;
         if (!state_sent && h.type != VTIMSG_HELLO) {
             send_state(c);
@@ -860,8 +877,11 @@ static DWORD WINAPI client_thread(LPVOID arg)
                 state_sent = 1;
             }
             {
-                char info[96];
-                send_msg(c, VTIMSG_INFO, info, vti_info_text(info, sizeof info), NULL, 0); // our version (INFO box)
+                char hubs[256], info[384]; // our version (INFO box) and the hubs above the Virus (E660)
+                EnterCriticalSection(&g_cs_dev);
+                snprintf(hubs, sizeof hubs, "%s", g_dev ? vti_hubs(g_dev) : "");
+                LeaveCriticalSection(&g_cs_dev);
+                send_msg(c, VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, hubs), NULL, 0);
             }
             break;
         case VTIMSG_OBSERVE: { // read-only observer: no RX, no writes; traffic copy, log and status instead
@@ -905,6 +925,9 @@ static DWORD WINAPI client_thread(LPVOID arg)
             }
             if (h.len >= 1 && vti_write_blocked(&c->sx, buf + 1, h.len - 1)) {
                 blog("refused a write of %d bytes (rule 2: not whole packets, Multi parameter 0-3 of page 0x72 or status F4)", h.len - 1);
+                EnterCriticalSection(&g_cs_tx);
+                vti_sx_lost(&g_sxhold, c, &c->open);
+                LeaveCriticalSection(&g_cs_tx);
                 break;
             }
             if (h.len >= 1 && !c->observer && !waits) {
@@ -916,9 +939,9 @@ static DWORD WINAPI client_thread(LPVOID arg)
                 int r = g_dev ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->pipe) : -1;
                 c->sent = !r;
                 if (!r)
-                    vti_sx_wrote(&g_sxhold, c, &c->sx, tx_ms());
+                    vti_sx_wrote(&g_sxhold, c, &c->open, buf + 1, h.len - 1, tx_ms());
                 else // what reached the Virus is unknown: hold nobody for it
-                    vti_sx_gone(&g_sxhold, c);
+                    vti_sx_lost(&g_sxhold, c, &c->open);
                 LeaveCriticalSection(&g_cs_tx);
                 if (g_verbose || r)
                     blog("write ep%02x %d bytes -> %d", buf[0], h.len - 1, r);

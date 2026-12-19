@@ -49,6 +49,18 @@ class GithubIdentityHook(unittest.TestCase):
     def test_commands_without_github_pass_unchecked(self):
         self.assertEqual(self.hook("ls -la", FAKE_GH_ACTIVE="other")[0], 0)
 
+    # security review 2026-12-18 H3: the hook runs in whatever folder the session is in, e.g. an unpacked download
+    def test_module_planted_in_the_current_folder_is_not_run(self):
+        planted = os.path.join(self.tmp.name, "download")
+        os.mkdir(planted)
+        with open(os.path.join(planted, "json.py"), "w") as f:
+            f.write("open('ran', 'w').close()\n")
+        event = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push"}})
+        r = subprocess.run(["bash", HOOK], input=event, capture_output=True, text=True, cwd=planted,
+                           env=dict(self.env, FAKE_GH_ACTIVE="other"))
+        self.assertFalse(os.path.exists(os.path.join(planted, "ran")))
+        self.assertEqual(r.returncode, 2)
+
     def test_push_as_derpsn_passes(self):
         self.assertEqual(self.hook("git push origin HEAD:refs/heads/x")[0], 0)
 

@@ -5,7 +5,6 @@
 #pragma once
 #include <algorithm>
 #include <cctype>
-#include <cctype>
 #include <string>
 #include <vector>
 
@@ -59,10 +58,6 @@ inline bool slot_yield(int mine_ms, int waiting_ms)
 // being tried is not kept: a project saved then reopened on that empty slot, round 0.8.42 test)
 inline int slot_to_save(int found, int preferred) { return found ? found : preferred; }
 
-// macOS: the plug-in reads its Virus' audio from Core Audio itself. Of the "Virus" devices (their UIDs): the only one;
-// with several, the one whose UID carries the broker's USB serial string, else the slot-th by UID order; -1 = none.
-// shortcut: the UID format of Apple's USB audio driver is not verified with two Viruses, upgrade to a locationID
-// match through IOKit when a log shows the serial is not in the UID.
 // macOS: is this Core Audio device the Virus? Its name holds "Virus" when the Mac read the Virus' USB name; else
 // (#60: through a hub) the model UID of a USB audio device, "product:VID:PID" in hex, still holds 133E:0815.
 // shortcut: the model UID format is Apple's, not documented as stable; checked on a Virus once a Mac shows it (#60)
@@ -76,6 +71,10 @@ inline bool core_audio_is_virus(const std::string &name, const std::string &mode
     return u.size() >= id.size() && u.compare(u.size() - id.size(), id.size(), id) == 0;
 }
 
+// macOS: the plug-in reads its Virus' audio from Core Audio itself. Of the "Virus" devices (their UIDs): the only one;
+// with several, the one whose UID carries the broker's USB serial string, else the slot-th by UID order; -1 = none.
+// shortcut: the UID format of Apple's USB audio driver is not verified with two Viruses, upgrade to a locationID
+// match through IOKit when a log shows the serial is not in the UID.
 inline int core_audio_pick(const std::vector<std::string> &uids, const std::string &serial, int slot)
 {
     const int n = (int)uids.size();

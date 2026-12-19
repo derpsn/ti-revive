@@ -11,7 +11,7 @@
 // /tmp, vti_sock_path); Virus N > 1 (several connected, devslot.h, #45): vtibroker-<uid>-N.sock, its own audio memory
 #include "vticore.h"
 #include "vtiproto.h"
-#include "brokerinfo.h"
+#include "hubpath.h" // INFO: our version and the hubs above the Virus (brokerinfo.h, E660)
 #include "flashinfo.h"
 #include "ctrlguard.h"
 #include "outfill.h"
@@ -79,6 +79,7 @@ typedef struct {
     char name[48];      // from HELLO (protocol 4), for the status and the owner rule (owner.h)
     int ready;          // has been told its state (after HELLO: a waiting plug-in never sees the Virus briefly)
     vti_sxwatch sx;     // its SysEx going on, for the rule 2 write filter (ctrlguard.h)
+    uint16_t open;      // the cables with its SysEx open on the wire (sxhold.h); g_cs_tx
     uint32_t proto;     // the protocol of its HELLO (0 = none)
     uint32_t written;   // T7: data bytes of all its WRITE messages handled (VTIMSG_WRITTEN)
     uint32_t unsent;    // R11-7: its WRITE messages not sent (refused by rule 2, not the owner, failed)
@@ -231,6 +232,16 @@ static uint32_t state_of(const client *c, int dev_open) // g_cs_clients held
     return vti_client_state(dev_open, vti_is_plugin(c->name), c == g_owner);
 }
 
+// INFO again after an open: the hubs of the device now open, "" when it is on the computer's own port (E660)
+static void send_infos(void) // g_cs_dev and g_cs_clients held
+{
+    char info[384];
+    const int n = vti_info_text_hubs(info, sizeof info, g_dev ? vti_hubs(g_dev) : "");
+    for (int i = 0; i < MAX_CLIENTS; i++)
+        if (g_clients[i] && !g_clients[i]->observer && g_clients[i]->ready)
+            send_msg(g_clients[i], VTIMSG_INFO, info, n, NULL, 0);
+}
+
 static void send_states(int dev_open) // g_cs_clients held
 {
     for (int i = 0; i < MAX_CLIENTS; i++)
@@ -341,7 +352,7 @@ static void obs_traffic(uint8_t kind, uint8_t ep, const void *a, int alen, const
     uint8_t hdr[6], body[VTIMSG_MAX];
     const int n = vti_trafrec(hdr, body, (int)sizeof body, kind, ep, uptime_ms(), a, alen, b, blen);
     pthread_mutex_lock(&g_cs_pre);
-    vti_trafring_push(&g_pre, hdr, body, n, NULL, 0);
+    vti_trafring_push(&g_pre, hdr, body, n);
     if (__atomic_load_n(&g_obs_count, __ATOMIC_RELAXED))
         obs_push(VTIMSG_OBS_TRAFFIC, hdr, 6, body, n);
     pthread_mutex_unlock(&g_cs_pre);
@@ -938,6 +949,7 @@ static void tx_lock(const void *c)
 // (ctrlguard.h: Multi 72 00 00-03, F4), never inside a client's SysEx (tx_lock). The ports count as one writer.
 static const char g_port_writer = 0;
 static vti_sxwatch g_port_sx; // only the port reader threads write, one message at a time under g_cs_tx
+static uint16_t g_port_open; // as a client's `open`
 int vti_port_write(const uint8_t *packets, int len)
 {
     static int refused, failed; // g_cs_tx
@@ -955,16 +967,17 @@ int vti_port_write(const uint8_t *packets, int len)
     tx_lock(&g_port_writer);
     if (vti_write_blocked(&g_port_sx, packets, len)) {
         const int first = !refused++;
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
         pthread_mutex_unlock(&g_cs_tx);
         if (first) // once: a program may repeat it
             blog("MIDI port: refused a message (rule 2: Multi parameter 0-3 of page 0x72 or status F4)");
         return 1;
     }
-    const int r = g_dev ? vti_write(g_dev, VTI_EP_MI03_OUT, packets, len) : -1; // g_cs_tx keeps g_dev valid
+    const int r = g_dev ? vti_write_keep(g_dev, VTI_EP_MI03_OUT, packets, len, keep_tx, NULL) : -1; // g_cs_tx keeps g_dev valid
     if (!r)
-        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_sx, uptime_ms());
+        vti_sx_wrote(&g_sxhold, &g_port_writer, &g_port_open, packets, len, uptime_ms());
     else
-        vti_sx_gone(&g_sxhold, &g_port_writer);
+        vti_sx_lost(&g_sxhold, &g_port_writer, &g_port_open);
     // a message that did not reach the Virus was counted as sent until 0.8.46-rc19: say it, once per broker
     const int first_fail = r && !failed++, open = g_dev != NULL;
     pthread_mutex_unlock(&g_cs_tx);
@@ -1054,6 +1067,7 @@ static void *device_thread(void *unused)
                 vti_keyport_start();
             pthread_mutex_lock(&g_cs_clients);
             send_states(1);
+            send_infos();
             pthread_mutex_unlock(&g_cs_clients);
         }
         // the Virus left the stream's rate (E175/E241: after a wake, a replug): the stream already sends it silent
@@ -1230,6 +1244,8 @@ static void *client_thread(void *arg)
                     g_owner = c;
             }
             uint32_t st = state_of(c, g_dev != NULL);
+            char hubs[256];
+            snprintf(hubs, sizeof hubs, "%s", g_dev ? vti_hubs(g_dev) : ""); // for INFO below (E660)
             c->ready = 1;
             if (vti_is_plugin(c->name))
                 blog(c == g_owner ? "the plug-in owns the Virus" : "plug-in waiting: another program's plug-in uses the Virus");
@@ -1239,8 +1255,8 @@ static void *client_thread(void *arg)
                 blog("client hello, protocol %u%s%s", h.len >= 4 ? *(uint32_t *)buf : 0, c->name[0] ? ": " : "", c->name);
             send_msg(c, VTIMSG_STATE, &st, 4, NULL, 0);
             if (h.type == VTIMSG_HELLO) {
-                char info[96];
-                send_msg(c, VTIMSG_INFO, info, vti_info_text(info, sizeof info), NULL, 0); // our version (INFO box)
+                char info[384]; // our version (INFO box) and the hubs above the Virus (E660)
+                send_msg(c, VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, hubs), NULL, 0);
                 continue;
             }
         }
@@ -1277,6 +1293,9 @@ static void *client_thread(void *arg)
             }
             if (h.len >= 1 && vti_write_blocked(&c->sx, buf + 1, h.len - 1)) {
                 blog("refused a write of %d bytes (rule 2: not whole packets, Multi parameter 0-3 of page 0x72 or status F4)", h.len - 1);
+                pthread_mutex_lock(&g_cs_tx);
+                vti_sx_lost(&g_sxhold, c, &c->open);
+                pthread_mutex_unlock(&g_cs_tx);
                 break;
             }
             if (h.len >= 1 && may_use(c)) {
@@ -1288,9 +1307,9 @@ static void *client_thread(void *arg)
                 int r = g_dev ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->fd) : -1;
                 c->sent = !r;
                 if (!r)
-                    vti_sx_wrote(&g_sxhold, c, &c->sx, uptime_ms());
+                    vti_sx_wrote(&g_sxhold, c, &c->open, buf + 1, h.len - 1, uptime_ms());
                 else // what reached the Virus is unknown: hold nobody for it
-                    vti_sx_gone(&g_sxhold, c);
+                    vti_sx_lost(&g_sxhold, c, &c->open);
                 pthread_mutex_unlock(&g_cs_tx);
                 if (g_verbose && buf[0] == VTI_EP_MI04_OUT)
                     f5_note(buf + 1, h.len - 1);

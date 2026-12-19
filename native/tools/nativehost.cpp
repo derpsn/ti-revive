@@ -13,6 +13,10 @@
 // --midi-in FIFO [--midi-in-delay MS] (Linux/macOS): notes from outside ("ns status data1 data2" lines, CLOCK_MONOTONIC
 // ns, e.g. the simulator's key tap), each given to the plug-in as played (kIsLive) in the first block that starts at
 // least MS after its ns: Ableton Live's Monitor In passing a Keyboard's key back to the plug-in (#39 doubled notes).
+// --outs N: only the first N output buses reach process(), as from a host that leaves out the inactive ones;
+// --null-out2: Out 2 without channel buffers. Both: Out 1 must still play (Maschine 3, #74, E653).
+// The plug-in's log lines reach stderr because nativehost sets VTI_NATIVE_STDERR=1 for itself (a DAW gets none, #75,
+// E654); VTI_NATIVE_STDERR=0 from outside keeps them away, as in a DAW.
 // --cid HEX: load that class (e.g. the original Access id D9909FB45F730543AC5397BE8958CD31, E221), else the first.
 // --duplicate T: a second instance runs next to the first from the start (a DAW's duplicated track, issue #6) with
 // the same notes; at T s the first is removed and the second takes over the Virus. --editor2 with it: the
@@ -44,6 +48,7 @@
 #include <unistd.h>
 #endif
 #ifdef __linux__
+#include "pluginterfaces/gui/iwaylandframe.h"
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
@@ -69,6 +74,20 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 #ifdef __linux__
+// --wayland-host: the host offers IWaylandHost like a native Wayland DAW (Bitwig 6.2), only so the editor's answer
+// to Wayland can be tested; it has no compositor (no connection, the editor is still opened through X11)
+static bool g_wayland_host = false;
+static bool g_keys_down = false; // --keys-down
+static int g_pos_x = 0, g_pos_y = 0; // --pos X Y: the editor window's place on the screen (side-by-side looks)
+DEF_CLASS_IID(IWaylandHost) // the SDK defines it only in VSTGUI's vst3editor.cpp, which a host does not link
+struct NoWaylandHost : IWaylandHost {
+    tresult PLUGIN_API queryInterface(const TUID, void **obj) override { return *obj = nullptr, kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; }
+    uint32 PLUGIN_API release() override { return 1; }
+    wl_display *PLUGIN_API openWaylandConnection() override { return nullptr; }
+    tresult PLUGIN_API closeWaylandConnection(wl_display *) override { return kResultFalse; }
+} g_no_wayland_host;
+
 // Minimal Linux host side of the VST3 editor: IPlugFrame + IRunLoop (fd handlers, timers), pumped from main().
 struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
     struct Fd {
@@ -146,6 +165,20 @@ struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
         printf("resizeView %dx%d\n", r->getWidth(), r->getHeight());
         return view->onSize(r);
     }
+    void send_down(XKeyEvent k)
+    {
+        Window root, parent, *kids = nullptr;
+        unsigned n = 0;
+        if (XQueryTree(dpy, win, &root, &parent, &kids, &n) && n) {
+            XEvent e{};
+            e.xkey = k;
+            e.xkey.window = kids[n - 1];
+            XSendEvent(dpy, kids[n - 1], False, KeyPressMask, &e);
+            XFlush(dpy);
+        }
+        if (kids)
+            XFree(kids);
+    }
     void pump()
     {
         for (size_t i = 0; i < fds.size(); i++) {
@@ -164,6 +197,13 @@ struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
                 timers[i].h->onTimer();
                 dispatching = nullptr;
             }
+        // the keys a DAW would get: those the editor did not use (space = play/stop, gui_test.sh keys)
+        for (XEvent e; dpy && win && XCheckTypedWindowEvent(dpy, win, KeyPress, &e);) {
+            const char *name = XKeysymToString(XLookupKeysym(&e.xkey, 0));
+            printf("host key %s\n", name ? name : "?");
+            if (g_keys_down) // like REAPER with Num Lock on: the host hands the key down to the editor's window
+                send_down(e.xkey);
+        }
     }
 };
 
@@ -199,6 +239,16 @@ struct LinuxHost : HostApplication {
             return kResultOk;
         }
         return HostApplication::queryInterface(iid, obj);
+    }
+    // --wayland-host: IWaylandHost the way the SDK documents it for hosts (IHostApplication::createInstance)
+    tresult PLUGIN_API createInstance(TUID cid, TUID iid, void **obj) override
+    {
+        if (g_wayland_host && FUnknownPrivate::iidEqual(cid, IWaylandHost::iid) &&
+            FUnknownPrivate::iidEqual(iid, IWaylandHost::iid)) {
+            *obj = &g_no_wayland_host;
+            return kResultOk;
+        }
+        return HostApplication::createInstance(cid, iid, obj);
     }
 };
 #endif
@@ -239,6 +289,10 @@ int main(int argc, char **argv)
 {
 #ifndef _WIN32
     setenv("VTI_NO_SETUP_TIPS", "1", 0); // scripted clicks must reach the editor; --tips turns this off
+    setenv("VTI_NATIVE_STDERR", "1", 0); // the plug-in's log lines on stderr: only for our tools (hostlog.h, #75)
+#else
+    if (!getenv("VTI_NATIVE_STDERR")) // before the plug-in loads: it reads the variable once
+        _putenv_s("VTI_NATIVE_STDERR", "1");
 #endif
     if (argc < 2) {
         fprintf(stderr, "usage: nativehost <plugin.vst3> [--state FILE] [--param ID=NORM]... [--save FILE] [--seconds N]\n");
@@ -250,7 +304,10 @@ int main(int argc, char **argv)
     const char *state = nullptr, *save = nullptr, *wav = nullptr;
     std::string cid; // --cid: the class to load, else the first audio class
     int wav_bus = 0; // the output bus that is measured and written (0 = Out 1)
+    int outs = 0;           // --outs N (0 = all)
+    bool null_out2 = false; // --null-out2
     int live_notes = 0; // --live: Event::kIsLive on the --notes
+    int resize_w = 0, resize_h = 0;
     bool notes = false, editor = false, editor2 = false, stress = false, stress_notes = true, stress_params = true, scan = false;
     double stress_stop = 1e9;
     double transport_at = -1, loop_bars = 0; // --transport / --loop: a playing DAW transport for process()
@@ -300,6 +357,10 @@ int main(int argc, char **argv)
             state = argv[++i];
         else if (!strcmp(argv[i], "--save") && i + 1 < argc)
             save = argv[++i];
+        else if (!strcmp(argv[i], "--outs") && i + 1 < argc)
+            outs = std::max(0, atoi(argv[++i]));
+        else if (!strcmp(argv[i], "--null-out2"))
+            null_out2 = true;
         else if (!strcmp(argv[i], "--wav") && i + 1 < argc)
             wav = argv[++i];
         else if (!strcmp(argv[i], "--wav-bus") && i + 1 < argc)
@@ -335,6 +396,14 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--parts") && i + 1 < argc)
             parts = std::max(1, std::min(16, atoi(argv[++i])));
 #ifndef _WIN32
+#ifdef __linux__
+        else if (!strcmp(argv[i], "--keys-down")) // a host that hands a space down at 3 s and again every key it gets
+            g_keys_down = true;
+        else if (!strcmp(argv[i], "--wayland-host"))
+            g_wayland_host = true;
+        else if (!strcmp(argv[i], "--pos") && i + 2 < argc)
+            g_pos_x = atoi(argv[i + 1]), g_pos_y = atoi(argv[i + 2]), i += 2;
+#endif
         else if (!strcmp(argv[i], "--tips")) // the setup page may open by itself, as in a DAW; else it never does here
             unsetenv("VTI_NO_SETUP_TIPS");
 #endif
@@ -391,6 +460,10 @@ int main(int argc, char **argv)
             editor = true;
         else if (!strcmp(argv[i], "--editor2"))
             editor2 = true;
+        else if (!strcmp(argv[i], "--resize") && i + 2 < argc) { // drag the editor's window to W H, like a DAW
+            resize_w = atoi(argv[++i]);
+            resize_h = atoi(argv[++i]);
+        }
         else if (!strcmp(argv[i], "--scan")) // what a DAW's plug-in scan does: initialize, query, terminate
             scan = true;
         else if ((!strcmp(argv[i], "--click") || !strcmp(argv[i], "--drag") || !strcmp(argv[i], "--shot") ||
@@ -537,13 +610,20 @@ int main(int argc, char **argv)
             fprintf(stderr, "nativehost: no display or no editor\n");
             return false;
         }
-        // #73: a Wayland host (Bitwig 6.2) asks for Wayland first; our VSTGUI has none, so the editor must say no
+        // #73: a Wayland host (Bitwig 6.2) asks for Wayland first: yes only with the option and a host that offers it
         printf("editor platform types: X11 %d Wayland %d\n",
                view->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue,
                view->isPlatformTypeSupported(kPlatformTypeWaylandSurfaceID) == kResultTrue);
         ViewRect r{};
         view->getSize(&r);
-        win = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy), 0, 0, r.getWidth(), r.getHeight(), 0, 0, 0);
+        win = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy), g_pos_x, g_pos_y, r.getWidth(), r.getHeight(), 0, 0, 0);
+        if (g_pos_x || g_pos_y) { // --pos: as asked by the user, so the window manager keeps it there
+            XSizeHints hints{};
+            hints.flags = USPosition;
+            hints.x = g_pos_x, hints.y = g_pos_y;
+            XSetWMNormalHints(dpy, win, &hints);
+        }
+        XSelectInput(dpy, win, KeyPressMask);
         XMapWindow(dpy, win);
         XFlush(dpy);
         runloop.dpy = dpy;
@@ -552,6 +632,18 @@ int main(int argc, char **argv)
         printf("editor %dx%d attached -> %d\n", r.getWidth(), r.getHeight(),
                (int)view->attached((void *)(uintptr_t)win, kPlatformTypeX11EmbedWindowID));
         map_children(dpy, win);
+        if (resize_w > 0) { // what a DAW does when the user drags the window: ask, resize, tell
+            ViewRect want(0, 0, resize_w, resize_h);
+            const int can = view->canResize() == kResultTrue;
+            const int ok = view->checkSizeConstraint(&want) == kResultTrue;
+            XResizeWindow(dpy, win, want.getWidth(), want.getHeight());
+            XFlush(dpy);
+            const int sized = view->onSize(&want) == kResultTrue;
+            ViewRect now{};
+            view->getSize(&now);
+            printf("resize %dx%d: canResize %d constraint %d -> %dx%d onSize %d size now %dx%d\n", resize_w, resize_h,
+                   can, ok, want.getWidth(), want.getHeight(), sized, now.getWidth(), now.getHeight());
+        }
         return true;
     };
     if (editor && ctl && !open_editor(ctl, view, win))
@@ -847,8 +939,19 @@ int main(int argc, char **argv)
                 if (float *s = data.inputs[1].channelBuffers32 ? data.inputs[1].channelBuffers32[c] : nullptr)
                     for (int i = 0; i < block; i++)
                         s[i] = 0.5f * (float)std::sin(2 * 3.14159265358979323846 * sc_sine * ((double)clk.frame(b) + i) / clk.rate);
-        if (proc && !(idle_first && proc2))
+        if (proc && !(idle_first && proc2)) {
+            // --outs / --null-out2 for this call only: HostProcessData frees its buses by these fields
+            const int32 all = data.numOutputs;
+            Sample32 **out2 = all > 1 ? data.outputs[1].channelBuffers32 : nullptr;
+            if (outs > 0)
+                data.numOutputs = std::min<int32>(outs, all);
+            if (null_out2 && all > 1)
+                data.outputs[1].channelBuffers32 = nullptr;
             proc->process(data);
+            data.numOutputs = all;
+            if (all > 1)
+                data.outputs[1].channelBuffers32 = out2;
+        }
         if (proc2) { // the duplicate plays the same notes (same clip on the duplicated track)
             data2.inputEvents = &ev;
             pc2.clearQueue();
@@ -923,6 +1026,7 @@ int main(int argc, char **argv)
             }
 #ifdef __linux__
         if (view) {
+            static bool key_down_sent = false;
             double now = clk.seconds(b + 1);
             for (auto &a : actions)
                 if (!a.done && now >= a.t) {
@@ -971,7 +1075,7 @@ int main(int argc, char **argv)
                         };
                         for (char ch : a.file) {
                             char nm[2] = {ch, 0};
-                            KeySym ks = ch == ' ' ? XK_space : XStringToKeysym(nm);
+                            KeySym ks = ch == ' ' ? XK_space : ch == 0x7F ? XK_Delete : XStringToKeysym(nm);
                             key(ks, ch >= 'A' && ch <= 'Z');
                         }
                         key(XK_Return, false);
@@ -1010,6 +1114,19 @@ int main(int argc, char **argv)
                     }
                     printf("%s %d,%d at %.1f s\n", a.kind == 'c' ? "click" : a.kind == 'r' ? "right click" : a.kind == 't' ? "double click" : "drag", a.x, a.y, now);
                 }
+            if (g_keys_down && now >= 3 && !key_down_sent) {
+                key_down_sent = true;
+                XKeyEvent k{};
+                k.type = KeyPress;
+                k.display = dpy;
+                k.root = DefaultRootWindow(dpy);
+                k.time = 4711;
+                k.state = Mod2Mask; // Num Lock
+                k.keycode = XKeysymToKeycode(dpy, XK_space);
+                k.same_screen = True;
+                runloop.send_down(k);
+                printf("space handed down at %.1f s\n", now);
+            }
             runloop.pump();
         }
 #endif

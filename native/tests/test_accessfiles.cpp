@@ -502,6 +502,15 @@ TEST(accessfiles_open_nothing)
     write(t.dir / ".config" / "tirevive" / "access-dir", (t.dir / "access").string() + "\n");
     auto a = AccessFiles::open("", err);
     CHECK(a && a->source() == (t.dir / "access").string());
+    // set but empty counts as not set (review item 35): "/tirevive/access-dir" was looked for
+    env.set("XDG_CONFIG_HOME", "");
+    CHECK(AccessFiles::open("", err) != nullptr);
+    std::filesystem::remove_all(t.dir / ".config");
+    const fs::path dll = t.dir / ".wine/drive_c/Program Files/Access Music/Virus TI/Common/Virus Control.dll";
+    write(dll, fake_pe({{"REMOTEDEVICE.XML", REMOTE}}));
+    env.set("WINEPREFIX", "");
+    auto w = AccessFiles::open("", err);
+    CHECK(w && w->source() == dll.string());
 }
 
 TEST(accessfiles_control_center)

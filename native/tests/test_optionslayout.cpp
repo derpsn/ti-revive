@@ -38,3 +38,14 @@ TEST(options_page_never_gets_absurdly_small)
     CHECK(l.list_h >= l.row);
     CHECK(l.height >= l.rows_top + l.row + l.message_h);
 }
+
+// #76: the library folders block sits in the list under the options; the message stays under all of it, and on a
+// small screen the block scrolls with the rows instead of pushing the page past its limit
+TEST(options_layout_extra_block)
+{
+    const OptionsLayout l = options_layout(7, 2000, 200);
+    CHECK(!l.scrolls && l.list_h == 7 * l.row + 200);
+    CHECK(l.message_y >= l.rows_top + 7 * l.row + 200);
+    const OptionsLayout s = options_layout(7, 600, 200);
+    CHECK(s.scrolls && s.height <= 600 && s.list_h < 7 * s.row + 200);
+}

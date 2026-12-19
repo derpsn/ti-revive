@@ -5,74 +5,124 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-11 16:15: **0.8.46 RELEASED** (tag on merge 6f234876, run 48803595011 green after a mac rerun, Latest, 8 assets); installed Linux + win11; Mac folder pushed when awake; site rebuilt (site.yml 48808932723, live shows 0.8.46).
+Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus on Linux USB). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
+clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
+pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
+have the CI test build of ab2d5914 (12-19). E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
+
+**Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
+native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
+floating window (X11/Win32/Cocoa panel), 70 lessons / 19 topics; Read, Set (school_dump, E668, E670), Try, Show me,
+Listen (Hear it before/after), Play a note (E669). test_access checks every step on the user's Access files. Review
+fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM tutorial load, German.
+
+**Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
+and in REAPER on Windows (VM, Modern look).
+START HERE next session: `git pull` on round-0.8.47; then
+(0) **review fixes**: all 87 pushed 12-18 ("to try" notes: work/audit-findings-2026-12-18.md, audit-fixes-...; not in git).
+(1) **CI test build 50456103834** (dispatch without a tag, shows 0.8.47) green on ab2d5914: all review fixes + the space
+    bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: pushed 12-19,
+    ~/Downloads/TI-Revive-0.8.47-spacetest-mac (pkg sha256 ac29749e...; replaces rc10test), user installs. A public
+    v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
+    two instances editing one library in a DAW (the second: "Library changed:" / "please try again", list reloaded),
+    `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
+    helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy.
+(2) **NEXT: round test** on that build, class C, all systems. `scripts/hil.sh` on Linux: ALL PASS
+    12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
+    https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
+    Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: hil-mac ALL PASS, all pass but M6 (hub, not tested).
+    Linux: all pass (L1, L3 library half without the Virus); open: L3 copied part by ear. Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
+    USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
+(3) **RELEASE 0.8.47: user's yes 12-19** ("all worked. you can publish it", CI test build 50465939440 of 7b3101ab on Linux).
+    Merge to main, tag v0.8.47 as its own step, then site.yml by hand, packages on the machines. Then round 0.8.48.
+(4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
+    on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
+REAPER/GNOME keyboard test without the Virus: work/reaper-gnome-test (README.txt). New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
+v* tags can no longer be moved or deleted (wrong tag = new number), main takes no force push.
 
 ## Where things stand
 
-- **0.8.46** released 2026-12-11 on the merge 6f234876 (first tag on 3581ddb4 failed in native-windows on a test bug,
-  nothing published, tag moved; run 48803595011 green after `rerun --failed` of a stuck mac job). Tested on rc25: hil.sh,
-  hil-mac all pass, hil-win drift only (VM), checklist 8/8. Installed: Linux (install.sh), win11 (rc25 uninstalled, setup
-  /quiet exit 0, VST3 has 6f234876). Next round 0.8.47: new branch from main, bump VERSION first.
-- Open from 0.8.45: (1) win11 VM hil-win H1 once with the first 3 notes nearly silent after the cold start right after
-  the VM boot (sent on time; not on Linux/Mac, not repeated): rerun hil-win after a fresh VM boot. (2) ASIO buffer
-  cannot be set in Ableton Live (Live uses the driver panel; ours is text only): a buffer choice in controlPanel.
-- Our TI2 Desktop: 2026-12-07 on this PC booted into Windows (bare metal, rc11 MSI installed, E627; Linux side has rc11 from install.sh, pull first: Windows-side commits 56e51232 + 3845c904); before on Linux (back from the win11 VM 2026-12-02 after E612, broker socket active, lsusb sees it; units on %t = /run/user since rc3); it was on the Mac 16:40-~18:00 for the #41 Logic test and was FROZEN on arrival there (power cycle; cause open). User flashed ROM Z on it in early November (E500). From a VM: VM=win11 scripts/vm.sh detach, then systemctl --user start tirevive-broker.socket.
-- E591 fixes A-E DONE (E592, user 2026-11-24 'implement all'): efcbd2e (A-C), df67e27 (D broker), E commit (re-send cables once, then display warning). 946 tests; TI2 hil.sh ALL PASS + --idle-first clean with the new plug-in AND new broker (installed in ~/.local/lib/tirevive, backup vtibroker.bak-rc8). Not run: a Virus that really stops answering, D on macOS. rc9 (user 2026-11-25 go): release text + What's New for E591/E592 added, tag v0.8.44-rc9; CI 45626198935 green (11 jobs, pre-release 8 assets); posted #51 -7166973072, #48 -7166973580, #37 -7166974106 (2026-11-25). Linux: rc9 by install.sh (plug-in 11c8f137, broker 756b6fe9). win11: MSI /quiet exit 0 (VST3 fd22e21a), VM shut down. Mac: pkg 95e67abe + INSTALL-COMMAND.txt + "Install test build.command" in ~/Downloads/TI-Revive-0.8.44-rc9, user installs. Waits: edy013 (#51 RAM D fill), encoderaudio (#48 rc9; hub must stay, answered 11-25 why reopening helps + hub-port tip; open: check whether a session reopen also restarts the broker MIDI IN read), packman83 (#37 rc9 Logic).
-- Linux: ~/.vst3 = dev build 10e55b71 (9a87ec5: rc8 + E592 fixes; broker c5441638 installed), for the user's REAPER test 2026-11-24; REAPER 7.86 portable, 7.83 backup in ~/.local/opt/dl/reaper/backup-7.83-20261124); rc7 code 52fa05f5 in work/plugin-backup-rc7-52fa05f5; 40329e7a in work/plugin-backup-rc6b-40329e7a, rc6 code in work/plugin-backup-rc6-85bf0974. Backups: work/plugin-backup-ce68817b (rc3 code),
-  work/rc2-plugin-backup, My Patches.mid in work/lib-test. ALSA test: Sound Core3D off in PipeWire with
-  pactl set-card-profile alsa_card.pci-0000_07_00.0 off, back with output:analog-stereo+input:iec958-stereo.
-- win11 VM: 0.8.46-rc12 setup.exe installed 12-07; review 4+5 PASS, 12: taskkill /F of the helper wedges midisrv until reboot (E633); user: don't kill it -> TIRevive.wxs fixed, edited-MSI test OK (helper kept, service fine), real setup.exe path needs the next rc; VM shut down (use Stop-Computer: virsh shutdown is ignored). Audit
-  test files in C:\vti\audit (asiohost.exe with `pairs`, difftest*.exe, t10 scripts; copies in work/vm-audit-20261202). TUNED 2026-11-14 (E533): vCPUs pinned to P-cores
-  4-7, emulator 2-3, topology 1/2/2, no emulated sound / SPICE USB redirect / balloon, evmcs+avic off, ISOs off;
-  guest High performance, USB selective suspend off (AC). Backup: work/vm/win11-before-tuning-20261114.xml.
-  2026-11-19: emulated sound card BACK (ich9 -> SPICE audio, user wanted sound in the VM);
-  before hil-win timing runs consider removing it again (backup without it: work/vm/win11-before-sound-20261119.xml).
-  Before VM timing tests: `sudo cpupower frequency-set -g performance` (user; on since 2026-11-15 08:10).
-  win10 VM: snapshot `pre-i36` (0.8.36). No spare USB controller for VFIO (user: no extra hardware for now).
-- Mac (macOS 27.2.1, Logic 12.4, Live 12): AU-wide #37 dev AU f1f1366b (= rc23 code) in /Library, VST3 etc. from rc21; ~/Downloads/t37-full has the rc21 backup + Install/Restore .command; option files from older tests may still be in its TI Revive folder (live-late, klog.on, noteprobe.on, live-notes.on, diag.on).
-- Private-data check (user 2026-11-15): `.claude/hooks/private-data.py` runs as git pre-commit/commit-msg/pre-push
-  hook (installed here with `--install`, worktrees share it) and as Claude PreToolUse hook for `gh` posts; personal
-  words in the git-ignored work/private-patterns.txt. A block means: move it to work/HANDOFF-private.md. 33 unit tests (93633f8: heredocs count only for gh stdin bodies).
-- Folders (user 2026-12-10): rounds ALWAYS in the main folder ~/virus-ti-re (now round-0.8.46); skin-modern in its own worktree ~/virus-ti-re-skin (SDK as a hard-link copy, nested .git files removed); libusb-catalina in ~/virus-ti-re-catalina.
-- **Windows bare metal (2026-12-06):** bootstrap from the zip DONE (round-0.8.46, derpsn, work/, settings.local.json, memory, git hooks; Python 3.13 on the user PATH + python3.exe hard link; the Linux checkout has none of the Windows-side commits until it pulls). rc10 installed, Live 12, Microsoft's preview MIDI Tools, option midi-preview ON; the ports helper keeps the ports until sign-out. #65 here: hang fix holds, ports pass test messages (scripts/tirevive-portfeed.ps1, only with no broker running), knobs never reach the ports in a plug-in session (E619). NEXT: wait for keyed-Virus testers on #65; small leftover: src/broker/vticore.h VTI_EP_MI03_IN comment still says 'hardware CCs' (true only outside a session, fix with the next broker change).
+- **0.8.46** = Latest since 2026-12-11 (tag on merge 6f234876, CI 48803595011, site live main 25f99565; log 12-11).
+- **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
+  user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
+- Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
+- Mac pushes: `scripts/mac.sh push <unpacked folder> Downloads/` (the Mac sleeps often), user installs.
 
-## Open issues (checked with the user 2026-12-05; check GitHub only together with the user)
+## Machines
+
+- **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
+  To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
+- **Linux (this PC):** CI build ab2d5914 since 12-19 (before: c51841d7 in .bak-c51841d7), rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+  .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. in ~/.local/lib/tirevive, from the same install.sh.
+  Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
+  ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
+  `output:analog-stereo+input:iec958-stereo`.
+- **win11 VM:** CI build ab2d5914 installed 2026-12-19 (before: c51841d7, rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
+  ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
+  card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
+  `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
+  in C:\vti\audit (copies in work/vm-audit-20261202). win10 VM: snapshot `pre-i36` only.
+- **Windows bare metal (this PC dual-booted, 2026-12-06):** bootstrap done (round-0.8.46 checkout, Python 3.13,
+  hooks, memory); rc14 installed there, Live 12, Microsoft's preview MIDI Tools, midi-preview on. Pull first next time.
+- **Mac (macOS 27.2.1, Logic 12.4 + 13.0.1, Live 12, GarageBand 10.4.15):** CI build ab2d5914 installed (user 2026-12-19).
+  Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
+  live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
+
+## Open issues (checked with the user 2026-12-18; check GitHub only together with the user)
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #64 | Linux (Ubuntu, TI1, #62 reporter): MIDI In silent while the PC is on. CAUSE (E614): snd-usb-audio links at every probe. Reporter 12-05: rc7 `-free-midi-in` WORKS (E615). Option free-midi-in built 2026-12-06 (E615, own TI2 OK; real cable plug + cold boot not tried) Reporter 12-06: rc9 all three checks WORK; install showed a failed unit with the Virus off -> fixed after rc9 (auto exit 0) | reporter: rc10 install without the error (Virus off) | 2026-12-06 |
-| #63 | macOS 15.8.3, Live 12, rc4: audio holes on the first start, fine after a Live restart; not reproduced on our Mac with rc5 | reporter: 4 questions (audio device, re-add, CC, 0.8.45) | 2026-12-04 |
-| #61 | Windows 11, Cubase 16, RME FF400: recording shifted exactly one bar, arp sync off | reporter: 4 questions + logs (no rush) | 2026-12-05 |
-| #37 | Catalina libusb pkg, Logic 10.6.3. rc21 header fix confirmed 12-11, old lane became "Reserved" = Logic binds by position (E649) -> rc23: original list 0..10371 in every AU (10.7.4 + 12.4 pass). Asked: rc23 + a project made with the original Access AU | packman83: rc23 | 2026-12-11 (-7617205189) |
-| #65 | ours (user 2026-12-05): Windows MIDI ports tracking; option midi-preview (Control Center Options, off) lets the helper load Microsoft's preview Tools copy of the API (midi2source.h, settingsline.h); MSI installs the helper on 25H2+ without the System32 check. CI 47558305485 green; VM: ports created with the option (2 WinMM inputs), but on this Windows (no #1047 fix yet) the teardown hangs, a port stays, the next start hangs until a reboot (design-midi-ports.md) DECIDED (user 2026-12-05): ships with a warning (option hint, README/site, #65 body updated); TAGGED v0.8.46-rc8 on bc209bb5, CI 47562036720 GREEN (10 jobs; MSI condition checked: build >= 26200 AND NOT legacy, no System32 check); test comment POSTED (issuecomment-7444456932) 12-06 our test: DAW hang after the close (E617) -> helper keeps the ports per Windows session; VM test PASS (E617, 4a10eff1) rc11 outputs PASS on all 3 OS (E623, E625-E627) | Funkmastabuzz: rc11 outputs; testers with keys | 2026-12-07 |
-| #69 | macOS 26.6.2, Logic 11.2.2, TI Desktop, 0.8.45, UCA202, Virus only via hub/USB-C adapter | log 12-08 (E644): Access driver gone; Core Audio start of the Virus fails with 35 (EAGAIN) 10/12, audio ran once; USB drops every 20-60 min on several days = USB path (like #9 E285, bandwidth behind the hub inferred). Reporter tests a USB-B to USB-C cable 2026-12-10; reply POSTED 12-09 (issuecomment-7561746691) | reporter | 2026-12-09 |
-| #68/#71 | #68 (Win, TI KB, Access+AURA installed): USB side stuck 12-06, power cycle advised; reporter asks where the files are -> reply2 drafted. #71 (jwalkermed): update notice/auto-update, rc option -> reply1 drafted (opt-in check exists; rc option + changelog possible; no auto-install) | both posted 12-07; #71 rc option + New in built for rc12; wait for reporters |
-| #68 (12-08) | 0.8.45, REAPER: Virus stopped answering mid-session (error 31 on all MIDI endpoints, audio silent), still stuck after cable pull + PC restart (E641). Posted -7529919530: power switch, direct USB, one instance, logs + time; asked power cycle or cable at 20:55. Stays on 0.8.45 | reporter | 2026-12-08 |
-| #65 Funkmastabuzz | rc17 + midi-signin WORKS (12-08 22:00: Ableton plays the Virus over the ports, program changes in time). Said: enabling "TI MIDI" put the Virus in "sequencer mode" and its keys went silent (keys silent = expected while linked, E392/E520; mode switch unexplained). User asked for logs 12-09; follow-up POSTED (issuecomment-7561966735: display text, Track/Sync/Remote switches). Asked use case 12-09 (-7562237057): keys play the Virus while only the ports are used (broker leaves it unlinked; E623 (3): port notes play unlinked) vs record keys in Ableton. DECIDED (user): if he wants the first, free-midi-in on all 3 OS incl. ports-only sessions, off by default. Pete (MS) 12-09 19:33: driver or hardware? suggests Windows MIDI Patchbay route; user posts the answer himself (hardware: link 52 01 per E392, vendor class 0xff = not class-compliant; Patchbay Synth in -> Synth out untested) | reporter | 2026-12-09 |
-| #67 | Windows 11, Cubase 15, TI2 Polar (swestphal-noise): reopened 12-10, knobs OK, own keys silent in a session (Local off, keys on USB, no "TI Revive Synth" port without the MIDI Services preview; E392/E520). Reply POSTED (-7587060734): preview ports + track input, Local On (sim only), or wait. Stale: README:471 "not yet with a Virus that has keys" (Funkmastabuzz #65) | reporter: Polar on the preview ports | 2026-12-10 |
+| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
+| #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
+| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
-Closed issues and their history: log/2026-11.md (2026-11-22 entry). Quiet-issue rule: 7 days after our last
-request, close with the AGENTS.md message, only in a joint check with the user (#40 is ours: no closing).
+Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
+(#40, #32, #65 are ours: no closing). Closed issues: log/2026-11.md, log/2026-12.md (#76 closed by the reporter 2026-12-14, works; #74 + #75 closed 2026-12-14, both confirmed fixed by joelcarlo with rc2; #77 closed 2026-12-14 as solved: board hub, E662; #68/#69 closed quiet 2026-12-16; #69 reporter then wrote it works now, our question 12-17 open; #67 closed quiet 2026-12-17).
+
+## Round 0.8.47: open tasks
+
+1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
+   + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
+3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),
+   preferred size, reset request; Live 11 in the win11 VM follows at once (128/512/2048), Live setup tip on Windows.
+   Cubase cannot be tested any more (user 2026-12-14). At 2048 the broker cut each block (outfill.h): fixed 2026-12-14,
+   cushion 512 at every size; confirmed in the VM 12-19 (336..512 at 2048).
+4. **Modern skin: FIRST VERSION (user 2026-12-13 evening: "really nice first version"):** rounds 6-6n. Rules in
+   skin-modern.md: per-kind name gaps (NAME_GAP 8 knob/wheel/key, LABEL_GAP 4 menus; COMMON page 7), R1 middle
+   line + one name line (on/off keys: own name line), centring pattern (content on the full card height, TITLE_GAP 5),
+   standard header (HEADER_Y/H), cards never align across cards except user-named pairs, one wheel spot Osc/Filter,
+   envelopes = Access's geometry (E657 HIGH, captured 2026-12-14), dimmed editor behind start/sync/error
+   pages, filter wheel scope grid with the curve on its lines (6r). Rounds 6-6r committed (scripts/skin-watch.sh =
+   rebuild + reopen nativehost on save), ctest 15/15 Linux, live check 0 wrong TI/Snow. PERFORMANCE committed (E658,
+   user: "works great" in their window): partial repaints from the static layer, string widths cached, picture cache
+   (stripcache.h, no text in bitmaps); Xvfb drags 1.35 -> 0.20 ms per area. NEXT: Win/mac build + DAW check of the skin.
+   Before that: first alpha 2026-12-12, round 5 5ac81a27, Options window (log 12-12).
+   Open: Browser names squeezed (user to look); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
+   Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
+   rc2, not seen drawing Plex); Snow shots; README/site do not show the Modern skin yet. skin-modern.md.
+5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
+   1.20 < 1.22, protocols 1.25 < 1.33). DECIDED (user 2026-12-12): keep it so; maybe move the Linux build to 24.04
+   later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
+6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
+   the rc25 run, drift-only fails there).
+8. **#37:** grip done (see top, E671); open: Modern fonts unevenly transparent on his old Mac (screenshots in #37).
+7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
+   comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 
 ## Not verified on hardware
 
-Full list: `python3 -I scripts/evidence.py list --no-hardware` (libusb stall level 2, Windows error 433, setup
-unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/Polar unlink, Mac pkg refusing < 14.4).
-
-## Still open from round 0.8.42 (the full list moved to log/2026-11.md, 2026-11-19)
-
-- Linux MIDI ports: no message seen through them yet (Desktop has no keys; the sim's virtual Keyboard could).
-- Update check: not run on Windows (curl.exe via CreateProcess). hil-win (LOW): H1's hung first audio read after
-  power-on + attach; drift limit 100 ppm vs 11 s items.
-- Proposed (sim list): freeze guard (73 00 10 vv vs stream rate), single re-sync after a detected +64 (E492/E498),
-  burst guard, fewer broker resets (E495), lower safety-net floor.
+Full list: `python3 -I scripts/evidence.py list --no-hardware`. Notably: free-midi-in with keys (E650), ports with a
+keyed Virus, Linux sequencer retry at a real sign-in (E643: check the journal for "trying the sequencer again"),
+ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638), two Viruses at once.
 
 ## Standing notes
 
-- Weekly releases: one round per week, one test run (risk.py, hil.sh, checklist artifact via scripts/checklist.py). Raise native/CMakeLists.txt VERSION at every round start.
-- Coverage: `scripts/coverage.py` (recipe in `findings/testing.md`). Mutation: `risk.py` names the files for
-  `scripts/mutation.py`.
+- Weekly releases: one round per week, one test run (risk.py, hil.sh, checklist.py). Raise native/CMakeLists.txt VERSION at every round start. Release text = heredoc in build.yml + infopage.h What's New.
+- Coverage: `scripts/coverage.py` (recipe in findings/testing.md). Mutation: `risk.py` names the files for
+  `scripts/mutation.py`. Test rules: findings/testing.md "Writing tests that catch bugs" (red-green by hand).
+- GitHub branches cleaned up 2026-12-18 (54 merged ones deleted). Kept: main, the round branch, skin-modern + round-0.8.46
+  (go after the 0.8.47 release; issue links point to round-0.8.46), test-37-name (#37), latency-probe, midi-ports. Pester/pwsh: re-fetch into the scratchpad when needed.
 - Never `nativehost --stress*` on the real Virus at small blocks (E438). Never `virsh screenshot` with a Virus in a VM.
 - One VM at a time (30 GB host). The tirevive-hil task in win11 runs hil-win in the console session; Live or the
   Control Center open in the VM make it stop ("close first").
@@ -80,71 +130,20 @@ unplug step on the Access driver, Mac "Virus TI MIDI" played through, Keyboard/P
 - Stop hook (handoff-check.sh + handoff-turn.py): a turn that edits the repo, commits, pushes, posts on GitHub or
   starts CI without touching this file is stopped once to update it.
 
-## NEXT
-- **#65 PORTS WITHOUT THE PLUG-IN (user 2026-12-07: option 3; default no sign-in process, port helper at sign-in only
-  as option "midi-signin"; rename to tirevive-broker for what users see).** DONE in code on round-0.8.46: 00ac6834
-  rename; f4a48ff4 port messages keep the broker (idleexit.h); e3df949b Windows helper holds notes (portwait.h) and
-  starts the broker; d12d1b8b option midi-signin (Windows: HKLM Run "tirevive-midiports.exe -signin"); 93d859c2 Linux +
-  macOS: `tirevive-broker -ports-signin` (porthelper.h; Linux user unit tirevive-midi-ports.service, macOS LaunchAgent
-  io.github.derpsn.tirevive.midiports), broker uses its ports via tirevive-ports-<uid>.sock. Tested: vtitests, ctest
-  12/12, scripts/porthelper-test.py 9/9 (Linux, fake broker, no Virus). Linux on the own TI2 PASS by the logs
-  (2026-12-07 13:23-13:27, user go; log): default mode broker stays while notes come, exits 30 s after; option on:
-  helper ports, note starts broker via systemd, held note handed on, exit + restart; all notes HEARD (user). a408bd13 (link-mode message log) installed, not run on the Virus. This PC: new broker installed in
-  ~/.local/lib/tirevive (rc11 kept as vtibroker.bak-0.8.46-rc11), option off, helper stopped. NOT built: midiports,
-  MSI, macOS. Windows VM PASS by the logs (E628, CI 47820453322 green incl. the helper + macOS builds; steps 2-4:
-  notes keep the broker, a note starts it, midi-signin from sign-in); asked the user whether they heard them. VM off,
-  macOS PASS too, all notes heard on all three (E628; Mac sign-in via kickstart only).
-- **rc15 (2026-12-08):** tag v0.8.46-rc15 on ee2c1ccb = rc14 + editor pictures per instance/no Lanczos (E638) + AU: no echo, empty unitName, clumps 'Part NN' + ClumpName (E639; first macOS compile here). CI 48047002119 ALL GREEN after rerun of mac-ventura (upload ENOTFOUND), pre-release 8 assets. INSTALLED: Linux (install.sh, hash ee2c1ccb), win11 VM setup.exe /quiet exit 0 (VST3 11:14Z), VM off. Mac: pkg 47bc9182 in ~/Downloads/TI-Revive-0.8.46-rc15-mac with the install command. Mac Logic 12.4 (user): clumps 'Part 01..16' OK, names '[1] x' whole in menu/lanes, automation plays editor open+closed; header shortens to '[] Filter2 Off...' (Logic). Fix after rc15: Aftertouch/Pitchbend per channel into their part's clump (were 32 bare entries). rc16 tagged on fb8ec2d5 (= rc15 + that clump fix), CI 48053220650 10/10 green, 8 assets; INSTALLED Linux (fb8ec2d5), win11 VM (exit 0, VST3 11:52Z, VM off), Mac pkg 3410e5e1 in ~/Downloads/TI-Revive-0.8.46-rc16-mac; Mac Logic 12.4 (user, 13:00): '1 TI Revive' = only Part 01..16, no bare Aftertouch/Pitchbend, names whole - OK; editor reopens fast (user) - OK. #37 rc16 reply POSTED (-7516326059): asks slot-switch lag + original AU header in 10.6.3; waits on packman83. 12:37 he asked how to load the original AU without the full install (copied component not in Plugin Manager); reply POSTED (-7517244043): component only wraps Common/Virus Control.bundle -> full Access install, decline any OS update, Virus unplugged, afterwards Set up ... .command disables the Access drivers + restart. NEXT: Logic look at the clumps, editor reopen speed on the Mac; #37 reply (with the user).
-- **rc14 (2026-12-08):** tag v0.8.46-rc14 = rc13 + #70 fix (E634, TI2 listening test PASS) + #63 macOS settle_clock (E635, first compile in this CI). Release text updated. CI 48003715194 ALL GREEN, pre-release 8 assets; posted #70 (-7508667944) + #63 (-7508668373). Mac: rc14 pkg 8a3a7c7e in ~/Downloads/TI-Revive-0.8.46-rc14-mac with the install command (user installs), Virus ON THE MAC now (2026-12-08). Windows bare-metal rc14 (user 2026-12-08): setup over a running helper completed; Restart Manager offered to close our MIDI helper (user corrected: not midisrv), user chose reboot later; ports before reboot NOT tested, reboot pending. VM (E633 update): rc14 over rc12 = the OLD product's uninstall step still force-kills the helper -> midisrv wedged until restart (only RC testers rc8-rc12; 0.8.45 has no helper). ACCEPTED (user 2026-12-08): release-text line in build.yml (Windows ports item), no installer change. Posted: #72 (-7508529945, README now lists Bitwig as reported), #37 correction (-7508530318: no clump build). #37 next: our Mac has Logic Pro Creator Studio 12.4 on macOS 27.2.1 and TI Revive rc5: install rc14 there, automation ramp on Filter 1 Cutoff, does the header follow (probe lines in diag.log); 10.6.3 cannot run there (Catalina = Intel only). Header test DONE (E637): Logic 12.4 follows on the playing and the selected track only, other multi-timbral tracks stay old, same with Apple's DLSMusicDevice = Logic's behaviour; 12.4 asks the text ~85/s, 10.6.3 never. Virus still on the Mac. #37 asked packman83 which track's header he watches (playing/selected, -7508944823). His answer 2026-12-08 07:42 UTC (-7509874395, log work/issue37-1208, rc11): single track, selected or not no difference; DLSMusicDevice headers DO follow in his 10.6.3; Logic gets our notices but asks the text ~never (7 once) -> reply POSTED (-7512845448: does the original Access AU's header follow in 10.6.3?); waits on packman83. Also: editor's first full draw 220-320 ms at every open = his 3x lag on slot switches (task for the round).
-- **#37 frozen lane (E640, 2026-12-08):** rc17 carries gesturelog.h (diag line every 10 s: gestures begun/ended per source, held parameters + age) and onMouseCancelEvent in viruseditor.cpp. vtitests 3 new, ctest 12/12 (Linux). Our Mac: not reproduced; holding Logic's own lane gives the same look. Next: his rc17 log - plug-in holds Cutoff (ours) or nothing held (Logic's touch). He answered 17:35: Filter 2 + Res 2 follow, only Filter 1's two freeze. Waits on packman83 (rc17 log).
-- **2026-12-09 evening:** rc19 RELEASED (v0.8.46-rc19 on 0d337117, CI 48374241563 all 10 jobs green, pre-release 8 assets; Linux tarball checked: new install.sh + broker retry). Posted #70 (-7562012863: fixes, install over rc18, ctrl-cc on / free-midi-in off, restart; if no Virus: ls rules.d + getfacl) and #64 pointer (-7562013321). Waits on icaria36. #71 CLOSED 12-09 with the user. This PC: broker = the rc19 code (dev build, rc18 copy kept); check the journal after the next sign-in for "trying the sequencer again".
-- **#70/#64 (E643, 2026-12-09, user: "make the fix"):** rc18 log + our PC: broker at sign-in opens /dev/snd/seq before logind's ACL (no ports until sign-out, seen here too); after an uninstall + reinstall the udev rule was skipped (LOW, inferred); free-midi-in-auto BUSY against the ctrl-cc broker. Fixed: seqretry.h retry every 2 s (broker + sign-in helper), install.sh installs a missing rule always, free-midi-in-auto quiet with ctrl-cc / BUSY, the two options exclude each other. vtitests 1226, ctest 12/12, installer tests 26 OK; broker installed HERE (rc18 copy tirevive-broker.bak-rc18-20261209), ports back after a restart. NOT run: the retry at a real sign-in (check this PC's journal after the next sign-in: "trying the sequencer again"), the Virus attached, macOS/Windows (Linux-only code). rc19 for icaria36; reply asks for `ls /etc/udev/rules.d | grep tirevive` + getfacl of the node.
-- **START HERE (next session, after 2026-12-11 12:00):** `git pull` on round-0.8.46 (main folder ~/virus-ti-re). Newest pre-release **v0.8.46-rc23** (3ffb643e, CI 48760513998 all 11 jobs green incl. msi + release, 8 assets). rc22 (cfb36f0b) and rc20 are tags WITHOUT a release (Windows CI test failures, fixed). rc23 = rc21 + review fixes 2026-12-10 (first Mac/Windows compile: green) + #37 full list in every AU + test_broker_pids skipped on Windows.
-  - **#37 (E647-E649) DONE in code:** Logic (10.7.4 AND 12.4) binds AU automation by list position. rc23 lists every id 0..10371 like the original Access AU (logicfill.h: au_needs_fillers = host name "VST3-AU Wrapper", i.e. every AU instance; unused ids = hidden read-only "(free)", AU flags 0x08200010); VST3 unchanged. Logic 12.4 runs the AU out of process (AUHostingServiceXPC_arrow), which is why the old bundle-id check never fired there. PASS: 10.7.4 (MacBook, bundle-id build) + 12.4 (new Mac, AU-wide build): Test-full lane = [1] Filter1 Cutoff, follows, no "(free)" in menus. Live 12 AU (no Virus): chooser lists none of our params (normal for big plug-ins), no "(free)". Lanes recorded with TI Revive before rc23 move once (README/site/build.yml say so). Reply POSTED 12-11 (-7617205189): regression admitted, the original list, CC3/9/12-16 = free controllers for mod-matrix sources; asked rc23 + a project made with the original AU.
-  - **Open for #37:** a project made with the original AU (packman83 only). DONE 2026-12-11 (E651): GarageBand 10.4.15 (after the App Store update) + Live 12 AU with the TI: no "(free)", names fit; ~11 MB per instance, ~35 MB more once its editor was opened. Logic 13.0.1 (sandboxed) asks once to lower its security for our AU (sandboxSafe false), then Test-full works (E651 (5)); line added to README, site (build.py, live page needs the rebuild) and README-mac.txt (user 2026-12-11; not in rc24). MainStage/REAPER-AU dropped (not installed). Branch test-37-name still on origin: delete with the user (`git push origin --delete test-37-name`, hook blocked it).
-  - **Machines (2026-12-11 14:10):** rc25 INSTALLED: Linux (install.sh, ~/.vst3 aeabd77e; free-midi-in=on in settings since 12:16, set in the CC, rule 71 kept), win11 VM (setup.exe /quiet exit 0, VST3 contains aeabd77e, VM off). New Mac: pkg dce0024e + Install test build.command + INSTALL-COMMAND.txt in ~/Downloads/TI-Revive-0.8.46-rc25-mac, user installs (replaces the AU-wide dev AU). Our Mac tests only the modern package; libusb/ventura are legacy, tested by users (user 2026-12-11), so no RC on the Big Sur MacBook (MAC=bigsur works now: mac.sh takes MAC_KEY from the env file).
-  - **WAITING ON FEEDBACK:** #37 packman83 (rc23), #69 ericsmith83 (direct cable, E644), #68 (paused, E641), #63, #61, #67 swestphal-noise. #65 (ours, open: Windows MIDI Services API).
-  - **free-midi-in on all OS (user 2026-12-11, E650):** every broker unlinks right after the open when the option is on and no plug-in/CC is connected (ports-only sessions, #65/#67); CC text all OS, README. ctest 12/12, Linux + mingw broker build; macOS only via CI; not run on a Virus (keys need a keyed tester). TAGGED v0.8.46-rc24 on faf3ec47 (= rc23 + E650 + E651 docs), release CI 48776414480 ALL 10 jobs green (first macOS compile of E650 OK), pre-release 8 assets; not installed anywhere yet. #73 (icaria36, Bitwig 6.2 beta Wayland: no editor window): cause from code = SDK VSTGUIEditor says yes to WaylandSurfaceID while our VSTGUI has no Wayland (createFrame nullptr); FIXED (user go, E652): editor says no to Wayland -> X11; gui_editor_reopen red->green, ctest 12/12; rc25 = rc24 + E652 + Logic 13 docs; rc25 TAGGED on aeabd77e, CI 48778313791 ALL 10 green, pre-release 8 assets; #73 reply POSTED (-7620021636); icaria36 confirmed rc25 works (both Bitwig Wayland modes + X11) and CLOSED #73 12-11 12:26 UTC (E652). #65 Funkmastabuzz 12-10 wanted free-midi-in off by default with a CC switch = rc24; reply POSTED 12-11 with the user's OK (-7621312849): option in rc25, keys untested by us, test optional.
-  - **Round test on rc25 (2026-12-11, log):** Linux hil.sh ALL PASS; win11 hil-win H2-2/H3/H6 pass, H1/H2-1 drift-only fails (VM clock, governor powersave + a Steam game; extra sound = decay bump), the 0.8.45 silent-first-notes item NOT seen. Mac hil-mac ALL PASS (Virus now ON THE MAC). Open: hand items (Linux power + sleep, Windows/Mac power + sleep), maybe hil-win again with governor performance.
-  - **NEXT:** (1) hand items in the checklist https://claude.ai/artifact/XKPYQHD3KkUskeADNDetE2 (slug f5837075-7e46-4be6-8501-6ee927fa8847, spec scripts/checklists/round-0.8.46.json): ALL 8 PASS 2026-12-11 (Mac MC4 MC5 M1, Linux LC4 LC5 L1, VM WC4 W1); Virus on Linux, VM off; (2) release text, site check, release routine.
-- **Test rules (maintainer, 2026-12-09):** findings/testing.md "Writing tests that catch bugs", linked in AGENTS.md; every new test gets a red-green break by hand, named in the commit. Audit of all suites done the same night (22 breaks, all caught or reported honestly; log/2026-12.md "Test rules + audit"). Still open: Windows branch of cc_anonymize uses the real profile; nothing built on Windows/macOS locally. Pester runs on Linux with a portable pwsh in the session scratchpad (gone after reboot: re-download pwsh 7.7.1 tar.gz + Install-Module Pester 5.9.1 -Scope CurrentUser).
-- **Windows setup.exe (2026-12-08, details log/2026-12.md):** own window + taskbar button, TIR logo, MSIRESTARTMANAGERCONTROL=Disable, finish-page line: tested on bare metal; install/uninstall/quiet in the win11 VM done (E646). Not done: website favicon (bar+TI), Control Center/plug-in icons.
-- **#70 ctrl-cc keep (E642):** broker keeps the Virus linked while ctrl-cc is on; TI2 Linux test PASS (Bitwig via snd-virmidi). Not run: Windows broker with a person at the knobs, macOS.
-- **#70 rc12 fails for the reporter (E634) -> FIX for rc14 (2026-12-08, user: 'make the fix'):** no broker without a TI Revive program (DAW listens on the kernel's raw 'Virus TI Synth'), and panel moves in a plug-in session come on EP 0x86 cable 2 (E619), not translated. Now: ctrlcc.h reads both paths (cable 2 panel parameters only), ctrl-cc keeps the broker (no idle exit), sign-in helpers start a broker when ctrl-cc is on. Tests: vtitests 1224, porthelper-test.py ALL PASS; TI2 Linux listening test PASS 2026-12-08 (no program open + REAPER plug-in session, pages A/B/C, editor follows; E634); not run: sign-in start with the real broker, Multi, macOS, Windows (midiports-win built by CI only). Reply to #70 waits for rc14 (draft workaround: tirevive-cc watch).
-- **2026-12-08 issue check (with the user):** posted #65 (Pete/Microsoft: the exact 1047 case + MidiSrv force-kill hang, -7507790742), #69 (simple steps: direct USB, power cycle, logs; -7507791113; log work/issue69-1207: Access driver gone, then claim interface 3 LIBUSB_ERROR_OTHER), #37 (rc11 log: Logic gets notices + reads values, never asks for the text; next try: no parameter clumps; -7507791484). #63 DONE in code (E635): macOS settle_clock = other rate and back with our IOProc running after each stream start (Gregor's cure); not built (Mac only, CI) or run. #37 clump idea DROPPED (E636: the original AU sets HasClump too); our #37 reply promised a grouping test build: correct that in the next #37 reply; cause still open. To do: reply #63, #70 (with rc14), #72 (Bitwig/openSUSE pass; README line 33 still asks for Bitwig).
-- **#65 outputs DONE on all 3 OS** (E623, E625, E626, E627 bare-metal Live). Open: "TI Revive MIDI" out (DIN device), keyed testers.
-- **#61 (m67bauer-collab, test report):** TI2, Cubase 16 Pro, Win11, RME Fireface 400 (hears the Virus through the RME inputs, buffer 256): 'sync and timing bad' vs the original = the RECORDING lands 1 bar shifted, the Virus' own arp only sometimes in sync (2026-12-05). Too large for latency; guess (untested): song position/count-in, or the original's host table E364 (0x1801c5f20: per DAW/version flags TimeInfo/Event latency compensation; shifts F2/clock by 3072 frames where the DAW does not, Cubase >= 4500 listed) that TI Revive does not copy (transport.h same for every DAW); 3072 frames = ~70 ms, so it could explain the arp, not a whole bar. Next after his answer: REA the Cubase row + the unnamed flag. Asked 2026-12-05 (issuecomment-7435448916): what is recorded, always 1 bar / other tempos / arp+synced FX off, count-in, drift or fixed, logs. Waits: reporter.
-- **#63 (new, sbostock76):** TI2 Desktop, M4 Pro, macOS 15.8.3, Live 12.4.16, rc4: defects on the first plug-in open after Live start, clean after a restart (like #53). work/issue63: plug-in stats identical bad/good (drops 0, filled 0, margin 256); bad.wav has exact-zero holes of 23-66 frames every 485/529/529 frames for 0.71 s, then 512-periodic defects (good.wav none) = the data Core Audio hands our IOProc. Bad session followed a fresh broker start (Control Center Nerd mode opened the device, flash read). Our Mac (macOS 27.2.1, TI2, installed 0.8.46 test 42906e7c, nativehost --notes 20 s via a Terminal .command): fresh broker start and warm broker both clean (no mid-note holes, no 512 rhythm) = NOT reproduced; rc5 + Live 12 (48 kHz, block 128) after a fresh broker start opened by Control Center Nerd mode (broker log 17:20:30, flash read 17:20:57) = the reporter's path: drops 0, filled 0, marker found, user heard no crackle = NOT reproduced. Reply POSTED (-7417414521, rc5 + 4 questions). Waits on sbostock76.
-- Side project (user 2026-11-27): the Modern skin on branch `skin-modern` (pushed); state in findings/skin-modern.md there. DECIDED 2026-12-08: comes into the NEXT round (0.8.47) as an alpha (off by default); before that the Mac check on our Mac.
-- **Editor first draw (#37 lag, user 2026-12-08: do it this round):** every editor open costs 220-320 ms (packman83 rc11 log). MEASURED (Xvfb, zoom 2, No-Virus page): every open 58-63 ms, of it ~50 ms the Lanczos enlargement (upscale.h, sharpen) redone per open; zoom 1: 7 ms; VTI_NATIVE_NO_HIDPI=1 (platform scaling, no enlargement) at zoom 2: 9-11 ms. E638 (REA): the original keeps one KBitmapManager per plug-in instance for its whole life and makes no scaled copies. User: do both, all OSs. BUILT (not pushed as a build yet): pictures per instance (VirusPlugin::skin_pictures), Lanczos/upscale.h and Canvas::frames removed; test gui_editor_reopen red->green, ctest 12/12; Linux zoom 2 reopen 110.7 -> 9.5 ms, peak 307 -> 201 MB (E638 update). Next: Windows/macOS only via the next rc (CI); skin-modern branch may use frames()/upscale - check at its merge (0.8.47).
-- **#37 Logic 10.6.3 header text (E639, 4 agents 2026-12-08):** original AU sends an updateDisplay broadcast (ParameterInfo/ValueStrings notices per parameter), ours never; Logic 10.7 notes fixed header automation display. Echo of host-set values REMOVED (user; pendingids.h gone; AU not compiled here, next CI). REA: Virus Control sends NOTHING during playback (updateDisplay only after state load / automation menu), so no notice change to make. Param info vs original (E639 correction): range/unit/flags already equal; unitName now empty string (AU not compiled here). Names 1:1 DONE (user): REA showed the original AU shows '[1] x' in clump 'Part 01' = our title, so only the clump + ClumpName added (auname.h + test; AU compiles first in rc15 CI; look in Logic 12.4 on our Mac). Cause open; waits on packman83 (original's header in 10.6.3?, -7512845448).
-- **Settings in one file (user 2026-12-01, round-0.8.46):** `<plug-in folder>/settings`, one key=value line each
-  (native/src/cc/settings.{h,cpp}); the old flag and state files are taken in at the first read and removed;
-  mac-usb-audio.on etc. stay files; Linux ctest green. Merging skin-modern: read setting("skin-modern").
-0a. **Review 2026-12-10 fixes (93b81610..2271a0a0; log/2026-12.md):** #1-#12, #14 in rc23 (Mac/Windows compile green in its CI); #13 not merged (reason in the log). Nothing run on the Virus: #9 helper queue with a broker via hil.sh in the round test.
-0b. **Code review fixes (2026-11-25):** 62 of 69 fixed (work/review-todo-2026-11-25.md). Left: directmon.h `which`,
-   plug-in 3 s wait on Broker::audio, store_patch "Not saved" on an unsynced bank kept (user 2026-11-26).
-1. **Quiet issues:** #47 + #45 closed 2026-11-26, #42 2026-11-27, #48 + #53 2026-12-02, #60 2026-12-03 (user decided, 6 d 18 h after our log request; E606 Mac audio fallback by model UID 133E:0815 is in since round-0.8.45). #51 closed 2026-12-03 as fixed (0.8.45). Open (2026-12-10): 69 68 65 63 61 40 37 32. Idea from #51: first read of the 24 user ROM banks took 3341 s (~2 min 15 s per bank, once; then 3.6 s): check whether it can be faster.
-2. **#37 after A+B (code in since rc8, E589), decided as a known limit (E605):** parked, only if users report it with a pre-roll: a burst without a Play window (setActive alone, Play again
-   without stop, buffer switch, Logic live/not-live switch) waits 0.5 s (design C: ungate the pre-shift, needs a
-   per-block trace first); our own 6 ms process() stall at block 64 during the bank sync. Not heard in Logic yet.
-3. Release text DONE 2026-12-11 (build.yml "New in 0.8.46" + #73/Logic 13/free-midi-in all OS; infopage.h What's New
-   0.8.45 + 0.8.46 entries, were missing). Local build shows a stale hash in its version line (cosmetic).
-4. Website: site check DONE 2026-12-11 (4 agents, ~60 findings fixed; new section 'Ways to use the Virus' + 'MIDI and
-   keys' group, site + README; log/2026-12.md). Open from it: setuptips.h live-keys tip only on Mac + 'being worked on'
-   (FIXED 08068df6, test first), help-menu alt text, CPU 'Now' numbers are 0.8.0 measurements.
-   0.8.46 released (see top). Open: Mac install (folder pushed by a waiting job, user runs the command). Site rebuilt 2026-12-11
-   (site.yml 48808932723; live: 0.8.46, 'Ways to use the Virus', 1247 tests).
-   'Problems in the original' REMOVED from site + README (user 2026-12-11: brings no value); issue template stays.
-   Mac install gaps (Open Anyway pkg + .command, restart after parking drivers). Wish #39: drag-resize, later round.
-6. **Backlog: CI speed (user 2026-12-08: later).** Release runs ~9-10 min, the Intel Mac jobs (mac-ventura,
-   mac-libusb, build ~6.5 min each) are the slowest path. Ideas by gain: (1) build their x86_64 on macos-15 (Apple
-   Silicon, as the mac job's universal build already does; Intel images are being retired), test with one
-   workflow_dispatch run; (2) ccache that helps tag runs: fill it on main like cache.yml's apt (tags read only own +
-   main caches; today's Linux ccache starts empty on every tag), Mac would need Ninja instead of Xcode; (3) ctest -j on
-   Linux/Windows. Details log 2026-12-08.
-7. Open from round 0.8.42: the 53 ms stall on the sim's Virus 2 (sim wants a rerun with VTISIM_WARMUP=1); two real
-   Viruses, and two on Windows/macOS, untested (Mac Core Audio pick by USB serial unverified); Live on macOS may host
-   waiting instances in another process ("another program's plug-in" lines, not checked); W2's largest ASIO buffer not
-   in the log; Windows MIDI ports wait for Windows' own MIDI Services API: NOT in Windows yet (2026-12-05: win11 VM 26300.9974 26H2 has midisrv but no System32 Windows.Devices.Midi2.dll, no pending update; microsoft/MIDI In-box Preview 15 of 12-04 "locks the API for shipping", no date/KB; its Tools installer puts the DLL only next to its apps, snapshot pre-midi-preview15 = before that install). #50 follow-up: fix
-   core_audio_pick from the next log (E563: second start fails; AudioDeviceStart on two Virus devices in one process).
+## Backlog
+
+- **Late events at preset changes (#78, E672):** measure if and how much the patch dump delays notes; not for 0.8.47.
+- **#37 known limit (E605):** a burst without a Play window waits 0.5 s; only if users report it with a pre-roll.
+- **Code review 2026-11-25 leftovers:** directmon.h `which`, plug-in 3 s wait on Broker::audio, store_patch "Not
+  saved" on an unsynced bank (kept, user 2026-11-26).
+- **#51 idea:** the first read of the 24 user ROM banks took ~2 min 15 s per bank: faster? VSTGUI blink timer: log 12-19.
+- **CI speed (user 2026-12-08: later):** Intel Mac jobs are the slowest path; build their x86_64 on macos-15, ccache
+  filled on main for tag runs, ctest -j. Details log 2026-12-08.
+- **Windows setup.exe:** website favicon (bar+TI), Control Center/plug-in icons not done.
+- **Mac install gaps:** Open Anyway for pkg + .command, restart after parking drivers (#39 drag-resize: done, E671).
+- **From round 0.8.42:** sim's 53 ms stall on Virus 2 (rerun with VTISIM_WARMUP=1); Mac Core Audio pick by USB
+  serial unverified; Live on macOS may host waiting instances in another process; W2's largest ASIO buffer not in the
+  log; #50 core_audio_pick second start (E563); update check not run on Windows; sim proposals: freeze guard
+  (73 00 10 vv vs stream rate), single re-sync after +64 (E492/E498), burst guard, fewer broker resets (E495).
+- **Windows MIDI Services:** not in Windows yet (2026-12-05: 26H2 has midisrv but no System32
+  Windows.Devices.Midi2.dll; In-box Preview 15 "locks the API for shipping", no date).

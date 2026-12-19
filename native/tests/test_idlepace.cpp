@@ -5,6 +5,7 @@
 #include "check.h"
 extern "C" {
 #include "idlepace.h"
+#include "settingsline.h"
 }
 
 namespace {
@@ -150,13 +151,13 @@ TEST(idlepace_option_path)
 // the line in the settings file (native/src/cc/settings.h) as the plug-in and the Control Center write it
 TEST(idlepace_option_in_settings)
 {
-    CHECK(vti_pace_option_on("snow-idle-slow=on"));
-    CHECK(vti_pace_option_on("# TI Revive settings\nlive-notes=off\nsnow-idle-slow=on\ntips-seen=a/b\n"));
-    CHECK(vti_pace_option_on("snow-idle-slow=on\r\n")); // edited on Windows
-    CHECK(!vti_pace_option_on("snow-idle-slow=off\n"));
-    CHECK(!vti_pace_option_on("snow-idle-slow=onx\n"));
-    CHECK(!vti_pace_option_on("xsnow-idle-slow=on\n")); // only a whole key
-    CHECK(!vti_pace_option_on("# snow-idle-slow=on\n"));
-    CHECK(!vti_pace_option_on(""));
-    CHECK(!vti_pace_option_on(nullptr));
+    CHECK(vti_settings_flag_on("snow-idle-slow=on", "snow-idle-slow"));
+    CHECK(vti_settings_flag_on("# TI Revive settings\nlive-notes=off\nsnow-idle-slow=on\ntips-seen=a/b\n", "snow-idle-slow"));
+    CHECK(vti_settings_flag_on("snow-idle-slow=on\r\n", "snow-idle-slow")); // edited on Windows
+    CHECK(!vti_settings_flag_on("snow-idle-slow=off\n", "snow-idle-slow"));
+    CHECK(!vti_settings_flag_on("snow-idle-slow=onx\n", "snow-idle-slow"));
+    CHECK(!vti_settings_flag_on("xsnow-idle-slow=on\n", "snow-idle-slow")); // only a whole key
+    CHECK(!vti_settings_flag_on("# snow-idle-slow=on\n", "snow-idle-slow"));
+    CHECK(!vti_settings_flag_on("", "snow-idle-slow"));
+    CHECK(!vti_settings_flag_on(nullptr, "snow-idle-slow"));
 }

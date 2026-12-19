@@ -5,6 +5,7 @@ extern "C" {
 #include "devslot.h"
 }
 #include "slotpick.h"
+#include "model/hostlog.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -28,7 +29,9 @@ extern "C" {
 #include <CoreAudio/CoreAudio.h>
 #include "gapfill.h"
 #include "ratemeter.h"
+#include "outfill.h"
 #include "ratesw.h"
+#include "model/nowms.h"
 #include <chrono>
 #include <map>
 #include <memory>
@@ -71,7 +74,7 @@ struct MacAudio {
     AudioObjectID dev = kAudioObjectUnknown;
     AudioDeviceIOProcID proc = nullptr;
     vti_audio_shm *ring = nullptr;
-    bool playing = false; // the output towards the Virus runs (IOProc thread)
+    vti_outfill fill{};   // the output towards the Virus (IOProc thread)
     GapFill gaps;         // skipped IO cycles become silence, so ring frames stay the Virus' frames (E243)
     vti_rate_guard guard{}; // at most one rate switch per second (ratesw.h, rule 2; E112: flips can hang the Virus)
     vti::RateMeter meter;   // the rate the frames really arrive at (E377)
@@ -96,16 +99,10 @@ static Float64 nominal_rate(AudioObjectID dev)
     return r;
 }
 
-static uint32_t now_ms()
-{
-    using namespace std::chrono;
-    return (uint32_t)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
 // set the nominal rate and wait (up to 1 s) until the device reports it: the change is asynchronous
 static bool set_nominal_rate(MacAudio *m, Float64 r)
 {
-    vti_rate_switched(&m->guard, now_ms());
+    vti_rate_switched(&m->guard, (uint32_t)vti::now_ms());
     if (AudioObjectSetPropertyData(m->dev, &kRateAddr, 0, nullptr, sizeof r, &r))
         return false;
     for (int i = 0; i < 100; i++) {
@@ -153,7 +150,7 @@ static void switch_rate(MacAudio *m, uint32_t want)
 {
     AudioDeviceStop(m->dev, m->proc);
     if (!set_nominal_rate(m, want))
-        fprintf(stderr, "audioin: the Virus did not take %u Hz (now %.0f)\n", want, nominal_rate(m->dev));
+        vti::errf("audioin: the Virus did not take %u Hz (now %.0f)\n", want, nominal_rate(m->dev));
     {
         std::lock_guard<std::mutex> g(g_mac_mx);
         ring_rate(m);
@@ -170,7 +167,7 @@ static void settle_clock(MacAudio *m, Float64 want)
 {
     const Float64 other = want == 48000 ? 44100 : 48000;
     if (!set_nominal_rate(m, other) || !set_nominal_rate(m, want))
-        fprintf(stderr, "audioin: clock settle: the Virus is at %.0f Hz (wanted %.0f)\n", nominal_rate(m->dev), want);
+        vti::errf("audioin: clock settle: the Virus is at %.0f Hz (wanted %.0f)\n", nominal_rate(m->dev), want);
 }
 
 static std::string cf_string(AudioObjectID id, AudioObjectPropertySelector sel)
@@ -236,27 +233,18 @@ static AudioObjectID find_virus(const std::string &serial, int slot, std::string
 }
 
 // the Virus' 2 output channels (its USB input in "3 Outs / 1 Input": the plug-in's Sidechain bus, E167) from the
-// ring's output part, by the broker's rules on Linux/Windows: start with 512 frames queued, at most 2048 ahead,
-// silence when it runs dry. Our IOProc's output is mixed by Core Audio with other programs' output to the Virus.
+// ring's output part, by the brokers' rule (outfill.h): start with 512 frames queued, an excess over a whole window
+// dropped (not the peak right after a block of 2048, E664), silence when it runs dry. Our IOProc's output is mixed by
+// Core Audio with other programs' output to the Virus.
 static void play_out(MacAudio *m, AudioBufferList *out)
 {
     if (!out || !out->mNumberBuffers || !out->mBuffers[0].mNumberChannels)
         return;
     vti_audio_shm *r = m->ring;
     const UInt32 frames = out->mBuffers[0].mDataByteSize / (sizeof(float) * out->mBuffers[0].mNumberChannels);
-    int64_t w = __atomic_load_n(&r->out_write, __ATOMIC_ACQUIRE), rd = r->out_read, avail = w - rd;
-    if (avail < 0 || avail > VTI_AUDIO_RING) { // the writer restarted or is far ahead: resynchronise
-        rd = w;
-        avail = 0;
-        m->playing = false;
-    }
-    if (!m->playing && avail >= 512)
-        m->playing = true;
-    if (m->playing && avail > 2048) {
-        rd = w - 512;
-        avail = 512;
-    }
-    const int64_t n = m->playing ? std::min<int64_t>(avail, frames) : 0;
+    const int64_t w = __atomic_load_n(&r->out_write, __ATOMIC_ACQUIRE);
+    int64_t rd = r->out_read;
+    const uint32_t n = vti_outfill_take(&m->fill, w, &rd, frames);
     int ch = 0;
     for (UInt32 b = 0; b < out->mNumberBuffers; b++) {
         AudioBuffer &ab = out->mBuffers[b];
@@ -271,8 +259,6 @@ static void play_out(MacAudio *m, AudioBufferList *out)
             }
         ch += (int)ab.mNumberChannels;
     }
-    if (m->playing && n < frames)
-        m->playing = false; // ran dry: refill before playing again
     __atomic_store_n(&r->out_read, rd + n, __ATOMIC_RELEASE);
 }
 
@@ -379,7 +365,7 @@ bool AudioIn::open(const char *linux_name, int rate)
     // the Virus at the wanted rate (44.1 or 48 kHz; the clock master is the synth) - set only when it differs
     const Float64 want = vti_rate_valid((uint32_t)rate);
     if (nominal_rate(m->dev) != want && !set_nominal_rate(m.get(), want))
-        fprintf(stderr, "audioin: the Virus did not take %.0f Hz (now %.0f)\n", want, nominal_rate(m->dev));
+        vti::errf("audioin: the Virus did not take %.0f Hz (now %.0f)\n", want, nominal_rate(m->dev));
     m->ring = new vti_audio_shm();
     m->ring->magic = VTI_AUDIO_MAGIC, m->ring->version = VTI_AUDIO_VERSION;
     m->ring->rate = nominal_rate(m->dev) == 48000 ? 48000 : 44100;
@@ -463,7 +449,7 @@ int AudioIn::request_rate(int rate)
 #ifdef __APPLE__
     auto *m = (MacAudio *)mac_;
     const uint32_t want = vti_rate_valid((uint32_t)rate);
-    if (!m || load_acquire(&m->ring->rate) == want || !vti_rate_may_switch(&m->guard, now_ms()))
+    if (!m || load_acquire(&m->ring->rate) == want || !vti_rate_may_switch(&m->guard, (uint32_t)vti::now_ms()))
         return this->rate();
     switch_rate(m, want);
 #else

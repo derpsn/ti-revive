@@ -12,7 +12,6 @@
 #include "vstgui/lib/cfileselector.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/cbuttons.h"
-#include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/controls/icontrollistener.h"
 #include "vstgui/lib/cvstguitimer.h"
@@ -45,8 +44,9 @@ const char *kMono = "Monospace";
 
 class NerdPage : public CViewContainer, public IControlListener {
 public:
-    NerdPage(std::string version, std::function<void()> back)
-        : CViewContainer(CRect(0, 0, W, H)), version_(std::move(version)), back_(std::move(back))
+    NerdPage(std::string version, std::function<void()> back, std::function<void()> options)
+        : CViewContainer(CRect(0, 0, W, H)), version_(std::move(version)), back_(std::move(back)),
+          options_(std::move(options))
     {
         setBackgroundColor(kBack);
         build();
@@ -96,14 +96,14 @@ public:
             break;
         }
         case kSave: save(); break;
-        case kOptions: options_menu(c); return;
+        case kOptions: options_(); return;
         }
         refresh(true);
     }
 
 private:
     std::string version_;
-    std::function<void()> back_;
+    std::function<void()> back_, options_;
     SharedPointer<CVSTGUITimer> timer_;
     CTextButton *tabs_[3] = {}, *pause_ = nullptr, *clock_ = nullptr, *log_switch_ = nullptr, *record_ = nullptr;
     std::string record_path_;
@@ -114,6 +114,7 @@ private:
     int page_ = kLive, ticks_ = 0;
     bool paused_ = false, show_clock_ = false, active_ = false;
     Live live_;
+    BrokerLog broker_log_;
 
     CTextLabel *label(const CRect &r, const CColor &color, CFontRef font)
     {
@@ -125,30 +126,6 @@ private:
         l->setTextTruncateMode(CTextLabel::kTruncateHead);
         addView(l);
         return l;
-    }
-    // A/B switches against the original (diag.h plugin_options): a checked entry = the option is on (settings
-    // file); a click flips it. Like the log switch, the plug-in reads them when an instance starts
-    void options_menu(CControl *from)
-    {
-        auto *menu = new COptionMenu();
-        for (auto &o : vti::cc::plugin_options())
-            menu->addEntry(o.label)->setChecked(vti::cc::plugin_option(o.name));
-        CPoint where(from->getViewSize().left, from->getViewSize().bottom);
-        menu->popup(getFrame(), where, [this](COptionMenu *m) {
-            const int i = m->getLastResult();
-            const auto &opts = vti::cc::plugin_options();
-            if (i < 0 || i >= (int)opts.size())
-                return;
-            std::string err;
-            const bool on = !vti::cc::plugin_option(opts[(size_t)i].name);
-            if (!vti::cc::set_plugin_option(opts[(size_t)i].name, on, err))
-                message_ = err;
-            else
-                message_ = std::string(opts[(size_t)i].label) + (on ? ": on" : ": off") +
-                           " - from the next start of the plug-in (reload it or restart the DAW).";
-            refresh(true);
-        });
-        menu->forget();
     }
     CTextButton *button(CCoord x, CCoord y, CCoord w, int tag, const char *title)
     {
@@ -163,7 +140,7 @@ private:
         title->setSize(16);
         title->setStyle(kBoldFace);
         label(CRect(M, 10, W - M - 312, 34), kText, title)->setText("Nerd mode: what TI Revive is doing");
-        button(W - M - 190, 10, 90, kOptions, "Options...");
+        button(W - M - 190, 10, 90, kOptions, "Options");
         button(W - M - 90, 10, 90, kBack_, "Back");
         tabs_[0] = button(M, 44, 80, kLiveTab, "Live");
         tabs_[1] = button(M + 86, 44, 100, kPluginTab, "Plug-in log");
@@ -220,10 +197,15 @@ private:
         where_->setText(where.c_str());
         if (paused_ && !force)
             return;
-        if (page_ == kBrokerPage)
-            lines = vti::cc::broker_log_tail(n);
-        else if (page_ == kPluginPage)
+        if (page_ == kBrokerPage) {
+            broker_log_.start(n);
+            if (broker_log_.take(force, lines))
+                broker_log_.start(n); // shown in a second
+            else if (!force)
+                return;
+        } else if (page_ == kPluginPage) {
             lines = vti::cc::tail_file(vti::cc::plugin_log_path(), n);
+        }
         std::string t;
         for (auto &l : lines)
             t += l + "\n";
@@ -238,20 +220,18 @@ private:
     void record()
     {
         if (live_.recording()) {
-            live_.stop_record();
+            const bool ok = live_.stop_record();
             if (page_ != kLive)
                 live_.stop();
-            message_ = "Recording saved: " + record_path_;
+            message_ = (ok ? "Recording saved: " : "Recording cut, disk full? ") + record_path_;
             return;
         }
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));
         if (!sel)
             return;
-        char stamp[32];
-        time_t now = time(nullptr);
-        strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", localtime(&now));
+        const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M%S", time(nullptr));
         sel->setTitle("Record all traffic to and from the Virus");
-        sel->setDefaultSaveName((std::string("TI-Revive-capture-") + stamp + ".txt").c_str());
+        sel->setDefaultSaveName(("TI-Revive-capture-" + stamp + ".txt").c_str());
         sel->setDefaultExtension(CFileExtension("Text", "txt"));
         bool shown = sel->run([this](CNewFileSelector *s) {
             if (!s->getNumSelectedFiles())
@@ -270,11 +250,9 @@ private:
         auto sel = owned(CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectSaveFile));
         if (!sel)
             return;
-        char stamp[32];
-        time_t now = time(nullptr);
-        strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M", localtime(&now));
+        const std::string stamp = vti::cc::local_time("%Y-%m-%d-%H%M", time(nullptr));
         sel->setTitle("Save logs for a bug report");
-        sel->setDefaultSaveName((std::string("TI-Revive-logs-") + stamp + ".txt").c_str());
+        sel->setDefaultSaveName(("TI-Revive-logs-" + stamp + ".txt").c_str());
         sel->setDefaultExtension(CFileExtension("Text", "txt"));
         bool shown = sel->run([this](CNewFileSelector *s) {
             if (!s->getNumSelectedFiles())
@@ -292,9 +270,9 @@ private:
 
 } // namespace
 
-CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back)
+CViewContainer *make_nerd_page(const std::string &version, std::function<void()> back, std::function<void()> options)
 {
-    auto *p = new NerdPage(version, std::move(back));
+    auto *p = new NerdPage(version, std::move(back), std::move(options));
     p->setVisible(false);
     return p;
 }

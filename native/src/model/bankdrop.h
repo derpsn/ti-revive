@@ -157,6 +157,13 @@ public:
     // another store into RAM (SAVE, a bank read again): an undo would now write over newer patches
     void forget() { undo_.clear(), redo_.clear(), lib_ = -1, lib_undo_.clear(), lib_redo_.clear(); }
 
+    // library `lib` was read again from its file: an undo of an operation on its old patches is stale
+    void forget_library(int lib)
+    {
+        if (lib_ == lib)
+            forget();
+    }
+
     // a library operation is the last operation (E298 (L4): the original undoes those too): library `lib` was
     // `before` and is now `after`; replaces a RAM undo
     void remember_library(int lib, std::vector<Patch> before, std::vector<Patch> after)

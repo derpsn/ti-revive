@@ -4,11 +4,21 @@
 #include "model/patchhistory.h"
 #include "model/remotedevice.h"
 #include "model/utf8.h"
+#include "cc/settings.h"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <mutex>
 #include <sstream>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX // std::min/max, not the windows.h macros
+#endif
+#include <windows.h>
+#include <shlobj.h>
+#endif
 
 namespace vti {
 
@@ -19,6 +29,15 @@ namespace {
 std::string lower_ext(const fs::path &p)
 {
     return ascii_lower(u8str(p.extension()));
+}
+
+// FNV-1a, 64 bit: tells one content of a library file from another (PatchLibrary::print)
+uint64_t content_print(const std::vector<uint8_t> &d)
+{
+    uint64_t h = 14695981039346656037ull;
+    for (uint8_t b : d)
+        h = (h ^ b) * 1099511628211ull;
+    return h;
 }
 } // namespace
 
@@ -36,27 +55,32 @@ bool load_library_file(const std::string &path, PatchLibrary &lib, const std::ve
     if (!u8read(path, d, (size_t)64 << 20)) // a bank is ~70 KB; a .syx of 128 x 524 bytes far less than the cap
         return false;
     lib.path = path;
+    lib.print = content_print(d);
     lib.dumps.clear();
-    lib.skipped = 0;
+    lib.skipped = lib.other = 0;
     lib.skip_why.clear();
     auto skip = [&](const std::string &why) { // the reason goes into the log line (#36: a .syx we did not have)
         lib.skipped++;
         lib.skip_why[why]++;
     };
     std::vector<std::vector<uint8_t>> found; // in file order
+    int singles = 0; // complete single dumps, kept or skipped
     // SysEx single dumps anywhere in the file (SMF sysex events or raw .syx): 00 20 33 01 <dev> 10 ... F7
     for (size_t i = 0; i + 8 < d.size(); i++) {
         if (!(d[i] == 0x00 && d[i + 1] == 0x20 && d[i + 2] == 0x33 && d[i + 3] == 0x01 && d[i + 5] == 0x10))
             continue;
         // ends at the first status byte: a dump cut off before its F7 does not run into the next one
         auto end = std::find_if(d.begin() + i, d.end(), [](uint8_t b) { return b & 0x80; });
-        if (end == d.end())
+        if (end == d.end()) { // the file ends inside the dump
+            skip("cut off");
             break;
+        }
         if (*end != 0xF7) { // a status byte inside (damaged or foreign file): never on the wire
             skip("a byte above 0x7F");
             i = end - d.begin(); // the next dump's header may follow this byte (its F0)
             continue;
         }
+        singles++;
         std::vector<uint8_t> m = {0xF0};
         m.insert(m.end(), d.begin() + i, end + 1);
         // other sizes are skipped like the original's decoder does (E356). A version we know no format for stays out
@@ -82,6 +106,10 @@ bool load_library_file(const std::string &path, PatchLibrary &lib, const std::ve
         }
         i = end - d.begin();
     }
+    // every SysEx ends with F7; counted after the file and track headers, whose lengths may hold that byte. One in a
+    // foreign file's delta time counts too: at worst a .bak too many
+    const size_t events = d.size() >= 22 && std::equal(d.begin(), d.begin() + 4, "MThd") ? 22 : 0;
+    lib.other = std::max(0, (int)std::count(d.begin() + events, d.end(), 0xF7) - singles);
     // the original shows each patch at its program byte (byte 8), gaps stay empty (E298); when the bytes repeat
     // (other tools' exports, several banks in one file) the file order, as before
     std::vector<bool> used(128, false);
@@ -121,7 +149,7 @@ std::vector<PatchLibrary> load_libraries(const std::string &dir, const std::vect
         if (!e.is_regular_file(fe))
             continue;
         const std::string ext = lower_ext(e.path());
-        if (ext != ".mid" && ext != ".syx")
+        if (ext != ".mid" && ext != ".midi" && ext != ".syx") // as importable_library
             continue;
         PatchLibrary lib;
         if (!load_library_file(u8str(e.path()), lib, page_b))
@@ -196,7 +224,7 @@ LibraryImport import_library(const std::string &src, const std::string &dir, con
         const std::string name = n == 1 ? stem : stem + " " + std::to_string(n);
         const fs::path mid = folder / u8path(name + ".mid"), syx = folder / u8path(name + ".syx");
         bool taken = false;
-        for (const fs::path &p : {mid, syx}) { // both would be listed as `name`
+        for (const fs::path &p : {mid, syx, folder / u8path(name + ".midi")}) { // all would be listed as `name`
             if (!fs::exists(p, ec))
                 continue;
             taken = true;
@@ -220,7 +248,7 @@ LibraryImport import_library(const std::string &src, const std::string &dir, con
                 r.error = "Cannot write file";
                 return r;
             }
-        } else if (!fs::copy_file(from, to, ec)) {
+        } else if (std::vector<uint8_t> d; !u8read(src, d) || !u8write_atomic(u8str(to), d)) { // whole or not at all
             r.error = "Cannot copy file";
             return r;
         }
@@ -242,22 +270,30 @@ std::string library_file_name(const std::string &chosen)
     return ends(".mid") ? chosen : chosen + ".mid";
 }
 
+int listed_library(const std::vector<std::string> &paths, const std::string &path)
+{
+    const auto it = std::find(paths.begin(), paths.end(), path);
+    if (it != paths.end())
+        return (int)(it - paths.begin());
+    const fs::path p = u8path(path);
+    for (size_t i = 0; i < paths.size(); i++) {
+        std::error_code ec;
+        if (fs::equivalent(u8path(paths[i]), p, ec))
+            return (int)i;
+    }
+    return -1;
+}
+
 bool write_empty_library(const std::string &path, std::string &error)
 {
     // byte for byte the original's empty file (Virus Control 0x180065900 writes it): the end of track at delta 120
-    static const uint8_t empty[] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
-                                    'M', 'T', 'r', 'k', 0, 0, 0, 4, 0x78, 0xFF, 0x2F, 0x00};
-    std::ofstream o(u8path(path), std::ios::binary | std::ios::trunc);
-    o.write((const char *)empty, sizeof empty);
-    o.close();
-    if (!o) {
-        error = "cannot write " + path;
-        return false;
-    }
-    return true;
+    static const std::vector<uint8_t> empty = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+                                              'M', 'T', 'r', 'k', 0, 0, 0, 4, 0x78, 0xFF, 0x2F, 0x00};
+    return u8write_atomic(path, empty, &error); // a library of that name stays whole when the disk is full
 }
 
-bool save_library(const PatchLibrary &lib, std::string &error)
+// the content save_library writes for `lib`; false: refused, `error` says why
+static bool library_bytes(const PatchLibrary &lib, std::vector<uint8_t> &f, std::string &error)
 {
     std::vector<uint8_t> trk;
     auto varlen = [&](uint32_t v) {
@@ -288,13 +324,19 @@ bool save_library(const PatchLibrary &lib, std::string &error)
     }
     varlen(120);
     trk.insert(trk.end(), {0xFF, 0x2F, 0x00});
-    std::vector<uint8_t> f = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60, 'M', 'T', 'r', 'k'};
+    f = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 0x60, 'M', 'T', 'r', 'k'};
     for (int s = 24; s >= 0; s -= 8)
         f.push_back((uint8_t)(trk.size() >> s));
     f.insert(f.end(), trk.begin(), trk.end());
     if (lower_ext(u8path(lib.path)) == ".syx")
         f = std::move(syx);
-    return u8write_atomic(lib.path, f, &error);
+    return true;
+}
+
+bool save_library(const PatchLibrary &lib, std::string &error)
+{
+    std::vector<uint8_t> f;
+    return library_bytes(lib, f, error) && u8write_atomic(lib.path, f, &error);
 }
 
 std::string xdg_documents_dir(const std::string &home, const std::string &user_dirs)
@@ -320,24 +362,75 @@ std::string xdg_documents_dir(const std::string &home, const std::string &user_d
     return {};
 }
 
-bool commit_library(const PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
-                    const std::vector<std::vector<uint8_t>> &after, std::string &error)
+bool refresh_library(PatchLibrary &lib, const std::vector<uint8_t> &page_b)
 {
-    PatchLibrary out = lib;
-    out.dumps = after;
-    if (!save_library(out, error))
-        return false;
-    cur = after;
-    return true;
+    std::error_code ec;
+    return load_library_file(lib.path, lib, page_b) || (!fs::exists(u8path(lib.path), ec) && !ec);
 }
 
-std::string library_dir()
+// the library file at `path`, content `print`, copied beside it under a name load_libraries does not list
+static bool keep_original(const std::string &path, uint64_t print, std::string &error)
+{
+    std::vector<uint8_t> d, there;
+    if (!u8read(path, d) || content_print(d) != print) {
+        error = "the file changed while it was saved";
+        return false;
+    }
+    for (int n = 1; n < 100; n++) {
+        const std::string bak = path + (n == 1 ? "" : "." + std::to_string(n)) + ".bak";
+        std::error_code ec;
+        if (!fs::exists(u8path(bak), ec) && !ec)
+            return u8write_atomic(bak, d, &error);
+        if (u8read(bak, there) && there == d)
+            return true;
+    }
+    error = "no free name for the backup";
+    return false;
+}
+
+LibraryWrite commit_library(PatchLibrary &lib, std::vector<std::vector<uint8_t>> &cur,
+                            const std::vector<std::vector<uint8_t>> &after, std::string &error,
+                            const std::vector<uint8_t> &page_b)
+{
+    // the instances in one DAW take turns. shortcut: another process can still write between the check and the rename
+    // below (milliseconds); a lock file beside the library if that ever happens to someone
+    static std::mutex one_at_a_time;
+    std::lock_guard<std::mutex> lk(one_at_a_time);
+    PatchLibrary disk;
+    disk.path = lib.path, disk.print = lib.print; // what stays when the file is gone
+    if (!refresh_library(disk, page_b)) {
+        error = "the file cannot be read";
+        return LibraryWrite::Failed;
+    }
+    if (disk.print != lib.print) {
+        error = "the file was changed by another instance or program, loaded again";
+        cur = std::move(disk.dumps);
+        lib.print = disk.print;
+        return LibraryWrite::Changed;
+    }
+    PatchLibrary out;
+    out.path = lib.path, out.dumps = after;
+    std::vector<uint8_t> f;
+    if (!library_bytes(out, f, error) || (disk.skipped + disk.other > 0 && !keep_original(lib.path, disk.print, error)) ||
+        !u8write_atomic(lib.path, f, &error))
+        return LibraryWrite::Failed;
+    cur = after;
+    lib.print = content_print(f);
+    return LibraryWrite::Written;
+}
+
+std::string documents_library_dir()
 {
     const std::string tail = "/Access Music/Virus TI/Patches";
     std::vector<std::string> c;
 #ifdef _WIN32
-    const std::string up = u8env("USERPROFILE"); // UTF-8: the user name can be outside the ANSI code page
-    if (!up.empty())
+    // the Documents folder Windows names, like the original's {mydocuments} (E307): a Documents folder moved to D:
+    // is followed (#76); %USERPROFILE%\Documents only when Windows names none. Wide + narrow: UTF-8 user names
+    wchar_t docs[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, docs)))
+        c.push_back(narrow(docs) + tail);
+    const std::string up = u8env("USERPROFILE");
+    if (c.empty() && !up.empty())
         c.push_back(up + "/Documents" + tail);
 #else
     if (const char *home = getenv("HOME")) {
@@ -365,19 +458,41 @@ std::string library_dir()
     return c.empty() ? std::string() : c.front();
 }
 
+std::string library_dir()
+{
+    const std::string store = cc::setting("library-store");
+    return store.empty() ? documents_library_dir() : store;
+}
+
+// `dir` is `root` or lies inside it, compared as written (shortcut: case and links not resolved on Windows/macOS,
+// so a differently written same folder is listed twice; resolve with fs::equivalent of u8path() if users run into it)
+static bool same_or_inside(const std::string &dir, const std::string &root)
+{
+    auto norm = [](const std::string &x) {
+        std::string g = u8generic(u8path(x).lexically_normal());
+        return g.empty() || g.back() == '/' ? g : g + '/';
+    };
+    const std::string d = norm(dir), r = norm(root);
+    return d.compare(0, r.size(), r) == 0;
+}
+
 std::vector<LibraryRoot> library_roots_for(const std::string &personal, const std::string &user,
-                                           const std::string &shared)
+                                           const std::string &shared, const std::vector<std::string> &more)
 {
     const std::string tail = "/Access Music/Virus TI/Patches";
     std::vector<LibraryRoot> r;
-    auto add = [&r](const char *menu, const std::string &dir) {
-        if (dir.empty() || std::any_of(r.begin(), r.end(), [&](const LibraryRoot &x) { return x.dir == dir; }))
+    auto add = [&r](const char *menu, const std::string &dir, bool inside) {
+        if (dir.empty() || std::any_of(r.begin(), r.end(), [&](const LibraryRoot &x) {
+                return inside ? same_or_inside(dir, x.dir) : x.dir == dir;
+            }))
             return;
         r.push_back({menu, dir});
     };
-    add("Personal Libraries", personal);
-    add("User Libraries", user.empty() ? user : user + tail);
-    add("Public Libraries", shared.empty() ? shared : shared + tail);
+    add("Personal Libraries", personal, false);
+    add("User Libraries", user.empty() ? user : user + tail, false);
+    add("Public Libraries", shared.empty() ? shared : shared + tail, false);
+    for (auto &d : more)
+        add("Personal Libraries", d, true);
     return r;
 }
 
@@ -392,7 +507,55 @@ std::vector<LibraryRoot> library_roots()
         user = std::string(home) + "/Library/Application Support";
     shared = "/Library/Application Support";
 #endif
-    return library_roots_for(library_dir(), user, shared);
+    std::vector<std::string> more;
+    const std::string store = library_dir(), docs = documents_library_dir();
+    if (docs != store) // the user's own save place: the Documents folder's libraries stay listed (#76)
+        more.push_back(docs);
+    for (auto &d : more_library_folders())
+        more.push_back(d);
+    return library_roots_for(store, user, shared, more);
+}
+
+std::vector<std::string> more_library_folders()
+{
+    const cc::Settings s = cc::load_settings(); // one read for all lines
+    std::vector<std::string> f;
+    for (int i = 1;; i++) {
+        auto it = s.find("library-folder-" + std::to_string(i));
+        if (it == s.end() || it->second.empty())
+            return f;
+        f.push_back(it->second);
+    }
+}
+
+bool set_more_library_folders(const std::vector<std::string> &folders, std::string &error)
+{
+    const size_t had = more_library_folders().size();
+    cc::Settings ch;
+    for (size_t i = 0; i < std::max(had, folders.size()); i++)
+        ch["library-folder-" + std::to_string(i + 1)] = i < folders.size() ? folders[i] : "";
+    return ch.empty() || cc::set_settings(ch, error);
+}
+
+std::vector<std::string> numbered_library_names(const std::vector<std::string> &names)
+{
+    std::map<std::string, int> count, seen;
+    for (auto &n : names)
+        count[n]++;
+    std::vector<std::string> out;
+    for (auto &n : names)
+        out.push_back(count[n] > 1 ? n + " (" + std::to_string(++seen[n]) + ")" : n);
+    return out;
+}
+
+std::vector<size_t> library_order(const std::vector<std::string> &names)
+{
+    std::vector<size_t> o(names.size());
+    std::vector<std::string> key;
+    for (size_t i = 0; i < names.size(); i++)
+        o[i] = i, key.push_back(ascii_lower(names[i]));
+    std::stable_sort(o.begin(), o.end(), [&key](size_t a, size_t b) { return key[a] < key[b]; });
+    return o;
 }
 
 } // namespace vti

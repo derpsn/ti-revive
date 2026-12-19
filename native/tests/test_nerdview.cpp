@@ -101,3 +101,16 @@ TEST(nerdview_client_names_shown_as_products)
     CHECK(shown_client_names("TI Revive Virus Audio (ASIO), tirevive-cc") == "TI Revive Audio (ASIO), tirevive-cc");
     CHECK(shown_client_names("-") == "-");
 }
+
+// review item 59: scrolled up in a log of 2000 lines or more, the view slid with every new line: the read is as long as
+// before, so no line counted as new
+TEST(nerdview_new_lines_in_a_full_log_are_counted)
+{
+    using V = std::vector<std::string>;
+    CHECK_EQ(added_lines(V{"a", "b", "c"}, V{"b", "c", "d"}), 1);
+    CHECK_EQ(added_lines(V{"a", "b"}, V{"a", "b", "c", "d"}), 2); // not full yet
+    CHECK_EQ(added_lines(V{"a", "a", "a"}, V{"a", "a", "b"}), 1);
+    CHECK_EQ(added_lines(V{"a", "b"}, V{"a", "b"}), 0);
+    CHECK_EQ(added_lines(V{"a", "b", "c"}, V{"x"}), 0); // rotated: another file
+    CHECK_EQ(added_lines(V{}, V{"a"}), 0);
+}

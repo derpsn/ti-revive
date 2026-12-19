@@ -4,9 +4,8 @@ extern "C" {
 #include "devslot.h"
 #include "owneruid.h"
 #ifndef _WIN32
-extern "C" {
+#include "posixutil.h"
 #include "sendtimeout.h"
-}
 #endif
 #include "vtiproto.h"
 }
@@ -224,14 +223,20 @@ static bool start_broker(int slot)
     posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
     char sfx[4], log[64], num[4];
     vti_slot_suffix(sfx, slot);
-    snprintf(log, sizeof log, "/tmp/tirevive-broker%s.log", sfx); // Virus N of several: its own log (#45)
+    vti_broker_log_path(log, sizeof log, (unsigned)getuid(), sfx); // Virus N of several: its own log (#45)
     snprintf(num, sizeof num, "%d", slot);
-    posix_spawn_file_actions_addopen(&fa, 2, log, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0644); // /tmp: no symlink (review A16)
+    const int lfd = vti_log_open(log, (unsigned)getuid());
+    if (lfd >= 0) // else the broker runs without a log (an open that failed in the spawn kept it from starting, C3)
+        posix_spawn_file_actions_adddup2(&fa, lfd, 2);
+    else
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
     pid_t pid;
     char *argv[] = {(char *)path, (char *)"-slot", num, nullptr};
     int e = posix_spawn(&pid, path, &fa, &at, argv, environ);
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
+    if (lfd >= 0)
+        close(lfd);
     if (e)
         return false;
     std::thread([pid] { // reap it when it exits (no zombie in the DAW's process tree)
@@ -381,11 +386,14 @@ void Broker::close_locked()
     if (reader_.joinable())
         reader_.join();
     // under the write lock: a control() or write() of another thread (sync thread, editor) never writes to a released
-    // or reused handle (review 2026-10-19 M7); woken first, so a write stuck on a broker that stopped reading fails
-    // instead of holding the lock
-    if (fd_ >= 0)
-        os_wake(fd_);
-    std::lock_guard<std::mutex> g(wr_);
+    // or reused handle (review 2026-10-19 M7); woken until then, so a write stuck on a broker that stopped reading
+    // fails instead of holding the lock (repeated as above)
+    while (!wr_.try_lock()) {
+        if (fd_ >= 0)
+            os_wake(fd_);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    std::lock_guard<std::mutex> g(wr_, std::adopt_lock);
     if (fd_ >= 0) {
         os_release(fd_);
         fd_ = -1;
@@ -615,8 +623,8 @@ void Broker::read_loop()
                 observe_(h.type, buf.data(), h.len);
             break;
         }
-        case VTIMSG_INFO: { // "key=value" fields separated by tabs: keep the version
-            std::string t((const char *)buf.data(), h.len), key = "version=";
+        case VTIMSG_INFO: { // "key=value" fields separated by tabs: the version and the hubs above the Virus (E660)
+            std::string t((const char *)buf.data(), h.len), key = "version=", hub = "hub=", hubs;
             for (size_t at = 0; at <= t.size();) {
                 size_t end = t.find('\t', at);
                 std::string f = t.substr(at, end == std::string::npos ? std::string::npos : end - at);
@@ -624,10 +632,14 @@ void Broker::read_loop()
                     std::lock_guard<std::mutex> g(info_mu_);
                     broker_version_ = f.substr(key.size());
                 }
+                if (f.compare(0, hub.size(), hub) == 0)
+                    hubs = f.substr(hub.size());
                 if (end == std::string::npos)
                     break;
                 at = end + 1;
             }
+            std::lock_guard<std::mutex> g(info_mu_); // every INFO has the whole state: none = on the computer's port
+            usb_hubs_ = hubs;
             break;
         }
         case VTIMSG_FLASHINFO_REPLY:

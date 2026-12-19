@@ -149,10 +149,15 @@ Access is installed or registered. These are the files it loads:
 ### Editor size
 - The editor's size = the original layout (907 x 513) x the display scale the host reports
   (`IPlugViewContentScaleSupport`: Windows/Linux hosts pass e.g. 1.5 at 150 % display scaling; macOS scales itself
-  and passes 1) x the user's choice. A right-click where there is no control opens "Size 100 % .. 200 %"; the choice
-  is kept per user as `ui-zoom` in `<plug-in folder>/settings` (`native/src/cc/settings.h`) (`VTI_NATIVE_ZOOM` overrides it for tests).
+  and passes 1) x the user's zoom. The window is resized by the host's handle (`canResize` true): the host asks
+  with `checkSizeConstraint`, which answers the nearest size with the layout's proportions between 100 and 300 %
+  (the dragged edge leads, `editor/editorsize.h`), and tells with `onSize`, which sets the zoom. The zoom is kept
+  per user as `ui-zoom` in `<plug-in folder>/settings` (`native/src/cc/settings.h`), written when the editor closes (`VTI_NATIVE_ZOOM` overrides it for tests
+  and is never saved). The right-click menu's five size steps (until 0.8.45) are gone.
 - `CFrame::setZoom` scales drawing and mouse events; the new size goes to the host with `IPlugFrame::resizeView`
-  (from `beforeSizeChange`); a host that refuses keeps the old size. No free resizing by dragging (`canResize` false).
+  (from `beforeSizeChange`; display scale changes); a host that refuses keeps the old size. While the user drags,
+  the images sharpened for the last settled scale are drawn stretched; the sharp ones for the new scale are made
+  300 ms after the last step.
 - The original images exist at one size only: enlarged they are interpolated (soft at 200 %); the displays (filter,
   envelopes) and values are drawn as lines and text and stay sharp.
 
@@ -203,6 +208,7 @@ editor or a switch to another window closes the menu. Submenus open, switch and 
 |---|---|
 | plug-in format | VST3 bundle `~/.vst3/TI Revive.vst3` (`x86_64-linux`) |
 | UI | VSTGUI on X11; uses the host's `IRunLoop` (from the plug frame or host context) and `X11::FrameConfig`; the host maps the XEmbed window |
+| Wayland | option "wayland" (off by default, Control Center Options) or `VTI_NATIVE_WAYLAND=1`: the editor says yes to `kPlatformTypeWaylandSurfaceID` only when the host offers `IWaylandHost` (plug frame, host context or `IHostApplication::createInstance`) and then opens VSTGUI's Wayland frame (`Wayland::FrameConfig` with the host's `IWaylandHost`/`IWaylandFrame`); otherwise no, and a Wayland DAW embeds the X11 editor through XWayland (#73, E652). VSTGUI 4.15.1 needs upstream's header fix for it (`patches/vstgui-wayland-build.patch`). On Wayland the menus are drawn inside the editor (no X11 popup windows), desktop file drops are not offered (VSTGUI has none there) and the X pixmap copies (drawing speed below) are off. Test: `gui_wayland_answer` (nativehost `--wayland-host`). |
 | menus | our own popup (above) in override-redirect X11 windows (`popupwindow_x11.cpp`); the work area is that of the monitor at the menu (`src/editor/workarea.h`): mutter's `_GTK_WORKAREAS_D<n>`, else the RandR monitors cut to `_NET_WORKAREA`, else `_NET_WORKAREA` |
 | drawing speed | VSTGUI keeps bitmaps as CPU (cairo image) surfaces and uploads their pixels on every draw into the X back buffer - ~70 ms per full repaint on a real X server/XWayland. The editor keeps X pixmap copies of all bitmaps (`cairo_surface_create_similar` on the frame window) and caches the static layer (backgrounds, panels, labels) as a pixmap; repaints become server-side composites (GPU with glamor): full repaint ~1-7 ms, knob step < 1 ms. `VTI_NATIVE_NO_PIXMAPS=1` disables the copies |
 | broker | systemd user socket `$XDG_RUNTIME_DIR/vtibroker-<uid>.sock` (`/tmp` until 0.8.45; starts on demand, exits after 30 s idle) |

@@ -404,6 +404,15 @@ const AccessFiles::Embedded &AccessFiles::embedded() const
 #define FIX_32BIT "run TI Revive's install.sh again"
 #endif
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+// $name, else `sub` in the home folder ("" without one); set but empty counts as not set (XDG base directories)
+static std::string env_or_home(const char *name, const char *sub)
+{
+    const std::string v = u8env(name), home = u8env("HOME");
+    return !v.empty() ? v : home.empty() ? "" : home + sub;
+}
+#endif
+
 std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::string &error)
 {
     std::vector<std::string> cands;
@@ -411,7 +420,6 @@ std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::str
         cands.push_back(hint);
     if (const std::string e = u8env("VTI_ACCESS_DIR"); !e.empty())
         cands.push_back(e);
-    const char *home = std::getenv("HOME");
     const std::string common = "Access Music/Virus TI/Common";
 #if defined(_WIN32)
     for (const char *pf : {"ProgramW6432", "ProgramFiles"})
@@ -422,7 +430,7 @@ std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::str
 #else
     // TI Revive's Linux installer writes the folder it installed the Access software to (any Wine prefix): a DAW
     // started from the desktop does not see WINEPREFIX
-    std::string conf = std::getenv("XDG_CONFIG_HOME") ? std::getenv("XDG_CONFIG_HOME") : (home ? std::string(home) + "/.config" : "");
+    std::string conf = env_or_home("XDG_CONFIG_HOME", "/.config");
     if (!conf.empty())
         if (FILE *f = std::fopen((conf + "/tirevive/access-dir").c_str(), "r")) {
             char line[1024] = {};
@@ -435,7 +443,7 @@ std::unique_ptr<AccessFiles> AccessFiles::open(const std::string &hint, std::str
             }
             std::fclose(f);
         }
-    std::string prefix = std::getenv("WINEPREFIX") ? std::getenv("WINEPREFIX") : (home ? std::string(home) + "/.wine" : "");
+    std::string prefix = env_or_home("WINEPREFIX", "/.wine");
     if (!prefix.empty())
         cands.push_back(prefix + "/drive_c/Program Files/" + common);
 #endif
@@ -490,8 +498,7 @@ std::unique_ptr<AccessFiles> AccessFiles::open_control_center(std::string &error
     cands.push_back("/Library/Application Support/Access Music/Virus TI/Common/Virus Control Center Resources");
     cands.push_back("/Applications/Access Music/Virus TI/Virus Control Center.app/Contents/Resources");
 #else
-    const char *home = std::getenv("HOME");
-    std::string prefix = std::getenv("WINEPREFIX") ? std::getenv("WINEPREFIX") : (home ? std::string(home) + "/.wine" : "");
+    std::string prefix = env_or_home("WINEPREFIX", "/.wine");
     if (!prefix.empty())
         cands.push_back(fs::path(prefix) / "drive_c/Program Files/Access Music/Virus TI/Common" / exe);
 #endif

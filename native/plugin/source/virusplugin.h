@@ -9,6 +9,7 @@
 #include "access/library.h"
 #include "device/audioin.h"
 #include "editor/editormodel.h"
+#include "editor/modernlayout.h"
 #include "editor/lcdhover.h"
 #include "editor/infopage.h"
 #include "editor/setuptips.h"
@@ -17,6 +18,9 @@
 #include "device/broker.h"
 #include "device/keepalive.h"
 #include "device/markerscan.h"
+#include "device/out2route.h"
+#include "model/nowms.h"
+#include "model/hostlog.h"
 #include "device/memsync.h"
 #include "device/answerwatch.h"
 #include "device/bankcheck.h"
@@ -86,10 +90,17 @@
 #include <unordered_map>
 #include <set>
 #include <chrono>
+#include <cstdlib>
 #include <thread>
 #include <vector>
 
 namespace vti {
+
+inline bool env_debug()
+{
+    static const bool on = getenv("VTI_NATIVE_DEBUG") != nullptr; // read once (called on hot paths)
+    return on;
+}
 
 struct SkinPictures; // viruseditor.cpp
 
@@ -277,6 +288,8 @@ public:
     void log(const char *fmt, ...);
     // the broker's release version from its INFO message ("" from older brokers): PATCH UTILITY > INFO (E189)
     std::string broker_version() const { return broker_.broker_version(); }
+    // the USB hubs between the Virus and the computer from the broker's INFO ("" = none; hubpath.h, E660)
+    std::string usb_hubs() const { return broker_.usb_hubs(); }
     // the Virus' OS version from its flash ("" until read, or from an older broker)
     std::string tios() const
     {
@@ -293,8 +306,8 @@ public:
     bool flash_read() const { return flash_read_.load(); }
 
 private:
-    std::atomic<int> rate_req_{0};                       // a rate request for the worker (0 = none)
-    std::atomic<unsigned> rate_req_seq_{0}, rate_done_seq_{0}; // requests made / handled
+    std::atomic<uint64_t> rate_req_{0}; // a rate request for the worker: its number << 32 | the rate (0 = none)
+    std::atomic<unsigned> rate_req_seq_{0}, rate_done_seq_{0}; // the last request's number / the last one handled
     mutable std::mutex info_mu_;
     std::string tios_;
     std::vector<uint8_t> flash_;
@@ -425,6 +438,8 @@ private:
     std::atomic<bool> go_{false};
     std::thread worker_;
     void run();
+    // sender thread: 2 s until the next try, the state kept current; drop_events: what process() queued meanwhile goes
+    void idle_wait_2s(bool drop_events);
     void check_presence(); // worker: the Virus went away / came back
     void report_status();  // worker: the status page from presence, the other program and the other instance
 };
@@ -465,7 +480,10 @@ public:
 
     // editor support (viruseditor.cpp)
     const AccessFiles &files() const { return *files_; }
-    const EditorLayout &layout() const { return layout_; }
+    const EditorLayout &layout() const { return modern_skin_ ? modern_layout_ : layout_; }
+    bool modern_skin() const { return modern_skin_; } // the editor's look; the UI thread switches it (Settings page)
+    // the Settings page: the other skin for the next editor view (the caller rebuilds its view); not saved here
+    void set_modern_skin(bool on);
     // the skin's decoded pictures, kept for the instance's life like the original's KBitmapManager (E638): a
     // reopened editor draws at once instead of decoding them again (#37). UI thread only; let go in terminate()
     std::shared_ptr<SkinPictures> skin_pictures;
@@ -555,6 +573,31 @@ public:
     bool comparing(int part);
     // Randomize (randomizer.h): the part's unlocked sections by Randomizer::kAmounts[amount], one dump, one undo step
     bool randomize(int part, int amount);
+    // Sound School (editor/soundschool.h), the Randomize path: the part's sound as it is now (the copy a lesson can
+    // put back), raw values put into a single dump, and a copy put back - each one dump to the part's edit buffer and
+    // one undo step named `label`. lesson_set puts the values onto the init patch (not the part's sound: a step sounds
+    // the same whatever the part held, user 2026-12-16), one by one in their order (a later value on the same byte
+    // wins); returns how many of the values in the result the part has now (fewer than `total`: locked sections kept
+    // theirs; `total` leaves out an earlier value a later one replaced), -1 = nothing sent (a value that is not a dump
+    // parameter or out of its range); `changed`: the sound is different from before.
+    std::vector<uint8_t> lesson_copy(int part) { return part_dump(part); }
+    int lesson_set(int part, const std::vector<std::pair<std::string, int>> &values, const std::string &label,
+                   bool &changed, int &total);
+    // Sound School's "Play a note" (the Virus may have no keys): a note on / off on the part's channel (part n listens
+    // on channel n), sent as the editor's queued messages like Panic. One note at most: a new one ends the last;
+    // false when no Virus is connected.
+    bool lesson_note(int part, bool on);
+    // nothing of the editor's queued messages left to write (no dump in pieces, none waiting or unconfirmed): a note
+    // sent now comes after the last dump (queued notes may go between a dump's pieces, R12-8)
+    bool lesson_settled() const { return !out_ || (!out_->dumping() && !out_->busy()); }
+    // a parameter of the part's single dump (the rest are the editor's own values: page, tabs)
+    bool patch_param(const std::string &path) const { return dump_paths_.count(path) > 0; }
+    bool lesson_restore(int part, const std::vector<uint8_t> &copy, const std::string &label);
+    // Listen (Before / After): a copy back to the part's edit buffer, one dump, no undo step (a comparison, not an
+    // edit; Undo keeps the Set step)
+    bool lesson_hear(int part, const std::vector<uint8_t> &copy);
+    // Show me: one value as the editor's knob would send it, no undo step of its own
+    void lesson_turn(int part, const std::string &path, int value);
     int selected_part() { return ui_value(layout_.frame_parameter, -1); }
     bool has_init_patch() const { return init_single_.size() == 524; } // set once in initialize()
     // the "No Virus TI can be found" page's hint: another Virus driver installed (macOS, E366); set once in initialize()
@@ -599,7 +642,7 @@ public:
     LibraryImport import_library_file(const std::string &src, int &library);
     // a short note in the LCD (two lines, no part, no [stored value]) - e.g. what a file drop did
     void lcd_message(const std::string &line1, const std::string &line2);
-    void library_saved(bool ok, const std::string &name, const std::string &err, const std::string &what);
+    void library_saved(LibraryWrite r, const std::string &name, const std::string &err, const std::string &what);
     // a hint while a file is dragged over the browser: on saves the LCD, off restores it (unless a message came)
     void lcd_hint(bool on, const std::string &line1 = {}, const std::string &line2 = {});
     // does a stored patch have category `cat` (filter menu index, 0 = any) and contain `q` in its name?
@@ -608,6 +651,7 @@ public:
     bool results_step(int dir);                          // previous / next results page (false: none)
     std::string results_title();
     void update_results();
+    std::vector<std::pair<int, int>> searched_banks(); // bank, patches; takes banks_mu_
     void warm_categories(); // background: fill the category cache
     std::atomic<bool> stop_warm_{false}; // terminate(): stops the bank sync and the category pass
     // the host plays (transport running or notes): steady_clock milliseconds of the last activity (audio thread)
@@ -615,10 +659,6 @@ public:
     std::atomic<int> sync_eta_s_{-1};       // see sync_eta()
     int marker_retries_ = 0; // process(): sync pings sent again after "no marker"
     ResyncTimer resync_;     // process(): VTI_NATIVE_RESYNC test switch (S094, E491), off by default
-    static int64_t now_ms()
-    {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    }
     bool wait_until_quiet(); // the bank sync's before_request: waits until a dump in pieces is out
     void wait_virus_ready(); // the bank sync thread at start-up / takeover: probe, then the sync marker (see .cpp)
     void set_sync_progress(int v);   // the original's "Syncing memory" page: 0..126 shown, 127 hidden
@@ -640,10 +680,10 @@ public:
                 n = std::max(n, kv.first + 1);
         return n;
     }
-    int library_count() { std::lock_guard<std::mutex> lk(banks_mu_); return (int)lib_names_.size(); }
-    std::string library_name(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_names_.size() ? lib_names_[i] : ""; }
+    int library_count() { std::lock_guard<std::mutex> lk(banks_mu_); return (int)libs_.size(); }
+    std::string library_name(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)libs_.size() ? libs_[i].name : ""; }
     // the menu a library is listed in ("Personal Libraries", "User Libraries", "Public Libraries", E307)
-    std::string library_root(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)lib_roots_.size() ? lib_roots_[i] : ""; }
+    std::string library_root(int i) { std::lock_guard<std::mutex> lk(banks_mu_); return i < (int)libs_.size() ? libs_[i].root : ""; }
     // the menus to show, in the original's order: "Personal Libraries" always (it has "Create Empty Library"), the
     // others when they hold a library
     std::vector<std::string> library_menus()
@@ -651,7 +691,7 @@ public:
         std::lock_guard<std::mutex> lk(banks_mu_);
         std::vector<std::string> m = {"Personal Libraries"};
         for (const char *r : {"User Libraries", "Public Libraries"})
-            if (std::find(lib_roots_.begin(), lib_roots_.end(), r) != lib_roots_.end())
+            if (std::any_of(libs_.begin(), libs_.end(), [&](const Library &l) { return l.root == r; }))
                 m.push_back(r);
         return m;
     }
@@ -761,6 +801,7 @@ public:
 
 private:
     void shutdown(); // terminate() and the destructor: threads, timers and the worker stop (idempotent)
+    void reset_members(); // initialize(): an object used a second time starts like a new one
     struct Mapped {
         std::string path;
         int part = 0; // 0-based
@@ -780,7 +821,9 @@ private:
     RemoteDevice dev_, ed_;
     std::unique_ptr<AccessFiles> files_;
     const DeviceType type_; // TI or Snow plug-in (E361)
-    EditorLayout layout_;
+    EditorLayout layout_;        // the original's, never changed after load (the worker reads its frame_parameter)
+    EditorLayout modern_layout_; // layout_ with the Modern skin's patches, built when first shown
+    bool modern_skin_ = false;   // load and the UI thread only
     std::vector<float> osc_waves_;
     bool osc_waves_read_ = false;
     std::unique_ptr<Conditions> cond_;
@@ -843,7 +886,7 @@ private:
     std::vector<KnobTemplate> knob_templates_;
     bool knob_templates_read_ = false;
     void load_remote_templates();
-    void save_remote_templates(); // remote_mu_ held
+    bool edit_remote_templates(const std::function<bool(RemoteTemplates &)> &edit); // and save; remote_mu_ held
     void send_remote(const std::vector<std::vector<uint8_t>> &records); // to the Virus on cable 3 (not remote_mu_)
     void set_lcd(const std::string &param, const std::string &value, const std::string &part, const std::string &before);
     std::string search_;                                    // browser search text
@@ -851,7 +894,11 @@ private:
     std::vector<std::vector<uint8_t>> results_;             // all search results (banks_mu_)
     int results_page_ = 0;
     void show_results_page();
-    std::map<std::pair<int, int>, std::array<int, 3>> cat_cache_; // (bank, program) -> checksum, category 1, 2
+    struct PatchCategories {
+        size_t print = 0; // hash of the dump they were decoded from
+        int first = 0, second = 0;
+    };
+    std::map<std::pair<int, int>, PatchCategories> cat_cache_; // (bank, program)
     std::atomic<bool> ui_dirty_{true}, lcd_dirty_{false};
     std::atomic<int> meter_[16] = {};
     int meter_shown_[16] = {}; // editor thread
@@ -870,7 +917,13 @@ private:
     void load_reported_presets();
     std::vector<std::vector<uint8_t>> startup_messages() const; // GlobalInit + ParamInit (+ USB IO configuration)
     std::map<int, std::vector<std::vector<uint8_t>>> banks_; // RAM A..D (bank cache, see load_banks), ROM, libraries
-    std::vector<std::string> lib_names_, lib_paths_, lib_roots_; // lib_roots_: the library's menu
+    std::vector<std::string> library_paths(); // takes banks_mu_
+    struct Library {
+        std::string name, path, root; // root: the menu it is listed in
+        uint64_t print = 0;           // the file's content as last read or written here (PatchLibrary::print)
+    };
+    std::vector<Library> libs_; // library i's patches are banks_[LIB_BASE + i]
+    int add_library(Library lib, const std::vector<std::vector<uint8_t>> &dumps); // banks_mu_ held; its index
     std::mutex banks_mu_;
     void load_banks();
     std::string bank_cache_dir() const;
@@ -881,6 +934,7 @@ private:
     std::thread reconnect_thread_;
     std::mutex reconnect_mu_; // after_reconnect() starts reconnect_thread_, terminate() joins it: never both at once
     std::atomic<bool> reconnect_busy_{false}, reconnect_again_{false};
+    std::mutex probe_mu_; // ready_ and starting_ together with reconnect_again_: after_reconnect() against its thread
     std::atomic<bool> absent_at_start_{false}; // the start-up check found no Virus: its first appearance waits too
     void after_reconnect();
     void resend_to_virus(); // start-up messages + state + readiness probe, after the Virus came back or woke up
@@ -1046,7 +1100,9 @@ private:
     // a library operation: `op` makes the library's new patches from the current ones (empty = refused); the old
     // ones are kept for the undo, the file is saved
     bool edit_library(int library, const char *what, const std::function<LibraryEdit::Lib(const LibraryEdit::Lib &)> &op);
-    bool save_library_file(int library); // banks_ -> its file
+    // banks_mu_ held: `after` becomes the library's patches and file, or its patches are read again because someone
+    // else changed the file (commit_library)
+    LibraryWrite commit_bank(int library, const std::vector<std::vector<uint8_t>> &after, std::string &err);
     std::vector<uint8_t> part_dump(int part); // the part's patch as it is now (edits included)
     std::mutex sync_alert_mu_;
     std::atomic<bool> host_playing_{false}; // audio thread -> worker
@@ -1084,6 +1140,9 @@ private:
     vti::LatencyWatch latency_watch_;           // UI timer: the host's latency right? (#37, E544)
     void check_latency();
     std::vector<float> rs_src_[6]; // USB 1 L/R, USB 2 L/R, USB 3 L/R
+    // takes USB 2 while the host passes no usable Out 2, so Out 1 still plays (out2route.h, #74); one block each,
+    // sized in setupProcessing, never read
+    std::vector<float> spare_out2_[2];
     // the Virus' USB IO configuration ("Global USB/Virus Control USB IO Configuration": 0 = 2 Outs / No Input,
     // 1 = 3 Outs / No Input, 2 = 3 Outs / 1 Input), kept per computer like the original's "IO Configuration"
     // setting (0x18007ec30, E158), not per project; Out 3 carries USB 3 while it is 1 or 2 (E164)
@@ -1105,6 +1164,7 @@ private:
     ClampWatch clamp_watch_;  // audio thread: reads pulled back in every block for a second -> new timeline (E472)
     bool device_seen_ = false; // the Virus was present once (worker thread)
     std::set<std::string> dump_paths_; // parameters stored in a part's single dump (the rest: single messages)
+    int lesson_note_ch_ = -1; // the channel of Sound School's note while it sounds (lesson_note)
     std::unordered_map<std::string, size_t> state_index_; // "path#part" -> state record (state_mu_)
     const std::vector<uint8_t> *state_index_data_ = nullptr;
     size_t state_index_size_ = 0;
@@ -1143,6 +1203,7 @@ private:
     void panel_message(const std::vector<uint8_t> &msg);
     void send_state();
     void set_part_value(int part, const std::string &path, int value); // keeps the part dump in state_ current
+    void keep_in_state(int part, const std::string &path, int value); // set_part_value: the project's copy of it
 };
 
 } // namespace vti

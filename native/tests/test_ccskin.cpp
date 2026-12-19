@@ -69,5 +69,5 @@ TEST(ccskin_nesting_limited)
     int depth = 0;
     for (const std::vector<SkinNode> *n = &l.nodes; !n->empty(); n = &n->front().children)
         depth++;
-    CHECK(depth <= 64);
+    CHECK_EQ(depth, 64); // not just "at most": a layout that was not read at all passed too
 }

@@ -106,6 +106,19 @@ TEST(socket_path_in_the_runtime_dir_else_tmp)
     CHECK(!strcmp(p, "/tmp/vtibroker-1000.sock"));
 }
 
+// security review C3 (2026-12-18): /tmp/tirevive-broker.log was one file for all users of a Mac; with another user's
+// file there the open for appending failed, and the broker did not start at all
+TEST(broker_log_path_per_user_and_virus)
+{
+    char a[64], b[64];
+    vti_broker_log_path(a, sizeof a, 501, "");
+    vti_broker_log_path(b, sizeof b, 502, "-2");
+    CHECK(!strcmp(a, "/tmp/tirevive-broker-501.log"));
+    CHECK(!strcmp(b, "/tmp/tirevive-broker-502-2.log"));
+    vti_ports_log_path(a, sizeof a, 501);
+    CHECK(!strcmp(a, "/tmp/tirevive-ports-501.log"));
+}
+
 // #65: the sign-in port helper's socket (porthelper_posix.c), beside the broker's and by the same rule; Virus 1 only
 TEST(ports_socket_path_beside_the_brokers)
 {

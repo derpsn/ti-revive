@@ -1,6 +1,7 @@
 // remotedevice.cpp - see remotedevice.h. Format notes: docs/formats.md.
 #include "remotedevice.h"
 #include "bankdrop.h"
+#include "hostlog.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -48,6 +49,7 @@ bool Valuelist::parse(const std::string &s, int &v) const
 
 bool RemoteDevice::load(const std::vector<uint8_t> &xml, std::string &error)
 {
+    *this = RemoteDevice(); // a second load starts empty, like EditorLayout
     pugi::xml_document doc;
     // remotedevice.xml declares ISO-8859-1
     pugi::xml_parse_result r = doc.load_buffer(xml.data(), xml.size(), pugi::parse_default, pugi::encoding_latin1);
@@ -560,7 +562,7 @@ std::vector<std::vector<uint8_t>> RemoteDevice::init_messages(int device_id, con
         if (!m.empty())
             out.push_back(m);
         else
-            fprintf(stderr, "remotedevice: GlobalInit %s = %s not encodable\n", g.first.c_str(), g.second.c_str());
+            vti::errf("remotedevice: GlobalInit %s = %s not encodable\n", g.first.c_str(), g.second.c_str());
     }
     // like the original (E321): "Configuring Virus TI" on the Virus' display (Rise Message 7) with the message timer
     // at 100 while the parts are set up, the timer back at 1 after them
@@ -580,7 +582,7 @@ std::vector<std::vector<uint8_t>> RemoteDevice::init_messages(int device_id, con
         if (!m.empty())
             out.push_back(m);
         else
-            fprintf(stderr, "remotedevice: ParamInit %s = %s not encodable\n", pi.param.c_str(), pi.value.c_str());
+            vti::errf("remotedevice: ParamInit %s = %s not encodable\n", pi.param.c_str(), pi.value.c_str());
     }
     push("Intern Display/Messagetimer", 1);
     return out;
@@ -617,18 +619,17 @@ void RemoteDevice::update_dump(const MidiMessage &m, std::vector<uint8_t> &msg, 
 {
     if (msg.size() < dump_size(m))
         msg.resize(dump_size(m));
+    auto put = [&](const MessageByte &b, int v) {
+        if (b.mask >= 0)
+            msg[b.index] = (uint8_t)((msg[b.index] & ~b.mask) | ((v << b.shift) & b.mask));
+        else
+            msg[b.index] = (uint8_t)(v & 0x7F);
+    };
     if (values.size() == 1 && !m.field_bytes.empty()) { // one value (automation, knobs): only its bytes
         auto f = m.field_bytes.find(values.begin()->first);
-        if (f != m.field_bytes.end()) {
-            int v = values.begin()->second;
-            for (size_t i : f->second) {
-                const auto &b = m.bytes[i];
-                if (b.mask >= 0)
-                    msg[b.index] = (uint8_t)((msg[b.index] & ~b.mask) | ((v << b.shift) & b.mask));
-                else
-                    msg[b.index] = (uint8_t)(v & 0x7F);
-            }
-        }
+        if (f != m.field_bytes.end())
+            for (size_t i : f->second)
+                put(m.bytes[i], values.begin()->second);
         for (size_t i : m.checksum_bytes)
             msg[m.bytes[i].index] = (uint8_t)checksum(m.bytes[i], msg);
         return;
@@ -637,12 +638,8 @@ void RemoteDevice::update_dump(const MidiMessage &m, std::vector<uint8_t> &msg, 
         if (!is_field(b))
             continue;
         auto it = values.find(field_key(b));
-        if (it == values.end())
-            continue;
-        if (b.mask >= 0)
-            msg[b.index] = (uint8_t)((msg[b.index] & ~b.mask) | ((it->second << b.shift) & b.mask));
-        else
-            msg[b.index] = (uint8_t)(it->second & 0x7F);
+        if (it != values.end())
+            put(b, it->second);
     }
     for (auto &b : m.bytes)
         if (!b.method.empty())

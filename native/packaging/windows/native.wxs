@@ -8,7 +8,9 @@
       <Directory Id="NATIVEBUNDLE" Name="TI Revive.vst3">
         <Directory Id="NATIVECONTENTS" Name="Contents">
           <Directory Id="NATIVEBIN" Name="x86_64-win" />
-          <Directory Id="NATIVERES" Name="Resources" />
+          <Directory Id="NATIVERES" Name="Resources">
+            <Directory Id="NATIVEFONTS" Name="Fonts" />
+          </Directory>
         </Directory>
       </Directory>
       <!-- the old bundle names are also listed in src/installer-linux/install.sh, src/installer-linux/uninstall.sh,
@@ -63,6 +65,16 @@
       <!-- the CC chart of "Panel as MIDI controller" (#70), opened from the plug-in's "?" menu -->
       <Component Directory="NATIVERES">
         <File Id="nativechart" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\controller-cc.pdf" />
+      </Component>
+      <!-- the Modern skin's typeface (IBM Plex Sans, SIL Open Font License), loaded by VSTGUI from Resources\Fonts -->
+      <Component Directory="NATIVEFONTS">
+        <File Id="nativefontregular" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\Fonts\IBMPlexSans-Regular.ttf" />
+      </Component>
+      <Component Directory="NATIVEFONTS">
+        <File Id="nativefontbold" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\Fonts\IBMPlexSans-Bold.ttf" />
+      </Component>
+      <Component Directory="NATIVERES">
+        <File Id="nativefontlicence" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\IBM-Plex-Sans-LICENSE.txt" />
       </Component>
       <Component Directory="NATIVEBUNDLE">
         <File Id="nativeicon" Source="$(var.NativeBin)\TI Revive.vst3\PlugIn.ico" />

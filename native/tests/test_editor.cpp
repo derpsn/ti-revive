@@ -163,6 +163,21 @@ struct RecCanvas : Canvas {
         labels.push_back({x, y, w, h, text, size, c});
     }
 
+    // a canvas that draws a font's strings itself (the Modern skin): whole strings instead of glyphs
+    bool whole_text = false;
+    struct Text {
+        std::string font, text, align;
+        int x, y, w, h;
+    };
+    std::vector<Text> texts;
+    bool draw_text(void *font, const std::string &text, int x, int y, int w, int h, const std::string &align,
+                   double) override
+    {
+        if (whole_text)
+            texts.push_back({names[font], text, align, x, y, w, h});
+        return whole_text;
+    }
+
     std::vector<Blit> at(const std::string &img, int dx, int dy) const
     {
         std::vector<Blit> out;
@@ -230,6 +245,23 @@ TEST(editor_layout_load)
     CHECK(twice.load(Bytes(LAYOUT, LAYOUT + strlen(LAYOUT)), err) && twice.load(Bytes(LAYOUT, LAYOUT + strlen(LAYOUT)), err));
     CHECK(twice.elements.size() == 2 && twice.bitmaps.size() == g.layout.bitmaps.size());
     CHECK(!twice.load(Bytes(empty, empty + strlen(empty)), err) && twice.elements.empty() && twice.bitmaps.empty());
+}
+
+// review item 37: sizes from a damaged editor.xml were taken as they are (a picture of gigabytes, sums that overflow)
+TEST(editor_layout_bounds_sizes)
+{
+    auto load = [](const std::string &frame, EditorLayout &l) {
+        const std::string xml = "<Editor><Frame " + frame +
+                                "><View><Size left=\"-2000000000\" top=\"5\" width=\"2000000000\" height=\"7\"/></View></Frame></Editor>";
+        std::string err;
+        return l.load(Bytes(xml.begin(), xml.end()), err);
+    };
+    EditorLayout l;
+    CHECK(load("width=\"2000000000\" height=\"400\"", l));
+    CHECK(l.width == 16384 && l.height == 400);
+    CHECK(l.elements.size() == 1 && l.elements[0].x == -16384 && l.elements[0].w == 16384 && l.elements[0].h == 7);
+    CHECK(!load("width=\"-5\" height=\"400\"", l));
+    CHECK(!load("width=\"700\" height=\"0\"", l));
 }
 
 TEST(editor_render_controls)
@@ -301,6 +333,29 @@ TEST(editor_render_text)
     for (auto &b : c.blits)
         tiles += b.img == "tile.png";
     CHECK(tiles > 3);
+    CHECK(c.texts.empty()); // this canvas does not draw text itself: the glyph grid
+}
+
+// a canvas that draws a font's strings itself (the Modern skin's real typeface) gets every text whole, with the
+// field's rectangle and alignment, and no glyph of the font is blitted
+TEST(editor_render_text_whole_strings)
+{
+    Rig g;
+    g.canvas.whole_text = true;
+    g.vals[{"Osc/Mode", 0}] = 1;
+    g.r->patch_name = [](int part) { return "Patch" + std::to_string(part); };
+    g.r->render(g.canvas);
+    auto &c = g.canvas;
+    CHECK(c.count("font.png") == 0 && c.count("fontd.png") == 0);
+    auto has = [&](const std::string &s, int x, int y, int w, int h) {
+        for (auto &t : c.texts)
+            if (t.text == s && t.x == x && t.y == y && t.w == w && t.h == h && !t.font.empty())
+                return true;
+        return false;
+    };
+    CHECK(has("Hi", 5, 5, 40, 10));
+    CHECK(has("Patch0", 185, 35, 60, 10)); // NameEdit: the part's patch name in its field
+    CHECK(has("Saw", 60 + 2, 35 + 2, 30 - 2 - 2, 11 - 2 - 2)); // the menu's entry inside the tile insets
 }
 
 TEST(editor_render_displays)
@@ -1026,6 +1081,41 @@ TEST(editor_small_arrows_hit_with_slack)
     CHECK(r.hit_test(25, 30).element && r.hit_test(25, 30).element->type == "IncButton"); // 1 px below, free
 }
 
+// Modern skin, round 6f (user: the 17 x 13 on/off keys are hard to hit): a key with HitPad="6,8" takes a click that
+// hits no control up to 6 px beside and 8 px above or below it (29 x 29, the old round light's area). Bugs caught:
+// the small key as the only click area; the larger area taking a neighbour's clicks.
+TEST(editor_hit_pad_enlarges_a_key_but_not_over_its_neighbour)
+{
+    static const char *L = R"(<?xml version="1.0"?>
+<Editor><Frame width="200" height="80"><Container><Size left="0" top="0" width="200" height="80"/>
+ <Button Parameter="LFO 1/Poly Mode" HitPad="6,8"><Size left="40" top="30" width="17" height="13"/></Button>
+ <Knob Parameter="LFO 1/Keyfollow"><Size left="59" top="20" width="43" height="43"/></Knob>
+ <Button Parameter="LFO 1/Envelope Mode"><Size left="140" top="30" width="17" height="13"/></Button>
+</Container></Frame></Editor>)";
+    Rig g;
+    EditorLayout lay;
+    std::string err;
+    CHECK(lay.load(Bytes(L, L + strlen(L)), err));
+    EditorRenderer r(lay, *g.cond, g.dev, g.ed);
+    r.values = g.r->values;
+    auto at = [&](int x, int y) {
+        const Hit h = r.hit_test(x, y);
+        return h.element ? h.element->get("Parameter") : std::string();
+    };
+    const int cx = 48, cy = 36; // the key's middle
+    CHECK(at(cx, cy) == "LFO 1/Poly Mode");
+    CHECK(at(cx - 12, cy - 12) == "LFO 1/Poly Mode"); // the corners of 25 x 25 around the middle
+    CHECK(at(cx - 12, cy + 12) == "LFO 1/Poly Mode");
+    CHECK(at(cx, cy + 12) == "LFO 1/Poly Mode");
+    CHECK(at(cx - 14, cy + 14) == "LFO 1/Poly Mode"); // 29 x 29: 34..62 x 22..50
+    CHECK(at(cx - 15, cy).empty());                     // and no further
+    CHECK(at(cx, cy - 15).empty());
+    CHECK(at(cx + 12, cy) == "LFO 1/Keyfollow");      // inside the knob beside it: the knob's
+    CHECK(at(cx + 12, cy + 12) == "LFO 1/Keyfollow");
+    CHECK(at(148 - 12, 36).empty());                    // a key without the attribute: its own 17 x 13 only
+    CHECK(at(148, 36) == "LFO 1/Envelope Mode");
+}
+
 // #19 / E371: the filter and envelope displays are dragged by their handles like the original's (KEnvelope):
 // filter X = cutoff, Y = resonance (band stop: X only); envelope attack X, decay X + sustain Y, sustain start Y,
 // slope end Y = sustain time, release X. The value for a handle position inverts the drawing (round trip).
@@ -1052,8 +1142,68 @@ TEST(editor_graph_handles_round_trip)
             CHECK(std::abs(g.r->graph_value(*env.element, env.x, env.y, 0, h.yparam, h.x, h.y) -
                            g.vals[{h.yparam, 0}]) <= 1);
     }
-    // moving the attack handle 0.47 px per unit to the right: +10 units
-    CHECK(std::abs(g.r->graph_value(*env.element, env.x, env.y, 0, "Env/Attack", hs[0].x + 4.7, hs[0].y) - 50) <= 1);
+    // The original's own geometry (E657, Access's plug-in captured under Wine 2026-12-14, five states, both display
+    // widths): 452 units across, each handle at floor(units * (w - 7) / 452) + 3 px; attack ends at 3 + A, decay
+    // 2 + D further, the sustain point is FIXED at 260, the slope's end at 323, release 2 + R after it; up, 127
+    // units over h - 7 px, the slope's end at sustain + T * 63 / 127 - 31. Handle centres below are the px read off
+    // the captures (209 px filter and 225 px amplifier display). Bugs caught: the sustain point moved with the decay
+    // (our 0.8.46..0.8.47-rc7 geometry, measured on our own drawing), the 225 px display kept the 209 px stages.
+    const Element &ee = *env.element;
+    auto state = [&](const Element &el, int a, int d, int su, int t, int r) {
+        g.vals[{"Env/Attack", 0}] = a, g.vals[{"Env/Decay", 0}] = d, g.vals[{"Env/Sustain", 0}] = su;
+        g.vals[{"Env/Sustain Time", 0}] = t, g.vals[{"Env/Release", 0}] = r;
+        return g.r->graph_handles(el, env.x, env.y, 0);
+    };
+    struct Cap { int w, a, d, su, t, r, x[5], y[5]; };
+    for (const Cap &c : {Cap{209, 0, 127, 127, 64, 127, {4, 61, 119, 147, 205}, {3, 3, 3, 3, 76}},
+                         Cap{209, 0, 0, 0, 64, 127, {4, 5, 119, 147, 205}, {3, 76, 76, 75, 76}},
+                         Cap{209, 0, 127, 0, 127, 64, {4, 61, 119, 147, 176}, {3, 76, 76, 57, 76}},
+                         Cap{209, 127, 64, 64, 0, 64, {61, 90, 119, 147, 176}, {3, 39, 39, 57, 76}},
+                         Cap{225, 0, 127, 127, 64, 127, {4, 66, 128, 158, 221}, {3, 3, 3, 3, 76}},
+                         Cap{225, 0, 0, 0, 64, 127, {4, 5, 128, 158, 221}, {3, 76, 76, 75, 76}},
+                         Cap{225, 0, 127, 0, 127, 64, {4, 66, 128, 158, 190}, {3, 76, 76, 57, 76}},
+                         Cap{225, 127, 64, 64, 0, 64, {65, 97, 128, 158, 190}, {3, 39, 39, 57, 76}}}) {
+        Element el = ee;
+        el.w = c.w, el.h = 80;
+        auto h = state(el, c.a, c.d, c.su, c.t, c.r);
+        CHECK(h.size() == 5);
+        for (size_t i = 0; i < h.size() && i < 5; i++) {
+            CHECK(std::abs(h[i].x - (env.x + c.x[i])) <= 1 && std::abs(h[i].y - (env.y + c.y[i])) <= 1);
+            // each handle gives its values back
+            if (!h[i].xparam.empty())
+                CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].xparam, h[i].x, h[i].y) -
+                               g.vals[{h[i].xparam, 0}]) <= 1);
+            // also a slope level clamped at the edge (S 127 / T 64 is 127.75): the handle there keeps its sustain
+            // time. Bug caught: grabbing it gave 62, the first pixel down 59 (review 2026-12-14)
+            if (!h[i].yparam.empty())
+                CHECK(std::abs(g.r->graph_value(el, env.x, env.y, 0, h[i].yparam, h[i].x, h[i].y) -
+                               g.vals[{h[i].yparam, 0}]) <= 1);
+        }
+    }
+    // dragging past the edge still moves a clamped slope: at sustain 127 the pointer ~19 px above the top raises the
+    // sustain time to 127, at sustain 0 the same below the bottom lowers it to 0. Bug caught: the hold for a grabbed
+    // clamped handle covered the whole area beyond the edge, so a drag stuck at ~63 (review 2026-12-14, 2nd)
+    {
+        Element el = ee;
+        el.w = 209, el.h = 80;
+        auto up = state(el, 0, 0, 127, 64, 0);
+        auto dn = state(el, 0, 0, 0, 30, 0); // level -16: clamped at the bottom
+        CHECK(up.size() == 5 && dn.size() == 5);
+        if (up.size() == 5 && dn.size() == 5) {
+            state(el, 0, 0, 127, 64, 0);
+            CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", up[3].x, up[3].y - 19) == 127);
+            state(el, 0, 0, 0, 30, 0);
+            CHECK(g.r->graph_value(el, env.x, env.y, 0, "Env/Sustain Time", dn[3].x, dn[3].y + 19) == 0);
+        }
+    }
+    // the Modern skin draws the same geometry (user 2026-12-14: both looks like Access)
+    g.r->graph = EditorRenderer::modern_graph();
+    auto o = state(ee, 30, 70, 90, 80, 50);
+    g.r->graph = EditorRenderer::GraphColors{};
+    auto p = state(ee, 30, 70, 90, 80, 50);
+    for (size_t i = 0; i < o.size() && i < p.size(); i++)
+        CHECK(o[i].x == p[i].x && o[i].y == p[i].y);
+    g.r->graph = EditorRenderer::GraphColors{};
     Hit lp = g.r->hit_test(30, 60);
     CHECK(lp.element && lp.element->type == "LP4Response");
     auto fh = g.r->graph_handles(*lp.element, lp.x, lp.y, 0);
@@ -1117,6 +1267,33 @@ TEST(editor_graph_segment_grabs)
     CHECK(bss[1].grab.xparam == "Filter 1/Cutoff" && bss[1].grab.yparam.empty());
     CHECK(bss[2].grab.xparam.empty() && bss[2].grab.yparam.empty());
     CHECK(grab_mid(bs, bss[3]).xparam.empty());
+}
+
+// A skin can say where a filter display's curve stands (Modern: on its scope grid's lines, user 2026-12-13): the
+// level without resonance at CurveBase, the peak at full resonance at CurveTop, rows from the display's top.
+// Catches: the attributes ignored (level at h/2 - 3 = row 67, peak at row 44 here).
+TEST(editor_filter_curve_rows_from_the_layout)
+{
+    static const char *L = R"(<?xml version="1.0"?>
+<Editor><Frame width="200" height="200"><Container><Size left="0" top="0" width="200" height="200"/>
+ <LP4Response Parameter="Filter 1/Cutoff" CurveTop="10" CurveBase="40"><Size left="40" top="40" width="80" height="60"/></LP4Response>
+</Container></Frame></Editor>)";
+    Rig g;
+    EditorLayout lay;
+    std::string err;
+    CHECK(lay.load(Bytes(L, L + strlen(L)), err));
+    EditorRenderer r(lay, *g.cond, g.dev, g.ed);
+    const Element &e = lay.elements[0].children[0];
+    g.vals[{"Filter 1/Cutoff", 0}] = 64, g.vals[{"Filter 1/Resonance", 0}] = 0;
+    r.values = g.r->values;
+    auto hs = r.graph_handles(e, 40, 40, 0);
+    CHECK(hs.size() == 1 && hs[0].y == 80);
+    auto ss = r.graph_segments(e, 40, 40, 0);
+    CHECK(!ss.empty() && ss[0].y0 == 80 && ss[0].y1 == 80); // the flat level
+    g.vals[{"Filter 1/Resonance", 0}] = 127;
+    hs = r.graph_handles(e, 40, 40, 0);
+    CHECK(hs.size() == 1 && hs[0].y == 50);
+    CHECK(r.graph_value(e, 40, 40, 0, "Resonance", hs[0].x, 65) == 64); // a drag half way up: half the resonance
 }
 
 // #19: the filter display sits inside the big cutoff knob (MaskedKnob, drawn later, covering it): a click on the

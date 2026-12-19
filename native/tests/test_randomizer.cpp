@@ -153,3 +153,43 @@ TEST(randomizer_unknown_children_left_out)
     for (auto &x : t)
         CHECK(x.path != "LFO/Clock");
 }
+
+// lists as the Access files have them: a knob whose 0 reads "Off", a matrix target (mapped: value != menu position,
+// the "-reserved-" ones behind max, real ones with values above max, E309). Fresh fixture: the counts above stay
+static const char *LISTS = R"(<?xml version="1.0"?>
+<Remotedevice device="Test" version="1">
+ <Valuelists>
+  <Valuelist name="Off Knob"><Entry index="0">Off</Entry><Entry index="1">1</Entry><Entry index="127">127</Entry></Valuelist>
+  <Valuelist name="Targets" type="mapped"><Entry index="0" value="0">Off</Entry><Entry index="1" value="4">Distortion Mix</Entry><Entry index="2" value="1">Pitch</Entry><Entry index="3" value="2">-reserved-</Entry><Entry index="4" value="3">-reserved-</Entry></Valuelist>
+ </Valuelists>
+ <ParameterSets>
+  <ParameterSet name="Osc">
+   <Parameter name="Detune" minValue="0" maxValue="127" defaultValue="0" part="all" valuelist="Off Knob"/>
+   <Parameter name="Shape" minValue="0" maxValue="2" defaultValue="0" part="all" valuelist="Targets"/>
+  </ParameterSet>
+ </ParameterSets>
+</Remotedevice>)";
+
+static std::vector<Randomizer::Target> list_targets()
+{
+    Fixture f;
+    RemoteDevice dev;
+    std::string err;
+    CHECK(dev.load(std::vector<uint8_t>(LISTS, LISTS + strlen(LISTS)), err));
+    return Randomizer::targets(f.ed, dev, [](const std::string &) { return false; }, in_dump);
+}
+
+TEST(randomizer_a_knob_with_a_name_at_zero_stays_a_knob)
+{
+    auto t = list_targets();
+    CHECK(t.size() == 2 && t[1].path == "Osc/Detune" && t[1].choices.empty());
+}
+
+TEST(randomizer_matrix_targets_by_menu_position)
+{
+    auto t = list_targets();
+    CHECK(t[0].path == "Osc/Shape" && t[0].choices == (std::vector<int>{0, 4, 1}));
+    // value 4 is above max 2: kept when no new entry is picked, and reached when the second one is
+    CHECK_EQ(Randomizer::values(t, {{"Osc/Shape", 4}}, 0.0, [] { return 0.5; })["Osc/Shape"], 4);
+    CHECK_EQ(Randomizer::values(t, {{"Osc/Shape", 0}}, 1.0, [] { return 0.5; })["Osc/Shape"], 4);
+}

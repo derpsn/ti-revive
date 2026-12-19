@@ -4,8 +4,10 @@
 #include "settings.h"
 #include "updatecheck.h"
 #include "model/utf8.h"
+#include "devslot.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <deque>
 #include <filesystem>
@@ -16,6 +18,8 @@
 #define NOMINMAX // std::max below, not the windows.h macro
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 namespace vti::cc {
@@ -163,11 +167,28 @@ const std::vector<PluginOption> &plugin_options()
          "Include test builds",
          "Only with \"Check for updates\" on: test builds (release candidates) count too. What's New in the plug-in's "
          "? menu then names the newest release first."},
+        // off by default (0.8.47): Linux, read when an editor opens (viruseditor.h); X11/XWayland without it (E652)
+        {"wayland", "wayland.on", "Linux: the editor as a native Wayland window where the DAW offers it (experimental)",
+         false, "Native Wayland editor (Linux)",
+         "Linux DAWs that embed plug-ins natively on Wayland (Bitwig 6.2) get the editor without XWayland. Off: the "
+         "editor opens through X11 (XWayland) as before. Applies when the editor opens next."},
     };
     return opts;
 }
 
 bool option_applies_at_once(const std::string &name) { return name == "snow-idle-slow" || name == "free-midi-in"; }
+
+const char *option_when(const std::string &name)
+{
+    if (name == "free-midi-in")
+        return "after the next TI Revive session";
+    if (name == "midi-signin" || name == "ctrl-cc")
+        return "from the next sign-in or restart";
+    if (name == "update-check" || name == "update-check-rc") // the Control Center's own job
+        return "when the Control Center opens next";
+    return option_applies_at_once(name) ? "TI Revive's service picks it up within a few seconds"
+                                        : "from the next start of the plug-in (reload it or restart the DAW)";
+}
 
 // free-midi-in unlinks the Virus, ctrl-cc keeps it linked from sign-in on: both on made them take turns (#70, E643)
 const char *option_excludes(const std::string &name)
@@ -184,6 +205,19 @@ static const PluginOption *find_option(const std::string &name)
 }
 
 bool mac_usb_audio() { return flag("mac-usb-audio.on"); }
+bool skin_modern()
+{
+    const char *e = getenv("VTI_SKIN_MODERN"); // "0": off even when chosen (renders of the original look)
+    return e ? strcmp(e, "0") != 0 : setting("skin-modern") == "on";
+}
+
+bool wayland_editor()
+{
+    const char *e = getenv("VTI_NATIVE_WAYLAND"); // "1" on, "0" off, whatever the option says (tests, a quick try)
+    return e ? strcmp(e, "0") != 0 : plugin_option("wayland");
+}
+
+bool set_skin_modern(bool on, std::string &error) { return set_settings({{"skin-modern", on ? "on" : ""}}, error); }
 
 bool plugin_option(const std::string &name)
 {
@@ -194,7 +228,7 @@ bool plugin_option(const std::string &name)
     return v.empty() ? o->default_on : v == "on";
 }
 
-bool set_plugin_option(const std::string &name, bool on, std::string &error)
+bool set_plugin_option(const std::string &name, bool on, std::string &error, std::string *state)
 {
     const PluginOption *o = find_option(name);
     if (!o) {
@@ -203,6 +237,9 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
     }
     // the default is not written, so a later release can change a default the user never touched
     const char *other = on ? option_excludes(name) : nullptr;
+    if (state)
+        *state = std::string(o->title) + (on ? ": on" : ": off") +
+                 (other && plugin_option(other) ? std::string(", ") + find_option(other)->title + ": off" : "");
     if (other) // both are off by default: "" is off
         return set_settings({{name, on == o->default_on ? "" : "on"}, {other, ""}}, error);
     if (!set_settings({{name, on == o->default_on ? "" : on ? "on" : "off"}}, error))
@@ -212,11 +249,15 @@ bool set_plugin_option(const std::string &name, bool on, std::string &error)
     return true;
 }
 
-std::string mac_broker_log(bool usb_audio)
+std::string mac_broker_log(bool usb_audio, unsigned uid)
 {
     // the root service's log must not sit in /tmp: the user's broker creates that file first, and a symlink there
     // made root append to any file (audit 2026-11-17 #6); postinstall creates the folder root:wheel 755
-    return usb_audio ? "/Library/Logs/TI Revive/tirevive-broker.log" : "/tmp/tirevive-broker.log";
+    if (usb_audio)
+        return "/Library/Logs/TI Revive/tirevive-broker.log";
+    char log[64];
+    vti_broker_log_path(log, sizeof log, uid, "");
+    return log;
 }
 
 #if defined(_WIN32) || defined(__APPLE__) // Linux: the journal
@@ -226,7 +267,7 @@ static std::string broker_log_file()
     const std::string t = u8env("TEMP");
     return t.empty() ? std::string() : t + "\\tirevive-broker.log";
 #else
-    return mac_broker_log(mac_usb_audio());
+    return mac_broker_log(mac_usb_audio(), (unsigned)getuid());
 #endif
 }
 #endif
@@ -330,14 +371,7 @@ bool collect_logs(const std::string &out_path, const std::string &version, std::
 {
     std::string t = "TI Revive logs\n==============\n";
     const std::string stamp = local_time("%Y-%m-%d %H:%M:%S", time(nullptr));
-#if defined(_WIN32)
-    const char *os = "Windows";
-#elif defined(__APPLE__)
-    const char *os = "macOS";
-#else
-    const char *os = "Linux";
-#endif
-    t += std::string("Collected ") + stamp + " by TI Revive Control Center " + version + " on " + os + "\n";
+    t += std::string("Collected ") + stamp + " by TI Revive Control Center " + version + " on " + os_family() + "\n";
     t += std::string("Plug-in log ") +
          (plugin_log_enabled() ? "ON" : "OFF (switch it on on the Options page, then reproduce)") + "\n\n";
     t += "--- plug-in diag.log (last 2000 lines) ---\n";
@@ -354,6 +388,7 @@ bool collect_logs(const std::string &out_path, const std::string &version, std::
     t = anonymize(t);
     std::ofstream o(u8path(out_path), std::ios::binary);
     o << t;
+    o.close(); // a full disk may fail only here
     if (!o) {
         error = "cannot write " + out_path;
         return false;

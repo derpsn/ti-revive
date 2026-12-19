@@ -24,6 +24,7 @@
 #include <pthread.h>
 #include <pwd.h>
 #include <spawn.h>
+#include <stdint.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -239,16 +240,20 @@ static int g_via_helper;            // set once in vti_keyport_start, before the
 static unsigned g_owner;            // the user the helper runs for
 static char g_self[PATH_MAX];       // this program, the helper's binary
 static int g_helper_fd = -1;        // the helper's standard input; written and restarted under the broker's port lock
-static pid_t g_helper_pid = -1;
 static int64_t g_helper_started = -1; // ms, CLOCK_MONOTONIC
+
+// reaps one helper when it ends, however long that takes (a look at the next start missed one that closed its input but
+// had not ended yet, or the last one: a zombie for as long as the broker runs)
+static void *helper_reap(void *pid)
+{
+    while (waitpid((pid_t)(intptr_t)pid, NULL, 0) < 0 && errno == EINTR) {
+    }
+    return NULL;
+}
 
 static void helper_start(void)
 {
     g_helper_started = vti_mono_ms();
-    if (g_helper_pid > 0) { // the one that ended: reaped, not left as a zombie
-        waitpid(g_helper_pid, NULL, WNOHANG);
-        g_helper_pid = -1;
-    }
     char uid[16];
     const char *argv[VTI_KEYPORT_HELPER_ARGS];
     if (!vti_keyport_helper_argv(argv, uid, sizeof uid, g_self, g_owner))
@@ -300,7 +305,9 @@ static void helper_start(void)
     fcntl(p[1], F_SETFL, fcntl(p[1], F_GETFL) | O_NONBLOCK);
     fcntl(p[1], F_SETFD, FD_CLOEXEC);
     g_helper_fd = p[1];
-    g_helper_pid = pid;
+    pthread_t t;
+    if (pthread_create(&t, NULL, helper_reap, (void *)(intptr_t)pid) == 0)
+        pthread_detach(t);
     vti_log("MIDI ports: helper started in the session of user %u (pid %d)\n", g_owner, (int)pid);
 }
 

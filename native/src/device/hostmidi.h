@@ -54,7 +54,7 @@ template <class Emit> double clock_ticks(double next, double end, double per_tic
 {
     for (; next < end; next += per_tick)
         if (!hold)
-            emit((int64_t)std::lround(next));
+            emit((int64_t)std::llround(next)); // lround: 32 bits on Windows, over after half a day at 48 kHz
     return next;
 }
 

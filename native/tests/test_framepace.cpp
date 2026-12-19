@@ -57,3 +57,23 @@ TEST(framepace_dirty_rects_merge_chains)
     CHECK_EQ((int)r.size(), 1);
     CHECK(r[0].x0 == 0 && r[0].x1 == 30);
 }
+
+// a window resize: the host draws the whole editor again and again, each draw starting right after the last one.
+// That is not one frame of many parts: the wait for the next frame stays bounded (the editor looked hung after a
+// long drag: every repaint was held back for twice the whole drag's drawing time)
+TEST(framepace_back_to_back_full_draws_do_not_add_up)
+{
+    vti::FramePacer p;
+    int64_t t = 1000000;
+    for (int i = 0; i < 100; i++) { // 100 draws of 15 ms, 1 ms apart: 1.6 s of resizing
+        p.drawn(t, t + 15000);
+        t += 16000;
+    }
+    CHECK(!p.due(t));                               // a frame's wait still applies
+    CHECK(p.due(t + vti::FramePacer::MAX_WAIT_US));      // but never longer than the cap
+    CHECK(vti::FramePacer::MAX_WAIT_US <= 250000);       // a quarter of a second at most
+    // one slow frame alone (a first visit of a page) is bounded the same way
+    vti::FramePacer q;
+    q.drawn(0, 3000000);
+    CHECK(q.due(3000000 + vti::FramePacer::MAX_WAIT_US));
+}

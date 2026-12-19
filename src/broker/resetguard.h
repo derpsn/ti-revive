@@ -23,3 +23,10 @@ static inline int vti_reset_guard(const char *path, time_t now, int gap_s)
     }
     return 1;
 }
+
+// The gap before the next try after `fails` tries in a row that did not end in an open Virus: 10, 20, then 40 s. On
+// the Mac a try captures the device, which re-enumerates it; the broker tried every 2 s.
+static inline int vti_retry_gap(int fails)
+{
+    return fails <= 0 ? 10 : fails == 1 ? 20 : 40;
+}

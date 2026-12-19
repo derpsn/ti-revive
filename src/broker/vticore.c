@@ -9,7 +9,9 @@
 #include "vtireaderr.h" // when a reader clears a stall, waits, or gives up (#37)
 #include "linkrule.h"   // link at open, unlink at close like the original driver (E524)
 #include "rxqueue.h"   // 8 reads pending per MIDI endpoint, the callback only queues (E521)
+#include "hubpath.h"   // the hubs between the Virus and the computer (E660)
 #include "idlepace.h"  // the Snow's idle reads on EP 0x85 paced to 1 ms (#42, E547)
+#include "settingsline.h" // the options snow-idle-slow and free-midi-in
 #include "devslot.h"   // which Virus when several are connected (#45)
 #include <errno.h>
 #include <sys/time.h>
@@ -38,6 +40,14 @@ static int reset_allowed(void)
 #include "resetguard.h"
 #include <time.h>
 #define REENUM_GAP_S 60 // E136, E312: USB resets close together have hung the Virus until a power cycle
+static int capture_allowed(int gap_s)
+{
+    char path[64];
+    char sfx[4];
+    vti_slot_suffix(sfx, vti_slot);
+    snprintf(path, sizeof path, "/tmp/tirevive-capture-%u%s", (unsigned)getuid(), sfx); // per Virus (#45)
+    return vti_reset_guard(path, time(NULL), gap_s);
+}
 #endif
 
 static const uint8_t HANDSHAKE[4] = {0x4e, 0x73, 0x52, 0x01}; // spec §3, sent raw on EP 0x05
@@ -66,6 +76,7 @@ typedef struct rxep {
 } rxep;
 
 struct vti {
+    char hubs[256]; // the USB hubs between the Virus and the computer, "" = none (hubpath.h, E660)
     libusb_context *ctx;
     libusb_device_handle *h;
     vti_rx_cb cb;
@@ -78,6 +89,7 @@ struct vti {
     pthread_t ev;           // handles libusb events for the transfers (sync calls elsewhere handle them too)
     volatile int ev_stop;
     int started;            // rx_start ran: rx_stop on close
+    int opened;             // the handshake went through (vti_open): the close may reset the port
     int linked;             // the last link message sent (E524)
     int leak;               // transfers still out after the close: keep this struct (rx_stop)
     volatile int closing;   // rx_stop runs: transfers cancelled, nothing resubmitted, readers still draining
@@ -502,8 +514,28 @@ static void rx_stop(vti *v)
         }
 }
 
-// the Virus of vti_slot: every 133e:0815 device keyed by bus and port path ("1-2.3"), the slot-th in key order (#45)
-static libusb_device_handle *open_slot(libusb_context *ctx)
+// the hub walk (hubpath.h) over libusb's parents; a root hub has no port number. Descriptors only: nothing is opened.
+static uintptr_t usb_parent(void *ctx, uintptr_t n)
+{
+    (void)ctx;
+    return (uintptr_t)libusb_get_parent((libusb_device *)n);
+}
+static int usb_is_root(void *ctx, uintptr_t n)
+{
+    (void)ctx;
+    return libusb_get_port_number((libusb_device *)n) == 0;
+}
+static void usb_describe(void *ctx, uintptr_t n, vti_hub *h)
+{
+    (void)ctx;
+    struct libusb_device_descriptor d;
+    if (!libusb_get_device_descriptor((libusb_device *)n, &d))
+        h->vid = d.idVendor, h->pid = d.idProduct, h->bcd_usb = d.bcdUSB;
+}
+
+// the Virus of vti_slot: every 133e:0815 device keyed by bus and port path ("1-2.3"), the slot-th in key order (#45);
+// `hubs` (NULL = not wanted) gets the hubs above it, while the device list, which the parents belong to, is still held
+static libusb_device_handle *open_slot(libusb_context *ctx, char *hubs, int hubs_cap)
 {
     libusb_device **list;
     const ssize_t n = libusb_get_device_list(ctx, &list);
@@ -527,6 +559,12 @@ static libusb_device_handle *open_slot(libusb_context *ctx)
     }
     const int pick = vti_slot_pick(kp, found, vti_slot);
     libusb_device_handle *h = NULL;
+    if (pick >= 0 && hubs) {
+        static const vti_hub_ops ops = {usb_parent, usb_is_root, usb_describe};
+        vti_hub found_hubs[VTI_HUBS_MAX];
+        vti_hub_text(found_hubs, vti_hub_walk(&ops, NULL, (uintptr_t)devs[pick], found_hubs, VTI_HUBS_MAX), hubs,
+                     hubs_cap);
+    }
     if (pick >= 0) {
         const int r = libusb_open(devs[pick], &h);
         if (r)
@@ -536,6 +574,11 @@ static libusb_device_handle *open_slot(libusb_context *ctx)
     }
     libusb_free_device_list(list, 1);
     return h;
+}
+
+const char *vti_hubs(vti *v)
+{
+    return v ? v->hubs : "";
 }
 
 vti *vti_open(vti_rx_cb cb, void *user)
@@ -554,7 +597,7 @@ vti *vti_open(vti_rx_cb cb, void *user)
     // the broker retries every 2 s: said once until the Virus is found (a broker 2 without a Virus 2 ran for hours,
     // audit 2026-11-18 #3)
     static int said_missing;
-    v->h = open_slot(v->ctx);
+    v->h = open_slot(v->ctx, v->hubs, sizeof v->hubs);
     if (!v->h) {
         if (!said_missing++)
             vti_log("vti: Virus %d (%04x:%04x) not found or no access - trying again every 2 s\n", vti_slot, VTI_VID,
@@ -562,11 +605,24 @@ vti *vti_open(vti_rx_cb cb, void *user)
         goto fail;
     }
     said_missing = 0;
+    if (v->hubs[0])
+        vti_log("vti: the Virus is connected through a USB hub: %s - a port on the computer itself is safer (E660)\n",
+                v->hubs);
     libusb_set_auto_detach_kernel_driver(v->h, 1);
 #ifdef __APPLE__
     // the broker's own audio on macOS (test, E511): libusb takes the Virus from Apple's audio driver by capturing the
     // whole device, which re-enumerates it - so before the MIDI interfaces are claimed, as in vtiaudioprobe's order
+    static int fails, waiting; // captures in a row without an open Virus after them; the wait is logged
     if (geteuid() == 0 && getenv("VTI_LIBUSB_AUDIO") && atoi(getenv("VTI_LIBUSB_AUDIO")) == 1) {
+        // an open that kept failing captured, and so re-enumerated, the Virus every 2 s without end (E136, E312)
+        if (!capture_allowed(vti_retry_gap(fails))) {
+            if (!waiting++)
+                vti_log("vti: waiting before the Virus is taken again (at most %d s after the last time)\n",
+                        vti_retry_gap(fails));
+            goto fail;
+        }
+        waiting = 0;
+        fails++; // back to 0 once the handshake went through
         int c = libusb_detach_kernel_driver(v->h, 0);
         vti_log("vti: Virus taken from Apple's audio driver (capture): %s\n", c ? libusb_error_name(c) : "ok");
         if (c == 0) {
@@ -601,10 +657,13 @@ vti *vti_open(vti_rx_cb cb, void *user)
     }
     v->started = 1;
     if (vti_write(v, VTI_EP_MI03_OUT, HANDSHAKE, sizeof HANDSHAKE)) {
-        vti_close(v);
+        vti_close(v); // without a reset: v->opened is 0
         return NULL;
     }
-    v->linked = 1;
+    v->linked = v->opened = 1;
+#ifdef __APPLE__
+    fails = 0;
+#endif
     return v;
 fail:
     if (v->h) {
@@ -645,6 +704,10 @@ void vti_close(vti *v)
     if (vti_setting_on("free-midi-in")) {
         vti_giveback(&ops, v->h, 0, 1);
         vti_log("vti: Virus not given back to snd-usb-audio, its MIDI In plays the Virus (option free-midi-in)\n");
+    } else if (!v->opened) {
+        // a Virus that refuses the handshake was reset about every 6 s, as often as the broker tried (E136, E312)
+        vti_giveback(&ops, v->h, 0, 0);
+        vti_log("vti: the Virus did not take the handshake: given back without a reset\n");
     } else if (!vti_giveback(&ops, v->h, reset_allowed(), 0))
         vti_log("vti: give-back reset skipped (the last one was less than %d s ago, E136)\n", RESET_GAP_S);
 #else
@@ -786,11 +849,11 @@ int vti_free_midi_in_usb(int wait)
     libusb_context *ctx;
     if (libusb_init(&ctx))
         return -1;
-    libusb_device_handle *h = open_slot(ctx);
+    libusb_device_handle *h = open_slot(ctx, NULL, 0);
     // the plug-in trigger: the device node's access may come a moment after the unit starts
     for (int i = 0; wait && !h && i < 50; i++) {
         usleep(100000);
-        h = open_slot(ctx);
+        h = open_slot(ctx, NULL, 0);
     }
     int r = -1;
     if (h && wait && !vti_wait_kernel_bound(fm_bound, fm_nap, h, 100)) // 10 s

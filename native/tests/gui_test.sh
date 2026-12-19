@@ -4,13 +4,22 @@
 #   gui_test.sh duplicate NATIVEHOST PLUGIN.vst3   two editors at once, the first instance removed (E183)
 #   gui_test.sh ccclose CONTROLCENTER XCLOSE       window size, then the close button (E185)
 #   gui_test.sh reopen NATIVEHOST PLUGIN.vst3      a reopened editor reuses the instance's pictures (E638), tiles (#62)
+#   gui_test.sh pages NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY   Modern skin resized, every page tab clicked
+#   gui_test.sh wayland NATIVEHOST PLUGIN.vst3     the editor offers Wayland only with the option and a Wayland host
+#   gui_test.sh skin NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the skin switched live in the Options window and back
+#   gui_test.sh keys NATIVEHOST PLUGIN.vst3        keys the editor does not use reach the host (space = play/stop, E673)
+#   gui_test.sh grip NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the resize grip asks the host for the size, both skins (#37)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
 shift
 out=$(mktemp)
-trap 'rm -f "$out"' EXIT
 fail() { cat "$out"; echo "FAIL: $*"; exit 1; }
+isolated() { grep -q "cannot connect to the TI Revive broker" "$out" || fail "the test reached a broker (it must not touch the Virus)"; }
+# an empty runtime folder for the tests that need no Virus: no broker socket there, so the plug-in cannot reach the
+# real Virus (or take it from the user's DAW) while ctest runs; a broker started by hand on /tmp is still found
+norun=$(mktemp -d)
+trap 'rm -f "$out"; rm -rf "$norun"' EXIT
 
 case $mode in
 duplicate)
@@ -39,13 +48,40 @@ duplicate)
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the two editors' opening is not logged"
     grep -q "editor closed" "$out" || fail "the first editor's close is not logged"
     ;;
+wayland)
+    # #73 (E652): Bitwig 6.2 took a yes to Wayland and got no window. The editor may say yes only when the option is
+    # on; the host's IWaylandHost may come with the plug frame, set only after the question (the SDK's EditorHost),
+    # so before it the option alone decides (nativehost asks before setFrame)
+    plugin=$(cd "$2" && pwd)
+    # the answer in $got; without Access files the test is skipped from here, the main shell (an exit inside
+    # $(...) only left the subshell, and the skip came out as a failure)
+    answer() { # $1 = VTI_NATIVE_WAYLAND, $2 = extra nativehost flag
+        XDG_RUNTIME_DIR="$norun" VTI_NATIVE_WAYLAND=$1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a "$nativehost" "$plugin" --editor --seconds 1 \
+            $2 >"$out" 2>&1
+        if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+            cat "$out"
+            echo "no Access files (the editor needs them, e.g. CI): skipped"
+            exit 77
+        fi
+        isolated
+        got=$(sed -n 's/^editor platform types: X11 1 Wayland \([01]\)$/\1/p' "$out")
+    }
+    nativehost=$1
+    answer 0 --wayland-host
+    [ "$got" = 0 ] || fail "option off: the editor must refuse Wayland even when the host offers it"
+    answer 1 ""
+    [ "$got" = 1 ] || fail "option on, no frame yet: the option decides (the SDK's EditorHost)"
+    answer 1 --wayland-host
+    [ "$got" = 1 ] || fail "option on and a Wayland host: the editor must offer Wayland"
+    ;;
 reopen)
     # #37: every editor open decoded all pictures again and enlarged them for the display (~50 ms per open at 200 %);
     # the original keeps its pictures per plug-in instance and makes no enlarged copies (E638). At 200 % with the
     # tile limit lowered to 500 px (the 864 px strip of the "not connected" page must come as tiles, #62), the
     # reopened editor (a DAW's FX window closed and opened) must neither decode nor tile any picture a second time
     plugin=$(cd "$2" && pwd)
-    VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
+    # the original look whatever the user chose (the Modern skin decodes no pictures)
+    XDG_RUNTIME_DIR="$norun" VTI_SKIN_MODERN=0 VTI_NATIVE_ZOOM=2 VTI_NATIVE_TILE=500 VTI_NATIVE_DEBUG=1 VTI_NATIVE_DRAWTIME=1 timeout 60 xvfb-run -a "$1" \
         "$plugin" --editor --reopen 4 --seconds 7 >"$out" 2>&1
     rc=$?
     if [ $rc -ne 0 ] && grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
@@ -54,6 +90,7 @@ reopen)
         exit 77
     fi
     [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    isolated
     [ "$(grep -c "editor opened" "$out")" -ge 2 ] || fail "the editor was not reopened"
     # #73: Bitwig 6.2 with Wayland took our yes to Wayland (the SDK's default) and got no window: X11 only
     grep -q "editor platform types: X11 1 Wayland 0" "$out" || fail "the editor must take X11 and refuse Wayland (#73)"
@@ -67,6 +104,143 @@ reopen)
     [ -z "$twice" ] || fail "pictures decoded again: $twice"
     ! grep "image enlarged" "$out" || fail "pictures were enlarged (the system scales them, E638)"
     ;;
+pages)
+    # The Modern skin's live drawing after a window resize: every page tab must still switch the page. A slider at
+    # value 0 drew an arc of radius 0, which put VSTGUI's cairo surface into its error state: nothing was drawn
+    # until the next resize (the editor "hung" on the Osc page, user 2026-11-29). $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+        XDG_RUNTIME_DIR="$5" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 \
+            "$1" "$2" --editor --resize 1360 769 --seconds 24 >"$4" 2>&1 &
+        sleep 9
+        python3 -I "$3" 1.4995 >>"$4.py" 2>&1
+        rc=$?
+        wait
+        cat "$4.py" >>"$4"; rm -f "$4.py"
+        exit $rc' sh "$1" "$plugin" "$3" "$out" "$norun"
+    rc=$?
+    if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+    isolated
+    [ $rc -eq 0 ] || fail "a page tab did not switch the page after a resize"
+    ;;
+grip)
+    # #37: Logic never resizes an AU view from its own window corner, so the editor's grip asks the host itself
+    # (resizeView, what the AU wrapper's frame passes to Logic). A drag from 100 % to about 150 %: the last size asked
+    # must be near 1361 x 770 in both skins. $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    for modern in 0 1; do
+        xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+            XDG_RUNTIME_DIR="$5" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=$6 VTI_NO_SETUP_TIPS=1 \
+                "$1" "$2" --editor --seconds 14 >"$4" 2>&1 &
+            sleep 8
+            python3 -I "$3" grip >>"$4.py" 2>&1
+            rc=$?
+            wait
+            cat "$4.py" >>"$4"; rm -f "$4.py"
+            exit $rc' sh "$1" "$plugin" "$3" "$out" "$norun" "$modern"
+        rc=$?
+        if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+            cat "$out"
+            echo "no Access files (the editor needs them, e.g. CI): skipped"
+            exit 77
+        fi
+        [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+        isolated
+        [ $rc -eq 0 ] || fail "the grip drag did not run (skin modern=$modern)"
+        last=$(grep -o "^resizeView [0-9]*x[0-9]*" "$out" | tail -1 | cut -d' ' -f2)
+        w=${last%x*}
+        [ -n "$w" ] && [ "$w" -ge 1340 ] && [ "$w" -le 1380 ] || fail "skin modern=$modern: last size asked '$last', not ~1361 wide"
+        echo "skin modern=$modern: grip drag asked for $last"
+    done
+    ;;
+keys)
+    # REAPER on Linux: the space bar did not start or stop the playback once the editor had the keyboard (after a click,
+    # or with the mouse over it). nativehost prints the keys that reach its own window. --type ends with Return.
+    # First: a space after a click on an empty spot must arrive. Then, in the Browser's search field, the typed
+    # space must NOT (it would start the playback while one types a name). VTI_HOST_LAX: VSTGUI's text field stops its
+    # cursor's blink timer inside the key handler, which nativehost's strict check aborts on (known, not this test).
+    plugin=$(cd "$2" && pwd)
+    VTI_HOST_LAX=1 XDG_RUNTIME_DIR="$norun" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=0 VTI_NO_SETUP_TIPS=1 \
+        timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor --click 500,300@4 --type " @5" \
+        --click 306,24@6 --click 845,61@7 --type "$(printf 'a b\177')@8" --seconds 10 >"$out" 2>&1
+    rc=$?
+    if grep -q "no display or no editor" "$out" && grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    isolated
+    grep -q 'typed "a b' "$out" || fail "nothing was typed into the search field"
+    [ "$(grep -c "^host key space$" "$out")" -eq 1 ] || fail "the host must get the space after the click, and only that one"
+    ! grep -q "^host key [ab]$" "$out" || fail "the host got letters typed into the search field"
+    # Delete at the end of the text changes nothing there, but a DAW may delete the selected track
+    ! grep -q "^host key Delete$" "$out" || fail "the host got the Delete key typed into the search field"
+    # with Num Lock on, REAPER hands the space down to the editor itself (a sent event) and wants it back, or nothing
+    # plays; a host that hands every key down again must not get it in an endless loop: exactly once
+    XDG_RUNTIME_DIR="$norun" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=0 VTI_NO_SETUP_TIPS=1 \
+        timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor --keys-down --seconds 5 >"$out" 2>&1 ||
+        fail "nativehost --keys-down failed"
+    grep -q "^space handed down" "$out" || fail "no key was handed down"
+    n=$(grep -c "^host key space$" "$out")
+    [ "$n" -eq 1 ] || fail "a key the host handed down came back $n times, not once"
+    ;;
+skin)
+    # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in
+    # viruseditor.cpp): the pattern that crashed REAPER with a freed timer handler (round 0.8.22). Original ->
+    # Modern -> Original by clicks, the new view must draw each time and nativehost must end with 0.
+    # Its own home, so the user's settings file stays as it is (the cache is linked in: without it the editor
+    # stays on its start page), and an empty runtime dir: no broker, no Virus touched. $3 = gui_pages.py
+    plugin=$(cd "$2" && pwd)
+    cache=$HOME/.local/share/virus-ti-native/cache
+    acc=${VTI_ACCESS_DIR:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/tirevive/access-dir" 2>/dev/null)}
+    [ -n "$acc" ] || acc="$HOME/.wine/drive_c/Program Files/Access Music/Virus TI/Common"
+    if [ ! -d "$cache" ] || [ ! -d "$acc" ]; then
+        echo "no Access files or no plug-in cache (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    home=$(mktemp -d)
+    trap 'rm -rf "$home" "$norun"; rm -f "$out"' EXIT
+    mkdir -p "$home/.local/share/virus-ti-native" "$home/run"
+    ln -s "$cache" "$home/.local/share/virus-ti-native/cache"
+    timeout 110 xvfb-run -a -s "-screen 0 1900x1100x24" sh -c '
+        unset VTI_SKIN_MODERN
+        HOME="$5" XDG_RUNTIME_DIR="$5/run" VTI_ACCESS_DIR="$6" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
+            VTI_NO_SETUP_TIPS=1 "$1" "$2" --editor --seconds 16 >"$4" 2>&1 &
+        sleep 6
+        python3 -I "$3" skin >"$4.py" 2>&1
+        rc=$?
+        wait $!
+        host=$?
+        cat "$4.py" >>"$4"; rm -f "$4.py"
+        echo "nativehost exit $host" >>"$4"
+        [ $rc -ne 0 ] && exit $rc
+        [ $host -eq 0 ] || exit 3
+        # A loaded instance whose window opens after another instance changed the skin shows the saved skin, not
+        # the one it loaded with (it kept the old look until the project was reopened): the setting is written
+        # as that other instance would, then the editor is closed and opened again (--reopen)
+        HOME="$5" XDG_RUNTIME_DIR="$5/run" VTI_ACCESS_DIR="$6" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
+            VTI_NO_SETUP_TIPS=1 "$1" "$2" --editor --reopen 6 --seconds 12 >>"$4" 2>&1 &
+        sleep 4
+        python3 -I "$3" look original >>"$4" 2>&1 || exit 4
+        echo "skin-modern=on" >"$5/.local/share/virus-ti-native/settings"
+        sleep 5
+        python3 -I "$3" look modern >>"$4" 2>&1
+        rc=$?
+        wait $! || exit 3
+        [ $rc -eq 0 ] || exit 5' sh "$1" "$plugin" "$3" "$out" "$home" "$acc"
+    rc=$?
+    [ $rc -eq 77 ] && { cat "$out"; exit 77; }
+    [ $rc -eq 3 ] && fail "nativehost did not end cleanly after the skin switches"
+    [ $rc -eq 4 ] && fail "the second run did not start in the original look"
+    [ $rc -eq 5 ] && fail "a reopened editor did not take the skin saved meanwhile"
+    [ $rc -eq 0 ] || fail "the skin did not switch in the Options window"
+    ;;
 ccclose | cchidpi)
     # the app crashed on closing (its timer outlived VSTGUI's platform layer), and its window kept the size it was
     # created with instead of the start page's
@@ -74,11 +248,12 @@ ccclose | cchidpi)
     # at 1x in its top-left quarter (#66)
     # its own session bus: GTK runs one instance per session, and a second start (the test while the user's Control
     # Center is open) only hands over to that one and exits (2026-11-15)
+    # the empty runtime folder: the app asks every broker for its state, and a connection starts the socket's broker
     scale=1
     [ "$mode" = cchidpi ] && scale=2
     bus=""
     command -v dbus-run-session >/dev/null 2>&1 && bus="dbus-run-session --"
-    GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
+    XDG_RUNTIME_DIR="$norun" GDK_SCALE=$scale $bus timeout 90 xvfb-run -a -s "-screen 0 3000x2000x24" sh -c '
         "$1" >"$3" 2>&1 &
         app=$!
         sleep 4

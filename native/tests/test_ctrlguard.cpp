@@ -141,13 +141,23 @@ TEST(ctrlguard_original_patch_split_over_two_writes)
 TEST(ctrlguard_plugin_traffic_passes)
 {
     vti_sxwatch w{};
-    CHECK(blocked(w, {0x5F, 0xF5, 0x12, 0x34, 0x29, 0x90, 0x3C, 0x64}) == 0); // stamp on cable 5 + note-on
+    CHECK(blocked(w, {0x53, 0xF5, 0x12, 0x34, 0x29, 0x90, 0x3C, 0x64}) == 0); // stamp on cable 5 + note-on
     std::vector<uint8_t> dump = {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x10, 0x01, 0x00};
     dump.resize(523, 0x72); // a single dump whose data bytes look like the page
     dump.push_back(0xF7);
     CHECK(blocked(w, pack(3, dump)) == 0);
     CHECK(blocked(w, pack(2, {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x70, 0x00, 0x03, 5, 0xF7})) == 0); // page A param 3
     CHECK(blocked(w, {0x2B, 0xB0, 0x07, 0x64}) == 0);
+}
+
+// review item 54: the forbidden message byte by byte (CIN F) passed, the filter only looks into SysEx packets
+TEST(ctrlguard_single_bytes_only_realtime)
+{
+    vti_sxwatch w{};
+    for (uint8_t x : param72(3))
+        CHECK(blocked(w, {0x2F, x, 0x00, 0x00}) == 1);
+    for (int x = 0xF8; x <= 0xFF; x++)
+        CHECK(blocked(w, {0x0F, (uint8_t)x, 0x00, 0x00}) == 0);
 }
 
 TEST(ctrlguard_write_must_be_whole_packets)
@@ -164,20 +174,14 @@ TEST(ctrlguard_write_must_be_whole_packets)
 // a hold lasts and ends, its clock is real time)
 namespace {
 const int A = 1, B = 2; // two clients (only their addresses count)
-vti_sxwatch opened() // client A's view after F0 00 20 33 on cable 3: a SysEx going on
-{
-    vti_sxwatch w{};
-    const uint8_t p[4] = {0x34, 0xF0, 0x00, 0x20};
-    CHECK(!vti_write_blocked(&w, p, 4));
-    return w;
-}
+const uint8_t kOpen[4] = {0x34, 0xF0, 0x00, 0x20}, kEnd[4] = {0x35, 0xF7, 0x00, 0x00}, kNote[4] = {0x29, 0x90, 0x3C, 0x64};
 } // namespace
 
 TEST(sxhold_other_client_waits_until_2_s_after_the_last_byte)
 {
     vti_sxhold h{};
-    vti_sxwatch w = opened();
-    vti_sx_wrote(&h, &A, &w, 1000);
+    uint16_t open = 0; // client A's cables
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 1000);
     CHECK(!vti_sx_waits(&h, &A, 1001, 1001)); // its own writes go on
     CHECK(vti_sx_waits(&h, &B, 1001, 1001));
     CHECK(vti_sx_waits(&h, &B, 2999, 2999)); // 1999 ms after A's last byte: still held
@@ -187,9 +191,9 @@ TEST(sxhold_other_client_waits_until_2_s_after_the_last_byte)
 TEST(sxhold_waiter_goes_after_2_s_even_if_the_holder_keeps_sending)
 {
     vti_sxhold h{};
-    vti_sxwatch w = opened();
-    vti_sx_wrote(&h, &A, &w, 1000);
-    vti_sx_wrote(&h, &A, &w, 2900); // A still sending inside its dump
+    uint16_t open = 0; // client A's cables
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 1000);
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 2900); // A still sending inside its dump
     CHECK(vti_sx_waits(&h, &B, 2999, 1000)); // B waiting since 1000: 1999 ms
     CHECK(!vti_sx_waits(&h, &B, 3000, 1000)); // 2000 ms: B goes
 }
@@ -197,14 +201,11 @@ TEST(sxhold_waiter_goes_after_2_s_even_if_the_holder_keeps_sending)
 TEST(sxhold_ends_with_f7_or_when_the_holder_leaves)
 {
     vti_sxhold h{};
-    vti_sxwatch w = opened();
-    vti_sx_wrote(&h, &A, &w, 1000);
-    const uint8_t end[4] = {0x35, 0xF7, 0x00, 0x00}; // CIN 5: SysEx ends with one byte
-    CHECK(!vti_write_blocked(&w, end, 4));
-    vti_sx_wrote(&h, &A, &w, 1100);
+    uint16_t open = 0; // client A's cables
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 1000);
+    vti_sx_wrote(&h, &A, &open, kEnd, 4, 1100); // CIN 5: SysEx ends with one byte
     CHECK(!vti_sx_waits(&h, &B, 1101, 1101));
-    vti_sxwatch w2 = opened();
-    vti_sx_wrote(&h, &A, &w2, 1200);
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 1200);
     CHECK(vti_sx_gone(&h, &B) == 0); // another client leaving changes nothing
     CHECK(vti_sx_waits(&h, &B, 1201, 1201));
     CHECK(vti_sx_gone(&h, &A) == 1); // A left with its SysEx open: reported once, holds nobody
@@ -212,11 +213,26 @@ TEST(sxhold_ends_with_f7_or_when_the_holder_leaves)
     CHECK(vti_sx_gone(&h, &A) == 0);
 }
 
+// review item 53: a SysEx whose rest was refused or failed stayed open for the client, so every later note of it held
+// the other clients for 2 s more
+TEST(sxhold_ends_when_the_rest_of_the_sysex_is_lost)
+{
+    vti_sxhold h{};
+    uint16_t open = 0;
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 1000);
+    vti_sx_wrote(&h, &A, &open, kNote, 4, 1001); // its own note inside its dump: still open
+    CHECK(vti_sx_waits(&h, &B, 1002, 1002));
+    vti_sx_lost(&h, &A, &open);
+    CHECK(!vti_sx_waits(&h, &B, 1003, 1003));
+    vti_sx_wrote(&h, &A, &open, kNote, 4, 1004);
+    CHECK(!vti_sx_waits(&h, &B, 1005, 1005));
+}
+
 TEST(sxhold_clock_wrap_keeps_the_bound)
 {
     vti_sxhold h{};
-    vti_sxwatch w = opened();
-    vti_sx_wrote(&h, &A, &w, 0xFFFFFF00u); // the ms clock wraps after 49 days
+    uint16_t open = 0; // client A's cables
+    vti_sx_wrote(&h, &A, &open, kOpen, 4, 0xFFFFFF00u); // the ms clock wraps after 49 days
     CHECK(vti_sx_waits(&h, &B, 0x00000100u, 0xFFFFFF00u)); // 512 ms later, across the wrap
     CHECK(!vti_sx_waits(&h, &B, 0xFFFFFF00u + 2000u, 0xFFFFFF00u));
 }

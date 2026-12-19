@@ -33,6 +33,7 @@ JOBS = {
     "docs/images/plugin-library-drop.png": plug(1, (24, 10, 163, 38), (66, 482, 163, 496)),
     "docs/images/plugin-menus.png": plug(1, (24, 10, 163, 38), (66, 482, 163, 496)),
     "docs/images/plugin-section-lock.png": plug(1, (24, 10, 163, 38), (66, 482, 163, 496)),
+    "docs/images/plugin-sound-school.png": plug(1, (24, 10, 163, 38), (66, 482, 163, 496)),
     # the Easy page also has the logos on its big knob's ring (the tooltip's edge stays out of the box)
     "docs/images/plugin-help-mode.png": plug(1.49, (38, 15, 244, 57), (100, 723, 243, 744)) + [
         ((860, 125, 1016, 165), ("close", 21)), ((898, 380, 1020, 431), ("close", 21))],

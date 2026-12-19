@@ -57,6 +57,19 @@ static inline void vti_sock_path(char *out, size_t cap, unsigned uid, const char
         snprintf(out, cap, "/tmp/vtibroker-%u%s.sock", uid, sfx);
 }
 
+// The log of a broker the plug-in or the port helper starts on macOS (broker.cpp, porthelper_posix.c; read by diag.cpp).
+// Per user: in one shared file only the user who made it could start a broker (security review C3, 2026-12-18)
+static inline void vti_broker_log_path(char *out, size_t cap, unsigned uid, const char *sfx)
+{
+    snprintf(out, cap, "/tmp/tirevive-broker-%u%s.log", uid, sfx);
+}
+
+// the log of the port helper started at sign-in on macOS (porthelper_posix.c), per user like the broker's
+static inline void vti_ports_log_path(char *out, size_t cap, unsigned uid)
+{
+    snprintf(out, cap, "/tmp/tirevive-ports-%u.log", uid);
+}
+
 // #65: the socket of the port helper started at sign-in (option midi-signin, porthelper_posix.c), where a broker finds
 // the ports; same folder rule as the broker's. Virus 1 only.
 static inline void vti_ports_sock_path(char *out, size_t cap, unsigned uid, const char *runtime_dir)
