@@ -21,17 +21,18 @@ and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes**: all 87 pushed 12-18 ("to try" notes: work/audit-findings-2026-12-18.md, audit-fixes-...; not in git).
 (1) **CI test build 50456103834** (dispatch without a tag, shows 0.8.47) green on ab2d5914: all review fixes + the space
-    bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: asleep, a waiting job pushes
+    bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: pushed 12-19,
     ~/Downloads/TI-Revive-0.8.47-spacetest-mac (pkg sha256 ac29749e...; replaces rc10test), user installs. A public
     v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
     two instances editing one library in a DAW (the second: "Library changed:" / "please try again", list reloaded),
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
-    helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
-    (new rights).
+    helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy.
 (2) **NEXT: round test** on that build, class C, all systems. `scripts/hil.sh` on Linux: ALL PASS
-    12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Next: one checklist (checklist.py) from
-    risk.py + the "to try" notes + space bar in Live (Windows, Mac) and Logic + Windows Classic grip + sound with the TI2,
-    asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
+    12-19 on ab2d5914 (H1, H2, H3, H6; H4 power and H5 sleep not run). Checklist:
+    https://claude.ai/artifact/CBoHx72EX6aDACB2FBsPwP (scripts/checklists/round-0.8.47.json, marks in its db), order Mac,
+    Linux, VM; no rush (user 12-19; early January suggested). Mac: pkg there, rc9 still installed until the user runs it;
+    then hil-mac in ~/Downloads/TI-Revive-hil-ab2d5914/hil. VM: task tirevive-hil points to C:\vti\0847\hil. Check asio.log
+    "out queued" ~512 at 2048 (W2). USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
     "Safe library changes", the site does not). Cubase cannot be tested any more (user).
