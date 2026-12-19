@@ -2232,8 +2232,8 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // Play burst's rest stays instead of being faded on the first notes). Every block: Live Mode / the block size
     // change the lead from another thread (apply_timing_mode, a_now_), and the follower is this thread's
     tl_follow_.set_room(keep_rest_ ? timing_a() - DeviceOut::floor_min : 0); // 0: off (Control Center option)
-    // #41 (E677): a lower lead (the low-latency option) has no such room: behind by more than it, catch up soon
-    tl_follow_.set_late(timing_a() < 3072 ? timing_a() - DeviceOut::floor_min : 0);
+    // #41 (E677, E679): behind by more than that room every stamp goes out late: catch up soon
+    tl_follow_.set_late(timing_a() - DeviceOut::floor_min);
     int64_t newest = ring_newest();
     if (out_ && out_->generation.load() != generation_seen_) { // the Virus came back: a new audio stream
         generation_seen_ = out_->generation.load();

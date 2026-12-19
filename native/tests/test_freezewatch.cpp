@@ -142,3 +142,33 @@ TEST(freezewatch_note_timing_boundaries)
     CHECK(!b.check(10000, 9501, 44100)); // 499 ms ago: maybe still on its way
     CHECK(b.check(10000, 9500, 44100));
 }
+
+TEST(freezewatch_fires_while_notes_keep_coming)
+{
+    // a player who notices no sound and goes on playing, or a running sequence: a note every 125 ms. The last note is
+    // never half a second old, the first one after the freeze is. The worker looks every 10 ms
+    FreezeWatch w;
+    int64_t fired_at = -1;
+    int fired = 0;
+    for (int64_t ms = 10; ms <= 5000; ms += 10) {
+        feed_n(w, kFrozen, 441);
+        if (w.check(ms, ms / 125 * 125, 44100))
+            fired++, fired_at = fired_at < 0 ? ms : fired_at;
+    }
+    CHECK_EQ(fired, 1);
+    CHECK(fired_at >= 1000 && fired_at <= 1500 + 10); // frozen for a second, then a note half a second old
+}
+
+TEST(freezewatch_a_new_run_waits_for_its_own_note)
+{
+    // notes seen during one run say nothing about the next: the stream moved in between, so they were heard
+    FreezeWatch w;
+    feed_n(w, kFrozen, 44100);
+    CHECK(!w.check(10000, 9800, 44100)); // 200 ms old: remembered
+    int16_t fr[6];
+    live_frame(1, fr);
+    w.feed(fr);
+    feed_n(w, kFrozen, 44100); // frozen again from 10000 on
+    CHECK(!w.check(11000, 10900, 44100));
+    CHECK(w.check(11400, 10900, 44100));
+}

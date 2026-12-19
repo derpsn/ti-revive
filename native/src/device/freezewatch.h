@@ -3,7 +3,8 @@
 // Virus cleared it, so the plug-in tells the user. On a live unit identical frames last at most ~175 frames in a row
 // (simulator, 1039 real streams); exact all-zero stretches occur with the original's software and on the Mac (where
 // channels 0/1 are always 0), so an all-zero frame never counts. It fires only when a note was due and did not come:
-// a note sent during the run, at least half a second ago. In the IO configurations "3 Outs" (Global 0x09 = 1 or 2,
+// a note sent during the run, at least half a second ago - the first one seen, so it also fires while more notes
+// keep coming. In the IO configurations "3 Outs" (Global 0x09 = 1 or 2,
 // E158/E164) words 0/1 carry USB 3, not the analog inputs: with USB 3 silent a freeze may hold an all-zero frame and
 // is then missed (never a false alarm). Header only: the plug-in's device worker and the tests.
 #pragma once
@@ -17,6 +18,7 @@ public:
     void reset() // a new stream
     {
         run_ = 0;
+        due_ms_ = NONE;
         fired_ = false;
     }
 
@@ -31,6 +33,7 @@ public:
         for (int k = 0; k < 6; k++)
             zero_ = zero_ && fr[k] == 0;
         run_ = 1;
+        due_ms_ = NONE;
         fired_ = false; // the stream moved: a later freeze reports again
     }
 
@@ -44,7 +47,9 @@ public:
         if (fired_ || !frozen(rate))
             return false;
         const int64_t run_start_ms = now_ms - run_ * 1000 / rate;
-        if (last_note_ms <= run_start_ms || now_ms - last_note_ms < 500)
+        if (last_note_ms > run_start_ms && last_note_ms < due_ms_)
+            due_ms_ = last_note_ms;
+        if (due_ms_ == NONE || now_ms - due_ms_ < 500)
             return false;
         fired_ = true;
         return true;
@@ -53,6 +58,8 @@ public:
     int64_t run_frames() const { return run_; }
 
 private:
+    static constexpr int64_t NONE = INT64_MAX;
+    int64_t due_ms_ = NONE; // the first note seen since the stream froze
     int16_t last_[6] = {};
     int64_t run_ = 0;
     bool zero_ = true;

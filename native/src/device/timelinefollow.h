@@ -71,9 +71,9 @@ public:
     // on the first notes: a crossfade a second after Play, then a hard jump or 138-174 steps. Now it stays.
     // A lead that leaves no room (Live Mode, Plugin Latency, the experimental low lead: at most 2 * JUMP): off
     void set_room(int64_t frames) { keep_ = frames > 2 * JUMP ? frames - STEP : 0; }
-    // #41 (E677): a lead that leaves no room (the low-latency option) covers a lost host cycle by `frames` only (the
-    // same A - floor_min); behind by more, every stamp goes out late (StampFloor) - clock and notes, for the half second
-    // of the jump window. So there the catch-up comes as soon as the error stayed beyond it for eight blocks in
+    // #41 (E677, E679): the lead covers a timeline behind the ring, rest included, by `frames` only (the same
+    // A - floor_min: 128-768 with the low-latency option, 2048 at the default lead); behind by more, every stamp goes
+    // out late (StampFloor) - clock and notes, for the half second of the jump window. So there the catch-up comes as soon as the error stayed beyond it for eight blocks in
     // which the ring grew by LATE, by the lowest error seen. The ring, not our frames: a host that renders at once what
     // it missed does that while the ring stands still, and is back by then. Never below what a drift step may leave (FADE above HOLD). 0: off
     static constexpr int64_t LATE = 1024;
@@ -226,7 +226,7 @@ public:
             } else
                 play_frames_ = 0, play_min_ = 0;
         }
-        if (marker && late_ > 0 && err > late_) {
+        if (marker && late_ > 0 && err + rest_ > late_) {
             if (late_frames_ == 0)
                 late_min_ = late_from_ = err;
             late_min_ = err < late_min_ ? err : late_min_;

@@ -1301,7 +1301,7 @@ Logic logic(const std::vector<LogicPlay> &plays, int block, int64_t room, int64_
     f.set_window(RATE / 2);
     f.set_margin(MARGIN);
     if (room > 0)
-        f.set_room(room);
+        f.set_room(room), f.set_late(room); // as process() does (E677, E679)
     Logic r;
     int64_t tl = -220, t = 0;
     auto call = [&](bool starts) {
@@ -1404,6 +1404,22 @@ TEST(timeline_xrun_on_a_kept_rest_pays_once_crossfaded)
     CHECK_EQ(r.late(r.play_at[2] - 0.5, true, true), 0);
     CHECK_EQ(r.steps_from(r.play_at[2] - 0.5), 0);
     CHECK(r.rest_hi[2] <= ROOM && r.rest_hi[3] <= ROOM);
+}
+
+TEST(timeline_loss_on_a_kept_rest_is_paid_before_the_next_notes)
+{
+    // #41 (E679): the default lead too. Every stamp goes out late once rest + loss pass the room, so the rest counts:
+    // a loss that alone fits (1700 on ~700) kept clock and notes late for the half second of the jump window. The
+    // ring must have grown by LATE over eight blocks: 4096 frames at block 512, ~0.1 s
+    for (const int64_t lost : {1700, 2290, 3087}) {
+        const Logic r = logic(std::vector<LogicPlay>(4, {5600, 600}), 512, ROOM, lost, 33.5);
+        CHECK_EQ(r.late(33.5, true, false), 1);
+        CHECK_EQ(r.late(33.5, false, true), 0);
+        CHECK_EQ(r.steps_from(33.5), 0);
+        CHECK_EQ(r.pulled_from(33.5), 0);
+        for (const Reaper::Jump &j : r.jumps)
+            CHECK(j.at < 33.5 + 0.13);
+    }
 }
 
 TEST(timeline_rest_inside_the_room_floors_no_stamp)
