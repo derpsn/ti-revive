@@ -8263,11 +8263,14 @@ its keys and MIDI In play it"; programs sent up to 2436 messages to "TI Revive S
 nothing: expected, an unlinked Virus does not send its keys to USB (E392, E520, E650). In the plug-in session before (12:30) 399 messages came from
 "TI Revive Synth", so there they reached the ports. (2) A terminal window stays open after every reboot: the Run entry of native.wxs starts
 tirevive-midiports.exe -signin, a console program (native/CMakeLists.txt has no WIN32 for it), so Windows gives it a window; with midi-signin on it
-runs until sign-out. The broker's own start uses CREATE_NO_WINDOW. Closing the window ends the helper and with it the ports. Fix idea: link it as
-a windows program (/SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup); the pipes are handed over by handle and do not need a console.
+runs until sign-out. The broker's own start uses CREATE_NO_WINDOW. Closing the window ends the helper and with it the ports. Fixed for 0.8.48 (080baa33; not in rc1): linked as
+a windows program (/SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup); the pipes are handed over by handle and do not need a console. Seen in the win11 VM
+(build 26300, Microsoft's preview MIDI Tools, midi-signin on, restart, no Virus): 0.8.47 has a conhost child and a WindowsTerminal + OpenConsole in the
+user's session; the fixed build (CI run 50511908858) none of them, the ports are made the same way, and 4 WinMM notes to "TI Revive Synth" start the
+broker, which gets them ("a message to the Virus was not sent (no Virus open)"). Not tested: a real Virus, notes from the Virus to a program.
 
 - **Date:** 2026-12-19
 - **Pointer:** issue #65 (issuecomment-7867876681, log in work/issue65-1219, not in git); native/packaging/windows/native.wxs, native/CMakeLists.txt, src/midiports-win/tirevive-midiports.cpp wmain, src/broker/vtikeyport_win.c
-- **Method:** reporter's log, source read
-- **Confidence:** HIGH (the link state, the console program) / MEDIUM (that this is the window he sees, not seen here) / open (the fix)
+- **Method:** reporter's log, source read, process list after a restart of the VM before and after the fix; ctest midiports_no_console
+- **Confidence:** HIGH (the link state, the window and its fix) / MEDIUM (that it is the window he sees)
 - **Hardware:** yes (the reporter's)

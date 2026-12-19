@@ -552,7 +552,7 @@ Entries: 675. Marks after an entry: its lowest confidence level when below HIGH,
 - [E669](evidence.md#e669) A single dump to a part's edit buffer (`F0 00 20 33 01 10 10 00 <part> ...`, the patch-load path; here Sound ... (MED)
 - [E670](evidence.md#e670) Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus ...
 - [E677](evidence.md#e677) #41 reproduced in part, without a Virus: an arpeggio is late for the first half second after a Play at which ... (MED; open; not on hardware)
-- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED; open)
+- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED)
 
 ## Patch banks and start-up sync (197)
 
@@ -1742,7 +1742,7 @@ Entries: 675. Marks after an entry: its lowest confidence level when below HIGH,
 - [E663](evidence.md#e663) Library folders (#76, round 0.8.47, design by the user 2026-12-14: the Control Center sets them, the plug-in ... (LOW; not on hardware)
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
 - [E676](evidence.md#e676) Loading a project or patch with both filters selected (Filters/Select = 2) and two different resonances ... (open; not on hardware)
-- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED; open)
+- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED)
 
 ## macOS and Audio Unit (279)
 
@@ -3151,7 +3151,7 @@ Entries: 675. Marks after an entry: its lowest confidence level when below HIGH,
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
 - [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 - [E677](evidence.md#e677) #41 reproduced in part, without a Virus: an arpeggio is late for the first half second after a Play at which ... (MED; open; not on hardware)
-- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED; open)
+- [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED)
 
 ## Safety (rule 2): sends that can hurt the Virus (76)
 
