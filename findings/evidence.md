@@ -8188,6 +8188,11 @@ by 640-2245 frames (13-47 ms) in one go, plus one small 255; next to the five th
 exceed the 768 frames this option leaves, the default lead leaves 2048. Candidate, not shown: with the low lead, events sent in that stretch come late.
 Open: whether the five are his late recordings, whether Logic flags played keys as live, why a buffer change helps.
 
+Update (comments 7866236613 at 11:34 and 7866431365 at 11:45 UTC): with the low-latency option off "Still no change", and "already solved in version
+v0.8.44-rc3". The second log does not cover that test: cut off at 65 kB again, 09:08-09:22 UTC, 0.8.46, low-latency option on. So the low lead
+is weakened as a candidate by their words only. If rc3 is on the grid today, the change lies in rc3..0.8.46 (6 commits to rc6, 29 to 0.8.44,
+21 to 0.8.45, 34 to 0.8.46 in native/src/device, virusplugin.cpp and native/au). Both logs were cut off, the second by GitHub's comment limit too.
+
 - **Date:** 2026-12-19
 - **Pointer:** issue #41 (comments of 2026-12-19 09:28, 09:51 and 10:27 UTC; work/issue41-1219, not in git); E505, E580, E589; native/src/device/timelinefollow.h set_room, virusplugin.cpp live_stamp_tl / live_s
 - **Method:** reporter's description and diag.log; git history between v0.8.44-rc6 and v0.8.47; source read
