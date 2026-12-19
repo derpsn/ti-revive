@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19 (0.8.47 released). Round **0.8.48** on branch round-0.8.48 from main 9356b59b (VERSION 0.8.48,
+Last update: 2026-12-19 (0.8.47 released). Round **0.8.48** on branch round-0.8.48, contains main 7149c20d (VERSION 0.8.48,
 not built yet; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -33,7 +33,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 ## Where things stand
 
-- **0.8.47** = Latest since 2026-12-19 (tag on merge 9356b59b, CI 50467051160, 8 files, site live from 9356b59b; log 12-19).
+- **0.8.47** = Latest since 2026-12-19 (tag on merge 9356b59b, CI 50467051160, 8 files, site live from 7149c20d; log 12-19).
 - **ROM burning stays out** (user 2026-12-14, E665: the original enters the bootloader on device select). Reddit
   user (TI2 Keyboard): RAM route. Complexity meter: DSP-only, no USB path (E666), no meter.
 - Mac CI job cancelled without a failing step (rc5/rc7): `gh run rerun --failed` fixes it.
