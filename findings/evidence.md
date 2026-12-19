@@ -8171,7 +8171,7 @@ either another stall followed or the cause is a different one. The fill rule is 
 
 ### E675
 
-#41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): recording from a stop at bar
+CORRECTED the same day, see the end: E589 is NOT active in this setup. #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): recording from a stop at bar
 1, with any count-in, an arpeggio started by a key is a little late; punching in while the loop runs is on the grid, and so is the
 playback of the recorded notes; buffer 128 -> 256 -> 128 fixes it for a while. They had called 0.8.44-rc6 fixed (2026-11-22). The count-in
 code of E505 is unchanged since. What came after rc6 and shipped in 0.8.44: E582, E584 and E589, the handling of Logic's burst at a Play
@@ -8180,8 +8180,16 @@ that rest later (at most ~41 ms), stamped notes do not. That fits each part of t
 after a buffer change (a new timeline). Not shown: no log with a kept rest from this reporter, not reproduced by us.
 Test for it: the Control Center option "Clean first notes after Play" (keep-rest.off) off; price: corrections after Play as in rc7 (#37).
 
+Correction (their log, comment 7865383186, 10:27 UTC; three plug-in sessions, all 0.8.46, 08:45-08:50 UTC; the text breaks off in the
+middle of a line at about 65 kB, so no 0.8.47 session is in it). "Lower latency (experimental)" is on: lead 1792, room 1792 - 1024 = 768, below
+the 2 * JUMP = 1024 that set_room needs, so nothing is kept (E589 off) and the option "Clean first notes after Play" has no effect. The log has
+no "behind kept" and no "Play: timeline back" line. What it does show: five times the timeline fell behind the Virus' audio and was caught up
+by 640-2245 frames (13-47 ms) in one go, plus one small 255; next to the five the safety net moved 13-30 stamps later each. Four of the five
+exceed the 768 frames this option leaves, the default lead leaves 2048. Candidate, not shown: with the low lead, events sent in that stretch come late.
+Open: whether the five are his late recordings, whether Logic flags played keys as live, why a buffer change helps.
+
 - **Date:** 2026-12-19
-- **Pointer:** issue #41 (comments of 2026-12-19 09:28 and 09:51 UTC); E505, E580, E589; native/src/device/timelinefollow.h set_room, virusplugin.cpp live_stamp_tl / live_s
-- **Method:** reporter's description; git history between v0.8.44-rc6 and v0.8.47; source read
-- **Confidence:** MEDIUM (the pattern fits E589's known side effect) / open (his log, our own reproduction)
+- **Pointer:** issue #41 (comments of 2026-12-19 09:28, 09:51 and 10:27 UTC; work/issue41-1219, not in git); E505, E580, E589; native/src/device/timelinefollow.h set_room, virusplugin.cpp live_stamp_tl / live_s
+- **Method:** reporter's description and diag.log; git history between v0.8.44-rc6 and v0.8.47; source read
+- **Confidence:** HIGH (E589 off at this lead; the catch-ups in the log) / open (the cause of the late arpeggio)
 - **Hardware:** no

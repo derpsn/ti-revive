@@ -1013,7 +1013,7 @@ Entries: 672. Marks after an entry: its lowest confidence level when below HIGH,
 - [E664](evidence.md#e664) Ableton Live 11.3.43 (win11 VM) and the ASIO buffer: with an ASIO driver Live shows the buffer size as fixed ...
 - [E672](evidence.md#e672) #78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, ... (LOW)
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
-- [E675](evidence.md#e675) #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): ... (MED; open; not on hardware)
+- [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
 ## Sound problems: crackle, silence, dropouts (223)
 
@@ -1511,7 +1511,7 @@ Entries: 672. Marks after an entry: its lowest confidence level when below HIGH,
 - [E667](evidence.md#e667) How the original Virus Control resets a knob, and to which value (maintainer's question 2026-12-14: ... (MED; not on hardware)
 - [E668](evidence.md#e668) Several single-patch parameter names are one byte of the single dump, read differently by the oscillator ... (not on hardware)
 - [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
-- [E675](evidence.md#e675) #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): ... (MED; open; not on hardware)
+- [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
 ## Windows (220)
 
@@ -2014,7 +2014,7 @@ Entries: 672. Marks after an entry: its lowest confidence level when below HIGH,
 - [E672](evidence.md#e672) #78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, ... (LOW)
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
-- [E675](evidence.md#e675) #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): ... (MED; open; not on hardware)
+- [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
 ## Linux (274)
 
@@ -2618,7 +2618,7 @@ Entries: 672. Marks after an entry: its lowest confidence level when below HIGH,
 - [E670](evidence.md#e670) Sound School's "Set it for me" left the newer patch fields at their defaults - a TI Revive bug, not the Virus ...
 - [E672](evidence.md#e672) #78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, ... (LOW)
 - [E673](evidence.md#e673) REAPER on Linux: the space bar does not start or stop the playback while the mouse is over our editor or ... (LOW; open)
-- [E675](evidence.md#e675) #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): ... (MED; open; not on hardware)
+- [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
 ## DAWs (297)
 
@@ -3137,7 +3137,7 @@ Entries: 672. Marks after an entry: its lowest confidence level when below HIGH,
 - [E671](evidence.md#e671) #37 (packman83, macOS Catalina, Logic 10.6.3, 0.8.47 rc with the Modern skin): dragging the plug-in window's ... (LOW)
 - [E672](evidence.md#e672) #78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, ... (LOW)
 - [E674](evidence.md#e674) #37, log of 2026-12-19 09:24 (reporter: TI Desktop, macOS Catalina, Logic 10.6.3, the mac-libusb package, ... (LOW; open)
-- [E675](evidence.md#e675) #41, 2026-12-19 (reporter: TI Snow, Logic on an Apple Silicon Mac, 0.8.46, buffer 128; their words, no log): ... (MED; open; not on hardware)
+- [E675](evidence.md#e675) CORRECTED the same day, see the end: E589 is NOT active in this setup (open; not on hardware)
 
 ## Safety (rule 2): sends that can hurt the Virus (76)
 
