@@ -33,8 +33,8 @@ START HERE next session: `git pull` on round-0.8.47; then
     Linux, VM; no rush (user 12-19; early January suggested). Mac 12-19: hil-mac ALL PASS, all pass but M6 (hub, not tested).
     Linux: all pass (L1, L3 library half without the Virus); open: L3 copied part by ear. Sync message reproduced on our TI2 (E672). VM: hil-win ALL PASS (2nd run); W1-W4, W6, W7 pass (W2, W3 with ASIO), W5 n/a.
     USB resets (15, 16): own yes first. No new features in 0.8.47 (suggested, not decided).
-(3) **RELEASE 0.8.47: user's yes 12-19.** Texts done (build.yml, What's New, README, site: Sound School = first version,
-    please test). Steps: CI build of this commit, install + short check on Linux, merge to main with -F, verify the tree,
+(3) **RELEASE 0.8.47: user's yes 12-19.** Texts done (build.yml, What's New, README, site: Sound School first version,
+    Modern skin alpha, each its own section). Steps: CI build 50465939440 (7b3101ab, running; later commits: docs only), install + short check on Linux, merge to main with -F, verify the tree,
     tag v0.8.47 as its own step, then site.yml by hand, packages on the machines. Site check 12-19: done.
 (4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
