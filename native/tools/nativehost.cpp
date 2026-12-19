@@ -77,6 +77,7 @@ using namespace Steinberg::Vst;
 // --wayland-host: the host offers IWaylandHost like a native Wayland DAW (Bitwig 6.2), only so the editor's answer
 // to Wayland can be tested; it has no compositor (no connection, the editor is still opened through X11)
 static bool g_wayland_host = false;
+static bool g_keys_down = false; // --keys-down
 static int g_pos_x = 0, g_pos_y = 0; // --pos X Y: the editor window's place on the screen (side-by-side looks)
 DEF_CLASS_IID(IWaylandHost) // the SDK defines it only in VSTGUI's vst3editor.cpp, which a host does not link
 struct NoWaylandHost : IWaylandHost {
@@ -164,6 +165,20 @@ struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
         printf("resizeView %dx%d\n", r->getWidth(), r->getHeight());
         return view->onSize(r);
     }
+    void send_down(XKeyEvent k)
+    {
+        Window root, parent, *kids = nullptr;
+        unsigned n = 0;
+        if (XQueryTree(dpy, win, &root, &parent, &kids, &n) && n) {
+            XEvent e{};
+            e.xkey = k;
+            e.xkey.window = kids[n - 1];
+            XSendEvent(dpy, kids[n - 1], False, KeyPressMask, &e);
+            XFlush(dpy);
+        }
+        if (kids)
+            XFree(kids);
+    }
     void pump()
     {
         for (size_t i = 0; i < fds.size(); i++) {
@@ -186,6 +201,8 @@ struct RunLoop : Steinberg::Linux::IRunLoop, IPlugFrame {
         for (XEvent e; dpy && win && XCheckTypedWindowEvent(dpy, win, KeyPress, &e);) {
             const char *name = XKeysymToString(XLookupKeysym(&e.xkey, 0));
             printf("host key %s\n", name ? name : "?");
+            if (g_keys_down) // like REAPER with Num Lock on: the host hands the key down to the editor's window
+                send_down(e.xkey);
         }
     }
 };
@@ -380,6 +397,8 @@ int main(int argc, char **argv)
             parts = std::max(1, std::min(16, atoi(argv[++i])));
 #ifndef _WIN32
 #ifdef __linux__
+        else if (!strcmp(argv[i], "--keys-down")) // a host that hands a space down at 3 s and again every key it gets
+            g_keys_down = true;
         else if (!strcmp(argv[i], "--wayland-host"))
             g_wayland_host = true;
         else if (!strcmp(argv[i], "--pos") && i + 2 < argc)
@@ -1007,6 +1026,7 @@ int main(int argc, char **argv)
             }
 #ifdef __linux__
         if (view) {
+            static bool key_down_sent = false;
             double now = clk.seconds(b + 1);
             for (auto &a : actions)
                 if (!a.done && now >= a.t) {
@@ -1094,6 +1114,19 @@ int main(int argc, char **argv)
                     }
                     printf("%s %d,%d at %.1f s\n", a.kind == 'c' ? "click" : a.kind == 'r' ? "right click" : a.kind == 't' ? "double click" : "drag", a.x, a.y, now);
                 }
+            if (g_keys_down && now >= 3 && !key_down_sent) {
+                key_down_sent = true;
+                XKeyEvent k{};
+                k.type = KeyPress;
+                k.display = dpy;
+                k.root = DefaultRootWindow(dpy);
+                k.time = 4711;
+                k.state = Mod2Mask; // Num Lock
+                k.keycode = XKeysymToKeycode(dpy, XK_space);
+                k.same_screen = True;
+                runloop.send_down(k);
+                printf("space handed down at %.1f s\n", now);
+            }
             runloop.pump();
         }
 #endif

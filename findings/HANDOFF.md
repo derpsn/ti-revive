@@ -30,7 +30,7 @@ START HERE next session: `git pull` on round-0.8.47; then
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
     helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
     (new rights).
-    **Space bar fix 12-19 (E673)** is newer than that build: local build on Linux, then smoke test (user), new CI build.
+    **Space bar fix 12-19 (E673)** (second version, Num Lock) is newer: local build on Linux, then smoke test (user), new CI build.
 (2) **NEXT: round test** on that new build, class C, all systems (space in Live too). hil.sh on Linux first: ask (Virus on). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
     grip + sound with the TI2, asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no

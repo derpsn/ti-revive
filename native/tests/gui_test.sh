@@ -181,6 +181,14 @@ keys)
     ! grep -q "^host key [ab]$" "$out" || fail "the host got letters typed into the search field"
     # Delete at the end of the text changes nothing there, but a DAW may delete the selected track
     ! grep -q "^host key Delete$" "$out" || fail "the host got the Delete key typed into the search field"
+    # with Num Lock on, REAPER hands the space down to the editor itself (a sent event) and wants it back, or nothing
+    # plays; a host that hands every key down again must not get it in an endless loop: exactly once
+    XDG_RUNTIME_DIR="$norun" VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 VTI_SKIN_MODERN=0 VTI_NO_SETUP_TIPS=1 \
+        timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor --keys-down --seconds 5 >"$out" 2>&1 ||
+        fail "nativehost --keys-down failed"
+    grep -q "^space handed down" "$out" || fail "no key was handed down"
+    n=$(grep -c "^host key space$" "$out")
+    [ "$n" -eq 1 ] || fail "a key the host handed down came back $n times, not once"
     ;;
 skin)
     # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in
