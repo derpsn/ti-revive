@@ -8140,4 +8140,4 @@ stays ours. Only hosts that read key events sent to the window they gave us prof
 - **Pointer:** vstgui4 x11frame.cpp onEvent(xcb_key_press_event_t), generictextedit.cpp onKeyboardEvent; win32frame.cpp WM_KEYDOWN; cocoa/nsviewframe.mm keyDown; native/tests/gui_test.sh keys (ctest gui_keys_to_host)
 - **Method:** REAPER 7.86 under Xvfb, then in a separate headless GNOME Wayland session (XWayland, input through the compositor), before and after; nativehost printing the keys that reach its window; source reading for Windows and macOS
 - **Confidence:** HIGH (Linux, REAPER 7.86) / LOW (Windows and macOS pass the keys on: source only, no DAW tried) / open (Bitwig, Ardour)
-- **Hardware:** n/a (no Virus involved)
+- **Hardware:** n/a for the Virus; user on their desktop (REAPER on GNOME Wayland, Num Lock on, build 87947be3, 2026-12-19): "works"
