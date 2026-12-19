@@ -69,7 +69,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 | #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
-| #41 | christopherdoerr, Snow, Logic, 0.8.46: live-played arp late when recording from a stop: cause open, NOT E589 (E675 corrected); their log has the low-latency option on | they say option off = no change, rc3 of 0.8.44 was fine (-7866236613, -7866431365); their comparison rc3 / 0.8.47 + log as a file (asked 12-19, -7866778721) | 2026-12-19 |
+| #41 | christopherdoerr, Snow, Logic, 0.8.46: live-played arp late when recording from a stop: cause open, NOT E589 (E675 corrected); their log has the low-latency option on | late in 0.8.44-rc3 too (-7867035051), so no regression since; us: reproduce it ourselves (E675 update 2); reply drafted | 2026-12-19 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
 Quiet-issue rule: 7 days after our last request, close with the AGENTS.md message, only in a joint check with the user
@@ -78,6 +78,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 ## Open tasks carried over from round 0.8.47
 
 - **BUG, fix in 0.8.48 (E676):** loading a patch with both filters selected sets Filter 2 Reso to Filter 1's, also in the saved project.
+- **Candidate:** bug report with the newest log lines first, or shorter: #41 lost the important part three times at GitHub's 65 kB.
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
 3. **ASIO buffer in Live/Cubase: DONE 2026-12-14** (E664): controlPanel = menu 64..2048 (setting asio-buffer),

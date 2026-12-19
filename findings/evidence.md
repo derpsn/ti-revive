@@ -8193,6 +8193,15 @@ v0.8.44-rc3". The second log does not cover that test: cut off at 65 kB again, 0
 is weakened as a candidate by their words only. If rc3 is on the grid today, the change lies in rc3..0.8.46 (6 commits to rc6, 29 to 0.8.44,
 21 to 0.8.45, 34 to 0.8.46 in native/src/device, virusplugin.cpp and native/au). Both logs were cut off, the second by GitHub's comment limit too.
 
+Update 2 (comment 7867035051, 12:27 UTC): "the problem occurs also in version 0.8.44-rc3", so it is not a change after rc3. Third log, cut off at
+65 kB as well (oldest lines first), 09:22-10:31 UTC: first 0.8.47 sessions (10:23, 10:27), low-latency option on; the tests with the option off
+and with rc3 are not in it. At block 128, 10:27:50-10:28:15, eight times within 25 s the safety net moved stamps, up to 26 at once, next to
+catch-ups of 383-1152 frames; at block 256 two of 1536 and 1920. While one block size runs on, 10:28:26-10:29:56, neither appears. So the plug-in's
+timeline is behind the Virus' audio for a moment again and again, likely at each Play (the log has no line for a Play). This fits
+late at a start, on the grid at a punch-in. Hypothesis, not tested: with the low lead the clock and notes in that moment are moved later; with the
+option off E589 keeps the rest and live notes are late by it, so switching one option alone would not help. Not explained: the buffer change.
+Next: our own reproduction (nativehost without the Virus: stamps after a Play that starts behind; then Logic on our Mac).
+
 - **Date:** 2026-12-19
 - **Pointer:** issue #41 (comments of 2026-12-19 09:28, 09:51 and 10:27 UTC; work/issue41-1219, not in git); E505, E580, E589; native/src/device/timelinefollow.h set_room, virusplugin.cpp live_stamp_tl / live_s
 - **Method:** reporter's description and diag.log; git history between v0.8.44-rc6 and v0.8.47; source read
