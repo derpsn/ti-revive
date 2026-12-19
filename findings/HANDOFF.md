@@ -5,10 +5,10 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus not on USB this morning). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
+Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus on Linux USB). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
 clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
 pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
-have the CI test build of c51841d7 (with the security and review fixes of 12-18). E667 (Ctrl+click resets Osc
+have the CI test build of ab2d5914 (12-19). E667 (Ctrl+click resets Osc
 Shape to pulse, as the original; user: keep it). Details: log 12-14..18.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
@@ -22,16 +22,15 @@ and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.47; then
 (0) **review fixes**: all 87 done and pushed 12-18 (work/audit-findings-2026-12-18.md with the "to try" notes,
     summaries in work/audit-fixes-2026-12-18.md; not in git).
-(1) **rc10 test build** (dispatch without a tag, shows 0.8.47): CI 50300496140 green on c51841d7, smoke test OK
-    (user). Installed 12-18: Linux, win11 VM. Mac: NOT yet, push ~/Downloads/TI-Revive-0.8.47-rc10test-mac when it is
-    awake (a waiting job of the 12-18 session may have done it: compare the pkg sha256, log 12-18), user installs. A
-    public v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
+(1) **CI test build 50456103834** (dispatch without a tag, shows 0.8.47) green on ab2d5914: all review fixes + the space
+    bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: asleep, a waiting job pushes
+    ~/Downloads/TI-Revive-0.8.47-spacetest-mac (pkg sha256 ac29749e...; replaces rc10test), user installs. A public
+    v0.8.47-rc10 tag only after our round test and the user's yes. New since rc9 and only unit-tested on Linux:
     two instances editing one library in a DAW (the second: "Library changed:" / "please try again", list reloaded),
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
     helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
     (new rights).
-    **Space bar fix 12-19 (E673)** (second version, Num Lock): smoke test OK (user, 87947be3). New CI test build started 12-19.
-(2) **NEXT: round test** on that new build, class C, all systems (space in Live too). hil.sh on Linux first: ask (Virus on). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
+(2) **NEXT: round test** on that build, class C, all systems (space bar in Live on Windows + Mac, and Logic, too). hil.sh on Linux first: ask (Virus on). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
     grip + sound with the TI2, asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
@@ -53,12 +52,12 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
-- **Linux (this PC):** CI build c51841d7 since 12-18, before it rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
+- **Linux (this PC):** CI build ab2d5914 since 12-19 (before: c51841d7 in .bak-c51841d7), rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
   .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
-- **win11 VM:** CI build c51841d7 installed 2026-12-18 (before: rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
+- **win11 VM:** CI build ab2d5914 installed 2026-12-19 (before: c51841d7, rc9, CI test build 49284643218, 2026-12-14; vti-click/vti-shot now run under conhost --headless, new task vti-live), shut down (use Stop-Computer; virsh shutdown is
   ignored). Tuned 2026-11-14 (E533, pinned P-cores, backup work/vm/win11-before-tuning-20261114.xml); emulated sound
   card back since 2026-11-19 (backup without it: work/vm/win11-before-sound-20261119.xml). Before timing runs:
   `sudo cpupower frequency-set -g performance`. Never taskkill the MIDI helper (wedges midisrv, E633). Audit files
