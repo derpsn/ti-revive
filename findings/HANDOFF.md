@@ -77,11 +77,10 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 ## Open tasks carried over from round 0.8.47
 
-- **v0.8.48-rc1 (user 12-19: "create an rc for the user", for #41):** published, run 50510724660 green, installed nowhere of ours yet; tagged before any smoke test; take the "Not tested yet (0.8.48-rc1)" line out of build.yml before the release.
-- **Fixed on the round branch, smoke test + real Virus open:** Filter 2 Reso at a load (E676); clock/notes late after Play with the low-latency option (#41, E677).
-  Open: the default lead has the same gap when the host is ~70 ms behind (E677), decide with the user. gui_duplicate_editors in ctest uses the real Virus when it is plugged in.
-- **#65 terminal window at sign-in (E678):** fixed and seen in the win11 VM (that build is installed there, VM off); not in rc1. Open: with the Virus.
-- **Candidate (small, read in the code):** the frozen-sound page (freezewatch.h) needs 500 ms without a new note, so it stays away while notes come closer together than that.
+- **v0.8.48-rc1 (user 12-19: "create an rc for the user", for #41):** published, run 50510724660 green, superseded by rc2 (user: "Start this two and provide then an rc2"); installed nowhere of ours yet, no smoke test; take the "Not tested yet (0.8.48-rc2)" line out of build.yml before the release.
+- **Fixed on the round branch, smoke test + real Virus open:** Filter 2 Reso at a load (E676); clock/notes late after Play (#41, E677; default lead E679); freeze notice while notes keep coming (E679, unit test only).
+  Logic on the Mac is the test that matters for E679. gui_duplicate_editors in ctest uses the real Virus when it is plugged in.
+- **#65 terminal window at sign-in (E678):** fixed and seen in the win11 VM (that build is installed there, VM off); in rc2, not in rc1. Open: with the Virus.
 - **Candidate:** bug report with the newest log lines first, or shorter: #41 lost the important part three times at GitHub's 65 kB.
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.

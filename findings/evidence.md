@@ -8246,8 +8246,8 @@ Fixed for 0.8.48 (2026-12-19, TimelineFollow::set_late), leads below 3072 only: 
 grew by 1024 frames = one faded catch-up. Same setup with the fix: 40.0 at every step after the catch-up, behind 40, 25 and 12 ms (block 256: 44.0);
 the first step, 0.16 s after Play, is on the grid already. A step inside those first ~30 ms can still be off. A host that stalls and renders
 what it missed at once causes no catch-up (unit test).
-Also measured: the default lead has the same gap further out. Behind 70 ms at Play (option off): 25-28 ms late for the first half second. NOT fixed:
-the default path is tuned for Logic's bursts (E584, E589). Could be why switching the option off did not help the reporter; not shown.
+Also measured: the default lead has the same gap further out. Behind 70 ms at Play (option off): 25-28 ms late for the first half second. fixed
+afterwards, see E679. Could be why switching the option off did not help the reporter; not shown.
 
 - **Date:** 2026-12-19
 - **Pointer:** work/e675 (arpvirus.cpp, run.sh, ana.py, the runs; not in git); native/src/device/timelinefollow.h, stamprule.h StampFloor; issue #41, E675, E496
@@ -8274,3 +8274,21 @@ broker, which gets them ("a message to the Virus was not sent (no Virus open)").
 - **Method:** reporter's log, source read, process list after a restart of the VM before and after the fix; ctest midiports_no_console
 - **Confidence:** HIGH (the link state, the window and its fix) / MEDIUM (that it is the window he sees)
 - **Hardware:** yes (the reporter's)
+
+### E679
+
+The gap of E677 at the default lead (3072, "Lower latency" off), fixed for 0.8.48. The lead covers a timeline up to 2048 Virus frames behind the ring (A -
+1024, the rest kept since E589 included); behind by more, clock and notes went out late until the half-second jump window ended. Same setup as E677
+(pretended Virus, 48 kHz, Play at 36 s, host behind at that moment), steps heard after the 1/16 grid, before -> after: behind 55 ms 84.7-87.7 -> 77.3 ms, 70 ms
+100.7-103.7 -> 77.3, 70 ms at block 512 104.3-110.3 -> 85.3 (77.3 and 85.3 = the reported latency, on the grid). Not behind, 40 ms behind, and 40 ms with
+the low-latency option: the same steps before and after. Change: TimelineFollow::set_late gets A - 1024 at every lead and compares err + rest with it. The Logic
+models (bursts of the rc7 log at blocks 512 and 2048, E589) with the rule on: no hard jump, no step, no more fades than before.
+Also changed, read in the code and unit-tested only: the frozen-stream notice (E493) counted from the last note, so it never came while notes were less than 500 ms
+apart; it now counts from the first note seen in the frozen run.
+Not shown: the real arpeggiator, Logic, a real freeze.
+
+- **Date:** 2026-12-19
+- **Pointer:** work/e675 (z-old-*, z-new-*, not in git); native/src/device/timelinefollow.h, freezewatch.h; tests timeline_loss_on_a_kept_rest_is_paid_before_the_next_notes, freezewatch_fires_while_notes_keep_coming; issue #41
+- **Method:** simulation before and after, 12 runs; unit tests
+- **Confidence:** HIGH (the plug-in's behaviour in this setup) / open (that it is what the #41 reporter hears)
+- **Hardware:** no
