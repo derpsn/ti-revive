@@ -8,8 +8,7 @@ Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this fi
 Last update: 2026-12-19 (#78 answered; space bar fix; VMs off, Virus on Linux USB). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
 clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
 pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
-have the CI test build of ab2d5914 (12-19). E667 (Ctrl+click resets Osc
-Shape to pulse, as the original; user: keep it). Details: log 12-14..18.
+have the CI test build of ab2d5914 (12-19). E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
 **Sound School: feature-complete, works on Linux (TI2) and macOS (user 12-17, rc9).** Files:
 native/src/editor/soundschool.h/.cpp, soundschool_lessons.cpp, viruseditor.cpp school_*, VirusPlugin::lesson_*. Own
@@ -20,8 +19,7 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.47; then
-(0) **review fixes**: all 87 done and pushed 12-18 (work/audit-findings-2026-12-18.md with the "to try" notes,
-    summaries in work/audit-fixes-2026-12-18.md; not in git).
+(0) **review fixes**: all 87 pushed 12-18 ("to try" notes: work/audit-findings-2026-12-18.md, audit-fixes-...; not in git).
 (1) **CI test build 50456103834** (dispatch without a tag, shows 0.8.47) green on ab2d5914: all review fixes + the space
     bar fix (E673, user's smoke test OK on 87947be3). Installed 12-19: Linux, win11 VM. Mac: asleep, a waiting job pushes
     ~/Downloads/TI-Revive-0.8.47-spacetest-mac (pkg sha256 ac29749e...; replaces rc10test), user installs. A public
@@ -30,14 +28,16 @@ START HERE next session: `git pull` on round-0.8.47; then
     `<file>.bak` before the first change of a library with skipped dumps or other SysEx; Mac package: broker + sign-in
     helper start and log to /tmp/tirevive-broker-<uid>.log / tirevive-ports-<uid>.log, Set up script; next site deploy
     (new rights).
-(2) **NEXT: round test** on that build, class C, all systems (space bar in Live on Windows + Mac, and Logic, too). hil.sh on Linux first: ask (Virus on). Then one checklist (checklist.py) from risk.py + the "to try" notes + Windows Classic
-    grip + sound with the TI2, asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
+(2) **NEXT: round test** on that build, class C, all systems. First `scripts/hil.sh` on Linux: user asked 12-19, NO YES YET
+    (Virus on USB, REAPER closed; it replaces the edit buffers, stores nothing). Then one checklist (checklist.py) from
+    risk.py + the "to try" notes + space bar in Live (Windows, Mac) and Logic + Windows Classic grip + sound with the TI2,
+    asio.log "out queued" ~512 at 2048, LCD hub notice, Mac. USB resets (15, 16): own yes first.
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
     "Safe library changes", the site does not). Cubase cannot be tested any more (user).
 (4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
-New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
+REAPER/GNOME keyboard test without the Virus: work/reaper-gnome-test (README.txt). New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
 v* tags can no longer be moved or deleted (wrong tag = new number), main takes no force push.
 
 ## Where things stand
@@ -53,7 +53,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 - **Our TI2 Desktop:** on Linux (after the 0.8.46 checklist 2026-12-11). User flashed ROM Z in early November (E500).
   To move it into a VM: `VM=win11 scripts/vm.sh detach`, then `systemctl --user start tirevive-broker.socket`.
 - **Linux (this PC):** CI build ab2d5914 since 12-19 (before: c51841d7 in .bak-c51841d7), rc9 install.sh 2026-12-17 (plug-in 4dde625d; rc7 in .bak-rc7, rc2 in .bak-rc2, 0.8.46 in
-  .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. from 0.8.46 install.sh in ~/.local/lib/tirevive.
+  .bak-0.8.46). Test folders: ~/TI-Revive-Library-Test. Broker etc. in ~/.local/lib/tirevive, from the same install.sh.
   Settings: free-midi-in=on (since 2026-12-11). REAPER 7.86 portable (7.83 backup in ~/.local/opt/dl/reaper/).
   ALSA test: Sound Core3D off with `pactl set-card-profile alsa_card.pci-0000_07_00.0 off`, back with
   `output:analog-stereo+input:iec958-stereo`.
