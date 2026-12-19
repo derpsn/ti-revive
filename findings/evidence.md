@@ -8095,3 +8095,23 @@ so Logic only has to follow the view's frame.
 - **Method:** SDK source reading, public mailing-list reports, unit tests, nativehost drag under Xvfb (both looks: 907x513 -> 1363x771 step by step)
 - **Confidence:** LOW (that Logic 10.6.3 / 13 never resizes the view from its window corner: old third-party reports, not seen by us) / HIGH (the grip asks the host for the size: GUI test on Linux)
 - **Hardware:** yes for the editor on macOS (user 2026-12-17, rc9 4dde625d on our Mac, macOS 27.2.1: "the grip works in Logic and ableton"; Logic version and looks not named); not seen: Logic 10.6.3 on Catalina (the reporter), Windows
+
+### E672
+
+#78 (TI2 Darkstar, M1 Max, macOS 27.3, Ableton Live 12.4.17, TI Revive 0.8.46 6f234876, 48 kHz, block 64, lead 3072): the
+sync error page reproduced by switching presets quickly on the Virus during playback. The reporter's filtered diag.log
+(about 50 minutes, 299 stats lines): 44 late events (Sync Information Events, E251) in total, 59 preset changes (52 on
+the Virus, 7 in the plug-in). 38 of the 44 fall in log windows with at least one preset change, 6 in windows without one,
+each a single event (about one per Play is normal, E267). The page came at +4 events (35 -> 39) between seconds 2793 and
+2794, with five preset changes in the same two seconds; that is SyncAlert's rule (20 per event, -1 per 50 ms, above 60:
+at least four within about a second, E205). Not every preset change gives an event. The audio side was clean: no filled
+blocks, no drops after the start, no process call over the block time; timeline steps of 129-137 frames came
+about every 4 to 7 minutes: four of the six without late events near them, two (1274, 2775) in the same stretch as some. Same pattern as E266/E267 on Linux, so it is not a platform matter. The cause
+(the patch dump that load_reported_presets sends occupies the link and stamped events behind it arrive late) is still
+the hypothesis of E267, not measured. The send path is unchanged in round 0.8.47 (only a tidied condition, 7691918c).
+
+- **Date:** 2026-12-19
+- **Pointer:** #78, comment of 2026-12-18 21:25 UTC (ti-revive-0.8.46-sync-reproduction.log); native/src/model/syncalert.h; native/plugin/source/virusplugin.cpp load_reported_presets
+- **Method:** late events counted per log window against the "preset chosen" lines; report lines are at most every 10 s, so the windows are coarse
+- **Confidence:** HIGH (counts, the trigger of the page) / MED (preset changes as the trigger of most events) / LOW (the cause)
+- **Hardware:** yes - the reporter's TI2 Darkstar, macOS, 0.8.46; not run by us

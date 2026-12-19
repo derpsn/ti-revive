@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-18 (session end, VMs off). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
+Last update: 2026-12-19 (#78 answered; VMs off, Virus not on USB this morning). Round **0.8.47** on branch round-0.8.47 (VERSION 0.8.47), all pushed, tree
 clean (vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, broker socket on. Newest
 pre-release **v0.8.47-rc9** (tag on 4dde625d, CI 50128478219), on our Mac; Linux and the win11 VM
 have the CI test build of c51841d7 (with the security and review fixes of 12-18). E667 (Ctrl+click resets Osc
@@ -36,7 +36,7 @@ START HERE next session: `git pull` on round-0.8.47; then
 (3) release routine for 0.8.47. Release text in build.yml + infopage.h What's New: add the library fixes; Sound School no
     longer "macOS not yet looked at", grip no longer "Logic not yet". tirevive-site-check first (README has the new
     "Safe library changes", the site does not). Cubase cannot be tested any more (user).
-(4) GitHub with the user: #78 waits on emphazer (reply 12-18), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
+(4) GitHub with the user: #78 analysis posted 12-19 (E672), #65 on Funkmastabuzz (free-midi-in test, reply 12-17), #37
     on packman83 (grip in Logic 10.6.3 + Access AU project, reply 12-17). We owe #37: Modern fonts unevenly transparent.
 New habits: GitHub texts in two calls (write the file, then post it by its full path; the hook refuses anything else);
 v* tags can no longer be moved or deleted (wrong tag = new number), main takes no force push.
@@ -73,7 +73,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Log read: one sync error while presets were switched on the Virus during playback (known, E266/E267; late events still there in 0.8.46), 36 patches of 268/269 bytes skipped as in #36. Asked: anything heard at preset changes? name/source of that library? | emphazer | 2026-12-18 |
+| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). Reply posted (-7815907807): switch on Options > "Keys and MIDI In play the Virus", report whether his keys play it | Funkmastabuzz | 2026-12-17 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
@@ -133,6 +133,8 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 
 ## Backlog
 
+- **Late events at preset changes (#78, E672, E266/E267):** measure whether the patch dump delays stamped notes, and by
+  how much (usbmon + onsets); then see whether it can be improved. Not for 0.8.47.
 - **#37 known limit (E605):** a burst without a Play window waits 0.5 s; only if users report it with a pre-roll.
 - **Code review 2026-11-25 leftovers:** directmon.h `which`, plug-in 3 s wait on Broker::audio, store_patch "Not
   saved" on an unsynced bank (kept, user 2026-11-26).
