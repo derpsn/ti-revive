@@ -242,6 +242,32 @@ def os_card(name, req, a, alt, sums, steps):
     </div>"""
 
 
+# The highlights of one version, shown right under the plug-in's picture. Only while that version is the latest release:
+# with the next one the box disappears until this list is written anew. (section id, picture, name, text)
+NEW_IN = "0.8.47"
+NEW_ITEMS = [
+    ("sound-school", "plugin-sound-school.png", "Sound School (first version)",
+     "70 short lessons in the plug-in, from the oscillators to the effects. Please try them and tell us what does not "
+     "work or is not correct."),
+    ("modern-skin", "plugin-modern-skin.png", "Modern skin (alpha)",
+     "A second look for the plug-in window, sharp at every size from 100 to 300 %. The original look stays the default."),
+]
+
+
+def new_section(version):
+    if version != NEW_IN:
+        return ""
+    items = "".join(f"""
+      <a class="new-item" href="#{anchor}"><img src="{image}" alt="" width="1270" height="718">
+      <span><strong>{name}</strong> {text}</span></a>""" for anchor, image, name, text in NEW_ITEMS)
+    return f"""
+    <div class="new" role="group" aria-labelledby="new-in">
+      <h2 id="new-in">New in {version}</h2>
+      <div class="new-items">{items}
+      </div>
+    </div>"""
+
+
 def page_landing(latest, releases, sums):
     v = latest["tag_name"][1:]
     when = date(latest["published_at"])
@@ -300,7 +326,7 @@ def page_landing(latest, releases, sums):
       alt="TI Revive, the plug-in's filter page, drawn from the user's own Access files">
       <figcaption>The look is Access' own: TI Revive draws it at runtime from the skin in your own Access installer. TI Revive ships no Access files: no skin graphics, no logos, no Access code, no patch banks; in these pictures the TI Revive name replaces Access' logos. Not affiliated with Access Music or Kemper.</figcaption>
     </figure>
-    </div>
+    </div>{new_section(v)}
     <p class="thanks">&#9749; <strong>Free, and it will stay free.</strong> Changes that touch the Virus are tested on the real synth,
     on the systems the release notes name, often back and forth between the three, and that takes a lot of evenings. If TI Revive
     gives your Virus a second life and you'd like to say thanks, you can <a href="https://buymeacoffee.com/callmederpsn">buy me a coffee</a>.
