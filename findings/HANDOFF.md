@@ -79,6 +79,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 
 - **Fixed on the round branch, smoke test + real Virus open:** Filter 2 Reso at a load (E676); clock/notes late after Play with the low-latency option (#41, E677).
   Open: the default lead has the same gap when the host is ~70 ms behind (E677), decide with the user. gui_duplicate_editors in ctest uses the real Virus when it is plugged in.
+- **Candidate (small, read in the code):** the frozen-sound page (freezewatch.h) needs 500 ms without a new note, so it stays away while notes come closer together than that.
 - **Candidate:** bug report with the newest log lines first, or shorter: #41 lost the important part three times at GitHub's 65 kB.
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.
