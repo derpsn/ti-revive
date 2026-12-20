@@ -60,13 +60,13 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
   Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
-## Open issues (checked with the user 2026-12-18; check GitHub only together with the user)
+## Open issues (checked with the user 2026-12-20, nothing new; check GitHub only together with the user)
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). 12-19: option works, keys play but cannot be recorded then (by design), terminal window after a reboot is our helper (E678); replied 12-19 (-7870668294) | Funkmastabuzz | 2026-12-17 |
-| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), posted 12-17 | packman83 (grip + Access AU project) | 2026-12-17 |
+| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), confirmed by them 12-19 in both looks; Browser fonts in Modern need work (other pages fine); sync lost after 20-30 min at buffer 256 (E674) | packman83 (both full logs after it happens again, Access AU project); us: Browser fonts | 2026-12-19 |
 | #41 | christopherdoerr, Snow, Logic, 0.8.46: live-played arp late when recording from a stop: cause open, NOT E589 (E675 corrected); their log has the low-latency option on | late in 0.8.44-rc3 too (-7867035051), so no regression since; reproduced in part without the Virus, low-latency option only, fixed for 0.8.48 (E677); answered 12-19: compensation audio + instruments, Low Latency Mode off; rc1 posted 12-19 (-7870668020), their test | 2026-12-19 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
