@@ -947,7 +947,7 @@ gives the same as a citation.
 
 [MIT](LICENSE) © 2026 derpsn. Provided as is, without warranty: on Windows this installs a driver
 package and a certificate on your computer; use at your own risk. The programs contain third-party code under its
-own licenses (VST3 SDK, VSTGUI, pugixml, AudioUnitSDK, libusb, winpthreads) and the plug-in carries the typeface IBM
-Plex Sans (SIL Open Font License 1.1): see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which every package
+own licenses (VST3 SDK, VSTGUI, pugixml, AudioUnitSDK, libusb, winpthreads) and the plug-in carries the typefaces IBM
+Plex Sans and IBM Plex Mono (SIL Open Font License 1.1): see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which every package
 includes. The screenshots in `docs/images/` and `site/` show the Access look of the plug-in and are not covered by
 the MIT license.

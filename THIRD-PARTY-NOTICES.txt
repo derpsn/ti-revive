@@ -19,6 +19,8 @@ winpthreads (mingw-w64)   with mingw-w64  MIT, BSD-3     broker tirevive-broker.
 IBM Plex Sans (IBM)       1.3.6 (3.006)   OFL-1.1        typeface of the plug-in's Modern skin (all systems): the
                                                          files IBMPlexSans-Regular.ttf and IBMPlexSans-Bold.ttf in
                                                          the plug-in's Contents/Resources/Fonts, unmodified
+IBM Plex Mono (IBM)       2.5.0 (2.005)   OFL-1.1        the Modern skin's browser lists: IBMPlexMono-Regular.ttf in
+                                                         the plug-in's Contents/Resources/Fonts, unmodified
 
 libusb and the LGPL: the broker links libusb statically. The complete source of that libusb version is at
 https://github.com/libusb/libusb/releases/tag/v1.0.30 and, from TI Revive 0.8.19 on, attached to every TI Revive
@@ -846,11 +848,12 @@ necessary.  Here is a sample; alter the names:
 That's all there is to it!
 
 ======================================================================================================================
-IBM Plex Sans - SIL Open Font License, Version 1.1
+IBM Plex Sans and IBM Plex Mono - SIL Open Font License, Version 1.1
 ======================================================================================================================
 
-The font files come unmodified from IBM's release "@ibm/plex-sans@1.3.6" (https://github.com/IBM/plex/releases); the
-same text is in the plug-in's Contents/Resources/IBM-Plex-Sans-LICENSE.txt.
+The font files come unmodified from IBM's releases "@ibm/plex-sans@1.3.6" and "@ibm/plex-mono@2.5.0"
+(https://github.com/IBM/plex/releases); both carry the same licence text below, which is also in the plug-in's
+Contents/Resources/IBM-Plex-Sans-LICENSE.txt.
 
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
