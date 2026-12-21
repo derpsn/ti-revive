@@ -25,7 +25,7 @@ START HERE next session (planned with the user for 2026-12-20): `git pull` on ro
 (3) rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
     with the user's OK, then the round's checklist. Nothing of 0.8.48 has run on a real Virus or in Logic yet.
 (4) GitHub with the user: #41 Chris and #65 Funkmastabuzz (both: try rc2), #37 packman83 (full logs for E674; grip).
-    We owe #37: Modern fonts unevenly transparent.
+    #37 Modern Browser fonts: DONE 12-21 (Plex Mono 10 px, user OK on Linux).
 (5) Before the release: "Not tested yet (0.8.48-rc2)" out of build.yml, What's New entry in infopage.h, site box "New in"
     (build.py NEW_IN, NEW_ITEMS: written anew at each release). Not tested in 0.8.47: M6, H4, H5, USB resets (15, 16:
     own yes first), L3 copied part by ear. More candidates: #78 (E672), library list refresh in a second plug-in.
@@ -67,7 +67,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 | #79 | hal200049-cell, TI Polar, Intel Mac, Sonoma, Logic 10.8, 0.8.47: Filter routing "Split" clicked in the plug-in does nothing on the Virus; Split on the panel works and is audible. 12-21 (E680): original sends plain CC 53 too (REA); our TI2 takes Split from the plug-in in both looks on Linux, the sim's Polar model too (S155); open: their look, Ser6/Par4, log; try Logic on our Mac ; asked 12-21 (-7925127990): TI/TI2 Polar, other keys, look, part, Record... capture, bug report | hal200049-cell | 2026-12-21 |
 | #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). 12-19: option works, keys play but cannot be recorded then (by design), terminal window after a reboot is our helper (E678); replied 12-19 (-7870668294) | nobody: 12-20 Funkmastabuzz confirms no terminal window at start-up with rc2 (E678), rest as before | 2026-12-20 |
-| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), confirmed by them 12-19 in both looks; Browser fonts in Modern need work (other pages fine); sync lost after 20-30 min at buffer 256 (E674); 12-21: no sync loss on 0.8.47 so far | packman83 (both full logs after it happens again, Access AU project); us: Browser fonts | 2026-12-19 |
+| #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), confirmed by them 12-19 in both looks; Browser fonts in Modern need work (other pages fine); sync lost after 20-30 min at buffer 256 (E674); 12-21: no sync loss on 0.8.47 so far | packman83 (both full logs after it happens again, Access AU project); us: tell him about the Plex Mono lists with the next rc | 2026-12-19 |
 | #41 | christopherdoerr, Snow, Logic, 0.8.46: live-played arp late when recording from a stop: cause open, NOT E589 (E675 corrected); their log has the low-latency option on | late in 0.8.44-rc3 too (-7867035051), so no regression since; reproduced in part without the Virus, low-latency option only, fixed for 0.8.48 (E677); answered 12-19: compensation audio + instruments, Low Latency Mode off; rc1 posted 12-19 (-7870668020), 12-20: rc2 still late in Logic (recording from a loop region; play first then punch in works) = the E677/E679 fix does not cover their case; we said we test on our Mac ; 12-21 our Mac with rc2 (E681): arp audio on the grid in 5 takes (from a stop, loop jumps, buffer 32/128, low latency on), one -10 ms stretch not reproduced; asked 12-21 (-7925845170): audio or arp MIDI, how judged, buffer/rate, arp settings, screenshot | christopherdoerr | 2026-12-21 |
 | #40, #32 | ours (macOS audio path, licence): community questions | anyone | 2026-11-24 |
 
@@ -97,7 +97,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    user: "works great" in their window): partial repaints from the static layer, string widths cached, picture cache
    (stripcache.h, no text in bitmaps); Xvfb drags 1.35 -> 0.20 ms per area. NEXT: Win/mac build + DAW check of the skin.
    Before that: first alpha 2026-12-12, round 5 5ac81a27, Options window (log 12-12).
-   Open: Browser names squeezed (user to look); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
+   Browser names: Plex Mono since 12-21 (#37); Modern CONFIG page lower half empty now; Esc not exercised; keys other than
    Esc reach the editor under the window; Windows/macOS look not seen (Windows font path fix compiled in
    rc2, not seen drawing Plex); Snow shots. skin-modern.md.
 5. **Wayland:** tested only in the SDK's EditorHost; NOT in release builds (Ubuntu 22.04 too old: wayland-client
@@ -105,7 +105,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
    later (drops Ubuntu 22.04 / Debian 12). Open: a real Wayland DAW, resize.
 6. **hil-win rerun after a fresh VM boot** (0.8.45: first 3 notes nearly silent once after a cold start; not seen in
    the rc25 run, drift-only fails there).
-8. **#37:** grip done (see top, E671); open: Modern fonts unevenly transparent on his old Mac (screenshots in #37).
+8. **#37:** grip done (see top, E671); Browser lists in IBM Plex Mono 10 px (12-21, user OK on Linux; not seen on Mac/Windows yet, tell packman83 with the next rc).
 7. Small (minute-line labels, README:329, README:471, isolated GUI tests: done 2026-12-14 evening); vticore.h VTI_EP_MI03_IN
    comment 'hardware CCs' (only outside a session); library folders (E663) not seen on Win/mac; local build version line shows a stale hash (cosmetic).
 

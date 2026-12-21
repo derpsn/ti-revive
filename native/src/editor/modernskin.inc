@@ -87,6 +87,11 @@ const double SIZE_RING = 16;  // the value inside a big ring
 const double SIZE_LAST = 10;  // the last resort where 11 has no room: each case is listed in the live check
 const double SIZE_NUMBER = 9; // the browser's program numbers only (user 2026-12-11): at 10 px a three-digit one
                               // stood in the name before it
+// the browser's patch names (#37): IBM Plex Mono (bundled like SANS), 6 px a character at 10 px, so a name's 10
+// characters fill the original's 60 px column exactly, as its 6 px LCD font does - never squeezed, every letter on
+// the same pixel grid, the category letters in one column
+const char *const LIST_FACE = "IBM Plex Mono";
+const double SIZE_LIST = 10;
 const double LABEL_TRACK = 0.7, TITLE_TRACK = 1.0; // room between upper-case letters: easier to read small
 const double LINE_HEIGHT = 1.3;                    // times the size
 
@@ -1058,11 +1063,11 @@ private:
         const std::string &t = u.type;
         const double alpha = u.attr == "DisabledBack" ? 0.37 : 1;
         if (u.attr == "ControlFont" || u.attr == "DisabledFont")
-            return font(name, u.attr == "DisabledFont" ? DISABLED : VALUE);
+            return font(name, u.attr == "DisabledFont" ? DISABLED : VALUE, t == "PatchBrowser");
         // a selected entry: the browser's sits on the accent fill or frame (white), the REMOTE template list's
         // stands alone (the original's red: the accent)
         if (u.attr == "SelectedFont")
-            return font(name, name.find("Rot") != std::string::npos ? ACCENT_TEXT : WHITE);
+            return font(name, name.find("Rot") != std::string::npos ? ACCENT_TEXT : WHITE, t == "PatchBrowser");
         if (u.attr == "NormalHandle")
             return handle(name, u);
         if (t == "Knob" || t == "MaskedKnob")
@@ -1107,6 +1112,10 @@ private:
                         right - text_width(cr, std::to_string(p), SIZE_NUMBER) < 21 + (col - 1) * 84 + 60 + FIELD_OVERHANG)
                         g_layout_sink("browser: the number " + std::to_string(p) + " reaches into the name before it");
                 }
+            // #37: a full 10-character name fits its 60 px column as it is (a wider one was squeezed: uneven
+            // letters on a 1x screen, and it ran into the next column's number)
+            if (t == "PatchBrowser" && g_layout_sink && text_width(cr, "WWWWWWWWWW", SIZE_LIST, false, LIST_FACE) > 60.5)
+                g_layout_sink("browser: a 10-character name is wider than its 60 px column");
         });
     }
 
@@ -1137,7 +1146,7 @@ private:
     }
 
     // the bitmap font: 96 glyphs (ASCII 32..127) of 6 x 10 pixels in a vertical strip
-    void font(const std::string &name, Col c)
+    void font(const std::string &name, Col c, bool list = false)
     {
         if (!g_drawing_sink)
             return;
@@ -1151,6 +1160,8 @@ private:
         // what the canvases draw: the string whole, sized to its field (the glyphs above only stand for the
         // original's strip, for a canvas that cannot)
         d.text = [=](cairo_t *cr, const std::string &s, double w, double h, const std::string &align) {
+            if (list) // the browser's names (#37): the list face from the field's top left, as they are
+                return text(cr, s, 0, SIZE_LIST * 0.8, SIZE_LIST, c, -1, false, LIST_FACE);
             field_text(cr, s, w, h, align, c);
         };
         g_drawing_sink(std::move(d));

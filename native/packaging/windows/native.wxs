@@ -73,6 +73,9 @@
       <Component Directory="NATIVEFONTS">
         <File Id="nativefontbold" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\Fonts\IBMPlexSans-Bold.ttf" />
       </Component>
+      <Component Directory="NATIVEFONTS">
+        <File Id="nativefontmono" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\Fonts\IBMPlexMono-Regular.ttf" />
+      </Component>
       <Component Directory="NATIVERES">
         <File Id="nativefontlicence" Source="$(var.NativeBin)\TI Revive.vst3\Contents\Resources\IBM-Plex-Sans-LICENSE.txt" />
       </Component>

@@ -278,7 +278,7 @@ int main(int argc, char **argv)
     if (cc::skin_modern()) {
         no_match = apply_modern(layout);
         // the skin's typeface from the repository, as the plug-in gets it from its bundle (installed here or not)
-        for (const char *f : {"IBMPlexSans-Regular.ttf", "IBMPlexSans-Bold.ttf"})
+        for (const char *f : {"IBMPlexSans-Regular.ttf", "IBMPlexSans-Bold.ttf", "IBMPlexMono-Regular.ttf"})
             FcConfigAppFontAddFile(nullptr, (const FcChar8 *)(std::string(VTI_FONT_DIR "/") + f).c_str());
     }
     Conditions cond(dev, ed);
@@ -450,6 +450,9 @@ int main(int argc, char **argv)
                 f != want)
                 bad++, fprintf(stderr, "vtirender: the skin's typeface %s%s comes from %s, not from %s\n", SANS,
                                bold ? " bold" : "", f.c_str(), want.c_str());
+        if (const std::string f = font_file(LIST_FACE, false), want = VTI_FONT_DIR "/IBMPlexMono-Regular.ttf"; f != want)
+            bad++, fprintf(stderr, "vtirender: the browser's list face %s comes from %s, not from %s\n", LIST_FACE,
+                           f.c_str(), want.c_str());
         // Every field's text in its box (user 2026-12-11: a part's name sat low in its field, a 13 px menu's
         // descenders hung out of it): drawn once per text element as the renderer does, inside the picture's
         // tile insets; the line from the capitals' top to the descenders' end has to stay in the element's box,

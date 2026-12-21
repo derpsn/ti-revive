@@ -41,10 +41,11 @@ if(MSVC)
 else()
     smtg_target_add_plugin_resource(VirusTINative ../docs/controller-cc.pdf)
 endif()
-# the Modern skin's typeface (IBM Plex Sans, SIL Open Font License) in Contents/Resources/Fonts, the folder VSTGUI
+# the Modern skin's typeface (IBM Plex Sans, and IBM Plex Mono for the browser's lists; SIL Open Font License, the
+# same licence text for both) in Contents/Resources/Fonts, the folder VSTGUI
 # adds to the system's fonts on every platform; its licence beside the folder, not in it (the Windows loader hands
 # every file there to DirectWrite as a font). The Windows MSI lists the files (native/packaging/windows/native.wxs).
-set(VTI_FONTS IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
+set(VTI_FONTS IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf IBMPlexMono-Regular.ttf)
 if(MSVC) # copied by hand for the same reason as the chart
     add_custom_command(TARGET VirusTINative POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts"

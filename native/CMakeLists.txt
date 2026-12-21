@@ -314,7 +314,7 @@ add_test(NAME factory_classes
 
 # the bundle carries the Modern skin's typeface where VSTGUI looks for fonts (plugin/CMakeLists.txt): without the
 # files every system would draw the skin with a fallback of its own, which the layout checks never measured
-foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf)
+foreach(_f IBMPlexSans-Regular.ttf IBMPlexSans-Bold.ttf IBMPlexMono-Regular.ttf)
     add_test(NAME bundle_font_${_f}
              COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/${_f}
                      $<TARGET_FILE_DIR:VirusTINative>/../Resources/Fonts/${_f})
