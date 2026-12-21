@@ -8311,3 +8311,23 @@ mode): after CC 53 = 1, 2, 3, 0 the single edit buffer (request 30 00 40) holds 
 - **Method:** REA static read, headless click test with VTI_NATIVE_DEBUG, send log in a plug-in session, edit-buffer readback
 - **Confidence:** HIGH (TI2 on Linux takes Split from the plug-in path) / open (the reporter's cause)
 - **Hardware:** yes (our TI2 Desktop)
+
+### E681
+
+#41 with v0.8.48-rc2 on our Mac (macOS 27.2.1, Logic 12, TI2 Desktop over USB, 48 kHz, 120 BPM, "Lower latency" on = lead 1792 as in the
+reporter's log; 2026-12-21). The Virus arpeggiator (1/8 steps on a 1/16 clock) started by keys from Logic's Musical Typing, recorded from a
+stop with a cycle region; TI Revive's output on Bus 1 recorded on an audio track; onsets measured in the recorded WAV (1 ms frames; bar 1 from
+the BWF time reference: 172704000 = 2 s before 01:00:00:00 at the 1-bar count-in). Arp notes against the 1/16 grid: take 2 (block 32, Hold
+off, chord held, cycle 1-5): -1 ms for 32 notes, then -11 ms for the 7 notes after the cycle jump; take 3 (block 32, cycle 1-9, no jump),
+take 4 (block 32, Hold on, cycle 1-3, 2 jumps), take 5 (block 128, Hold off, keys pressed again), take 6 (block 128, Hold off, chord held
+23 s through about 5 jumps): -1 ms throughout. The first onset of a take is the key press (+28..+61 ms), extra onsets near bar lines are
+louder arp steps (constant, no drift). The plug-in log of take 2's session: "timeline caught up by 622 frames (crossfaded)" right after Play,
+first played key sent ~5000 frames after its stamp, safety net moved 18 stamps. Reading: the start from a stop is on the grid with rc2 on our
+Mac; the -10 ms after a jump appeared once and was not reproduced (take 6). Open: what the reporter records (audio or the arp as MIDI) and how
+he judges "early".
+
+- **Date:** 2026-12-21
+- **Pointer:** issue #41; takes in work/ not kept (scratchpad); Mac diag.log 2026-12-21 21:20-21:40
+- **Method:** Logic recordings of the Virus audio, onset measurement against the grid, plug-in log
+- **Confidence:** HIGH (the measured takes) / LOW (the single -10 ms stretch)
+- **Hardware:** yes (our TI2, our Mac)
