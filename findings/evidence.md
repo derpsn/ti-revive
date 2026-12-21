@@ -8292,3 +8292,22 @@ Not shown: the real arpeggiator, Logic, a real freeze.
 - **Method:** simulation before and after, 12 runs; unit tests
 - **Confidence:** HIGH (the plug-in's behaviour in this setup) / open (that it is what the #41 reporter hears)
 - **Hardware:** no
+
+### E680
+
+Issue #79 (TI Polar, Intel Mac, Logic 10.8, 0.8.47: Split clicked in the plug-in does nothing, Split on the panel works). Where it is not:
+(1) the original, static (REA/Ghidra 12.1.4, Virus Control.dll 5.1.7 x64 a622f9a2...): no routing or Split special case. The description parser
+(0x18007b650, "defaultmessage" read at 0x18007bf6f) takes defaultmessage and controllerindex per parameter from the XML; its only "cc" special case
+is for controllers above 63. Filters/Routing is cc 53, 0..3, in both remotedevice.xml and remotedevicePR.xml (same line), so the original sends
+B0 35 03 for Split as TI Revive does. (2) Our editor, headless (nativehost, Xvfb, no Virus): the four keys set 0, 1, 2, 3 in the original look
+(Filter page, keys at 483..579/109) and in the Modern look (filter card keys at 486..606/117). (3) Our TI2, plug-in session (nativehost with the
+broker, Linux, 2026-12-21): the clicks went out as B0 35 01, 02, 03, 00 on part 1's channel. (4) Our TI2, virusctl outside a session (Single
+mode): after CC 53 = 1, 2, 3, 0 the single edit buffer (request 30 00 40) holds 1, 2, 3, 0 at data byte 53, so the Virus takes Split from CC 53.
+(The request 30 00 00 outside a session returns a part buffer that does not follow these CCs: use 30 00 40 in Single mode.) The routing was left at Ser4.
+Open: the reporter's case (Polar, macOS AU in Logic): which look, whether Ser6/Par4 work, a log.
+
+- **Date:** 2026-12-21
+- **Pointer:** issue #79; native/plugin/source/viruseditor.cpp (RadioButton -> ui_set), virusplugin.cpp ui_set (not automatable: straight to the Virus)
+- **Method:** REA static read, headless click test with VTI_NATIVE_DEBUG, send log in a plug-in session, edit-buffer readback
+- **Confidence:** HIGH (TI2 on Linux takes Split from the plug-in path) / open (the reporter's cause)
+- **Hardware:** yes (our TI2 Desktop)
