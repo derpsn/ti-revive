@@ -20,8 +20,9 @@ and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.48. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
 #41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
 The Virus is plugged into the MAC (rc2 installed there 12-21); move it back to this PC for (2)-(3). Then:
-(1) GitHub with the user: answers in #79 (hal200049-cell), #41 (christopherdoerr), #37 (packman83: logs; tell him
-    about the Plex Mono lists with the next rc); #78 is the only one where we owe work (backlog).
+(1) PLANNED FOR 2026-12-22 (user): **#78** first, the only issue on us: measure if and how much the patch dump at a
+    preset change delays events (E672; backlog item "Late events at preset changes"). Then GitHub with the user: answers in
+    #79, #41, #37 (packman83: logs; tell him about the Plex Mono lists with the next rc). 21:55 check: our comment last in all.
 (2) The private item in work/HANDOFF-private.md comes BEFORE rc2 is installed on this PC.
 (3) rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
     with the user's OK, then the round's checklist. Next rc carries the Plex Mono lists (not seen on Mac/Windows yet).
