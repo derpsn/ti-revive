@@ -8304,7 +8304,7 @@ B0 35 03 for Split as TI Revive does. (2) Our editor, headless (nativehost, Xvfb
 broker, Linux, 2026-12-21): the clicks went out as B0 35 01, 02, 03, 00 on part 1's channel. (4) Our TI2, virusctl outside a session (Single
 mode): after CC 53 = 1, 2, 3, 0 the single edit buffer (request 30 00 40) holds 1, 2, 3, 0 at data byte 53, so the Virus takes Split from CC 53.
 (The request 30 00 00 outside a session returns a part buffer that does not follow these CCs: use 30 00 40 in Single mode.) The routing was left at Ser4.
-Open: the reporter's case (Polar, macOS AU in Logic): which look, whether Ser6/Par4 work, a log.
+(5) Simulator (virus-ti-sim S155, eccdf00; model only: TI2 and TI1 images with a virtual keybed the firmware detects as a Polar, no real Polar or capture): in Mode 3, part 1 on channel 1, the Polar model takes B0 35 01/02/03/00 into part 1's edit buffer, Split changes the sound (osc 2 into a closed high-pass: Par 455/~400, Split 576/0.0), and our plug-in's clicks (original look, Linux) went out as B0 35 .. and left 3 on the unit. So the firmware is probably not the cause (MEDIUM: model). Open: the reporter's case (Polar, macOS AU in Logic): TI or TI2 Polar, which look, whether Ser6/Par4 work, which part, a log or Record... capture.
 
 - **Date:** 2026-12-21
 - **Pointer:** issue #79; native/plugin/source/viruseditor.cpp (RadioButton -> ui_set), virusplugin.cpp ui_set (not automatable: straight to the Virus)
