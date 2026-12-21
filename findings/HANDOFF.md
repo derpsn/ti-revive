@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-19, end of the day. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-21 evening. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -17,15 +17,14 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session (planned with the user for 2026-12-20): `git pull` on round-0.8.48; then
-(1) DONE 12-21 (E681): **rc2 in Logic on the Mac** (the test that matters for #41): user wakes the Mac and plugs in the Virus; push
-    TI-Revive-0.8.48-mac.zip (from ~/Downloads/TI-Revive-0.8.48-rc2) unpacked + install command, user installs. Record an
-    arpeggio from a stop several times, "Lower latency" on and off. The Mac never got the 0.8.47 release; rc2 replaces it.
+START HERE next session: `git pull` on round-0.8.48. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
+#41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
+The Virus is plugged into the MAC (rc2 installed there 12-21); move it back to this PC for (2)-(3). Then:
+(1) GitHub with the user: answers in #79 (hal200049-cell), #41 (christopherdoerr), #37 (packman83: logs; tell him
+    about the Plex Mono lists with the next rc); #78 is the only one where we owe work (backlog).
 (2) The private item in work/HANDOFF-private.md comes BEFORE rc2 is installed on this PC.
 (3) rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
-    with the user's OK, then the round's checklist. Nothing of 0.8.48 has run on a real Virus or in Logic yet.
-(4) GitHub with the user: #41 Chris and #65 Funkmastabuzz (both: try rc2), #37 packman83 (full logs for E674; grip).
-    #37 Modern Browser fonts: DONE 12-21 (Plex Mono 10 px, user OK on Linux).
+    with the user's OK, then the round's checklist. Next rc carries the Plex Mono lists (not seen on Mac/Windows yet).
 (5) Before the release: "Not tested yet (0.8.48-rc2)" out of build.yml, What's New entry in infopage.h, site box "New in"
     (build.py NEW_IN, NEW_ITEMS: written anew at each release). Not tested in 0.8.47: M6, H4, H5, USB resets (15, 16:
     own yes first), L3 copied part by ear. More candidates: #78 (E672), library list refresh in a second plug-in.
