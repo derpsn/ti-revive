@@ -40,14 +40,14 @@ private:
 class LiveGate {
 public:
     static constexpr int TAKEN_OUT = 1024; // the Virus takes a message out this long before it is due (E235, E685)
-    // the window, as frames from RingClock's estimate to the release: late notes measured at 319 to 403 at 44.1 kHz and
-    // 434 to 488 at 48 kHz (E686), the rest is margin (USB sends once per ms). The delay of the path is part of it, so
+    // the window, as frames from RingClock's estimate to the release: late notes measured at 319 to 443 at 44.1 kHz and
+    // 434 to 488 at 48 kHz (E686, E687), the rest is margin (USB sends once per ms). The delay of the path is part of it, so
     // it holds only for the ring the broker fills itself on Linux
     struct Window {
         int lo, hi;
     };
-    static constexpr Window window(double rate) { return rate > 46000 ? Window{315, 505} : Window{285, 430}; }
-    static constexpr int MAX_HOLD = 240; // 5 ms; no gap by then (dense automation): at once, as before
+    static constexpr Window window(double rate) { return rate > 46000 ? Window{315, 540} : Window{285, 480}; }
+    static constexpr int MAX_HOLD = 450; // 10 ms, enough for two messages close together; no gap by then (dense automation): at once, as before
 
     // a stamped message went out, due at this ring frame
     void queued(int64_t due) { due_[n_++ % N] = due; }

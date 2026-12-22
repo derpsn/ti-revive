@@ -8426,3 +8426,20 @@ unchanged before: 10 of 720. The release build with everything of the day in it:
 - **Method:** hardware test + usbmon + recording, scratch copies of the plug-in with log lines at the same code
 - **Confidence:** HIGH (this PC, these rates and blocks) / open (a DAW, other computers and USB controllers, macOS, Windows, dense automation)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E687
+
+Played notes late around Play and Stop: the output delays of all 16 parts (6F pp 7F ms, E344) no longer go out in a row but one every 10 ms (outputdelay.h). Real TI2 Desktop, usbmon, played notes
+every 7012 frames while the transport starts and stops 27 times in 38 s, block 128, late notes counted from the recording (work/e78/wavlate.py), each session 47 s.
+(1) In a row the 16 take 41 to 48 ms on the bus, 3.0 ms each, with the original as well (captures/ref-outdelay-1, ref-mastervol-3, orig-patchchange-3): a note played then waits behind them, and the
+clock ticks too (gaps up to 66 ms on the bus, now 29 ms).
+(2) Before: 14 of 223 late and 2 without a sound at 44.1 kHz, 17 of 263 late at 48 kHz, by 9 to 47 ms. After, final build: 0 of 223, 0 of 242 (44.1 kHz) and 0 of 264 (48 kHz), none without a sound.
+(3) The same messages reach the Virus: 16 parts, 55 times each (27 Plays, 27 Stops, the start) before and after. A set now takes about 160 ms; Stop right after Play begins it again instead of adding to it.
+(4) A first session with only this change had 1 late note of 242 (+22 ms), exactly on the stamp of a waiting FE. The gate of E686 had held it past a clock tick, and the FE 159 frames behind the tick was
+then 443 frames before its release, above the window's end of 430. Windows now 285-480 (44.1 kHz) and 315-540 (48 kHz), the longest hold 10 ms instead of 5 for such a pair (work/e78/gateq.py).
+
+- **Date:** 2026-12-22
+- **Pointer:** native/src/device/outputdelay.h, livegate.h, virusplugin.cpp send_output_delays; work/latency/late-20261222-{before19_a,before19_48kb,now19_a,now19_48,now19_b,now19_c,now19_48kb} (local)
+- **Method:** hardware test + usbmon + recording, the release build before and after
+- **Confidence:** HIGH (this PC, these rates and block size) / open (parts on analog outputs: all values were 0 here; a DAW, macOS, Windows)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)

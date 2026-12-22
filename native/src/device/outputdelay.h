@@ -38,26 +38,39 @@ public:
     {
         for (int &s : sent_)
             s = -1;
+        again_ = 0;
     }
 
-    // `outputs`: each part's Output Select; `ms`: the delay for analog parts. Fills the parts to send and their values
-    // (all 16 with `all`: Play/Stop) and counts them as sent; returns how many.
-    int due(const int outputs[16], int ms, bool all, int parts[16], int values[16])
+    // Play/Stop: all 16 again
+    void resend() { again_ = 0xFFFF; }
+
+    // The next part to send, -1 = none, and counts it as sent. One at a time, GAP_MS apart: the bus takes one about
+    // every 3 ms, and all 16 in a row (as the original sends them) held a played note behind them for 45 ms (E687).
+    static constexpr int GAP_MS = 10; // between two of them, as between the pieces of a dump (dumppacer.h)
+    struct Due {
+        int part = -1;
+        int ms = 0;
+        bool changed = false; // not only repeated at Play/Stop
+    };
+    // `outputs`: each part's Output Select; `ms`: the delay for analog parts
+    Due next(const int outputs[16], int ms)
     {
         const int d = ms < 0 ? 0 : ms > 127 ? 127 : ms;
-        int n = 0;
         for (int p = 0; p < 16; p++) {
             const int v = output_is_analog(outputs[p]) ? d : 0;
-            if (all || v != sent_[p]) {
-                parts[n] = p, values[n] = v, n++;
+            const bool changed = v != sent_[p];
+            if (changed || again_ >> p & 1) {
+                again_ &= ~(1u << p);
                 sent_[p] = v;
+                return {p, v, changed};
             }
         }
-        return n;
+        return {};
     }
 
 private:
     int sent_[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    unsigned again_ = 0; // one bit per part
 };
 
 } // namespace vti

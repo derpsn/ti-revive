@@ -5907,24 +5907,24 @@ void VirusPlugin::send_output_delays()
     }
     od_ready_seen_ = true;
     const bool playing = host_playing_.load(std::memory_order_relaxed);
-    const bool all = OutputDelay::resend_all(playing != od_playing_seen_, od_changes_only_);
+    if (OutputDelay::resend_all(playing != od_playing_seen_, od_changes_only_))
+        out_delay_.resend();
     od_playing_seen_ = playing;
     const auto now = std::chrono::steady_clock::now();
-    if (!all && now < od_next_)
+    if (now < od_next_)
         return;
-    od_next_ = now + std::chrono::milliseconds(50);
-    int outputs[16], parts[16], ms[16];
+    int outputs[16];
     for (int p = 0; p < 16; p++)
         outputs[p] = part_output(p);
     const int delay = (int)std::lround(latency_frames() * 1000.0 / virus_rate());
-    const int n = out_delay_.due(outputs, delay, all, parts, ms);
-    for (int i = 0; i < n; i++) {
-        const auto m = OutputDelay::message(parts[i], ms[i]);
-        out_->send(std::vector<uint8_t>(m.begin(), m.end()));
-        if (!all)
-            out_->log("Virus TI native: part %d output %d -> output delay %d ms\n", parts[i] + 1, outputs[parts[i]],
-                      ms[i]);
-    }
+    const OutputDelay::Due due = out_delay_.next(outputs, delay);
+    od_next_ = now + std::chrono::milliseconds(due.part < 0 ? 50 : OutputDelay::GAP_MS); // not all in a row (E687)
+    if (due.part < 0)
+        return;
+    const auto m = OutputDelay::message(due.part, due.ms);
+    out_->send(std::vector<uint8_t>(m.begin(), m.end()));
+    if (due.changed)
+        out_->log("Virus TI native: part %d output %d -> output delay %d ms\n", due.part + 1, outputs[due.part], due.ms);
 }
 
 // sender thread (idle hook): the presets the Virus reported (panel_message) once it has been quiet for 150 ms, like the

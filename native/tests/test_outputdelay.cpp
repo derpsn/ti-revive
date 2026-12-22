@@ -33,6 +33,15 @@ TEST(outputdelay_message_like_the_original)
     CHECK(OutputDelay::message(3, -5)[9] == 0);
 }
 
+// takes messages until nothing is due, as the worker does over the next blocks; returns how many
+static int drain(OutputDelay &d, const int out[16], int ms, int parts[16], int values[16])
+{
+    int n = 0;
+    for (OutputDelay::Due m; n < 16 && (m = d.next(out, ms)).part >= 0; n++)
+        parts[n] = m.part, values[n] = m.ms;
+    return n;
+}
+
 TEST(outputdelay_first_time_all_parts)
 {
     OutputDelay d;
@@ -41,12 +50,11 @@ TEST(outputdelay_first_time_all_parts)
     for (int i = 0; i < 16; i++)
         out[i] = usb_all[i];
     out[0] = 1; // part 1 on Out1 L+R
-    int n = d.due(out, 40, false, parts, ms);
-    CHECK(n == 16); // nothing sent yet: every part
+    CHECK_EQ(drain(d, out, 40, parts, ms), 16); // nothing sent yet: every part
     CHECK(parts[0] == 0 && ms[0] == 40);
     for (int i = 1; i < 16; i++)
-        CHECK(ms[i] == 0);
-    CHECK(d.due(out, 40, false, parts, ms) == 0); // unchanged: nothing
+        CHECK(parts[i] == i && ms[i] == 0);
+    CHECK_EQ(d.next(out, 40).part, -1); // unchanged: nothing
 }
 
 TEST(outputdelay_only_changed_parts)
@@ -56,16 +64,16 @@ TEST(outputdelay_only_changed_parts)
     int out[16];
     for (int i = 0; i < 16; i++)
         out[i] = usb_all[i];
-    d.due(out, 40, false, parts, ms);
+    drain(d, out, 40, parts, ms);
     out[2] = 4; // part 3 to Out2
-    CHECK(d.due(out, 40, false, parts, ms) == 1);
+    CHECK_EQ(drain(d, out, 40, parts, ms), 1);
     CHECK(parts[0] == 2 && ms[0] == 40);
     out[2] = 13; // back to USB2
-    CHECK(d.due(out, 40, false, parts, ms) == 1);
+    CHECK_EQ(drain(d, out, 40, parts, ms), 1);
     CHECK(parts[0] == 2 && ms[0] == 0);
     out[5] = 7; // part 6 to Out3, then the latency changes: the analog part follows, USB parts stay at 0
-    d.due(out, 40, false, parts, ms);
-    CHECK(d.due(out, 84, false, parts, ms) == 1);
+    drain(d, out, 40, parts, ms);
+    CHECK_EQ(drain(d, out, 84, parts, ms), 1);
     CHECK(parts[0] == 5 && ms[0] == 84);
 }
 
@@ -77,11 +85,48 @@ TEST(outputdelay_all_parts_at_play_stop_and_after_reset)
     for (int i = 0; i < 16; i++)
         out[i] = usb_all[i];
     out[0] = 1;
-    d.due(out, 26, false, parts, ms);
-    CHECK(d.due(out, 26, true, parts, ms) == 16); // Play / Stop: the original sends all 16 (ref-outdelay-1)
+    drain(d, out, 26, parts, ms);
+    d.resend(); // Play / Stop: the original sends all 16 (ref-outdelay-1)
+    CHECK_EQ(drain(d, out, 26, parts, ms), 16);
     CHECK(ms[0] == 26 && ms[1] == 0);
     d.reset(); // a new connection: the Virus' values are unknown again
-    CHECK(d.due(out, 26, false, parts, ms) == 16);
+    CHECK_EQ(drain(d, out, 26, parts, ms), 16);
+}
+
+// the set goes out over ~160 ms now (E687). Bug: Stop right after Play starts it again behind the rest of the first
+// one, or a part switched meanwhile goes out with the value it had at Play and keeps it
+TEST(outputdelay_a_set_under_way_follows_changes_and_does_not_pile_up)
+{
+    OutputDelay d;
+    int parts[16], ms[16];
+    int out[16];
+    for (int i = 0; i < 16; i++)
+        out[i] = usb_all[i];
+    drain(d, out, 26, parts, ms);
+    d.resend();
+    for (int i = 0; i < 4; i++)
+        CHECK_EQ(d.next(out, 26).part, i);
+    out[1] = 4, out[9] = 4; // one part whose message is out already, one still waiting
+    d.resend();
+    CHECK_EQ(drain(d, out, 26, parts, ms), 16);
+    CHECK(ms[1] == 26 && ms[9] == 26 && ms[2] == 0);
+    CHECK_EQ(d.next(out, 26).part, -1);
+}
+
+// bug: the log names every part at every Play and Stop
+TEST(outputdelay_tells_a_new_value_from_a_repeat)
+{
+    OutputDelay d;
+    int parts[16], ms[16];
+    int out[16];
+    for (int i = 0; i < 16; i++)
+        out[i] = usb_all[i];
+    CHECK(d.next(out, 26).changed); // the first one after a connection
+    drain(d, out, 26, parts, ms);
+    d.resend();
+    CHECK(!d.next(out, 26).changed);
+    out[1] = 4;
+    CHECK(d.next(out, 26).changed);
 }
 
 // the part's Output Select is found through its message (72 pp 29), not by name: the TI calls it "Output Select

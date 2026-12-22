@@ -50,6 +50,16 @@ TEST(livegate_holds_past_two_windows_that_touch)
     CHECK_EQ(g.hold(at(50000, LO + 10), RATE), 11 + 60);
 }
 
+// bug: past the tick's window the note goes out into that of the Active Sensing 159 frames behind it (22 ms late, E687)
+TEST(livegate_covers_a_tick_with_an_active_sensing_behind_it)
+{
+    LiveGate g;
+    g.queued(50000), g.queued(50159);
+    CHECK_EQ(g.hold(at(50000, 361), RATE), 361 - LO + 1 + 159);
+    CHECK(g.hold(at(50159, 443), RATE) > 0);
+    CHECK(g.hold(at(50000, HI), RATE) > 0); // the longest wait of such a pair is within the limit
+}
+
 // bug: dense automation (a message every few frames) holds a played note for as long as it lasts
 TEST(livegate_never_holds_longer_than_the_limit)
 {
