@@ -8331,3 +8331,25 @@ he judges "early".
 - **Method:** Logic recordings of the Virus audio, onset measurement against the grid, plug-in log
 - **Confidence:** HIGH (the measured takes) / LOW (the single -10 ms stretch)
 - **Hardware:** yes (our TI2, our Mac)
+
+### E682
+
+Late events at preset changes (#78, E267, E672): two separate things, measured 2026-12-22.
+(1) The original has them too. Its captures of 2026-10-19 (E268, E271) decoded again: in orig-patchchange-2, 10 of 13 patch dumps have at least one
+Sync Information Event within -300..+500 ms of the dump's last byte, 14 of the 16 events within -57..+17 ms of it; in orig-patchchange-3 (52 dumps, 32 of them the project
+load) 15 events lie near 15 dumps. #78's reporter: 38 events in windows with preset changes, 59 changes. So the rate is not worse than the original's,
+and E267's reading (the dump written in one piece holds the link ~20 ms) is out of date: dumps go out in pieces with notes between them since E270.
+Reading: the Virus raises them itself while it takes the new patch over (as E269 already said).
+(2) TI Revive adds a delay of its own: load_reported_presets runs on the thread that sends notes and clock, and apply_state_to_params rebuilt and
+copied the value table of all 16 parts for one loaded patch. Pretended Virus (work/e78, not in git; presets reported every 0.3-0.5 s while playing, 48 kHz, block
+128, this PC): 7.8 ms per change (median of 20, maximum 14.0). The clock ticks still arrived at least 2311 frames (48 ms) ahead at the default lead, so
+this alone gave no late event there; with "Lower latency" one run came down to the safety net's floor of 1024 frames and stamps were moved.
+Changed: only the loaded part is decoded and its values are written in place (dump_values, take_values, meta_init of one part): 2.2 ms, maximum 2.5;
+lowest lead 3015 of 3072 frames. The project saved after 20 preset changes is byte-identical to the one of the build before (c51531ba).
+Not shown: the Virus' own part on the real device with this build, a slower computer, macOS, Windows. The stand-in raises no sync events.
+
+- **Date:** 2026-12-22
+- **Pointer:** issue #78; captures/orig-patchchange-2, -3 (local); native/plugin/source/virusplugin.cpp apply_state_to_params; native/src/model/state.cpp; test state_dump_values_of_the_loaded_part_only
+- **Method:** captures decoded with scripts/usbdecode.py --events; simulation before and after, 20 preset changes per run
+- **Confidence:** HIGH (the original's events, our delay and its fix in this setup) / MEDIUM (that the events of #78 are the Virus' own)
+- **Hardware:** no (the captures of the original are of our TI2)

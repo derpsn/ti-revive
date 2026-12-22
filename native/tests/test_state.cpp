@@ -170,10 +170,46 @@ TEST(state_values_the_state_lacks_are_kept)
     std::map<int, std::map<std::string, int>> prev = {{-1, {{"Global/Clock", 2}, {"Global/Tempo", 90}}},
                                                        {0, {{"Osc/Shape", 10}}}};
     std::map<int, std::map<std::string, int>> next = {{-1, {{"Global/Tempo", 120}}}, {0, {{"Osc/Shape", 64}}}};
-    keep_unset_values(next, prev);
-    CHECK_EQ(next[-1]["Global/Clock"], 2);  // not in the state: kept
-    CHECK_EQ(next[-1]["Global/Tempo"], 120); // in the state: the state wins
-    CHECK_EQ(next[0]["Osc/Shape"], 64);
+    take_values(prev, next);
+    CHECK_EQ(prev[-1]["Global/Clock"], 2);  // not in the state: kept
+    CHECK_EQ(prev[-1]["Global/Tempo"], 120); // in the state: the state wins
+    CHECK_EQ(prev[0]["Osc/Shape"], 64);
+}
+
+// #78: a preset change decoded all 16 parts again on the thread that sends the notes (~8 ms late each time); the other
+// parts' values stay as they were (take_values), the loaded part's from its new dump
+TEST(state_dump_values_of_the_loaded_part_only)
+{
+    MidiMessage t;
+    MessageByte osc, end;
+    osc.index = 100, osc.content = "Osc/Shape";
+    end.index = 523, end.content = "Last";
+    t.bytes = {osc, end};
+    auto part = [](int p, uint8_t v) {
+        Bytes m(524, v);
+        m[0] = 0xF0, m[6] = 0x10, m[7] = 0, m[8] = (uint8_t)p;
+        return m;
+    };
+    std::vector<Bytes> recs = {{0xB0, 7, 100}, part(0, 0x11), part(1, 0x22), part(2, 0x33)};
+    RemoteDevice dev;
+    std::map<int, std::map<std::string, int>> all, one;
+    int dumps = 0;
+    for (auto &r : recs)
+        dumps += dump_values(dev, t, r, -1, all);
+    CHECK_EQ(dumps, 3); // the controller is none
+    CHECK_EQ(all.size(), 3u);
+    CHECK_EQ(all[0]["Osc/Shape"], 0x11);
+    CHECK_EQ(all[2]["Osc/Shape"], 0x33);
+    dumps = 0;
+    for (auto &r : recs)
+        dumps += dump_values(dev, t, r, 1, one);
+    CHECK_EQ(dumps, 3); // the others are dumps too, not messages to decode
+    CHECK_EQ(one.size(), 1u); // a second part here = decoded for nothing
+    CHECK_EQ(one[1]["Osc/Shape"], 0x22);
+    std::map<int, std::map<std::string, int>> now = {{0, {{"Osc/Shape", 5}}}, {1, {{"Osc/Shape", 6}}}};
+    take_values(now, one); // as apply_state_to_params does
+    CHECK_EQ(now[0]["Osc/Shape"], 5);
+    CHECK_EQ(now[1]["Osc/Shape"], 0x22);
 }
 
 // R8-5: little-endian lengths (record and total) when the big-endian value has one of its top 10 bits set

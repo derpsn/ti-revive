@@ -181,11 +181,25 @@ bool is_part_dump(const std::vector<uint8_t> &m, int part)
     return m.size() == 524 && m[0] == 0xF0 && m[6] == 0x10 && m[7] == 0x00 && m[8] == part;
 }
 
-void keep_unset_values(std::map<int, std::map<std::string, int>> &next,
-                       const std::map<int, std::map<std::string, int>> &prev)
+bool dump_values(const RemoteDevice &dev, const MidiMessage &t, const std::vector<uint8_t> &rec, int only,
+                 std::map<int, std::map<std::string, int>> &parts)
 {
-    for (auto &[part, values] : prev)
-        next[part].insert(values.begin(), values.end()); // insert keeps what `next` already has
+    for (int p = 0; p < 16; p++)
+        if (is_part_dump(rec, p)) {
+            std::string err;
+            if (only < 0 || only == p)
+                dev.decode_dump(t, rec, parts[p], err);
+            return true;
+        }
+    return false;
+}
+
+void take_values(std::map<int, std::map<std::string, int>> &values,
+                 const std::map<int, std::map<std::string, int>> &next)
+{
+    for (auto &[part, vals] : next)
+        for (auto &[path, v] : vals)
+            values[part][path] = v;
 }
 
 int add_missing_part_dumps(std::vector<std::vector<uint8_t>> &recs, const std::vector<std::vector<uint8_t>> &defaults)

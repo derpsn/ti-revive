@@ -3683,11 +3683,11 @@ void VirusPlugin::meta_retrigger(int part, bool full)
 }
 
 // after loading a state: meta values from their first source client, passed to the editor-side clients only
-void VirusPlugin::meta_init()
+void VirusPlugin::meta_init(int only)
 {
     std::lock_guard<std::recursive_mutex> mk(meta_mu_);
     meta_loading_ = true;
-    for (int part = 0; part < 16; part++) {
+    for (int part = only < 0 ? 0 : only; part < (only < 0 ? 16 : only + 1); part++) {
         for (auto &m : ed_.parameters) {
             if (!m.meta || (!m.catch_always && !meta_cond(m, part))) // e.g. "Trigger On" keeps its default (64)
                 continue;
@@ -5955,13 +5955,7 @@ void VirusPlugin::apply_state_to_params(int stored)
         for (auto &r : state_) {
             if (multi_template_) // the stored multi's Detune/Output Select; later page-0x72 records win (R8-2)
                 multi_routing_values(*multi_template_, r, parts);
-            bool dump = false;
-            for (int p = 0; p < 16; p++)
-                if (is_part_dump(r, p)) {
-                    std::string err;
-                    dev_.decode_dump(*single_template_, r, parts[p], err);
-                    dump = true;
-                }
+            const bool dump = dump_values(dev_, *single_template_, r, stored, parts); // one part's patch: only that part
             std::string ep;
             int epart, ev;
             if (!dump && parse_editor_record(r, ep, epart, ev)) { // editor-only settings (link buttons)
@@ -5972,13 +5966,16 @@ void VirusPlugin::apply_state_to_params(int stored)
                 for (auto &c : dev_.decode(r))
                     parts[state_part(c.path, c.part)][c.path] = c.value;
         }
+        if (stored >= 0) // the other parts keep their values: without their dumps an older record would win over them
+            for (int p = 0; p < 16; p++)
+                if (p != stored)
+                    parts.erase(p);
         std::lock_guard<std::mutex> lk(values_mu_);
-        keep_unset_values(parts, part_values_);
-        part_values_ = parts;
+        take_values(part_values_, parts);
         if (stored == STORED_ALL)
-            stored_values_ = parts;
+            stored_values_ = part_values_;
         else if (stored >= 0)
-            stored_values_[stored] = parts[stored];
+            stored_values_[stored] = part_values_[stored];
         for (auto &kv : ed_part_) // link buttons come from the state (default off)
             if (const Parameter *p = ed_.find(kv.first.first); p && p->group == "VirusControl Links")
                 kv.second = p->def;
@@ -5999,7 +5996,7 @@ void VirusPlugin::apply_state_to_params(int stored)
         if (now >= 0)
             setParamNormalized(kv.first, now / 127.0);
     }
-    meta_init();
+    meta_init(stored);
 }
 
 // field diagnostics (diag.log): the patch name of part 1 in a state's records

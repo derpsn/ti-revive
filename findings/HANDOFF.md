@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-21 evening. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-22 morning. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -19,12 +19,12 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 and in REAPER on Windows (VM, Modern look).
 START HERE next session: `git pull` on round-0.8.48. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
 #41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
-The Virus is plugged into the MAC (rc2 installed there 12-21); move it back to this PC for (2)-(3). Then:
-(1) PLANNED FOR 2026-12-22 (user): **#78** first, the only issue on us: measure if and how much the patch dump at a
-    preset change delays events (E672; backlog item "Late events at preset changes"). Then GitHub with the user: answers in
-    #79, #41, #37 (packman83: logs; tell him about the Plex Mono lists with the next rc). 21:55 check: our comment last in all.
-(2) The private item in work/HANDOFF-private.md comes BEFORE rc2 is installed on this PC.
-(3) rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
+The Virus is on THIS PC again (seen 12-22). Then:
+(1) **#78** (E682, 12-22): the original has the late events at patch dumps too; our own stall of the sender thread per preset change is fixed (7.8 -> 2.2 ms, Linux
+    simulation only). Open: a run on the real Virus, whether our error page comes too easily (50 ms tick is our choice, E205), the answer in #78.
+    Thread audit (4 agents, user 12-22): findings to check and fix. Then GitHub with the user: answers in #79, #41, #37 (tell packman83 about the Plex Mono lists with the next rc).
+(2) The private item in work/HANDOFF-private.md is postponed (user 12-22: stability first); it still comes BEFORE rc2 is installed on this PC.
+(3) WAITS for the reporters' answers (user 12-22): rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
     with the user's OK, then the round's checklist. Next rc carries the Plex Mono lists (not seen on Mac/Windows yet).
 (5) Before the release: "Not tested yet (0.8.48-rc2)" out of build.yml, What's New entry in infopage.h, site box "New in"
     (build.py NEW_IN, NEW_ITEMS: written anew at each release). Not tested in 0.8.47: M6, H4, H5, USB resets (15, 16:
@@ -65,7 +65,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
 | #79 | hal200049-cell, TI Polar, Intel Mac, Sonoma, Logic 10.8, 0.8.47: Filter routing "Split" clicked in the plug-in does nothing on the Virus; Split on the panel works and is audible. 12-21 (E680): original sends plain CC 53 too (REA); our TI2 takes Split from the plug-in in both looks on Linux, the sim's Polar model too (S155); open: their look, Ser6/Par4, log; try Logic on our Mac ; asked 12-21 (-7925127990): TI/TI2 Polar, other keys, look, part, Record... capture, bug report | hal200049-cell | 2026-12-21 |
-| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measure the cause, backlog), nothing asked of emphazer | 2026-12-19 |
+| #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measured 12-22, E682: answer to write), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). 12-19: option works, keys play but cannot be recorded then (by design), terminal window after a reboot is our helper (E678); replied 12-19 (-7870668294) | nobody: 12-20 Funkmastabuzz confirms no terminal window at start-up with rc2 (E678), rest as before | 2026-12-20 |
 | #37 | packman83, Catalina libusb pkg, Logic 10.6.3: 0.8.46 on his rc21 project = "(free)" lane, Logic sends nothing (E655: the announced move, position 53); told to re-pick the lane, asked again for a project made with the original Access AU; 12-15 Modern resize handle did nothing in Logic -> grip in rc9 (E671), confirmed by them 12-19 in both looks; Browser fonts in Modern need work (other pages fine); sync lost after 20-30 min at buffer 256 (E674); 12-21: no sync loss on 0.8.47 so far | packman83 (both full logs after it happens again, Access AU project); us: tell him about the Plex Mono lists with the next rc | 2026-12-19 |
 | #41 | christopherdoerr, Snow, Logic, 0.8.46: live-played arp late when recording from a stop: cause open, NOT E589 (E675 corrected); their log has the low-latency option on | late in 0.8.44-rc3 too (-7867035051), so no regression since; reproduced in part without the Virus, low-latency option only, fixed for 0.8.48 (E677); answered 12-19: compensation audio + instruments, Low Latency Mode off; rc1 posted 12-19 (-7870668020), 12-20: rc2 still late in Logic (recording from a loop region; play first then punch in works) = the E677/E679 fix does not cover their case; we said we test on our Mac ; 12-21 our Mac with rc2 (E681): arp audio on the grid in 5 takes (from a stop, loop jumps, buffer 32/128, low latency on), one -10 ms stretch not reproduced; asked 12-21 (-7925845170): audio or arp MIDI, how judged, buffer/rate, arp settings, screenshot | christopherdoerr | 2026-12-21 |
@@ -131,7 +131,6 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
 
 ## Backlog
 
-- **Late events at preset changes (#78, E672):** measure if and how much the patch dump delays notes; not for 0.8.47.
 - **#37 known limit (E605):** a burst without a Play window waits 0.5 s; only if users report it with a pre-roll.
 - **Code review 2026-11-25 leftovers:** directmon.h `which`, plug-in 3 s wait on Broker::audio, store_patch "Not
   saved" on an unsynced bank (kept, user 2026-11-26).

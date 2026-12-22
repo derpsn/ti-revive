@@ -16,13 +16,18 @@ std::vector<std::vector<uint8_t>> parse_container(const std::vector<uint8_t> &d)
 std::vector<uint8_t> build_container(const std::vector<std::vector<uint8_t>> &recs);
 // a 524-byte single dump of `part` (F0 .. 10 00 <part>: edit buffer of that part)
 bool is_part_dump(const std::vector<uint8_t> &m, int part);
+// true if `rec` is a part dump; its parameter values go into `parts`, with `only` >= 0 those of that part alone (a patch
+// loaded into it: a preset change decoded all 16 on the thread that sends the notes, #78). `t` = the dump's template
+bool dump_values(const RemoteDevice &dev, const MidiMessage &t, const std::vector<uint8_t> &rec, int only,
+                 std::map<int, std::map<std::string, int>> &parts);
 // a truncated project lacks part dumps: each part without one gets the dump from `defaults` (the plug-in's default
 // project), appended like the default keeps them after its multi; returns how many were added (audit #22)
 int add_missing_part_dumps(std::vector<std::vector<uint8_t>> &recs, const std::vector<std::vector<uint8_t>> &defaults);
-// values per part (-1: globals) rebuilt from the state: those the state does not carry (the System Clock the Virus
-// reports, E445) are taken over from `prev`, else they fell back to defaults on screen at every patch load (audit #24)
-void keep_unset_values(std::map<int, std::map<std::string, int>> &next,
-                       const std::map<int, std::map<std::string, int>> &prev);
+// values per part (-1: globals) rebuilt from the state go over the current ones: those the state does not carry (the
+// System Clock the Virus reports, E445) stay, else they fell back to defaults on screen at every patch load (audit #24).
+// In place: copying the table of all parts took ~5 ms of a preset change on the thread that sends the notes (#78)
+void take_values(std::map<int, std::map<std::string, int>> &values,
+                 const std::map<int, std::map<std::string, int>> &next);
 // E174: part dumps (edit buffers, bank byte 0) older than the current format are upgraded like the Virus does on
 // receipt, so the editor shows and saves what the Virus plays; returns how many were upgraded
 int upgrade_state_dumps(std::vector<std::vector<uint8_t>> &recs);

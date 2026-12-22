@@ -867,7 +867,7 @@ private:
     void meta_source(const std::string &path, int part, int value, bool full);
     void meta_set(const Parameter &m, int part, int mv, const std::string &except, bool full);
     void meta_retrigger(int part, bool full);
-    void meta_init();
+    void meta_init(int only = -1); // of one part, or (below 0) of all
     bool meta_cond(const Parameter &m, int part);
     void set_editor_value(const std::string &path, int part, int value, bool persist = false);
     std::vector<std::string> lock_sections_; // editordevice.xml's sections (initialize)
