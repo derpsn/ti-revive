@@ -703,14 +703,16 @@ void vti_close(vti *v)
     v->stop = 1;
     if (v->idle)
         vti_log("vti: %lu idle packets (FF FE 00 00) dropped on bulk EP 0x85\n", v->idle);
-    if (v->leave_open) { // audio transfers never came back: closing would free the handle and context under them
+    // audio (vti_leave_open) or MIDI transfers (rx_stop, audit 2026-12-22 #21) never came back: closing would free the
+    // handle and context under them
+    if (v->leave_open || v->leak) {
         vti_log("vti: USB handle left open for transfers that did not come back, the Virus is not given back - if it "
                 "does not work afterwards, unplug its USB cable and plug it in again\n");
         libusb_set_auto_detach_kernel_driver(v->h, 0); // the audio interfaces stay ours: no half card (E113)
         for (int i = 3; i <= 4; i++)
             libusb_release_interface(v->h, i);
         if (!v->leak)
-            free(v); // the stream has its own copy of the handle and the context
+            free(v); // the audio stream has its own copy of the handle and the context
         return;
     }
 #ifdef __linux__
@@ -749,8 +751,7 @@ void vti_close(vti *v)
     libusb_close(v->h);
     libusb_exit(v->ctx);
 #endif
-    if (!v->leak) // else a transfer's late callback could still reach its rxep (rx_stop)
-        free(v);
+    free(v);
 }
 
 struct write_ctx {

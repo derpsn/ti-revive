@@ -20,6 +20,8 @@ std::mutex mu;
 std::vector<libusb_transfer *> submitted, pending;
 std::atomic<int> resets{0}, writes{0}, releases{0};
 std::atomic<int> closes{0}, exits{0}, audio_releases{0};
+libusb_transfer *lost = nullptr; // mu: cancelled at a close, but it never comes back
+std::atomic<bool> lose{false};   // the next cancelled transfer is lost
 std::atomic<bool> fail_write{false};
 std::atomic<int> refuse{0}; // this many OUT transfers time out (NAKed by a busy Virus)
 std::string out;            // the bytes of every OUT transfer tried, only the opening thread writes
@@ -91,6 +93,10 @@ int LIBUSB_CALL libusb_cancel_transfer(struct libusb_transfer *t)
         if (submitted[i] == t) {
             submitted.erase(submitted.begin() + (long)i);
             t->status = LIBUSB_TRANSFER_CANCELLED;
+            if (lose.exchange(false)) {
+                lost = t;
+                return 0;
+            }
             pending.push_back(t);
             return 0;
         }
@@ -210,5 +216,35 @@ TEST(vticore_close_tries_the_unlink_once_on_a_virus_that_refuses)
         CHECK_EQ(closes.load(), 1);
     }
     refuse = 0;
+    unlink(stamp.c_str());
+}
+
+// audit 2026-12-22 #21: a MIDI read that does not come back within the close's 2 s is still libusb's, but the close
+// took its handle and context away and reset the port under it
+TEST(vticore_close_leaves_the_handle_open_under_a_lost_midi_transfer)
+{
+    setenv("HOME", "/nonexistent", 1);
+    setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
+    vti_slot = 4;
+    const std::string stamp = "/tmp/tirevive-usbreset-" + std::to_string(getuid()) + "-4";
+    unlink(stamp.c_str());
+    vti *v = vti_open(on_rx, nullptr);
+    CHECK(v != nullptr);
+    closes = exits = resets = releases = audio_releases = 0;
+    lose = true;
+    vti_close(v);
+    CHECK_EQ(closes.load(), 0);
+    CHECK_EQ(exits.load(), 0);
+    CHECK_EQ(resets.load(), 0);
+    CHECK_EQ(audio_releases.load(), 0);
+    CHECK_EQ(releases.load(), 2); // interfaces 3 and 4: the broker can open the Virus again
+    CHECK(lost != nullptr);
+    if (lost)
+        lost->callback(lost); // late after all: its memory must still be there (AddressSanitizer)
+    vti *again = vti_open(on_rx, nullptr);
+    CHECK(again != nullptr);
+    vti_close(again);
+    CHECK_EQ(closes.load(), 1); // the next close is a normal one
+    CHECK_EQ(resets.load(), 1);
     unlink(stamp.c_str());
 }
