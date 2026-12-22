@@ -8443,3 +8443,18 @@ then 443 frames before its release, above the window's end of 430. Windows now 2
 - **Method:** hardware test + usbmon + recording, the release build before and after
 - **Confidence:** HIGH (this PC, these rates and block size) / open (parts on analog outputs: all values were 0 here; a DAW, macOS, Windows)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E688
+
+How long the plug-in's locks stop the thread that reads from the broker (audit #8): at most 2 ms, only while a project loads. Scratch build of the plug-in with a timer in every state_mu_ and meta_mu_ section
+and around each panel message, two sessions on the real TI2 Desktop (default start with a save at the end; a project loaded with the editor open), Linux, release build.
+(1) Held: loading a whole project (apply_state_to_params) 1.8 and 1.9 ms, meta_init 0.5 ms, saving (getState) 0.12 ms, send_state below 0.02 ms, one value 0.10 ms.
+(2) A message from the Virus' panel took 0.04 to 0.13 ms on the reader thread (5 messages; no knob was turned). The sender's idle work took 0.05 to 0.07 ms (median), at most 1.0 ms.
+(3) So a thread of its own for the panel messages would gain 2 ms at a project load and nothing while playing: not built. Not measured: a computer under full load, where a paused window thread
+could hold a lock for longer; macOS, Windows.
+
+- **Date:** 2026-12-22
+- **Pointer:** native/plugin/source/virusplugin.cpp (panel_message, apply_state_to_params, getState); native/src/device/broker.cpp read_loop
+- **Method:** hardware test with a timed scratch build
+- **Confidence:** HIGH (this PC) / open (other computers, full load)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)
