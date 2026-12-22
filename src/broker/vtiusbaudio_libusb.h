@@ -13,7 +13,11 @@ typedef void (*vla_out_fn)(int16_t *pcm, uint32_t frames, void *user);      // 2
 // run on the libusb event thread. Returns 0 when streaming.
 int vla_start(struct libusb_context *ctx, struct libusb_device_handle *h, uint32_t rate, vla_in_fn in, vla_out_fn out,
               void *user);
+// Waits a bounded time for libusb to hand every transfer back. When some never come the stream stays as it is (nothing
+// freed, nothing sent, logged) and vla_start refuses until they are back; vla_stuck_on tells.
 void vla_stop(void);
+// 1 while transfers of a stream that did not stop are still in libusb on handle h: do not close h or its context
+int vla_stuck_on(struct libusb_device_handle *h);
 int vla_running(void);
 // 1 once per second of the other rate's packets (the Virus left the stream's rate, E241): the caller recovers (ratesw.h)
 int vla_rate_lost(void);

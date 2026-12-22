@@ -241,6 +241,7 @@ if(NOT WIN32)
     if(VTI_LIBUSB_INC)
         add_executable(vlatests tests/main.cpp tests/test_vla.cpp ../src/broker/vtiusbaudio_libusb.c)
         target_include_directories(vlatests PRIVATE ${VTI_LIBUSB_INC} ../src/broker)
+        target_compile_definitions(vlatests PRIVATE VLA_STOP_MS=500) # the tests wait for this limit
         find_package(Threads REQUIRED)
         target_link_libraries(vlatests PRIVATE Threads::Threads)
         add_dependencies(vtitests vlatests)

@@ -91,6 +91,7 @@ struct vti {
     int started;            // rx_start ran: rx_stop on close
     int opened;             // the handshake went through (vti_open): the close may reset the port
     int linked;             // the last link message sent (E524)
+    int leave_open;         // vti_leave_open: the close keeps the handle and the context
     int leak;               // transfers still out after the close: keep this struct (rx_stop)
     volatile int closing;   // rx_stop runs: transfers cancelled, nothing resubmitted, readers still draining
     uint8_t bulk[16];       // by endpoint number: 1 = bulk (Virus TI Snow), 0 = interrupt (TI/TI2 Desktop, E021) - E387
@@ -683,6 +684,8 @@ static void mg_close(void *p) { libusb_close(((vti *)p)->h); }
 static void mg_exit(void *p) { libusb_exit(((vti *)p)->ctx); }
 #endif
 
+void vti_leave_open(vti *v) { v->leave_open = 1; }
+
 void vti_close(vti *v)
 {
     if (!v)
@@ -694,6 +697,16 @@ void vti_close(vti *v)
     v->stop = 1;
     if (v->idle)
         vti_log("vti: %lu idle packets (FF FE 00 00) dropped on bulk EP 0x85\n", v->idle);
+    if (v->leave_open) { // audio transfers never came back: closing would free the handle and context under them
+        vti_log("vti: USB handle left open for transfers that did not come back, the Virus is not given back - if it "
+                "does not work afterwards, unplug its USB cable and plug it in again\n");
+        libusb_set_auto_detach_kernel_driver(v->h, 0); // the audio interfaces stay ours: no half card (E113)
+        for (int i = 3; i <= 4; i++)
+            libusb_release_interface(v->h, i);
+        if (!v->leak)
+            free(v); // the stream has its own copy of the handle and the context
+        return;
+    }
 #ifdef __linux__
     // snd-usb-audio shuts the whole card down when interfaces 3/4 are taken away, and the dead card lives on while
     // any of its interfaces is still bound ("USB device is in the shutdown state", E113). So: take all five (the

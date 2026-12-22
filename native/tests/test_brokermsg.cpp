@@ -24,6 +24,11 @@ int bh_stopped(void);
 int bh_send(int fd, int len);
 int bh_controls(void);
 void bh_hubs(const char *t);
+void bh_streaming(int on);
+void bh_hold_stop(int on);
+int bh_in_stop(void);
+void bh_rx(const uint8_t *data, int len);
+int bh_close(int stuck);
 }
 
 namespace {
@@ -656,4 +661,72 @@ TEST(brokermsg_info_names_hubs)
     CHECK(next_info(fd2).find("hub=") == std::string::npos);
     close(fd2);
     bh_device(0);
+}
+
+// the type of the next message a client gets within `ms`, -1 when none comes; `first` = its first payload byte
+static int next_type(int fd, int ms, uint8_t *first = nullptr)
+{
+    pollfd p{fd, POLLIN, 0};
+    vtimsg h;
+    uint8_t b[VTIMSG_MAX];
+    if (poll(&p, 1, ms) != 1 || ::read(fd, &h, sizeof h) != (ssize_t)sizeof h)
+        return -1;
+    for (size_t got = 0; got < h.len;) {
+        const ssize_t r = ::read(fd, b + got, h.len - got);
+        if (r <= 0)
+            return -1;
+        got += (size_t)r;
+    }
+    if (first)
+        *first = b[0];
+    return h.type;
+}
+
+TEST(broker_audio_stop_of_a_leaving_owner_does_not_hold_the_replies)
+{
+    fresh();
+    // audit 2026-12-22 #9: the owner's audio was stopped under the client-list lock, so a slow stop kept the Virus'
+    // replies from every other client. The next program's plug-in still gets the Virus only after the stop
+    bh_device(1);
+    int owner = client(), next = client(), cc = client();
+    hello(owner, VTI_PLUGIN_NAME);
+    CHECK_EQ(next_state(owner), 1);
+    hello(next, VTI_PLUGIN_NAME);
+    CHECK_EQ(next_state(next), 2);
+    CHECK_EQ(next_type(next, 2000), VTIMSG_INFO);
+    hello(cc, "tirevive-cc");
+    CHECK_EQ(next_state(cc), 1);
+    CHECK_EQ(next_type(cc, 2000), VTIMSG_INFO);
+    bh_streaming(1);
+    bh_hold_stop(1);
+    close(owner);
+    CHECK(until([] { return bh_in_stop() == 1; }));
+    std::thread reader([] {
+        const uint8_t note[4] = {0x29, 0x90, 60, 100};
+        bh_rx(note, 4);
+    });
+    CHECK_EQ(next_type(cc, 2000), VTIMSG_RX);
+    CHECK_EQ(next_type(next, 50), -1); // no STATE 1 yet: it would start its audio on the old stream
+    msg(cc, VTIMSG_OWNER, {});
+    uint8_t owned = 0;
+    CHECK_EQ(next_type(cc, 2000, &owned), VTIMSG_OWNER_REPLY);
+    CHECK_EQ(owned, 1); // no gap in which a restore would think the Virus is free
+    bh_hold_stop(0);
+    CHECK_EQ(next_state(next), 1);
+    reader.join();
+    close(next);
+    close(cc);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_streaming(0);
+    bh_device(0);
+}
+
+TEST(broker_close_leaves_the_handle_open_under_lost_transfers)
+{
+    fresh();
+    // audit #9: after a stop that gave up, closing the USB handle would free what libusb still works on
+    for (int stuck : {0, 1}) {
+        bh_device(1);
+        CHECK_EQ(bh_close(stuck), stuck);
+    }
 }

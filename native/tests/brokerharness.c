@@ -22,7 +22,9 @@ vti *vti_open(vti_rx_cb cb, void *user)
     (void)cb, (void)user;
     return NULL;
 }
-void vti_close(vti *v) { (void)v; }
+static int g_left_open, g_closed; // vti_leave_open was called before the close; closes
+void vti_leave_open(vti *v) { (void)v, g_left_open = 1; }
+void vti_close(vti *v) { (void)v, g_closed++; }
 int vti_is_dead(vti *v) { return v == NULL; }
 int vti_link(vti *v, int on) { return (void)v, (void)on, 0; }
 int vti_linked(vti *v) { return (void)v, 1; }
@@ -86,7 +88,21 @@ int vla_start(struct libusb_context *ctx, struct libusb_device_handle *h, uint32
     (void)ctx, (void)h, (void)rate, (void)in, (void)out, (void)user;
     return -1;
 }
-void vla_stop(void) {}
+static int g_hold_stop, g_in_stop; // g_bh: vla_stop waits while g_hold_stop; calls waiting in it now
+static int g_stuck;                // the stream's transfers never came back
+void vla_stop(void)
+{
+    pthread_mutex_lock(&g_bh);
+    g_in_stop++;
+    while (g_hold_stop) {
+        pthread_mutex_unlock(&g_bh);
+        usleep(1000);
+        pthread_mutex_lock(&g_bh);
+    }
+    g_in_stop--;
+    pthread_mutex_unlock(&g_bh);
+}
+int vla_stuck_on(struct libusb_device_handle *h) { return (void)h, g_stuck; }
 int vla_running(void) { return 0; }
 int vla_rate_lost(void) { return 0; }
 int vla_switch_rate(uint32_t rate, void (*before_start)(uint32_t rate)) { return (void)rate, (void)before_start, -2; }
@@ -113,6 +129,48 @@ void bh_busy(int on) // the "Virus" refuses (1) or takes (0) OUT packets
     pthread_mutex_lock(&g_bh);
     g_busy = on;
     pthread_mutex_unlock(&g_bh);
+}
+
+// an audio stream that runs: its memory is the harness's own, never the shared memory of the user's real broker
+void bh_streaming(int on)
+{
+    static vti_audio_shm shm;
+    pthread_mutex_lock(&g_cs_dev);
+    g_shm = on ? &shm : NULL;
+    shm.streaming = on;
+    pthread_mutex_unlock(&g_cs_dev);
+}
+
+void bh_hold_stop(int on) // the stream's stop does not end while on
+{
+    pthread_mutex_lock(&g_bh);
+    g_hold_stop = on;
+    pthread_mutex_unlock(&g_bh);
+}
+
+int bh_in_stop(void)
+{
+    pthread_mutex_lock(&g_bh);
+    int n = g_in_stop;
+    pthread_mutex_unlock(&g_bh);
+    return n;
+}
+
+void bh_rx(const uint8_t *data, int len) { on_rx(NULL, VTI_EP_MI04_IN, data, len); } // as the USB reader thread does
+
+// closes the device as the device thread and the exits do; 1 = its handle was left open for the lost transfers
+int bh_close(int stuck)
+{
+    pthread_mutex_lock(&g_cs_tx);
+    pthread_mutex_lock(&g_cs_dev);
+    g_stuck = stuck;
+    g_left_open = g_closed = 0;
+    close_device();
+    const int r = g_closed == 1 && !g_dev ? g_left_open : -1;
+    g_stuck = 0;
+    pthread_mutex_unlock(&g_cs_dev);
+    pthread_mutex_unlock(&g_cs_tx);
+    return r;
 }
 
 int bh_inside(void)

@@ -8,6 +8,8 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdlib>
+#include <functional>
+#include <future>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -26,6 +28,8 @@ std::atomic<int> claims{0};
 std::atomic<int> fail_claim{-1};          // this interface's claim fails
 std::atomic<int> fail_alloc{-1};          // this allocation (counted down) gives NULL
 std::vector<libusb_device_handle *> touched; // mu: handles given to release / set_alt
+std::atomic<bool> lose_cancels{false};       // a cancelled transfer never comes back (a hung host controller)
+std::atomic<int> freed{0}, submits{0};
 
 void quiet(const char *, ...) {}
 void on_in(const int16_t *, uint32_t, void *) {}
@@ -96,9 +100,14 @@ struct libusb_transfer *LIBUSB_CALL libusb_alloc_transfer(int iso_packets)
     allocs.push_back(t);
     return t;
 }
-void LIBUSB_CALL libusb_free_transfer(struct libusb_transfer *t) { free(t); }
+void LIBUSB_CALL libusb_free_transfer(struct libusb_transfer *t)
+{
+    freed++;
+    free(t);
+}
 int LIBUSB_CALL libusb_submit_transfer(struct libusb_transfer *t)
 {
+    submits++;
     if (fail_submit)
         return LIBUSB_ERROR_IO;
     std::lock_guard<std::mutex> lk(mu);
@@ -109,6 +118,8 @@ int LIBUSB_CALL libusb_submit_transfer(struct libusb_transfer *t)
 }
 int LIBUSB_CALL libusb_cancel_transfer(struct libusb_transfer *t)
 {
+    if (lose_cancels)
+        return 0;
     std::lock_guard<std::mutex> lk(mu);
     size_t n = pending.size();
     hand_back(t, LIBUSB_TRANSFER_CANCELLED);
@@ -280,5 +291,93 @@ TEST(vla_delivers_4_ms_pieces_with_80_ms_in_flight)
         for (uint32_t f : deliveries) // lost packets are repaired with the nominal pattern: 4 x 44, one 45 in ten
             CHECK(f == 176 || f == 177);
     }
+    vla_stop();
+}
+
+namespace {
+void lost_come_back() // what the controller kept is handed back after all
+{
+    lose_cancels = false;
+    std::lock_guard<std::mutex> lk(mu);
+    for (auto *t : std::vector<libusb_transfer *>(submitted))
+        hand_back(t, LIBUSB_TRANSFER_CANCELLED);
+}
+size_t touches()
+{
+    std::lock_guard<std::mutex> lk(mu);
+    return touched.size();
+}
+// a call that must end although transfers are lost; when it does not, they come back so that the test can go on
+bool ends(const std::function<void()> &call)
+{
+    auto f = std::async(std::launch::async, call);
+    const bool ok = f.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+    if (!ok)
+        lost_come_back();
+    f.wait();
+    return ok;
+}
+// starts again as the broker does, until the lost transfers are back and the old stream is gone
+bool starts_again(libusb_device_handle *h)
+{
+    for (int i = 0; i < 2000; i++) {
+        if (vla_start(nullptr, h, 44100, on_in, on_out, nullptr) == 0)
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
+}
+} // namespace
+
+TEST(vla_stop_ends_when_transfers_never_come_back)
+{
+    // audit 2026-12-22 #9: the stop joined the event thread without a limit, under the broker's locks. After the
+    // limit libusb still owns the transfers: nothing may be freed, the device not touched, no second stream started
+    auto *h = reinterpret_cast<libusb_device_handle *>(0x7), *other = reinterpret_cast<libusb_device_handle *>(0x8);
+    CHECK_EQ(vla_start(nullptr, h, 44100, on_in, on_out, nullptr), 0);
+    CHECK(!vla_stuck_on(h));
+    const int freed0 = freed, claims0 = claims, submits0 = submits;
+    const size_t touched0 = touches();
+    lose_cancels = true;
+    CHECK(ends(vla_stop));
+    CHECK(!vla_running());
+    CHECK(vla_stuck_on(h)); // the caller must not close this handle ...
+    CHECK(!vla_stuck_on(other)); // ... but any other
+    CHECK_EQ(vla_start(nullptr, other, 44100, on_in, on_out, nullptr), -1);
+    vla_stop();
+    CHECK_EQ(freed.load(), freed0);
+    CHECK_EQ(claims.load(), claims0);
+    CHECK_EQ(submits.load(), submits0);
+    CHECK_EQ(touches(), touched0);
+
+    lost_come_back(); // late: their callbacks still find the stream, then a start clears it away and works
+    CHECK(starts_again(other));
+    CHECK_EQ(freed - freed0, VTI_AUDIO_NR + 160 / VTI_AUDIO_NP);
+    CHECK(!vla_stuck_on(h));
+    CHECK(vla_running());
+    vla_stop();
+    std::lock_guard<std::mutex> lk(mu);
+    CHECK(submitted.empty());
+}
+
+TEST(vla_rate_switch_with_lost_transfers_starts_no_second_stream)
+{
+    // audit #9: the switch stops and starts; a start on the stream that did not stop would refill live transfers
+    auto *h = reinterpret_cast<libusb_device_handle *>(0x9);
+    CHECK_EQ(vla_start(nullptr, h, 44100, on_in, on_out, nullptr), 0);
+    const int freed0 = freed, submits0 = submits;
+    const size_t touched0 = touches();
+    lose_cancels = true;
+    int r = 0;
+    CHECK(ends([&] { r = vla_switch_rate(48000, nullptr); }));
+    CHECK_EQ(r, -2); // "the stream stopped": the broker calls vla_stop then
+    vla_stop();
+    CHECK(!vla_running());
+    CHECK(vla_stuck_on(h));
+    CHECK_EQ(freed.load(), freed0);
+    CHECK_EQ(submits.load(), submits0);
+    CHECK_EQ(touches(), touched0);
+    lost_come_back();
+    CHECK(starts_again(h));
     vla_stop();
 }

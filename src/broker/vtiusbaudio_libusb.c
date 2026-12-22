@@ -15,10 +15,12 @@
 #include "firstmute.h"
 #include "pktstat.h"
 #include "ratesw.h"
+#include <errno.h>
 #include <libusb.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 #include <time.h>
 
 #define EP_OUT 0x01
@@ -31,6 +33,9 @@
 #define NR VTI_AUDIO_NR // IN transfers in flight (80 ms)
 #define NW (160 / NP) // OUT transfers: 160 ms, room for every IN transfer's mirror after a held thread
 #define OUT_LEAD 12 // OUT packets queued before the first IN packet
+#ifndef VLA_STOP_MS
+#define VLA_STOP_MS 2000 // the longest stream_stop waits for cancelled transfers (normally a few ms); as vticore's rx_stop
+#endif
 
 extern void (*vti_log)(const char *fmt, ...);
 
@@ -43,6 +48,9 @@ static struct {
     volatile int running, in_flight, out_flight;
     vti_firstmute first; // S098: mute the stream's first IN transfer
     int ev_started; // the event thread runs (also after an unplug cleared `running`): stream_stop joins it
+    int ev_done;    // mx: the event thread is past its last use of the stream, a join returns at once
+    pthread_cond_t ev_cv; // ev_done was set
+    int stuck;      // a stop gave up: libusb still owns transfers, so this whole struct stays as it is until ev_done
     struct libusb_transfer *rt[NR], *wt[NW];
     int wfree[NW];
     pthread_mutex_t mx;
@@ -242,6 +250,10 @@ static void *event_thread(void *unused)
         struct timeval tv = {0, 100000};
         libusb_handle_events_timeout_completed(S.ctx, &tv, NULL);
     }
+    pthread_mutex_lock(&S.mx);
+    S.ev_done = 1;
+    pthread_cond_signal(&S.ev_cv);
+    pthread_mutex_unlock(&S.mx);
     return NULL;
 }
 
@@ -281,6 +293,7 @@ static int stream_start(void)
         else
             libusb_set_iso_packet_lengths(*t, IN_PKT);
     }
+    S.ev_done = 0;
     S.ev_started = pthread_create(&S.ev, NULL, event_thread, NULL) == 0;
     if (!S.ev_started) { // before anything is submitted: the stop would skip its cancel and free buffers libusb still
         vti_log("usbaudio: the event thread did not start"); // owns (audit 2026-11-29 #32)
@@ -314,11 +327,14 @@ static int stream_start(void)
     return in_ok ? 0 : -1;
 }
 
-// cancel every transfer, wait until all are back (the event thread runs until then), free them
-static void stream_stop(void)
+// Cancel every transfer, wait until all are back (the event thread runs until then), free them: 0. When some do not
+// come back within VLA_STOP_MS: -1 and the stream is kept as it is, event thread included, because libusb may still
+// write into the buffers and call back. A later call only looks whether they came back meanwhile. (Audit 2026-12-22
+// #9: a join without a limit here, under the broker's locks, would have stopped every client for good.)
+static int stream_stop(void)
 {
     S.running = 0;
-    if (S.ev_started) { // also after an unplug (in_cb cleared `running`): callbacks may still be pending
+    if (S.ev_started && !S.stuck) { // also after an unplug (in_cb cleared `running`): callbacks may still be pending
         for (int i = 0; i < NR; i++)
             if (S.rt[i])
                 libusb_cancel_transfer(S.rt[i]);
@@ -327,8 +343,27 @@ static void stream_stop(void)
             if (S.wt[i] && !S.wfree[i])
                 libusb_cancel_transfer(S.wt[i]);
         pthread_mutex_unlock(&S.mx);
+    }
+    if (S.ev_started) {
+        struct timeval now; // the wall clock: macOS has no pthread_condattr_setclock
+        gettimeofday(&now, NULL);
+        const long us = now.tv_usec + VLA_STOP_MS % 1000 * 1000L;
+        const struct timespec until = {now.tv_sec + VLA_STOP_MS / 1000 + us / 1000000, us % 1000000 * 1000};
+        pthread_mutex_lock(&S.mx);
+        while (!S.ev_done && !S.stuck && pthread_cond_timedwait(&S.ev_cv, &S.mx, &until) != ETIMEDOUT)
+            ;
+        const int done = S.ev_done, in = S.in_flight, out = S.out_flight;
+        pthread_mutex_unlock(&S.mx);
+        if (!done) {
+            if (!S.stuck)
+                vti_log("usbaudio: the stop gave up after %d ms, %d IN and %d OUT transfers did not come back: their "
+                        "memory and the USB handle are kept, no audio until they do or the broker restarts",
+                        VLA_STOP_MS, in, out);
+            S.stuck = 1;
+            return -1;
+        }
         pthread_join(S.ev, NULL);
-        S.ev_started = 0;
+        S.ev_started = S.stuck = 0;
     }
     for (int i = 0; i < NR; i++)
         if (S.rt[i]) {
@@ -342,6 +377,7 @@ static void stream_stop(void)
             libusb_free_transfer(S.wt[i]);
             S.wt[i] = NULL;
         }
+    return 0;
 }
 
 // the operations of a switch (ratesw.h)
@@ -353,6 +389,8 @@ static void op_stop(void *u)
 static int op_alt(void *u, int iface, int alt)
 {
     (void)u;
+    if (S.stuck) // op_stop gave up: the switch ends here (-2), nothing is sent and no second stream starts on S
+        return -1;
     int r = libusb_set_interface_alt_setting(S.h, iface, alt);
     if (r)
         vti_log("usbaudio: alternate setting %d of interface %d failed: %s", alt, iface, libusb_error_name(r));
@@ -387,9 +425,12 @@ int vla_start(libusb_context *ctx, libusb_device_handle *h, uint32_t rate, vla_i
         return 0;
     if (S.h) // stopped on its own (unplug, every IN resubmit failed): event thread and transfers may still be live
         vla_stop();
+    if (S.h) // its transfers are still out: S, its buffers and its event thread are in use
+        return -1;
     memset(&S, 0, sizeof S);
     pthread_mutex_init(&S.mx, NULL);
     pthread_mutex_init(&S.lead, NULL);
+    pthread_cond_init(&S.ev_cv, NULL);
     S.ctx = ctx, S.h = h, S.in = in, S.out = out, S.user = user;
     S.rate = vti_rate_valid(rate);
     S.next_log = (uint64_t)S.rate * 60;
@@ -426,9 +467,8 @@ int vla_start(libusb_context *ctx, libusb_device_handle *h, uint32_t rate, vla_i
 
 void vla_stop(void)
 {
-    if (!S.h)
+    if (!S.h || stream_stop())
         return;
-    stream_stop();
     libusb_set_interface_alt_setting(S.h, 1, 0);
     libusb_set_interface_alt_setting(S.h, 2, 0);
     for (int i = 0; i <= 2; i++)
@@ -454,6 +494,8 @@ int vla_switch_rate(uint32_t rate, void (*before_start)(uint32_t rate))
                 r == -1 ? "refused by the Virus - back at the old rate" : "failed - the stream is stopped");
     return r;
 }
+
+int vla_stuck_on(struct libusb_device_handle *h) { return S.stuck && S.h == h; }
 
 uint32_t vla_rate(void) { return S.rate; }
 

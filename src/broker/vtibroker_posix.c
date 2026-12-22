@@ -907,6 +907,20 @@ static void audio_stop(void) // g_cs_dev held
              (unsigned long long)g_out.underruns, (unsigned long long)g_out.dropped);
 }
 
+static void close_device(void) // g_cs_tx and g_cs_dev held
+{
+    audio_stop();
+    if (!g_dev)
+        return;
+    struct libusb_context *ctx;
+    struct libusb_device_handle *h;
+    vti_libusb(g_dev, &ctx, &h);
+    if (vla_stuck_on(h)) // the stop gave up: libusb still works on this handle
+        vti_leave_open(g_dev);
+    vti_close(g_dev);
+    g_dev = NULL;
+}
+
 // a write waiting on a busy Virus goes on while the broker runs and (client != NULL) its client is still connected:
 // a closed socket shows as POLLHUP even with unread messages in it (Linux AF_UNIX); TCP (Wine) as POLLRDHUP
 static int keep_tx(void *client_fd)
@@ -1035,9 +1049,7 @@ static void *device_thread(void *unused)
                 g_quit = 1;
                 pthread_mutex_lock(&g_cs_tx);
                 pthread_mutex_lock(&g_cs_dev);
-                audio_stop();
-                if (g_dev)
-                    vti_close(g_dev);
+                close_device();
                 exit(0);
             }
         }
@@ -1050,9 +1062,7 @@ static void *device_thread(void *unused)
         pthread_mutex_lock(&g_cs_dev);
         if (swap && g_dev && vti_is_dead(g_dev)) {
             blog("device failed: closing");
-            audio_stop();
-            vti_close(g_dev);
-            g_dev = NULL;
+            close_device();
             pthread_mutex_lock(&g_cs_clients);
             send_states(0);
             pthread_mutex_unlock(&g_cs_clients);
@@ -1119,9 +1129,7 @@ static void *signal_thread(void *arg)
     g_quit = 1;
     pthread_mutex_lock(&g_cs_tx);
     pthread_mutex_lock(&g_cs_dev);
-    audio_stop();
-    if (g_dev)
-        vti_close(g_dev);
+    close_device();
     exit(0);
     return NULL;
 }
@@ -1446,18 +1454,26 @@ static void *client_thread(void *arg)
     for (int i = 0; i < MAX_CLIENTS; i++)
         users += g_clients[i] && !g_clients[i]->observer;
     const int unlink = !c->observer && g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on);
-    if (g_owner == c) { // hand the Virus to the next waiting program's plug-in
-        g_owner = NULL;
-        audio_stop();
-        next_owner();
-    } else if (c->audio && !g_owner) { // a sharing client that started the stream while no plug-in was there
-        int others = 0;
+    const int owned = g_owner == c;
+    int stop = owned;
+    if (c->audio && !g_owner) { // a sharing client that started the stream while no plug-in was there
+        stop = 1;
         for (int i = 0; i < MAX_CLIENTS; i++)
-            others |= g_clients[i] && g_clients[i]->audio;
-        if (!others)
-            audio_stop();
+            stop &= !(g_clients[i] && g_clients[i]->audio);
     }
     pthread_mutex_unlock(&g_cs_clients);
+    // The audio stop without the client lock: the USB readers need that to hand the Virus' replies on, and a stop can
+    // take VLA_STOP_MS (audit 2026-12-22 #9). g_cs_dev, held all through, is what protects the stream and the owner: a
+    // HELLO and an audio request wait for it, so nobody starts the stream or becomes the owner in between. c stays
+    // the owner until the stop is done (it is not freed yet), so the next plug-in hears of the Virus only then.
+    if (stop)
+        audio_stop();
+    if (owned) { // hand the Virus to the next waiting program's plug-in
+        pthread_mutex_lock(&g_cs_clients);
+        g_owner = NULL;
+        next_owner();
+        pthread_mutex_unlock(&g_cs_clients);
+    }
     pthread_mutex_unlock(&g_cs_dev);
     if (unlink) // a write: under g_cs_tx only; the next owner's first write waits for it and links again (E524)
         vti_link(g_dev, 0);

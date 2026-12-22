@@ -19,6 +19,7 @@ namespace {
 std::mutex mu;
 std::vector<libusb_transfer *> submitted, pending;
 std::atomic<int> resets{0}, writes{0}, releases{0};
+std::atomic<int> closes{0}, exits{0}, audio_releases{0};
 std::atomic<bool> fail_write{false};
 // Virus 4 of four: its reset stamp is not the one of the user's own broker (slot 1)
 libusb_device *list4[] = {(libusb_device *)0x10, (libusb_device *)0x20, (libusb_device *)0x30, (libusb_device *)0x40, nullptr};
@@ -27,7 +28,7 @@ void on_rx(void *, uint8_t, const uint8_t *, int) {}
 
 extern "C" {
 int LIBUSB_CALL libusb_init(libusb_context **) { return 0; }
-void LIBUSB_CALL libusb_exit(libusb_context *) {}
+void LIBUSB_CALL libusb_exit(libusb_context *) { exits++; }
 const char *LIBUSB_CALL libusb_error_name(int) { return "stub"; }
 ssize_t LIBUSB_CALL libusb_get_device_list(libusb_context *, libusb_device ***l) { *l = list4; return 4; }
 void LIBUSB_CALL libusb_free_device_list(libusb_device **, int) {}
@@ -43,7 +44,7 @@ int LIBUSB_CALL libusb_get_port_numbers(libusb_device *d, uint8_t *p, int) { p[0
 libusb_device *LIBUSB_CALL libusb_get_parent(libusb_device *) { return nullptr; }
 libusb_device *LIBUSB_CALL libusb_get_device(libusb_device_handle *) { return list4[3]; }
 int LIBUSB_CALL libusb_open(libusb_device *, libusb_device_handle **h) { *h = (libusb_device_handle *)0x1; return 0; }
-void LIBUSB_CALL libusb_close(libusb_device_handle *) {}
+void LIBUSB_CALL libusb_close(libusb_device_handle *) { closes++; }
 int LIBUSB_CALL libusb_set_auto_detach_kernel_driver(libusb_device_handle *, int) { return 0; }
 int LIBUSB_CALL libusb_detach_kernel_driver(libusb_device_handle *, int) { return 0; }
 int LIBUSB_CALL libusb_attach_kernel_driver(libusb_device_handle *, int) { return 0; }
@@ -51,7 +52,12 @@ int LIBUSB_CALL libusb_kernel_driver_active(libusb_device_handle *, int) { retur
 int LIBUSB_CALL libusb_get_active_config_descriptor(libusb_device *, struct libusb_config_descriptor **) { return -1; }
 void LIBUSB_CALL libusb_free_config_descriptor(struct libusb_config_descriptor *) {}
 int LIBUSB_CALL libusb_claim_interface(libusb_device_handle *, int) { return 0; }
-int LIBUSB_CALL libusb_release_interface(libusb_device_handle *, int) { releases++; return 0; }
+int LIBUSB_CALL libusb_release_interface(libusb_device_handle *, int i)
+{
+    releases++;
+    audio_releases += i < 3;
+    return 0;
+}
 int LIBUSB_CALL libusb_reset_device(libusb_device_handle *) { resets++; return 0; }
 int LIBUSB_CALL libusb_clear_halt(libusb_device_handle *, unsigned char) { return 0; }
 int LIBUSB_CALL libusb_control_transfer(libusb_device_handle *, uint8_t, uint8_t, uint16_t, uint16_t, unsigned char *, uint16_t len, unsigned) { return len; }
@@ -115,5 +121,29 @@ TEST(vticore_resets_the_port_only_after_a_working_session)
     CHECK(v != nullptr);
     vti_close(v);
     CHECK_EQ(resets.load(), 1); // a normal give-back still resets (E113)
+    unlink(stamp.c_str());
+}
+
+// audit 2026-12-22 #9: with audio transfers still in libusb (vla_stuck_on) the close must not take the handle, the
+// context or the audio interfaces from under them, nor reset the port; the MIDI side is still given up
+TEST(vticore_close_leaves_a_handle_with_live_transfers_open)
+{
+    setenv("HOME", "/nonexistent", 1);
+    setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
+    vti_slot = 4;
+    const std::string stamp = "/tmp/tirevive-usbreset-" + std::to_string(getuid()) + "-4";
+    unlink(stamp.c_str());
+    vti *v = vti_open(on_rx, nullptr);
+    CHECK(v != nullptr);
+    closes = exits = resets = releases = audio_releases = 0;
+    vti_leave_open(v);
+    vti_close(v);
+    CHECK_EQ(closes.load(), 0);
+    CHECK_EQ(exits.load(), 0);
+    CHECK_EQ(resets.load(), 0);
+    CHECK_EQ(audio_releases.load(), 0);
+    CHECK_EQ(releases.load(), 2); // interfaces 3 and 4: the broker can open the Virus again for MIDI
+    std::lock_guard<std::mutex> lk(mu);
+    CHECK(submitted.empty()); // the MIDI reads are back
     unlink(stamp.c_str());
 }

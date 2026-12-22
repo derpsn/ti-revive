@@ -26,6 +26,9 @@ typedef void (*vti_rx_cb)(void *user, uint8_t ep, const uint8_t *data, int len);
 // start the IN readers. Returns NULL on failure (message on stderr).
 vti *vti_open(vti_rx_cb cb, void *user);
 void vti_close(vti *v);
+// libusb backend only: before vti_close, when other transfers on its handle never came back (vla_stuck_on): the close
+// then ends the MIDI side only and leaves the handle and its context open
+void vti_leave_open(vti *v);
 
 // the USB hubs between the Virus and the computer, found read-only at vti_open (hubpath.h, E660): "" when the Virus is
 // on a port of the computer itself; else "Name (vid:pid, USB x.y); ..." nearest first. Sent to clients in INFO.
