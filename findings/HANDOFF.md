@@ -22,7 +22,8 @@ START HERE next session: `git pull` on round-0.8.48. Done 12-21 (log 12-21): #79
 The Virus is on THIS PC again (seen 12-22). Then:
 (1) **#78** (E682, 12-22): the original has the late events at patch dumps too; our own stall of the sender thread per preset change is fixed (7.8 -> 2.2 ms, Linux
     simulation only). Open: a run on the real Virus, whether our error page comes too easily (50 ms tick is our choice, E205), the answer in #78.
-    Thread and note path audit (user 12-22): list of 17 in audit-2026-12-22.md, 1 + 2 fixed (E682, E683), the user picks the order of the rest. Then GitHub with the user: answers in #79, #41, #37 (tell packman83 about the Plex Mono lists with the next rc).
+    Thread and note path audit (user 12-22): list of 17 in audit-2026-12-22.md, 1 + 2 fixed (E682, E683), the user picks the order of the rest. Original (Wine) against TI Revive measured (E684): ours faster in
+    both modes; open: one played note of 31 came 23 ms late. NEXT: user chooses that late note or the macOS ProcessType (#3); #5 (Logic) suggested lower, Live Mode covers it. Then GitHub with the user: answers in #79, #41, #37 (tell packman83 about the Plex Mono lists with the next rc).
 (2) The private item in work/HANDOFF-private.md is postponed (user 12-22: stability first); it still comes BEFORE rc2 is installed on this PC.
 (3) WAITS for the reporters' answers (user 12-22): rc2 on this PC (REAPER smoke test with the Virus) and in the win11 VM (#65 with the real Virus), editor tests in ctest
     with the user's OK, then the round's checklist. Next rc carries the Plex Mono lists (not seen on Mac/Windows yet).
