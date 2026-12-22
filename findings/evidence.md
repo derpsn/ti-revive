@@ -8418,7 +8418,7 @@ played notes every 7012 frames, late notes counted from the recording (work/e78/
 319 to 403 frames at 44.1 kHz and 434 to 488 at 48 kHz, the same band in each session. Windows with margin: 285-430 and 315-505. The delay of the audio path is part of these numbers, so they are
 not valid for macOS or Windows, where the gate is off.
 (3) With the gate and these windows: 0 of 280 (44.1 kHz, block 128), 0 of 300 (block 64), 0 of 326 (48 kHz, 256), 0 of 326 (48 kHz, 128, Play at 300 BPM) and 1 of 300 (44.1 kHz, Play at 300 BPM);
-unchanged before: 10 of 720. The one was 42 ms late for another reason, (4). Price: 14 to 23 % of the notes stopped, 29 to 46 % at 300 BPM were held, on average 2 ms, at most 4.0 ms.
+unchanged before: 10 of 720. The release build with everything of the day in it: 0 of 250 (48 kHz, block 128). The one was 42 ms late for another reason, (4). Price: 14 to 23 % of the notes stopped, 29 to 46 % at 300 BPM were held, on average 2 ms, at most 4.0 ms.
 (4) New, not fixed: at Stop the plug-in sends the output delay of all 16 parts (6F pp 7F ms), the bus takes one about every 3 ms, and a note played right then waited behind them for about 45 ms.
 
 - **Date:** 2026-12-22
