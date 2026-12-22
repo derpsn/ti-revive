@@ -21,6 +21,8 @@ std::vector<libusb_transfer *> submitted, pending;
 std::atomic<int> resets{0}, writes{0}, releases{0};
 std::atomic<int> closes{0}, exits{0}, audio_releases{0};
 std::atomic<bool> fail_write{false};
+std::atomic<int> refuse{0}; // this many OUT transfers time out (NAKed by a busy Virus)
+std::string out;            // the bytes of every OUT transfer tried, only the opening thread writes
 // Virus 4 of four: its reset stamp is not the one of the user's own broker (slot 1)
 libusb_device *list4[] = {(libusb_device *)0x10, (libusb_device *)0x20, (libusb_device *)0x30, (libusb_device *)0x40, nullptr};
 void on_rx(void *, uint8_t, const uint8_t *, int) {}
@@ -62,9 +64,15 @@ int LIBUSB_CALL libusb_reset_device(libusb_device_handle *) { resets++; return 0
 int LIBUSB_CALL libusb_clear_halt(libusb_device_handle *, unsigned char) { return 0; }
 int LIBUSB_CALL libusb_control_transfer(libusb_device_handle *, uint8_t, uint8_t, uint16_t, uint16_t, unsigned char *, uint16_t len, unsigned) { return len; }
 int LIBUSB_CALL libusb_bulk_transfer(libusb_device_handle *, unsigned char, unsigned char *, int n, int *got, unsigned) { *got = n; return 0; }
-int LIBUSB_CALL libusb_interrupt_transfer(libusb_device_handle *, unsigned char, unsigned char *, int n, int *got, unsigned)
+int LIBUSB_CALL libusb_interrupt_transfer(libusb_device_handle *, unsigned char, unsigned char *d, int n, int *got, unsigned)
 {
     writes++;
+    out.append((const char *)d, (size_t)n);
+    if (refuse > 0) {
+        refuse--;
+        *got = 0;
+        return LIBUSB_ERROR_TIMEOUT;
+    }
     *got = fail_write ? 0 : n;
     return fail_write ? LIBUSB_ERROR_IO : 0;
 }
@@ -145,5 +153,36 @@ TEST(vticore_close_leaves_a_handle_with_live_transfers_open)
     CHECK_EQ(releases.load(), 2); // interfaces 3 and 4: the broker can open the Virus again for MIDI
     std::lock_guard<std::mutex> lk(mu);
     CHECK(submitted.empty()); // the MIDI reads are back
+    unlink(stamp.c_str());
+}
+
+// audit 2026-12-22 #10: the handshake was tried for 30 s without asking whether the broker is to end
+TEST(vticore_refused_handshake_stops_when_the_caller_says_so)
+{
+    setenv("HOME", "/nonexistent", 1);
+    setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
+    vti_slot = 4;
+    const std::string stamp = "/tmp/tirevive-usbreset-" + std::to_string(getuid()) + "-4";
+    unlink(stamp.c_str());
+    const std::string handshake("\x4e\x73\x52\x01", 4);
+    writes = resets = closes = 0;
+    out.clear();
+    refuse = 1000;
+    int asked = 0;
+    CHECK(vti_open_keep(on_rx, nullptr, [](void *n) { return int(++*(int *)n < 3); }, &asked) == nullptr);
+    CHECK_EQ(asked, 3);
+    CHECK_EQ(writes.load(), 3);
+    CHECK(out == handshake + handshake + handshake); // nothing else was sent, no unlink either
+    CHECK_EQ(resets.load(), 0);
+    CHECK_EQ(closes.load(), 1); // given back
+
+    // a Virus that takes it late, inside the tries: one open, without closing and claiming it again
+    out.clear();
+    refuse = 20;
+    vti *v = vti_open_keep(on_rx, nullptr, [](void *) { return 1; }, nullptr);
+    CHECK(v != nullptr);
+    CHECK_EQ(out.size(), 21 * handshake.size());
+    CHECK_EQ(closes.load(), 1);
+    vti_close(v);
     unlink(stamp.c_str());
 }

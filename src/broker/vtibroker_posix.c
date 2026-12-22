@@ -96,6 +96,9 @@ static pthread_mutex_t g_cs_clients = PTHREAD_MUTEX_INITIALIZER, g_cs_dev = PTHR
 // device is opened and closed with g_cs_tx and g_cs_dev both held, so either lock keeps g_dev valid. g_cs_dev alone
 // stays for everything else. Order: g_cs_tx, then g_cs_dev, then g_cs_clients; never g_cs_tx while holding g_cs_dev.
 static pthread_mutex_t g_cs_tx = PTHREAD_MUTEX_INITIALIZER;
+// Held by the device thread from before an open until g_dev is set, also while open_device has let go of the two above:
+// an exit takes it first, so the broker never ends in the middle of an open. Order: g_cs_open, then g_cs_tx.
+static pthread_mutex_t g_cs_open = PTHREAD_MUTEX_INITIALIZER;
 static volatile int g_quit; // exiting: a write waiting on a busy Virus stops (keep_tx)
 static vti *g_dev;
 static int g_verbose, g_stay;
@@ -1026,6 +1029,43 @@ static void free_midi_in_at_open(void)
         blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
 }
 
+static int keep_open(void *held) // the Virus refused the handshake for a second: let the others go on meanwhile
+{
+    if (*(int *)held) {
+        pthread_mutex_unlock(&g_cs_dev);
+        pthread_mutex_unlock(&g_cs_tx);
+        *(int *)held = 0;
+    }
+    return keep_tx(NULL);
+}
+
+// g_cs_open, g_cs_tx and g_cs_dev held, no device open. A Virus that is still busy takes the handshake late, so it is
+// tried for VTI_WRITE_TRIES seconds (writeretry.h) in one open: opening again instead would claim the interfaces and
+// give them back each time. From the first refusal on without g_cs_tx and g_cs_dev (audit 2026-12-22 #10): g_dev is
+// still NULL, so nobody else can reach the half-open device, and clients see "no Virus" instead of hanging.
+static void open_device(void)
+{
+    int held = 1;
+    vti *v = vti_open_keep(on_rx, NULL, keep_open, &held);
+    if (!held) {
+        pthread_mutex_lock(&g_cs_tx);
+        pthread_mutex_lock(&g_cs_dev);
+    }
+    if (!(g_dev = v))
+        return;
+    g_dev_gen++;
+    blog("device open, handshake sent");
+    free_midi_in_at_open();
+    // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
+    static int ports_started;
+    if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
+        vti_keyport_start();
+    pthread_mutex_lock(&g_cs_clients);
+    send_states(1);
+    send_infos();
+    pthread_mutex_unlock(&g_cs_clients);
+}
+
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more (audit #27)
 
 static void *device_thread(void *unused)
@@ -1057,8 +1097,10 @@ static void *device_thread(void *unused)
         pthread_mutex_lock(&g_cs_dev);
         const int swap = !g_dev || vti_is_dead(g_dev);
         pthread_mutex_unlock(&g_cs_dev);
-        if (swap)
+        if (swap) {
+            pthread_mutex_lock(&g_cs_open);
             pthread_mutex_lock(&g_cs_tx);
+        }
         pthread_mutex_lock(&g_cs_dev);
         if (swap && g_dev && vti_is_dead(g_dev)) {
             blog("device failed: closing");
@@ -1067,19 +1109,8 @@ static void *device_thread(void *unused)
             send_states(0);
             pthread_mutex_unlock(&g_cs_clients);
         }
-        if (swap && !g_dev && (g_dev = vti_open(on_rx, NULL))) {
-            g_dev_gen++;
-            blog("device open, handshake sent");
-            free_midi_in_at_open();
-            // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
-            static int ports_started;
-            if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
-                vti_keyport_start();
-            pthread_mutex_lock(&g_cs_clients);
-            send_states(1);
-            send_infos();
-            pthread_mutex_unlock(&g_cs_clients);
-        }
+        if (swap && !g_dev)
+            open_device();
         // the Virus left the stream's rate (E175/E241: after a wake, a replug): the stream already sends it silent
         // packets of its size; a switch away and back makes its USB chip tell the DSPs again (E331)
         if (g_dev && g_shm && g_shm->streaming) {
@@ -1106,8 +1137,10 @@ static void *device_thread(void *unused)
             vti_relock_reset(&g_relock);
         int open = g_dev != NULL;
         pthread_mutex_unlock(&g_cs_dev);
-        if (swap)
+        if (swap) {
             pthread_mutex_unlock(&g_cs_tx);
+            pthread_mutex_unlock(&g_cs_open);
+        }
         static uint32_t last_status;
         if (uptime_ms() - last_status >= 1000) {
             last_status = uptime_ms();
@@ -1127,6 +1160,7 @@ static void *signal_thread(void *arg)
     sigwait(set, &sig);
     blog("signal %d: exiting", sig);
     g_quit = 1;
+    pthread_mutex_lock(&g_cs_open); // an open going on gives up within a second and hands the Virus back first
     pthread_mutex_lock(&g_cs_tx);
     pthread_mutex_lock(&g_cs_dev);
     close_device();

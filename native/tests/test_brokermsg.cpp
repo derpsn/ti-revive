@@ -29,6 +29,11 @@ void bh_hold_stop(int on);
 int bh_in_stop(void);
 void bh_rx(const uint8_t *data, int len);
 int bh_close(int stuck);
+int bh_open(void);
+int bh_opening(void);
+void bh_signal(void);
+int bh_exited(void);
+void bh_restart(void);
 }
 
 namespace {
@@ -729,4 +734,47 @@ TEST(broker_close_leaves_the_handle_open_under_lost_transfers)
         bh_device(1);
         CHECK_EQ(bh_close(stuck), stuck);
     }
+}
+
+TEST(broker_serves_clients_while_the_virus_refuses_the_handshake)
+{
+    fresh();
+    // audit 2026-12-22 #10: the open held both device locks for up to 30 s, so a client got no state and no answer
+    bh_busy(1);
+    int opened = -1;
+    std::thread dev([&] { opened = bh_open(); });
+    CHECK(until([] { return bh_opening() == 1; }));
+    int fd = client();
+    hello(fd, VTI_PLUGIN_NAME);
+    CHECK_EQ(next_state(fd), 0); // not open yet
+    CHECK(handled(fd, 200));
+    CHECK_EQ(bh_opening(), 1);
+    bh_busy(0); // the Virus takes the handshake after all: the same open goes through
+    dev.join();
+    CHECK_EQ(opened, 1);
+    CHECK_EQ(next_state(fd), 1);
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_exit_ends_a_refused_open_and_waits_for_its_give_back)
+{
+    fresh();
+    // audit #10: SIGTERM waited for the whole open (30 s); and it must not exit in the middle of it either, the Virus'
+    // interfaces would not go back to snd-usb-audio
+    bh_busy(1);
+    int opened = -1;
+    std::thread dev([&] { opened = bh_open(); });
+    CHECK(until([] { return bh_opening() == 1; }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(20)); // refused at least once: the locks are free
+    bh_signal();
+    CHECK(until([] { return bh_exited() != 0; }));
+    CHECK_EQ(bh_exited(), 1);
+    bh_busy(0);
+    dev.join();
+    CHECK(until([] { return bh_exited() != 0; }));
+    CHECK_EQ(opened, 0);
+    bh_restart();
+    bh_device(0);
 }

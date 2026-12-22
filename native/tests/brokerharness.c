@@ -2,9 +2,14 @@
 // test_brokermsg.cpp (Linux, own binary brokertests): the whole broker is compiled in here so the tests reach its
 // static client thread; the device (vticore.c), the libusb audio stream and the MIDI ports are stubs below, so
 // nothing opens USB. A test serves one end of a socketpair as a broker client and talks protocol over the other.
+#include <stdlib.h>
+#include <unistd.h>
 #define main vtibroker_main
+static void bh_exit(void) __attribute__((noreturn)); // the broker's exit() ends only its thread here
+#define exit(code) bh_exit()
 #include "../../src/broker/vtibroker_posix.c"
 #undef main
+#undef exit
 
 static int g_fake_dev;
 // the stub device's own lock: the broker no longer holds g_cs_dev while it writes (T5)
@@ -17,10 +22,35 @@ static int g_busy;     // g_bh: 1 = the "Virus" refuses OUT packets, a write wai
 static int g_inside;   // g_bh: writes waiting inside the device now
 static int g_stopped;  // g_bh: writes that ended because keep() said stop
 
-vti *vti_open(vti_rx_cb cb, void *user)
+static int g_opening;  // g_bh: an open is going on (its give-back after a stop included)
+static int g_exits, g_exit_while_opening; // g_bh
+// refuses the handshake while g_busy, asking keep() every ms like vticore does per second
+vti *vti_open_keep(vti_rx_cb cb, void *user, vti_keep_fn keep, void *u)
 {
     (void)cb, (void)user;
-    return NULL;
+    int go = 1;
+    pthread_mutex_lock(&g_bh);
+    g_opening = 1;
+    while (g_busy && go) {
+        pthread_mutex_unlock(&g_bh);
+        go = !keep || keep(u);
+        usleep(go ? 1000 : 50000); // given up: the interfaces go back, which takes a while
+        pthread_mutex_lock(&g_bh);
+    }
+    g_opening = 0;
+    pthread_mutex_unlock(&g_bh);
+    return go ? (vti *)&g_fake_dev : NULL;
+}
+static void bh_exit(void) // the process would be gone: note what it left behind, give back the locks
+{
+    pthread_mutex_lock(&g_bh);
+    g_exits++;
+    g_exit_while_opening |= g_opening;
+    pthread_mutex_unlock(&g_bh);
+    pthread_mutex_unlock(&g_cs_dev);
+    pthread_mutex_unlock(&g_cs_tx);
+    pthread_mutex_unlock(&g_cs_open);
+    pthread_exit(NULL);
 }
 static int g_left_open, g_closed; // vti_leave_open was called before the close; closes
 void vti_leave_open(vti *v) { (void)v, g_left_open = 1; }
@@ -123,6 +153,52 @@ void bh_device(int open) // a "Virus" for the client thread: only vti_write abov
     g_writes = g_stopped = 0;
     pthread_mutex_unlock(&g_bh);
 }
+
+int bh_open(void) // the device thread's open, on the calling thread; 1 = the Virus is open
+{
+    pthread_mutex_lock(&g_cs_open);
+    pthread_mutex_lock(&g_cs_tx);
+    pthread_mutex_lock(&g_cs_dev);
+    open_device();
+    const int r = g_dev != NULL;
+    pthread_mutex_unlock(&g_cs_dev);
+    pthread_mutex_unlock(&g_cs_tx);
+    pthread_mutex_unlock(&g_cs_open);
+    return r;
+}
+
+int bh_opening(void)
+{
+    pthread_mutex_lock(&g_bh);
+    int n = g_opening;
+    pthread_mutex_unlock(&g_bh);
+    return n;
+}
+
+void bh_signal(void) // the broker gets a SIGTERM (its signal thread, with a signal of the test's own)
+{
+    static sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGUSR1);
+    pthread_sigmask(SIG_BLOCK, &set, NULL);
+    pthread_mutex_lock(&g_bh);
+    g_exits = g_exit_while_opening = 0;
+    pthread_mutex_unlock(&g_bh);
+    pthread_t t;
+    pthread_create(&t, NULL, signal_thread, &set);
+    pthread_kill(t, SIGUSR1);
+    pthread_detach(t);
+}
+
+int bh_exited(void) // 0 = not yet, 1 = exited, 2 = exited in the middle of an open
+{
+    pthread_mutex_lock(&g_bh);
+    int n = g_exits ? 1 + g_exit_while_opening : 0;
+    pthread_mutex_unlock(&g_bh);
+    return n;
+}
+
+void bh_restart(void) { g_quit = 0; } // after bh_signal, once it exited: the next test's broker runs
 
 void bh_busy(int on) // the "Virus" refuses (1) or takes (0) OUT packets
 {

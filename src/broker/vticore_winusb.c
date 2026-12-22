@@ -176,7 +176,9 @@ static DWORD WINAPI reader(LPVOID p)
     return 0;
 }
 
-vti *vti_open(vti_rx_cb cb, void *user)
+vti *vti_open(vti_rx_cb cb, void *user) { return vti_open_keep(cb, user, NULL, NULL); }
+
+vti *vti_open_keep(vti_rx_cb cb, void *user, vti_keep_fn keep, void *u)
 {
     vti *v = calloc(1, sizeof *v);
     if (!v)
@@ -210,7 +212,7 @@ vti *vti_open(vti_rx_cb cb, void *user)
             return NULL;
         }
     }
-    if (vti_write(v, VTI_EP_MI03_OUT, HANDSHAKE, sizeof HANDSHAKE)) {
+    if (vti_write_keep(v, VTI_EP_MI03_OUT, HANDSHAKE, sizeof HANDSHAKE, keep, u)) {
         vti_close(v);
         return NULL;
     }

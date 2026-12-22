@@ -25,6 +25,10 @@ typedef void (*vti_rx_cb)(void *user, uint8_t ep, const uint8_t *data, int len);
 // Open the Virus TI of vti_slot, claim MI_03 and MI_04 (detaching kernel drivers), send the handshake and
 // start the IN readers. Returns NULL on failure (message on stderr).
 vti *vti_open(vti_rx_cb cb, void *user);
+// The same, and keep(u) is asked on the calling thread each time the Virus has refused the handshake for a second:
+// 0 = give up now (the device is closed again, NULL).
+typedef int (*vti_keep_fn)(void *u);
+vti *vti_open_keep(vti_rx_cb cb, void *user, vti_keep_fn keep, void *u);
 void vti_close(vti *v);
 // libusb backend only: before vti_close, when other transfers on its handle never came back (vla_stuck_on): the close
 // then ends the MIDI side only and leaves the handle and its context open
@@ -64,7 +68,6 @@ void vti_set_tap(vti_tap_cb cb);
 int vti_write(vti *v, uint8_t ep, const uint8_t *data, int len);
 // The same, and keep(u) is asked while a packet waits on a busy Virus: 0 = stop (the client left, the broker exits).
 // Returns 0 when the whole message went, else a VTI_WRITE_* code of writeretry.h (the rest of it was not sent).
-typedef int (*vti_keep_fn)(void *u);
 int vti_write_keep(vti *v, uint8_t ep, const uint8_t *data, int len, vti_keep_fn keep, void *u);
 
 // Control transfer on the default pipe (8-byte setup + data). Returns bytes transferred or -1.

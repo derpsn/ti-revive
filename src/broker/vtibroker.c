@@ -668,6 +668,42 @@ static SECURITY_ATTRIBUTES *pipe_security(void)
                : NULL;
 }
 
+static int keep_open(void *held) // the Virus refused the handshake for a second: let the others go on meanwhile
+{
+    if (*(int *)held) {
+        LeaveCriticalSection(&g_cs_dev);
+        LeaveCriticalSection(&g_cs_tx);
+        *(int *)held = 0;
+    }
+    return keep_tx(NULL);
+}
+
+// g_cs_tx and g_cs_dev held, no device open. As on POSIX (vtibroker_posix.c): the handshake is tried for
+// VTI_WRITE_TRIES seconds in one open, from the first refusal on without the two locks (audit 2026-12-22 #10): g_dev is
+// still NULL, so nobody else can reach the half-open device. No lock against an exit in between: only this thread exits.
+static void open_device(void)
+{
+    int held = 1;
+    vti *v = vti_open_keep(on_rx, NULL, keep_open, &held); // starts the IN readers, then sends the handshake
+    if (!held) {
+        EnterCriticalSection(&g_cs_tx);
+        EnterCriticalSection(&g_cs_dev);
+    }
+    if (!(g_dev = v))
+        return;
+    g_dev_gen++;
+    blog("device open, handshake sent");
+    free_midi_in_at_open();
+    // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
+    static int ports_started;
+    if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
+        vti_keyport_start();
+    uint32_t st = 1;
+    broadcast(VTIMSG_STATE, &st, 4, NULL, 0);
+    char info[384]; // INFO again: the hubs above the Virus now open (E660)
+    broadcast(VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, vti_hubs(g_dev)), NULL, 0);
+}
+
 static int g_exiting; // under g_cs_clients: the idle exit is decided, no client is taken any more
 
 // Device thread: open the device when present, reopen after failures (unplug, wedged pipes).
@@ -708,22 +744,8 @@ static DWORD WINAPI device_thread(LPVOID unused)
             uint32_t st = 0;
             broadcast(VTIMSG_STATE, &st, 4, NULL, 0);
         }
-        if (swap && !g_dev) {
-            g_dev = vti_open(on_rx, NULL); // starts the IN readers, then sends the handshake
-            if (g_dev) {
-                g_dev_gen++;
-                blog("device open, handshake sent");
-                free_midi_in_at_open();
-                // Virus 2+ (#45): its ports only when it exists - a second plug-in instance with one Virus starts broker 2
-                static int ports_started;
-                if (vti_slot > 1 && !ports_started++ && !getenv("VTI_NO_MIDI_PORT"))
-                    vti_keyport_start();
-                uint32_t st = 1;
-                broadcast(VTIMSG_STATE, &st, 4, NULL, 0);
-                char info[384]; // INFO again: the hubs above the Virus now open (E660)
-                broadcast(VTIMSG_INFO, info, vti_info_text_hubs(info, sizeof info, vti_hubs(g_dev)), NULL, 0);
-            }
-        }
+        if (swap && !g_dev)
+            open_device();
         // the Virus left the stream's rate (E175/E241): the stream switches away and back (vti_relock, E331); log the
         // Virus' own report of the rate's global from now on
         if (g_dev && g_audio_running && vua_rate_lost())
