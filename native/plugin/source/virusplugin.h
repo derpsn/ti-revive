@@ -29,6 +29,8 @@
 #include "device/slotpick.h"
 #include "device/freezewatch.h"
 #include "device/noteprobe.h"
+#include "device/logwriter.h"
+#include "cc/diag.h" // kPluginLogLimit
 #include "device/sendbudget.h"
 #include "device/cablerule.h"
 #include "device/dumppacer.h"
@@ -274,10 +276,10 @@ public:
     std::atomic<int64_t> sc_frames{0}, sc_refills{0}, sc_yields{0}, sc_corr_ppm{0}, sc_queued_min{INT64_MAX},
         sc_queued_max{INT64_MIN};
     std::atomic<int> sc_in_peak{0}; // the highest sidechain input sample (x 32767) since the last stats line
-    // R5 lines also go to this file (the plug-in log, on unless diag.off); set once after construction, read by the worker
+    // the lines also go to this file (the plug-in log, on unless diag.off); set once after construction
     void set_diag_path(const std::string &p)
     {
-        snprintf(diag_path_, sizeof diag_path_, "%s", p.c_str());
+        log_writer_ = std::make_unique<vti::LogWriter>(vti::log_file_sink(p, vti::cc::kPluginLogLimit));
         diag_on_.store(true, std::memory_order_release);
         // klog.on next to diag.log also enables the R5 log (a DAW started from the desktop misses new env variables)
         std::string k = p.substr(0, p.find_last_of("/\\") + 1) + "klog.on";
@@ -286,7 +288,10 @@ public:
             klog_.store(true);
         }
     }
+    // never waits for the disk (logwriter.h), but locks: not from process()
     void log(const char *fmt, ...);
+    void log_file(std::string line); // the file only: a whole line, with its time stamp and '\n'
+    void flush_log();                // the lines so far are in the file when it returns (a bug report reads it next)
     // the broker's release version from its INFO message ("" from older brokers): PATCH UTILITY > INFO (E189)
     std::string broker_version() const { return broker_.broker_version(); }
     // the USB hubs between the Virus and the computer from the broker's INFO ("" = none; hubpath.h, E660)
@@ -307,6 +312,10 @@ public:
     bool flash_read() const { return flash_read_.load(); }
 
 private:
+    // first, so it is destroyed last: the worker and the broker's reader log until they are gone, and its end writes
+    // those lines too. Written once by set_diag_path, read once diag_on_ says so
+    std::unique_ptr<vti::LogWriter> log_writer_;
+    std::atomic<bool> diag_on_{false};
     std::atomic<uint64_t> rate_req_{0}; // a rate request for the worker: its number << 32 | the rate (0 = none)
     std::atomic<unsigned> rate_req_seq_{0}, rate_done_seq_{0}; // the last request's number / the last one handled
     mutable std::mutex info_mu_;
@@ -356,8 +365,6 @@ private:
     std::chrono::steady_clock::time_point floor_log_at_{};
     void klog_check();
     std::chrono::steady_clock::time_point queue_hold_until_{}; // queued messages wait (the Virus busy with a multi)
-    char diag_path_[1024] = {};
-    std::atomic<bool> diag_on_{false};
     void scan_audio(); // worker: silence tracking + marker search
     int64_t scanned_ = -1; // ring frames up to here were looked at
     bool elsewhere_seen_ = false; // worker: broker state 2 seen (another program's plug-in has the Virus)
@@ -645,6 +652,11 @@ public:
     LibraryImport import_library_file(const std::string &src, int &library);
     // a short note in the LCD (two lines, no part, no [stored value]) - e.g. what a file drop did
     void lcd_message(const std::string &line1, const std::string &line2);
+    void flush_log() // before the plug-in's own bug report reads diag.log
+    {
+        if (out_)
+            out_->flush_log();
+    }
     void library_saved(LibraryWrite r, const std::string &name, const std::string &err, const std::string &what);
     // a hint while a file is dragged over the browser: on saves the LCD, off restores it (unless a message came)
     void lcd_hint(bool on, const std::string &line1 = {}, const std::string &line2 = {});

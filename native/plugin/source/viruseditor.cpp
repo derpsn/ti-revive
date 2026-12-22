@@ -4464,6 +4464,7 @@ private:
             if (sel->getNumSelectedFiles() != 1)
                 return;
             std::string err;
+            plugin->flush_log();
             if (vti::cc::collect_logs(sel->getSelectedFile(0), VTI_NATIVE_VERSION, err)) {
                 plugin->lcd_message("Logs saved", "look through them, then attach");
                 // GitHub's form with the version filled in; the user attaches the file, nothing is sent by us

@@ -539,11 +539,19 @@ void DeviceOut::log(const char *fmt, ...)
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
     vti::errf("%s", line);
+    log_file(std::to_string((long long)std::time(nullptr)) + " " + line);
+}
+
+void DeviceOut::log_file(std::string line)
+{
     if (diag_on_.load(std::memory_order_acquire))
-        if (FILE *f = vti::u8fopen(diag_path_, "a")) {
-            fprintf(f, "%ld %s", (long)std::time(nullptr), line);
-            fclose(f);
-        }
+        log_writer_->push(std::move(line));
+}
+
+void DeviceOut::flush_log()
+{
+    if (diag_on_.load(std::memory_order_acquire))
+        log_writer_->flush();
 }
 
 void DeviceOut::scan_audio()
@@ -1559,7 +1567,6 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         // (library scan, ready probe, marker) was lost (win10 VM, rc1, 2026-11-11)
         std::error_code ec;
         std::filesystem::create_directories(vti::u8path(own_cache_dir()), ec);
-        vti::cc::rotate_log(vti::cc::plugin_file("diag.log"), vti::cc::kPluginLogLimit); // on for everyone: kept small
         out_->set_diag_path(vti::cc::plugin_file("diag.log"));
     }
     out_->log("Virus TI native: TI Revive %s (%s)\n", VTI_NATIVE_VERSION, VTI_GIT_REV); // which build (E563)
@@ -2178,45 +2185,39 @@ bool VirusPlugin::diag_enabled()
 
 void VirusPlugin::note_probe_flush()
 {
-    if (!note_probe_on_)
+    if (!note_probe_on_ || !out_)
         return;
     std::lock_guard<std::mutex> lock(note_probe_mu_);
-    FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a");
-    if (!f)
-        return;
     const int largest = block_;
-    note_probe_.drain([&](const NoteProbe::Rec &r) { fprintf(f, "noteprobe: %s\n", noteprobe_line(r, largest).c_str()); });
+    note_probe_.drain([&](const NoteProbe::Rec &r) { out_->log_file("noteprobe: " + noteprobe_line(r, largest) + "\n"); });
     if (const uint32_t lost = note_probe_.dropped())
-        fprintf(f, "noteprobe: %u records dropped so far\n", (unsigned)lost);
-    fclose(f);
+        out_->log_file("noteprobe: " + std::to_string(lost) + " records dropped so far\n");
 }
 
 void VirusPlugin::diag_report()
 {
-    // called by the editor's timer and the device worker: one of them writes every 10 s
+    // called by the editor's timer and the device worker: one of them logs every 10 s. The worker sends the notes, so
+    // the writing and the log's rotation are the log writer's (logwriter.h)
+    if (!out_) // the editor's timer after terminate()
+        return;
     const int64_t now = now_ms();
     int64_t due = diag_next_ms_.load();
     if (!diag_enabled() || now < due || !diag_next_ms_.compare_exchange_strong(due, now + 10000))
         return;
-    // a long session (the DAW open for days) must not grow the log without end either; another instance may rotate
-    // the same file meanwhile, then at most a few lines go to the old file
-    vti::cc::rotate_log(vti::cc::plugin_file("diag.log"), vti::cc::kPluginLogLimit);
     note_probe_flush();
     long long drops = -1; // the editor's timer or the worker: read under the audio gate (audiogate.h)
-    if (out_)
-        if (AudioGate::Use ring(out_->audio_gate()); ring)
-            drops = (long long)out_->audio().drops();
-    if (FILE *f = vti::u8fopen(vti::cc::plugin_file("diag.log"), "a")) {
-        fprintf(f, "%ld s: draws full %ld partial %ld, draw time %ld ms (longest %.1f ms, held back %ld), dirty ticks %ld, process calls %ld max %ld us,"
-                   " over block time %ld, audio %d drops %lld, queued %d, host %.0f Hz block %d (largest %ld)\n",
-                (long)std::time(nullptr), diag.full_draws.exchange(0), diag.part_draws.exchange(0),
-                diag.draw_us.exchange(0) / 1000, diag.draw_max_us.exchange(0) / 1000.0, diag.paced.exchange(0),
-                diag.dirty_ticks.exchange(0), diag.process_calls.exchange(0),
-                diag.process_max_us.exchange(0), diag.process_over.exchange(0),
-                out_ ? (int)out_->audio_ready() : -1, drops,
-                out_ ? (int)out_->busy() : -1, rate_.load(), block_.load(), diag.block_max.exchange(0));
-        fclose(f);
-    }
+    if (AudioGate::Use ring(out_->audio_gate()); ring)
+        drops = (long long)out_->audio().drops();
+    char line[1024];
+    snprintf(line, sizeof line,
+             "%ld s: draws full %ld partial %ld, draw time %ld ms (longest %.1f ms, held back %ld), dirty ticks %ld, process calls %ld max %ld us,"
+             " over block time %ld, audio %d drops %lld, queued %d, host %.0f Hz block %d (largest %ld)\n",
+             (long)std::time(nullptr), diag.full_draws.exchange(0), diag.part_draws.exchange(0),
+             diag.draw_us.exchange(0) / 1000, diag.draw_max_us.exchange(0) / 1000.0, diag.paced.exchange(0),
+             diag.dirty_ticks.exchange(0), diag.process_calls.exchange(0),
+             diag.process_max_us.exchange(0), diag.process_over.exchange(0),
+             (int)out_->audio_ready(), drops, (int)out_->busy(), rate_.load(), block_.load(), diag.block_max.exchange(0));
+    out_->log_file(line);
 }
 
 tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
