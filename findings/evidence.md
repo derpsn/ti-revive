@@ -8353,3 +8353,19 @@ Not shown: the Virus' own part on the real device with this build, a slower comp
 - **Method:** captures decoded with scripts/usbdecode.py --events; simulation before and after, 20 preset changes per run
 - **Confidence:** HIGH (the original's events, our delay and its fix in this setup) / MEDIUM (that the events of #78 are the Virus' own)
 - **Hardware:** no (the captures of the original are of our TI2)
+
+### E683
+
+The sender thread held events back during a preset change in two more ways (thread audit 2026-12-22, findings/audit-2026-12-22.md #2): it slept up to 2 ms at a time
+between the pieces of the patch dump (and 5 ms after a multi dump) without a new event waking it, and it took an event off the queue, did its idle work and only then
+wrote the event. Measured with the pretended Virus (work/e78, delay.py; 48 kHz, block 128, 45 presets 0.4 s apart while playing, two runs each), lateness of a clock tick against
+the usual one at its place in the block, 140-300 ms after the preset report, E682's fix already in: before median 0.40 / 0.38 ms, 90 % 1.74 / 1.71, 99 % 2.46 / 2.52, maximum 31.0 / 9.6;
+after median -0.02, 90 % 0.08 / 0.10, 99 % 0.23 / 0.19, maximum 1.42 / 0.23. Outside preset changes 90 % 0.11 before and 0.17 after, maximum 0.4.
+Changed: both waits end when an event may go; an event in hand is written before the idle work. All 45 dumps arrived in both. The cause of the single
+31 ms is not known; it did not come back in two runs, which is no proof.
+
+- **Date:** 2026-12-22
+- **Pointer:** native/plugin/source/virusplugin.cpp DeviceOut::run (wait_or_event, idle_after); issue #78
+- **Method:** simulation before and after, arrival times in the pretended Virus
+- **Confidence:** HIGH (in this setup, Linux) / open (real Virus, macOS, Windows)
+- **Hardware:** no

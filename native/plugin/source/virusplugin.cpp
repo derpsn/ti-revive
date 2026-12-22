@@ -904,6 +904,14 @@ void DeviceOut::run()
         tried_wait_since_ = std::chrono::steady_clock::time_point{};
         found_slot_ = slot_.load();
         absent_since_ = std::chrono::steady_clock::time_point{};
+        bool idle_after = false; // an event from process() is in hand: it goes out before the idle work (E683)
+        // a wait of the worker that an event from process() ends when it may go now (else it would spin)
+        auto wait_or_event = [this](std::unique_lock<std::mutex> &lk, std::chrono::nanoseconds t, bool may_go) {
+            cv_.wait_for(lk, t, [this, may_go] {
+                return stop_ || (may_go && broker_.room(TX_WINDOW) && rt_r_.load() != rt_w_.load(std::memory_order_acquire));
+            });
+        };
+        bool budget_ok = false;
         std::vector<uint8_t> msg, piece; // piece: the next part of a dump in pieces (dumppacer.h)
         bool piece_last = false;
         int64_t piece_wait_ns = 0;
@@ -933,7 +941,7 @@ void DeviceOut::run()
             bool held = now < queue_hold_until_;
             // stamped traffic within the budget (sendbudget.h): a flood waits here, a few blocks at most
             const int64_t now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
-            const bool budget_ok = budget_.available(now_ns) >= 8;
+            budget_ok = budget_.available(now_ns) >= 8;
             // after 8 events the queue side's turn, only when it can go now (a due piece, a queued message not held)
             const bool q_ready = queue_ready(dump_, now_ns, queue_.empty(), held);
             const bool rt =
@@ -960,8 +968,7 @@ void DeviceOut::run()
                     piece_wait_ns = std::max<int64_t>(dump_.wait_ns(now_ns), 1);
             } else {
                 if (!rt && (held || (!budget_ok && queue_.empty()))) {
-                    lk.unlock();
-                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    wait_or_event(lk, std::chrono::milliseconds(5), budget_ok);
                     continue;
                 }
                 if (rt) {
@@ -971,6 +978,7 @@ void DeviceOut::run()
                     live = sl.live;
                     rt_r_.store(r + 1, std::memory_order_release);
                     rt_run_.event();
+                    idle_after = true;
                     cable = dump_.event_cable(CABLE_PLUGIN); // cable 5 while a dump is in pieces (dumppacer.h)
                     if (dump_.active() && HeldParams::held(msg.data(), msg.size())) { // automation: after the dump
                         held_.add(msg);
@@ -994,7 +1002,7 @@ void DeviceOut::run()
                 }
             }
         }
-        if (idle_)
+        if (idle_ && !idle_after)
             idle_();
         scan_audio();
         if (slip_fired_) { // E488: the Virus delivers this stream byte-slipped - no marker, notes off time, until it restarts
@@ -1219,11 +1227,15 @@ void DeviceOut::run()
             continue;
         }
         if (piece_wait_ns > 0) { // the next piece is not due yet and nothing else is waiting
-            std::this_thread::sleep_for(std::chrono::nanoseconds(std::min<int64_t>(piece_wait_ns, 2000000)));
+            std::unique_lock<std::mutex> lk(mu_); // a sleep here held each event of a preset change up to 2 ms (#78, E683)
+            wait_or_event(lk, std::chrono::nanoseconds(std::min<int64_t>(piece_wait_ns, 2000000)), budget_ok);
             continue;
         }
-        if (msg.empty())
+        if (msg.empty()) {
+            if (idle_ && idle_after) // automation held for a dump's end: nothing to write
+                idle_();
             continue;
+        }
         // channel messages and clock ticks carry a time stamp: F5 lo hi on cable 5 = the frame on the Virus timeline
         // (docs/protocol.md "timing"); process() stamps its events (and, since 0.8.27, its automation: stamprule.h),
         // other threads use the latest timeline position
@@ -1329,6 +1341,8 @@ void DeviceOut::run()
         }
         if (!ok)
             lose_broker();
+        else if (idle_ && idle_after)
+            idle_();
     }
 }
 
