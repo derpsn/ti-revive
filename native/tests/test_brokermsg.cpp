@@ -35,6 +35,9 @@ void bh_signal(void);
 int bh_exited(void);
 void bh_restart(void);
 void bh_unlinked(void);
+int bh_is_streaming(void);
+void bh_pause_audio(void);
+int bh_paused(void);
 }
 
 namespace {
@@ -815,5 +818,37 @@ TEST(broker_link_of_a_client_that_left_ends_and_its_message_is_not_sent)
     CHECK_EQ(writes(), 0);
     bh_busy(0);
     CHECK(until([] { return bh_clients() == 0; }));
+    bh_device(0);
+}
+
+TEST(broker_audio_just_started_survives_another_client_leaving)
+{
+    fresh();
+    // audit 2026-12-22 #22: without a plug-in the last client with audio stops the stream when it leaves. One that asked
+    // for audio at that moment was not counted yet: it got "streaming" and the stream was stopped
+    bh_device(1);
+    bh_streaming(1);
+    int a = client(), b = client();
+    hello(a, "tirevive-cc");
+    CHECK_EQ(next_state(a), 1);
+    CHECK_EQ(next_type(a, 2000), VTIMSG_INFO);
+    hello(b, "tirevive-cc");
+    CHECK_EQ(next_state(b), 1);
+    CHECK_EQ(next_type(b, 2000), VTIMSG_INFO);
+    uint8_t r = 0;
+    msg(a, VTIMSG_AUDIO, {1, 0, 0, 0});
+    CHECK_EQ(next_type(a, 2000, &r), VTIMSG_AUDIO_REPLY);
+    CHECK_EQ(r, 1);
+    bh_pause_audio();
+    msg(b, VTIMSG_AUDIO, {1, 0, 0, 0});
+    CHECK(until([] { return bh_paused() == 1; }));
+    close(a);
+    CHECK_EQ(next_type(b, 3000, &r), VTIMSG_AUDIO_REPLY);
+    CHECK_EQ(r, 1);
+    CHECK_EQ(bh_is_streaming(), 1);
+    close(b); // the last one: now it stops
+    CHECK(until([] { return bh_is_streaming() == 0; }));
+    CHECK(until([] { return bh_clients() == 0; }));
+    bh_streaming(0);
     bh_device(0);
 }

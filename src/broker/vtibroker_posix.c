@@ -1447,10 +1447,11 @@ static void *client_thread(void *arg)
                 r = g_dev && use ? audio_start(want, owner) : -1;
             else if (stop)
                 audio_stop();
-            pthread_mutex_unlock(&g_cs_dev);
+            // still under g_cs_dev: a client that leaves right now must count this one (audit 2026-12-22 #22)
             pthread_mutex_lock(&g_cs_clients);
             c->audio = on && r == 1;
             pthread_mutex_unlock(&g_cs_clients);
+            pthread_mutex_unlock(&g_cs_dev);
             if (on)
                 blog("audio on (%.1f kHz asked) -> %d%s", want / 1000.0, r, r == 1 ? (g_shm->rate == 48000 ?
                      ", 48 kHz" : ", 44.1 kHz") : "");

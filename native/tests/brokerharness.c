@@ -2,12 +2,16 @@
 // test_brokermsg.cpp (Linux, own binary brokertests): the whole broker is compiled in here so the tests reach its
 // static client thread; the device (vticore.c), the libusb audio stream and the MIDI ports are stubs below, so
 // nothing opens USB. A test serves one end of a socketpair as a broker client and talks protocol over the other.
+#include <pthread.h>
 #include <stdlib.h>
 #include <unistd.h>
 #define main vtibroker_main
 static void bh_exit(void) __attribute__((noreturn)); // the broker's exit() ends only its thread here
 #define exit(code) bh_exit()
+static int bh_unlock(pthread_mutex_t *m); // a test can hold a client's thread right after an unlock (bh_pause_audio)
+#define pthread_mutex_unlock(m) bh_unlock(m)
 #include "../../src/broker/vtibroker_posix.c"
+#undef pthread_mutex_unlock
 #undef main
 #undef exit
 
@@ -142,6 +146,8 @@ int vla_start(struct libusb_context *ctx, struct libusb_device_handle *h, uint32
     return -1;
 }
 static int g_hold_stop, g_in_stop; // g_bh: vla_stop waits while g_hold_stop; calls waiting in it now
+static int g_paused;               // g_bh: an audio request is in the pause of bh_pause_audio
+int bh_clients(void);
 static int g_stuck;                // the stream's transfers never came back
 void vla_stop(void)
 {
@@ -156,7 +162,32 @@ void vla_stop(void)
     pthread_mutex_unlock(&g_bh);
 }
 int vla_stuck_on(struct libusb_device_handle *h) { return (void)h, g_stuck; }
-int vla_running(void) { return 0; }
+static int g_pause_audio;         // g_bh: the next audio request pauses once it gives g_cs_dev back
+static __thread int tl_in_audio;  // this thread is in that request
+int vla_running(void) // the audio request asks this first, under g_cs_dev
+{
+    pthread_mutex_lock(&g_bh);
+    tl_in_audio = g_pause_audio;
+    g_pause_audio = 0;
+    pthread_mutex_unlock(&g_bh);
+    return g_shm && g_shm->streaming;
+}
+static int bh_unlock(pthread_mutex_t *m)
+{
+    const int r = pthread_mutex_unlock(m);
+    if (m == &g_cs_dev && tl_in_audio) { // the worst moment: another client leaves here, all of its clean-up runs
+        tl_in_audio = 0;
+        const int before = bh_clients();
+        pthread_mutex_lock(&g_bh);
+        g_paused = 1;
+        pthread_mutex_unlock(&g_bh);
+        for (int i = 0; i < 2000 && bh_clients() == before; i++)
+            usleep(1000);
+        pthread_mutex_lock(&g_cs_dev); // the leaving client holds it until its audio stop is done
+        pthread_mutex_unlock(&g_cs_dev);
+    }
+    return r;
+}
 int vla_rate_lost(void) { return 0; }
 int vla_switch_rate(uint32_t rate, void (*before_start)(uint32_t rate)) { return (void)rate, (void)before_start, -2; }
 uint32_t vla_rate(void) { return 44100; }
@@ -247,6 +278,31 @@ void bh_streaming(int on)
     g_shm = on ? &shm : NULL;
     shm.streaming = on;
     pthread_mutex_unlock(&g_cs_dev);
+}
+
+int bh_is_streaming(void)
+{
+    pthread_mutex_lock(&g_cs_dev);
+    int n = g_shm && g_shm->streaming;
+    pthread_mutex_unlock(&g_cs_dev);
+    return n;
+}
+
+// the next audio request waits after it gave the device lock back until a client has left; bh_paused = it waits there
+void bh_pause_audio(void)
+{
+    pthread_mutex_lock(&g_bh);
+    g_pause_audio = 1;
+    g_paused = 0;
+    pthread_mutex_unlock(&g_bh);
+}
+
+int bh_paused(void)
+{
+    pthread_mutex_lock(&g_bh);
+    int n = g_paused;
+    pthread_mutex_unlock(&g_bh);
+    return n;
 }
 
 void bh_hold_stop(int on) // the stream's stop does not end while on
