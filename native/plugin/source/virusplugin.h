@@ -40,6 +40,7 @@
 #include "device/hostmidi.h"
 #include "device/sendguard.h"
 #include "device/latencywatch.h"
+#include "device/livegate.h"
 #include "device/stamprule.h"
 #include "device/offlinepace.h"
 #include "device/blockevents.h"
@@ -349,6 +350,8 @@ private:
     };
     std::vector<KlogNote> klog_stamps_;
     StampFloor floor_;          // worker only
+    LiveGate gate_;             // worker only, like the next (livegate.h, E685)
+    RingClock ring_clock_;
     int64_t floor_logged_ = 0;  // floor_.moved at the last log line
     std::chrono::steady_clock::time_point floor_log_at_{};
     void klog_check();

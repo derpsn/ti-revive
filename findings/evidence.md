@@ -8408,3 +8408,21 @@ Possible fix, not built or tested: when a played note would arrive in that windo
 - **Method:** hardware test + usbmon, one run each; the plug-in is the build of 8ca1590c
 - **Confidence:** HIGH (1, 2, 4: the match and the runs) / MED (3, the window's width; the reading) / open (the original, the fix, 48 kHz, with the transport playing)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E686
+
+The late played note of E685 avoided: the plug-in holds a played note while the Virus takes a waiting message out of its queue (livegate.h, Linux only). Real TI2 Desktop, usbmon,
+played notes every 7012 frames, late notes counted from the recording (work/e78/wavlate.py).
+(1) What did not help (44.1 kHz, block 128): unchanged 5 late of 229; the note on cable 5 like its F5 8 of 249; a second F5 behind the note 7 of 229. So it is not the way over the host CPU.
+(2) Where late notes lie: the ring's newest frame grows in 4 ms steps, its upper envelope against the clock (RingClock) is smooth. From that estimate to the release (due - 1024) late notes lay at
+319 to 403 frames at 44.1 kHz and 434 to 488 at 48 kHz, the same band in each session. Windows with margin: 285-430 and 315-505. The delay of the audio path is part of these numbers, so they are
+not valid for macOS or Windows, where the gate is off.
+(3) With the gate and these windows: 0 of 280 (44.1 kHz, block 128), 0 of 300 (block 64), 0 of 326 (48 kHz, 256), 0 of 326 (48 kHz, 128, Play at 300 BPM) and 1 of 300 (44.1 kHz, Play at 300 BPM);
+unchanged before: 10 of 720. The one was 42 ms late for another reason, (4). Price: 14 to 23 % of the notes stopped, 29 to 46 % at 300 BPM were held, on average 2 ms, at most 4.0 ms.
+(4) New, not fixed: at Stop the plug-in sends the output delay of all 16 parts (6F pp 7F ms), the bus takes one about every 3 ms, and a note played right then waited behind them for about 45 ms.
+
+- **Date:** 2026-12-22
+- **Pointer:** native/src/device/livegate.h, virusplugin.cpp DeviceOut::run; work/latency/late-20261222-{t2a,t5a,after1,est1,est2,gate3,g44b,h44p,h48a,h48p} (local)
+- **Method:** hardware test + usbmon + recording, scratch copies of the plug-in with log lines at the same code
+- **Confidence:** HIGH (this PC, these rates and blocks) / open (a DAW, other computers and USB controllers, macOS, Windows, dense automation)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)

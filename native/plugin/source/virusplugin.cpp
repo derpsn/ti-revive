@@ -486,6 +486,11 @@ bool DeviceOut::send_rt(const uint8_t *msg, size_t n, int64_t stamp, bool live)
     return true;
 }
 
+static double steady_s()
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 // R5 diagnostic (VTI_NATIVE_KLOG): for each stamped note-on, the first onset in USB 1 after a quiet stretch, as
 // K = onset frame - stamp (the Virus plays a stamped event K frames after its stamp; K is fixed per session) and as
 // the delay after sending. The ring holds only ~370 ms, so the audio is scanned as it arrives (up to 2 s per note).
@@ -904,6 +909,9 @@ void DeviceOut::run()
         tried_wait_since_ = std::chrono::steady_clock::time_point{};
         found_slot_ = slot_.load();
         absent_since_ = std::chrono::steady_clock::time_point{};
+        if (audio_ok())
+            if (const int64_t newest = audio_.newest_frame(); newest > 0)
+                ring_clock_.sample(newest, steady_s(), rate.load());
         bool idle_after = false; // an event from process() is in hand: it goes out before the idle work (E683)
         // a wait of the worker that an event from process() ends when it may go now (else it would spin)
         auto wait_or_event = [this](std::unique_lock<std::mutex> &lk, std::chrono::nanoseconds t, bool may_go) {
@@ -1241,6 +1249,7 @@ void DeviceOut::run()
         // other threads use the latest timeline position
         pk_.clear();
         StampRun stamps; // one F5 per stamp value in this write (stamprule.h)
+        bool played = false; // a note without the lead is in this write
         auto pack = [&](const std::vector<uint8_t> &m, int64_t st, bool is_live) {
             bool from_process = st >= 0;
             if (st < 0)
@@ -1263,7 +1272,7 @@ void DeviceOut::run()
                     st = from_process ? live_stamp_tl(st, live_s.load(std::memory_order_relaxed), mk, r,
                                                       live_later.load(std::memory_order_relaxed))
                                       : live_stamp(audio_.newest_frame(), mk, r);
-                    live_stamped = true;
+                    live_stamped = played = true;
                 } else {
                     int64_t due = st + lead.load(); // the ring frame it sounds at
                     if (stamp_floor.load(std::memory_order_relaxed) && audio_ok()) // never in the past (E364)
@@ -1282,6 +1291,8 @@ void DeviceOut::run()
             if ((st >= 0 || live_stamped) && !inherits && needs_stamp(m.data(), m.size(), from_process) && (ping || stamps.fresh(st))) {
                 auto t = usbmidi_pack({0xF5, (uint8_t)(st & 0x7F), (uint8_t)((st >> 7) & 0x7F)}, CABLE_TIME);
                 pk_.insert(pk_.end(), t.begin(), t.end());
+                if (int64_t mk = marker.load(); !live_stamped && !ping && mk >= 0)
+                    gate_.queued(st + mk);
             }
             auto ev = usbmidi_pack(m, cable);
             pk_.insert(pk_.end(), ev.begin(), ev.end());
@@ -1317,6 +1328,13 @@ void DeviceOut::run()
                 pack(msg, st, sl_live);
             }
         }
+#ifdef __linux__ // the window is measured for this audio path only (livegate.h, E686)
+        if (played && audio_ok() && ring_clock_.valid()) { // not while the Virus takes a waiting message out (E685)
+            const double r = rate.load();
+            if (const int h = gate_.hold(ring_clock_.now(steady_s(), r), r))
+                std::this_thread::sleep_for(std::chrono::duration<double>(h / r));
+        }
+#endif
         uint32_t end = 0;
         bool ok = broker_.write(EP_PLUGIN_OUT, pk_.data(), pk_.size(), &end);
         if (stamp >= 0) // stamped traffic counts against the budget; queued SysEx does not (sendbudget.h, E266)
