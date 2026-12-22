@@ -8369,3 +8369,23 @@ Changed: both waits end when an event may go; an event in hand is written before
 - **Method:** simulation before and after, arrival times in the pretended Virus
 - **Confidence:** HIGH (in this setup, Linux) / open (real Virus, macOS, Windows)
 - **Hardware:** no
+
+### E684
+
+The original (Virus Control 5.1.7 VST3 under Wine, the 0.7.x wrapper instead of the Access driver, E403) and TI Revive (build-native of 8ca1590c, its log still
+prints c51531ba) one after the other on the same PC, USB port and real TI2 Desktop: note frame to first sound in the plug-in's own output, so to the Virus and back; 44.1 kHz, block 128,
+a C4 per second, odd seconds flagged kIsLive, Init patch, editor open, LIVE clicked while stopped, Play later (user's request). Frames:
+(1) Normal, not flagged: original n 18, median 3964 = 89.9 ms, range 3964-3965 (reports 3968); TI Revive n 31, median 3712 = 84.2 ms, range 3712-3712 (reports 3712).
+(2) Normal, flagged as played: original n 17, median 1511 = 34.3 ms, range 1354-1631; TI Revive n 31, median 936 = 21.2 ms, range 813-1940.
+(3) Live Mode, flagged and unflagged alike, stopped and playing: original run 2 n 41, median 1374 = 31.2 ms, range 1290-1470; TI Revive run 1 n 28, median 883 = 20.0 ms, range 813-953, run 3 n 29, median 903 = 20.5 ms, range 847-971.
+So on this path TI Revive is about 6 ms earlier on sequenced notes and about 11 ms on played and Live Mode notes. Live Mode gains nothing over a flagged note; it helps where the
+host does not flag. With the real Access driver the original reports 128 frames less (E402: 3584 + block = 3712 here), the same as TI Revive, so (1) is no advantage there.
+Odd: the original's Live Mode run 1 (n 29, median 2143 = 48.6 ms, range 1208-2228) began at about 1240 and moved to about 2150 at second 25, 11 s before Play, and stayed; not in run 2, cause not
+known (original, wrapper or Wine). TI Revive had one flagged note at 1940 (run 3, second 13), cause not known. In TI Revive's run 2 the test host's click did not reach the button, so it
+counts as normal mode only.
+
+- **Date:** 2026-12-22
+- **Pointer:** work/latency/wine-20261222*, work/latency/native-20261222-livemode* (local)
+- **Method:** scripts/latency-wine.sh under Xvfb with native/tools/xclick.c; nativehost --notes --live alt --editor --click; scripts/latency_measure.py
+- **Confidence:** HIGH (this setup, block 128) / open (the Access driver's Live Mode delay, a DAW, other blocks, macOS, Windows, the two odd delays)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)
