@@ -186,3 +186,29 @@ TEST(vticore_refused_handshake_stops_when_the_caller_says_so)
     vti_close(v);
     unlink(stamp.c_str());
 }
+
+// audit 2026-12-22 #20: the unlink of a close was tried for 30 s on a Virus that refuses data, and the broker's exit
+// waited for it. The rest of the give-back must still happen
+TEST(vticore_close_tries_the_unlink_once_on_a_virus_that_refuses)
+{
+    setenv("HOME", "/nonexistent", 1);
+    setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
+    vti_slot = 4;
+    const std::string stamp = "/tmp/tirevive-usbreset-" + std::to_string(getuid()) + "-4";
+    const std::string unlink_msg("\x4e\x73\x52\x00", 4);
+    for (int refused : {0, 1000}) {
+        unlink(stamp.c_str());
+        refuse = 0;
+        vti *v = vti_open(on_rx, nullptr);
+        CHECK(v != nullptr);
+        out.clear();
+        closes = resets = 0;
+        refuse = refused;
+        vti_close(v);
+        CHECK(out == unlink_msg);
+        CHECK_EQ(resets.load(), 1);
+        CHECK_EQ(closes.load(), 1);
+    }
+    refuse = 0;
+    unlink(stamp.c_str());
+}

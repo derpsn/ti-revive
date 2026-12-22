@@ -19,7 +19,7 @@ static int g_writes;               // g_bh
 static uint8_t g_last[VTIMSG_MAX]; // g_bh: the last write's bytes
 static int g_last_len;
 static int g_busy;     // g_bh: 1 = the "Virus" refuses OUT packets, a write waits until 0 (or keep() says stop)
-static int g_inside;   // g_bh: writes waiting inside the device now
+static int g_inside;   // g_bh: writes (the link on/off too) waiting inside the device now
 static int g_stopped;  // g_bh: writes that ended because keep() said stop
 
 static int g_opening;  // g_bh: an open is going on (its give-back after a stop included)
@@ -56,8 +56,15 @@ static int g_left_open, g_closed; // vti_leave_open was called before the close;
 void vti_leave_open(vti *v) { (void)v, g_left_open = 1; }
 void vti_close(vti *v) { (void)v, g_closed++; }
 int vti_is_dead(vti *v) { return v == NULL; }
-int vti_link(vti *v, int on) { return (void)v, (void)on, 0; }
-int vti_linked(vti *v) { return (void)v, 1; }
+static int g_unlinked; // g_bh: the last user had unlinked the Virus
+int vti_linked(vti *v)
+{
+    (void)v;
+    pthread_mutex_lock(&g_bh);
+    int n = !g_unlinked;
+    pthread_mutex_unlock(&g_bh);
+    return n;
+}
 static char g_hubs[256]; // what the stub device reports as the hubs above it (E660), bh_hubs
 const char *vti_hubs(vti *v) { return v ? g_hubs : ""; }
 void bh_hubs(const char *t) { snprintf(g_hubs, sizeof g_hubs, "%s", t); }
@@ -71,14 +78,9 @@ void vti_libusb(vti *v, struct libusb_context **ctx, struct libusb_device_handle
     *ctx = NULL, *h = NULL;
 }
 void vti_set_tap(vti_tap_cb cb) { (void)cb; }
-// counts the write on entry, then waits while g_busy, asking keep() every ms like the retry loop does per timeout
-int vti_write_keep(vti *v, uint8_t ep, const uint8_t *data, int len, vti_keep_fn keep, void *u)
+// g_bh held: waits while g_busy, asking keep() every ms like the retry loop does per timeout; 0 or "stopped"
+static int wait_busy(vti_keep_fn keep, void *u)
 {
-    (void)v, (void)ep;
-    pthread_mutex_lock(&g_bh);
-    g_writes++;
-    memcpy(g_last, data, (size_t)len);
-    g_last_len = len;
     g_inside++;
     int r = 0;
     while (g_busy) {
@@ -93,6 +95,27 @@ int vti_write_keep(vti *v, uint8_t ep, const uint8_t *data, int len, vti_keep_fn
         }
     }
     g_inside--;
+    return r;
+}
+// counts the write on entry
+int vti_write_keep(vti *v, uint8_t ep, const uint8_t *data, int len, vti_keep_fn keep, void *u)
+{
+    (void)v, (void)ep;
+    pthread_mutex_lock(&g_bh);
+    g_writes++;
+    memcpy(g_last, data, (size_t)len);
+    g_last_len = len;
+    int r = wait_busy(keep, u);
+    pthread_mutex_unlock(&g_bh);
+    return r;
+}
+int vti_link(vti *v, int on, vti_keep_fn keep, void *u) // no part of g_writes: those are the messages
+{
+    (void)v;
+    pthread_mutex_lock(&g_bh);
+    int r = wait_busy(keep, u);
+    if (!r)
+        g_unlinked = !on;
     pthread_mutex_unlock(&g_bh);
     return r;
 }
@@ -146,11 +169,13 @@ void vti_keyport_log_counts(void) {}
 // ---- what the tests call ----
 void bh_device(int open) // a "Virus" for the client thread: only vti_write above is ever called on it
 {
+    pthread_mutex_lock(&g_cs_tx); // both, as the broker does: a client that left may still be at its unlink
     pthread_mutex_lock(&g_cs_dev);
     g_dev = open ? (vti *)&g_fake_dev : NULL;
     pthread_mutex_unlock(&g_cs_dev);
+    pthread_mutex_unlock(&g_cs_tx);
     pthread_mutex_lock(&g_bh);
-    g_writes = g_stopped = 0;
+    g_writes = g_stopped = g_unlinked = 0;
     pthread_mutex_unlock(&g_bh);
 }
 
@@ -204,6 +229,13 @@ void bh_busy(int on) // the "Virus" refuses (1) or takes (0) OUT packets
 {
     pthread_mutex_lock(&g_bh);
     g_busy = on;
+    pthread_mutex_unlock(&g_bh);
+}
+
+void bh_unlinked(void)
+{
+    pthread_mutex_lock(&g_bh);
+    g_unlinked = 1;
     pthread_mutex_unlock(&g_bh);
 }
 

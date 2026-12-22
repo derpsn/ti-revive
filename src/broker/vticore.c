@@ -688,12 +688,16 @@ static void mg_exit(void *p) { libusb_exit(((vti *)p)->ctx); }
 
 void vti_leave_open(vti *v) { v->leave_open = 1; }
 
+// The unlink of a close is tried once (1 s): an exit and both device locks wait for it, for up to 30 s before (audit
+// 2026-12-22 #20). A Virus that does not take it in that time stays linked, as after 30 refusals.
+static int one_try(void *u) { return (void)u, 0; }
+
 void vti_close(vti *v)
 {
     if (!v)
         return;
     if (v->linked && !v->dead) // the original's driver unlinks when it lets the Virus go (E524); readers still drain
-        vti_link(v, 0);
+        vti_link(v, 0, one_try, NULL);
     if (v->started)
         rx_stop(v); // sets stop after the transfers are back
     v->stop = 1;
@@ -822,13 +826,13 @@ int vti_control(vti *v, uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue
     return r < 0 ? -1 : r;
 }
 
-int vti_link(vti *v, int on)
+int vti_link(vti *v, int on, vti_keep_fn keep, void *u)
 {
     if (!v || v->dead)
         return -1;
     uint8_t m[4];
     vti_link_msg(m, on);
-    int r = vti_write(v, VTI_EP_MI03_OUT, m, sizeof m);
+    int r = vti_write_keep(v, VTI_EP_MI03_OUT, m, sizeof m, keep, u);
     if (!r)
         v->linked = on;
     vti_log("vti: link %s (4E 73 52 %02X) -> %d\n", on ? "on" : "off", m[3], r);

@@ -26,6 +26,7 @@
 #include "vtiusbaudio.h"
 #include "ratesw.h"
 #include "linkrule.h"
+#include "writeretry.h" // VTI_WRITE_STOPPED
 #include "keyport.h"
 #include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "vtikeyport.h"
@@ -639,7 +640,8 @@ static void free_midi_in_at_open(void)
         users += g_clients[i] && !g_clients[i]->observer;
     LeaveCriticalSection(&g_cs_clients);
     if (vti_link_off_at_open(users, vti_settings_flag_on(settings, "free-midi-in"), g_ctrlcc.on))
-        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d",
+             vti_link(g_dev, 0, keep_tx, NULL));
 }
 
 // the pipe's access: the user who runs the broker (all its clients run as that user: plug-in, ASIO driver, Control
@@ -956,9 +958,11 @@ static DWORD WINAPI client_thread(LPVOID arg)
                 if (buf[0] == VTI_EP_MI04_OUT && !c->notes && vti_has_note_on(buf + 1, h.len - 1))
                     c->notes = 1;
                 tx_lock(c); // the whole message, without g_cs_dev (above), never inside another client's SysEx
+                int link = 0;
                 if (g_dev && vti_link_on_now(vti_linked(g_dev))) // the last user had unlinked it (E524)
-                    vti_link(g_dev, 1);
-                int r = g_dev ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->pipe) : -1;
+                    link = vti_link(g_dev, 1, keep_tx, &c->pipe);
+                // stopped = the client is gone or the broker exits: its message is not sent without the link either
+                int r = g_dev && link != VTI_WRITE_STOPPED ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->pipe) : -1;
                 c->sent = !r;
                 if (!r)
                     vti_sx_wrote(&g_sxhold, c, &c->open, buf + 1, h.len - 1, tx_ms());
@@ -1071,7 +1075,7 @@ static DWORD WINAPI client_thread(LPVOID arg)
     if (!c->observer) {
         EnterCriticalSection(&g_cs_tx); // a write
         if (g_dev && vti_link_off_now(vti_linked(g_dev), users, g_ctrlcc.on))
-            vti_link(g_dev, 0);
+            vti_link(g_dev, 0, keep_tx, NULL);
         LeaveCriticalSection(&g_cs_tx);
     }
     if (next) // only logged: `next` may be gone by now

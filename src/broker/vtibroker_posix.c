@@ -22,6 +22,7 @@
 #include "ctrlcc.h" // the panel as a MIDI controller (#70, option ctrl-cc)
 #include "devslot.h" // one broker per Virus when several are connected (#45)
 #include "linkrule.h"
+#include "writeretry.h" // VTI_WRITE_STOPPED
 #include "ratelever.h"
 #include "freemidi.h" // the exit code of -free-midi-in (#64)
 #include <errno.h>
@@ -1026,7 +1027,8 @@ static void free_midi_in_at_open(void)
         users += g_clients[i] && !g_clients[i]->observer;
     pthread_mutex_unlock(&g_cs_clients);
     if (vti_link_off_at_open(users, on, g_ctrlcc.on))
-        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d", vti_link(g_dev, 0));
+        blog("free MIDI In: no plug-in connected, Virus unlinked so its keys and MIDI In play it -> %d",
+             vti_link(g_dev, 0, keep_tx, NULL));
 }
 
 static int keep_open(void *held) // the Virus refused the handshake for a second: let the others go on meanwhile
@@ -1344,9 +1346,11 @@ static void *client_thread(void *arg)
                 if (buf[0] == VTI_EP_MI04_OUT && !c->notes && vti_has_note_on(buf + 1, h.len - 1))
                     c->notes = 1;
                 tx_lock(c); // the whole message, without g_cs_dev (above), never inside another client's SysEx
+                int link = 0;
                 if (g_dev && vti_link_on_now(vti_linked(g_dev))) // the last user had unlinked it (E524)
-                    vti_link(g_dev, 1);
-                int r = g_dev ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->fd) : -1;
+                    link = vti_link(g_dev, 1, keep_tx, &c->fd);
+                // stopped = the client is gone or the broker exits: its message is not sent without the link either
+                int r = g_dev && link != VTI_WRITE_STOPPED ? vti_write_keep(g_dev, buf[0], buf + 1, h.len - 1, keep_tx, &c->fd) : -1;
                 c->sent = !r;
                 if (!r)
                     vti_sx_wrote(&g_sxhold, c, &c->open, buf + 1, h.len - 1, uptime_ms());
@@ -1510,7 +1514,7 @@ static void *client_thread(void *arg)
     }
     pthread_mutex_unlock(&g_cs_dev);
     if (unlink) // a write: under g_cs_tx only; the next owner's first write waits for it and links again (E524)
-        vti_link(g_dev, 0);
+        vti_link(g_dev, 0, keep_tx, NULL);
     pthread_mutex_unlock(&g_cs_tx);
     close(c->fd);
     pthread_mutex_destroy(&c->wr);

@@ -34,6 +34,7 @@ int bh_opening(void);
 void bh_signal(void);
 int bh_exited(void);
 void bh_restart(void);
+void bh_unlinked(void);
 }
 
 namespace {
@@ -776,5 +777,43 @@ TEST(broker_exit_ends_a_refused_open_and_waits_for_its_give_back)
     CHECK(until([] { return bh_exited() != 0; }));
     CHECK_EQ(opened, 0);
     bh_restart();
+    bh_device(0);
+}
+
+TEST(broker_exit_ends_the_unlink_a_busy_virus_refuses)
+{
+    fresh();
+    // audit 2026-12-22 #20: the unlink after the last user left was tried for 30 s, and SIGTERM waited for it
+    bh_device(1);
+    int fd = client();
+    hello(fd, VTI_PLUGIN_NAME);
+    CHECK_EQ(next_state(fd), 1);
+    bh_busy(1);
+    close(fd);
+    CHECK(until([] { return bh_inside() == 1; }));
+    bh_signal();
+    CHECK(until([] { return bh_exited() != 0; }));
+    bh_busy(0);
+    CHECK(until([] { return bh_exited() != 0; }));
+    bh_restart();
+    bh_device(0);
+}
+
+TEST(broker_link_of_a_client_that_left_ends_and_its_message_is_not_sent)
+{
+    fresh();
+    // audit #20: the link before a client's first message was tried for 30 s though the client was gone, and every
+    // other client's write waited behind it; without the link its message must not reach the Virus either
+    bh_device(1);
+    bh_unlinked();
+    bh_busy(1);
+    int fd = client();
+    msg(fd, VTIMSG_WRITE, {0x06, 0x2B, 0xB0, 0x07, 0x64}); // a controller: no notes off afterwards
+    CHECK(until([] { return bh_inside() == 1; }));
+    close(fd);
+    CHECK(until([] { return bh_clients() == 0; }));
+    CHECK_EQ(writes(), 0);
+    bh_busy(0);
+    CHECK(until([] { return bh_clients() == 0; }));
     bh_device(0);
 }
