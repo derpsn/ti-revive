@@ -1,0 +1,110 @@
+{
+ "round": "0.8.48-rc3",
+ "core": "core.json",
+ "core_items": [
+  "BC1",
+  "BC2",
+  "BC4",
+  "BC5"
+ ],
+ "lead": "Test of 0.8.48-rc3 on Windows without a VM (this PC started in Windows). New since rc2: notes at Play and Stop, preset changes while playing, the broker's locks and time limits, the log on a thread of its own. Already done by Claude on Linux with the real Virus: timing measurements and all automatic tests except the GUI ones. Never run on Windows with a real Virus before. About 25 minutes; the marks stay on this page.",
+ "rules": [
+  "Claude is not running while this PC is in Windows. Everything you need is on this page; a note per item is enough.",
+  "If something hangs or crashes: note the item and the time, then make a bug report (B9) before you go on."
+ ],
+ "sections": [
+  {
+   "id": "win",
+   "title": "Windows bare metal",
+   "where": "This PC in Windows, Ableton Live 12, 0.8.48-rc3",
+   "prep": [
+    "In Linux, before the restart: close every program that uses the Virus.",
+    "In Windows: download <code>TI-Revive-0.8.48-setup.exe</code> from <a href=\"https://github.com/derpsn/ti-revive/releases/tag/v0.8.48-rc3\">the rc3 page</a>. Live closed. If another 0.8.48 is installed (rc1, rc2, test build), remove \"TI Revive\" under Settings &gt; Apps first. Then run the setup.",
+    "Make the folder <code>C:\\tirevive-test</code>.",
+    "Live: driver TI Revive Audio (ASIO), buffer 128. Use a copy of a project, not the original."
+   ],
+   "items": [
+    {
+     "id": "B1",
+     "title": "The right version runs",
+     "steps": [
+      "Load the plug-in, open the page PATCH UTILITY and look at the INFO box."
+     ],
+     "expect": "both TI Revive versions say 0.8.48 (the \"-rc3\" may be missing there), and the Virus' OS version is shown."
+    },
+    {
+     "id": "B2",
+     "title": "Play notes around Play and Stop",
+     "steps": [
+      "Arm the Virus track. Play steady notes on a keyboard, with a short, percussive sound.",
+      "Keep playing while you press Play and Stop about ten times each."
+     ],
+     "expect": "no note is missing, hangs or comes clearly late at the moment of Play or Stop."
+    },
+    {
+     "id": "B3",
+     "title": "Record notes from a stop",
+     "steps": [
+      "Metronome on, press Record from a stop and play along for 8 bars.",
+      "Do it three times and look at the audio against the grid."
+     ],
+     "expect": "the first bar is as tight as the others."
+    },
+    {
+     "id": "B4",
+     "title": "Arpeggiator from a stop",
+     "steps": [
+      "A patch with the arpeggiator on, one held note in a clip from bar 1.",
+      "Record the audio with a loop region from a stop, once with \"Lower latency (experimental)\" off and once with it on (<b>?</b> &gt; TI Revive Options; load the plug-in again after the change)."
+     ],
+     "expect": "on the grid from the first step, both times. If not: note how much and which setting."
+    },
+    {
+     "id": "B5",
+     "title": "Change presets while playing",
+     "steps": [
+      "A clip plays on part 1, and you play live on part 2.",
+      "Change presets quickly on the Virus (about 10), then in the plug-in's browser (about 10)."
+     ],
+     "expect": "every preset arrives and sounds right, no hanging note. \"A sync error occurred\" may appear when you switch quickly; note how often."
+    },
+    {
+     "id": "B6",
+     "title": "A part on an analog output",
+     "steps": [
+      "Click the <b>D</b> button (direct monitoring) of part 2: it now plays on the Virus' Out 1. Part 1 stays on USB. Same rhythm on both, listen to both.",
+      "Press Play and Stop a few times, then click D again."
+     ],
+     "expect": "both parts stay together after every Play. This path changed in rc3 and has never been tried."
+    },
+    {
+     "id": "B7",
+     "title": "Two programs at the same time",
+     "steps": [
+      "Live is open and plays. Open the TI Revive Control Center, look at two or three pages, close it.",
+      "Open and close it a few more times while Live plays."
+     ],
+     "expect": "no dropout, no hang in either program."
+    },
+    {
+     "id": "B8",
+     "title": "Close Live while it plays",
+     "steps": [
+      "Close Live while the Virus plays, wait 60 s.",
+      "Task Manager &gt; Details: look for <code>tirevive-broker.exe</code>."
+     ],
+     "expect": "Live closes at once, no note keeps sounding, and the broker is gone."
+    },
+    {
+     "id": "B9",
+     "title": "Browser text and bug report",
+     "steps": [
+      "Modern look: read the browser's lists.",
+      "Then <b>?</b> &gt; <b>Prepare a Bug Report...</b> and save it to <code>C:\\tirevive-test</code>."
+     ],
+     "expect": "names are readable and don't run into the numbers; the report has the last minutes of the log in it."
+    }
+   ]
+  }
+ ]
+}

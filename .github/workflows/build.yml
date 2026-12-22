@@ -427,14 +427,18 @@ jobs:
           native plug-in **"TI Revive"**: works like the original Virus Control and runs
           natively on Windows, macOS (Apple Silicon and Intel) and Linux - no Rosetta, Wine or yabridge.
 
-          **New in 0.8.48: the arpeggiator and notes are on time right after Play when the DAW falls behind for a moment (#41), loading a patch no longer changes Filter 2's resonance, and no more terminal window after signing in to Windows (#65).**
+          **New in 0.8.48: notes you play around Play and Stop are on time, playing on while you change presets is steadier (#78), the arpeggiator is on time when the DAW falls behind for a moment at Play (#41), loading a patch no longer changes Filter 2's resonance, and no more terminal window after signing in to Windows (#65).**
 
+          - **Notes at Play and Stop:** at every Play and Stop the plug-in sends the Virus one message per part. All 16 went out in one go, and a note played at that moment waited behind them for up to 47 ms. They now leave gaps for the notes. On our TI2 (Linux, 27 Plays and Stops while playing) 31 of 486 played notes were late before, none of 729 now.
+          - **Played notes on Linux:** now and then a note played live sounded up to 23 ms late, because it arrived just as the Virus took a clock message out of its queue. The plug-in now holds such a note for about 2 ms (10 ms at most). Windows and macOS don't have this yet.
+          - **Preset changes while you play (#78):** a preset change held up the notes behind it for about 8 ms in the plug-in, now about 2 ms (measured with a simulated Virus). The Virus itself also needs time for a new patch, as with the original software, so "A sync error occurred" can still appear when you switch quickly. Stop and Play clears it.
           - **On time after Play (#41):** when the DAW fell behind for a moment at Play or Record, the clock and the notes went to the Virus late for about half a second, so an arpeggio started late: up to 33 ms with "Lower latency" on (DAW 12 to 40 ms behind in our test), up to 26 ms with it off (55 to 70 ms behind). The plug-in now catches up within about a tenth of a second.
           - **Filter 2's resonance stays as saved:** loading a patch or project with both filters selected and two different resonances set Filter 2's to Filter 1's in the plug-in, and saving the project kept the wrong value.
           - **No terminal window at sign-in (Windows, #65):** with "MIDI ports from sign-in" switched on, a terminal window stayed open after every restart, and closing it ended the MIDI ports. The ports now start without a window.
           - **Frozen sound while you keep playing:** the notice that the Virus stopped sending audio, and that only switching it off and on helps, came only after half a second without a new note. It now also comes while notes keep coming.
-          - **Not tested yet (0.8.48-rc2):** none of this was tried with a real Virus or in Logic. The timing and the resonance were measured with a simulated Virus on Linux, the window in Windows 11 without a Virus, the frozen-sound notice only in an automatic test.
-          - **Known:** switching presets quickly while the DAW plays can show "A sync error occurred" although the sound is fine (#78). Stop and Play clears it; older versions do it too.
+          - **More robust in the background:** a Virus that is busy or stops answering no longer blocks the other programs that use it for up to half a minute, and a slow disk can no longer hold up notes while the log is written.
+          - **Modern look:** the lists in the browser are easier to read (#37).
+          - **Not tested yet (0.8.48-rc3):** the changes to played notes were measured with a real Virus on Linux only, not in a DAW. The timing fix for #41 was on the grid in Logic on our Mac with rc2, but one user still records arpeggios off the grid. The terminal window fix was confirmed by a user. The rest hasn't been tried on Windows or macOS with a real Virus yet.
 
           Earlier versions: their own release pages, and every version's changes on one page in the
           [changelog](https://derpsn.github.io/ti-revive/changelog.html).
