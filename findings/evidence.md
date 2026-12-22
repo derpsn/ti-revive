@@ -8389,3 +8389,22 @@ counts as normal mode only.
 - **Method:** scripts/latency-wine.sh under Xvfb with native/tools/xclick.c; nativehost --notes --live alt --editor --click; scripts/latency_measure.py
 - **Confidence:** HIGH (this setup, block 128) / open (the Access driver's Live Mode delay, a DAW, other blocks, macOS, Windows, the two odd delays)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E685
+
+Why a played note now and then sounds about 1024 frames (23 ms) late (seen in E684 and E539 run 5, there on our Mac): the Virus gives it the time stamp of a message that is waiting in its queue.
+Measured on the real TI2 Desktop, Linux, 44.1 kHz, block 128, transport stopped, notes flagged kIsLive, usbmon, onset from the plug-in's klog, put on the Virus' stamp clock with the sync marker:
+(1) The late notes left the plug-in on time with a normal stamp (for example sent at stamp + 4739 like its neighbours) and reached the USB bus on time; the test host had no late block there.
+(2) Each of the 8 late notes with a capture sounded exactly (0 frames off) on the stamp of a queued message: 6 on a MIDI clock tick (F8), 2 on an Active Sensing (FE). Both go out stamped with the 3072 lead.
+(3) Notes spread over the whole tick interval (every 11396 frames): 6 of 180 late. A normal note's onset lay on both sides of "tick stamp - 1024", with few in the 64 frames after that moment (4 against
+about 12 in the neighbouring bins), so the window is about 64 frames = 1.5 ms per queued message. (4) A scratch build without F8: 1 of 181 late, on an FE. In Live Mode (nothing stamped) 0 late of 57 notes (E684).
+Reading, fits E235 (threshold 1023, tick of 64 frames, the queue played before the live bytes): when a note arrives in the same step in which the Virus takes the next queued message out, up to
+1023 frames before its time, the note's bytes take over that message's offset. So it is the Virus' behaviour. The original also stamps its F8 (E457), so it should show the same: not measured.
+Share: about 64 of 919 frames at 120 BPM is an upper bound of 7 %, 3 % measured; more at higher tempo (inferred). Sequenced notes have their own stamp in the queue and are not affected (0 late of 31 in E684).
+Possible fix, not built or tested: when a played note would arrive in that window, hold it until the window is over (about 1.5 ms instead of 23 ms late).
+
+- **Date:** 2026-12-22
+- **Pointer:** work/latency/late-20261222-{ed,no,usb,sweep,nof8} (local), work/e78/ticks.py, work/e78/nativehost.cpp (scratch copy: note spacing, late-block log)
+- **Method:** hardware test + usbmon, one run each; the plug-in is the build of 8ca1590c
+- **Confidence:** HIGH (1, 2, 4: the match and the runs) / MED (3, the window's width; the reading) / open (the original, the fix, 48 kHz, with the transport playing)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)
