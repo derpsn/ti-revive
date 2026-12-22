@@ -67,6 +67,8 @@ elif [ -f "$(dirname "$0")/libusb-audio" ]; then
     # launchd owns the socket and starts the service at the first connect; it stays (-stay) and keeps the Virus while
     # the Mac runs, so Apple's driver is not asked to take it back after every DAW session. The socket is open to
     # all users (0666): the service itself lets in only $USER_ID and root (owneruid.h vti_client_allowed).
+    # ProcessType Interactive: it carries every note, and without the key launchd throttles a job's CPU and I/O
+    # (launchd.plist(5)); Adaptive would need XPC connections, which the broker does not have
     cat > "$SVC_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -83,6 +85,7 @@ elif [ -f "$(dirname "$0")/libusb-audio" ]; then
         <key>SockPathMode</key><integer>438</integer>
     </dict></dict>
     <key>StandardErrorPath</key><string>/Library/Logs/TI Revive/tirevive-broker.log</string>
+    <key>ProcessType</key><string>Interactive</string>
 </dict>
 </plist>
 PLIST
@@ -116,7 +119,8 @@ fi
 # #65: the MIDI ports from login, for playing the Virus from other programs without the plug-in. The agent runs at
 # every login and ends at once unless the option midi-signin is on (Control Center > Options); with it on it keeps the
 # ports (no USB) and a program's first message starts the broker (src/broker/porthelper.h). After the libusb section:
-# its pkill -x tirevive-broker would also end this helper (same name), leaving no ports until the next login
+# its pkill -x tirevive-broker would also end this helper (same name), leaving no ports until the next login.
+# ProcessType as above: other programs' notes pass through the helper
 PORTS=io.github.derpsn.tirevive.midiports
 cat > "/Library/LaunchAgents/$PORTS.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -128,6 +132,7 @@ cat > "/Library/LaunchAgents/$PORTS.plist" <<PLIST
     <array><string>/Library/Application Support/TI Revive/tirevive-broker</string><string>-ports-signin</string></array>
     <key>RunAtLoad</key><true/>
     <key>LimitLoadToSessionType</key><string>Aqua</string>
+    <key>ProcessType</key><string>Interactive</string>
 </dict>
 </plist>
 PLIST

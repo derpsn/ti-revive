@@ -4,6 +4,8 @@ the branch that removes the libusb service, then reported success. It must stop 
 alone. Runs the real script with stubbed macOS commands (on Linux the /Library paths do not exist, nothing is
 touched). Run: python3 -I -m unittest discover -s scripts/tests"""
 import os
+import plistlib
+import re
 import shutil
 import stat
 import subprocess
@@ -120,6 +122,14 @@ class MacPostinstall(unittest.TestCase):
     def test_launchd_logs_to_no_file_in_tmp(self):
         with open(POSTINSTALL) as f:
             self.assertNotRegex(f.read(), r"<key>Standard(Error|Out)Path</key>\s*<string>/tmp/")
+
+    # audit 2026-12-22 #3: without ProcessType launchd throttles a job's CPU and I/O (launchd.plist(5)), and these two
+    # carry notes. Read from the script's text: /Library does not exist here, so no plist is written
+    def test_jobs_that_carry_notes_are_not_throttled_by_launchd(self):
+        with open(POSTINSTALL) as f:
+            jobs = [plistlib.loads(p.encode()) for p in re.findall(r"<<PLIST\n(.*?)\nPLIST\n", f.read(), re.S)]
+        self.assertEqual({j["Label"]: j.get("ProcessType") for j in jobs},
+                         {"$SVC": "Interactive", "$PORTS": "Interactive"})
 
     def test_normal_package_without_a_console_user_still_succeeds(self):
         code, _ = run("root", libusb=False)
