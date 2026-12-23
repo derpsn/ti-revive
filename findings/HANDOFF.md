@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-22 morning. 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-23 evening (#80 answered, E689; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -61,10 +61,11 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
   Older test files in ~/Downloads/t37-full and option files (live-late, klog.on, noteprobe.on,
   live-notes.on, diag.on) may still sit in its TI Revive folder. Big Sur MacBook (Logic 10.7.4): MAC=bigsur works.
 
-## Open issues (checked with the user 2026-12-21: new #79, rc2 replies in #41/#65/#37; check GitHub only together with the user)
+## Open issues (checked with the user 2026-12-23: new #80, nothing new elsewhere in 24 h; check GitHub only together with the user)
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
+| #80 | Tadream, TI2 Keyboard (form: TI Desktop) + Snow, Windows 11, Cubase 12 Elements, "test version .48" (which rc unknown): everything works, but the level is low and part/amp volume "do nothing". Our TI2 (E689): C4 -20..-23 dB by default, -4..-7 dB at maximum, chord clips at 0 dB; their meter -8.0 dB = normal. Answered 12-23 (-8006705935): asked patch name, version, bug report, and which version did not work and how | Tadream | 2026-12-23 |
 | #79 | hal200049-cell, TI Polar, Intel Mac, Sonoma, Logic 10.8, 0.8.47: Filter routing "Split" clicked in the plug-in does nothing on the Virus; Split on the panel works and is audible. 12-21 (E680): original sends plain CC 53 too (REA); our TI2 takes Split from the plug-in in both looks on Linux, the sim's Polar model too (S155); open: their look, Ser6/Par4, log; try Logic on our Mac ; asked 12-21 (-7925127990): TI/TI2 Polar, other keys, look, part, Record... capture, bug report | hal200049-cell | 2026-12-21 |
 | #78 | emphazer, TI2 Darkstar, M1 Max, macOS 27.3, Live 12.4.17: all pass on 0.8.45/0.8.46. Sync message reproduced by quick preset switching on the Virus (E672: 44 late events, audio clean, nothing audible); analysis posted 12-19 (-7862057569): cause still an assumption, 0.8.47 does not change it, measuring it is on our list. 36 skipped patches = BC2001 SYX file, its MIDI version loads | us (measured 12-22, E682: answer to write), nothing asked of emphazer | 2026-12-19 |
 | #65 | ours: Windows MIDI ports via Windows MIDI Services (preview only; option midi-preview/midi-signin). Funkmastabuzz 12-16: on an 0.8.47 rc, ports still work; confirms he wants keys -> Virus while Ableton plays it over USB (= free-midi-in, all OS since 0.8.46 d9232275, E650). His log is of 12-09 (before the option, no "free MIDI In" line). 12-19: option works, keys play but cannot be recorded then (by design), terminal window after a reboot is our helper (E678); replied 12-19 (-7870668294) | nobody: 12-20 Funkmastabuzz confirms no terminal window at start-up with rc2 (E678), rest as before | 2026-12-20 |
@@ -81,6 +82,7 @@ Quiet-issue rule: 7 days after our last request, close with the AGENTS.md messag
 - **Fixed on the round branch, smoke test + real Virus open:** Filter 2 Reso at a load (E676); clock/notes late after Play (#41, E677; default lead E679); freeze notice while notes keep coming (E679, unit test only).
   Logic on the Mac is the test that matters for E679. gui_duplicate_editors in ctest uses the real Virus when it is plugged in.
 - **#65 terminal window at sign-in (E678):** fixed and seen in the win11 VM, confirmed by Funkmastabuzz with rc2 12-20 (that build is installed there, VM off); in rc2, not in rc1. Open: with the Virus.
+- **To check (E689):** REAPER kept showing "[1] Patch Volume" -64 after the editor's amplifier VOLUME knob was turned up; REAPER also got stuck once 12-23 (0.8.47, cause unknown, no backtrace); its audio is on PulseAudio now (was ALSA hw:Creative).
 - **Candidate:** bug report with the newest log lines first, or shorter: #41 lost the important part three times at GitHub's 65 kB.
 1. Done this round: #74/#75 (rc2; with #75 VTI_NATIVE_DEBUG/_STATS need VTI_NATIVE_STDERR=1), hub notice (#77, LCD
    + macOS at the round test), library folders (#76, E663; Windows D: untested). Keep numbering below.

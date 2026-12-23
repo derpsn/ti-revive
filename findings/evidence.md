@@ -8458,3 +8458,20 @@ could hold a lock for longer; macOS, Windows.
 - **Method:** hardware test with a timed scratch build
 - **Confidence:** HIGH (this PC) / open (other computers, full load)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E689
+
+How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed limit near -24 dB. Real TI2 Desktop, Linux, installed 0.8.47, Init patch on part 1, Out 1 recorded
+by nativehost without a sound card (48 kHz, block 512, a note at every second, velocity 0.8), peak per second of the recording. At 14 s the parameters "[1] CC07 Volume" and "[1] Patch Volume" go to maximum.
+(1) One C4: -20.1 to -23.2 dBFS at the default volumes, -4.1 to -7.0 dBFS at maximum. 8-note chord: -9.1 to -11.6 dBFS at the default volumes, 0 dBFS at maximum with 14 to 858 samples per second at full scale
+(clipping). So a boost in the plug-in would only clip chords earlier.
+(2) The read path has no gain of its own: 16-bit samples / 32768 (audioin.cpp read_at).
+(3) REAPER, both controls turned up by the user in the editor: held peak -8.2 dB for a C4 at velocity 100. Less exact: PulseAudio at block 2048 crackled ("timeline caught up by about 6000 frames" some 6 times a
+second). The reporter's Cubase meter shows a peak of -8.0 dB for TI Revive, -3.1 dB for the Snow and +4.1 dB for the track they compare with.
+(4) Seen on the way, cause open: REAPER went on showing "[1] Patch Volume" at -64 (0.000) after the user had turned the amplifier VOLUME knob up in the editor, and the log counted one editor gesture for the two controls.
+
+- **Date:** 2026-12-23
+- **Pointer:** native/src/device/audioin.cpp (read_at); work/level-80 (local: c1.wav, c8.wav, peak.py, all.log)
+- **Method:** hardware test, recording by nativehost; REAPER's held track peak; the reporter's screenshot
+- **Confidence:** HIGH (levels on this TI2, Init patch) / open (the reporter's "the knobs do nothing", the Snow, Cubase, Windows, the original's level, point 4)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)
