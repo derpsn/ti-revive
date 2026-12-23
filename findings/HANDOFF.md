@@ -17,7 +17,7 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session: `git pull` on round-0.8.48. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
+START HERE next session: `git pull` on round-0.8.48. State 12-23: #80 waits for Tadream; NEXT = the user's bare-metal Windows test of rc3 (checklist link below, no marks yet; there also turn part slider + amplifier VOLUME by hand, #80), then audit #6, the REAPER points of E689, answers with the user. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
 #41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
 The Virus is on THIS PC again (seen 12-22). Then:
 (1) **#78** (E682, 12-22): the original has the late events at patch dumps too; our own stall of the sender thread per preset change is fixed (7.8 -> 2.2 ms, Linux
