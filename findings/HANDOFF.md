@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-28 (issues checked with the user, #81 answered, #82 fixed on the branch; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-28 (**v0.8.48-rc4** tagged on 1734e44e, run 52241878786, the user tests it on the Mac: #82; issues checked, #81 answered; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -65,7 +65,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #82 | IvanSok, macOS 26.4, Live, 0.8.47: (1) Control Center LIBRARIES: CHANGE / ADD FOLDER do nothing: every Mac dialog without file types was dead (E690), patched; (2) long Personal Libraries list in an enlarged editor: long menus scroll now (E691); (3) blurry when resized = Access pictures, Modern look. Both fixes on the round branch, not in rc3 | us: Mac + Windows test build, try both on our Mac, then answer (no reply yet) | - |
+| #82 | IvanSok, macOS 26.4, Live, 0.8.47: (1) Control Center LIBRARIES: CHANGE / ADD FOLDER do nothing: every Mac dialog without file types was dead (E690), patched; (2) long Personal Libraries list in an enlarged editor: long menus scroll now (E691); (3) blurry when resized = Access pictures, Modern look. Both fixes in rc4, not in rc3 | us: the user tries both on our Mac with rc4, then answer (no reply yet) | - |
 | #81 | IvanSok: 5-pin MIDI In straight to the Virus while the plug-in is open? Not possible, linked Virus sends it to USB only (E392, as the original); 86 ms at buffer 64 is near our normal latency (README: 3584 + buffer), "Lower latency" option shortens it; iPad editor asked. k1yr5 (outside) answered first | IvanSok | 2026-12-28 (-8141639835) |
 | #80 | Tadream, TI2 Keyboard (form: TI Desktop) + Snow, Windows 11, Cubase 12 Elements, "test version .48" (which rc unknown): everything works, but the level is low and part/amp volume "do nothing". Our TI2 (E689): C4 -20..-23 dB by default, -4..-7 dB at maximum, chord clips at 0 dB; their meter -8.0 dB = normal. Answered 12-23 (-8006705935): asked patch name, version, bug report, and which version did not work and how. 12-24: still far below what it used to be, patch "Matrix1000"; the user promised a look at the original plug-in | us: same patch in both; Tadream comes back | 2026-12-25 |
 | #79 | hal200049-cell, TI Polar, Intel Mac, Sonoma, Logic 10.8, 0.8.47: Filter routing "Split" clicked in the plug-in does nothing on the Virus; Split on the panel works and is audible. 12-21 (E680): original sends plain CC 53 too (REA); our TI2 takes Split from the plug-in in both looks on Linux, the sim's Polar model too (S155); open: their look, Ser6/Par4, log; try Logic on our Mac ; asked 12-21 (-7925127990): TI/TI2 Polar, other keys, look, part, Record... capture, bug report | hal200049-cell | 2026-12-21 |
