@@ -8475,3 +8475,30 @@ second). The reporter's Cubase meter shows a peak of -8.0 dB for TI Revive, -3.1
 - **Method:** hardware test, recording by nativehost; REAPER's held track peak; the reporter's screenshot
 - **Confidence:** HIGH (levels on this TI2, Init patch) / open (the reporter's "the knobs do nothing", the Snow, Cubase, Windows, the original's level, point 4)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E690
+
+macOS: a file dialog without file types never opens (#82: CHANGE... and ADD FOLDER... on the Control Center's LIBRARIES page do nothing). VSTGUI's macfileselector.mm sets `allowedContentTypes` to nil when the
+dialog names no types; AppKit raises NSInternalInconsistencyException "Invalid parameter not satisfying: contentTypes != nil" (-[NSSavePanel setAllowedContentTypes:]), the panel is released and nothing is shown.
+(1) Seen on our Mac (macOS 27.2.1, installed 0.8.48 test build) at the user's click, in the unified log. (2) A small program there: nil raises for an open and a save panel; an empty array or no call at all
+is fine. (3) From the code it hits every dialog of ours without types: both library folder buttons, the backup folder, the Nerd mode page's save dialogs; not the ones with types (.mid, .syx). Builds for macOS 10.15
+use the older allowedFileTypes and are not affected (code only). Fix: native/patches/vstgui-mac-dialog-types.patch sets the property only with types.
+
+- **Date:** 2026-12-28
+- **Pointer:** #82; native/patches/vstgui-mac-dialog-types.patch, native/CMakeLists.txt; native/ccapp/skinpage.cpp, optionspage.cpp, ccapp.cpp, nerdmode.cpp; E663
+- **Method:** log stream over SSH during the user's click; test program built on the Mac; the patched file compiles there (syntax check only)
+- **Confidence:** HIGH (cause) / open (a build with the fix on a Mac; since which macOS version nil raises; the reporter has 26.4)
+- **Hardware:** no
+
+### E691
+
+Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor). Our menus wrapped a list higher than the screen into columns without a limit on the width: at 200 % on a 1512 x 945 screen 120
+libraries needed 1081 of 756 menu pixels, and a submenu then opened at the screen's right edge over the list. Now a list wraps only while it fits the screen's width beside its parent menu and otherwise scrolls in one
+column; a list whose entries have submenus (the LOAD menu's libraries) always scrolls when it is too high, so the submenu lies beside its entry. Scrolling: wheel (3 rows a notch), arrow rows at the top and
+bottom (one row per 60 ms while the pointer rests there, a click turns a page: our choice of numbers), the arrow keys. The original's menus are Windows' own, which scroll.
+
+- **Date:** 2026-12-28
+- **Pointer:** native/src/editor/popupmenu.cpp (layout, layout_scrolling, scroll_level), native/plugin/source/viruseditor.cpp (wheel_event, on_timer); native/tests/test_popupmenu.cpp; E194, E195
+- **Method:** unit tests (14 breaks of the code tried, all caught); the editor on a virtual X display without a Virus, 120 libraries, both looks, 150 and 200 %: wheel, lower arrow row, submenus seen in screenshots
+- **Confidence:** HIGH (Linux) / open (macOS with a trackpad, Windows, a DAW; that the reporter's "selection object" is this submenu)
+- **Hardware:** no
