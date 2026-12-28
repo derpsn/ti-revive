@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-28 (**v0.8.48-rc4** tagged on 1734e44e, run 52241878786, the user tests it on the Mac: #82; issues checked, #81 answered; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-28 (**v0.8.48-rc4** tagged on 1734e44e, run 52241878786: all green except the mac job, cancelled for lack of a runner, rerun with --failed 12-28, so no release yet; issues checked, #81 answered; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -17,7 +17,7 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session: `git pull` on round-0.8.48. State 12-23: #80 waits for Tadream; NEXT = the user's bare-metal Windows test of rc3 (checklist link below, no marks yet; there also turn part slider + amplifier VOLUME by hand, #80), then audit #6, the REAPER points of E689, answers with the user. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
+START HERE next session: `git pull` on round-0.8.48. State 12-28: NEXT = when the rerun is green, put TI-Revive-0.8.48-mac.zip with the install command on the Mac; the user tests #82 there; then update the release text (rc4 page + build.yml) and answer #82. After that the user's bare-metal Windows test (rc3 checklist link below, no marks yet; there also turn part slider + amplifier VOLUME by hand, #80), then audit #6, the REAPER points of E689, answers with the user. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
 #41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
 The Virus is on THIS PC again (seen 12-22). Then:
 (1) **#78** (E682, 12-22): the original has the late events at patch dumps too; our own stall of the sender thread per preset change is fixed (7.8 -> 2.2 ms, Linux
