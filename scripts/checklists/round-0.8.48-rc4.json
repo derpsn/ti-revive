@@ -1,0 +1,142 @@
+{
+ "round": "0.8.48-rc4",
+ "core": "core.json",
+ "core_items": [
+  "BC1",
+  "BC2",
+  "BC4",
+  "BC5"
+ ],
+ "lead": "Test of 0.8.48-rc4 on Windows without a VM (this PC started in Windows). New since rc3: long library lists scroll, and the folder buttons work on the Mac. New since rc2: notes at Play and Stop, preset changes while playing, the broker's locks and time limits, the log on a thread of its own. Already done: timing measurements with the real Virus on Linux, the automatic tests except the GUI ones, and the folder buttons and long lists on the Mac in Live 12. 0.8.48 has not been run by us on Windows with a real Virus before. About 30 minutes; the marks stay on this page.",
+ "rules": [
+  "Claude is not running while this PC is in Windows. Everything you need is on this page; a note per item is enough.",
+  "If something hangs or crashes: note the item and the time, then make a bug report (B9) before you go on."
+ ],
+ "sections": [
+  {
+   "id": "win",
+   "title": "Windows bare metal",
+   "where": "This PC in Windows, Ableton Live 12, 0.8.48-rc4",
+   "prep": [
+    "In Linux, before the restart: close every program that uses the Virus.",
+    "In Windows: download <code>TI-Revive-0.8.48-setup.exe</code> from <a href=\"https://github.com/derpsn/ti-revive/releases/tag/v0.8.48-rc4\">the rc4 page</a>. Live closed. If another 0.8.48 is installed (rc1, rc2, rc3, test build), remove \"TI Revive\" under Settings &gt; Apps first. Then run the setup.",
+    "Make the folder <code>C:\\tirevive-test</code>.",
+    "Live: driver TI Revive Audio (ASIO), buffer 128. Use a copy of a project, not the original.",
+    "For B11, 120 copies of one of your libraries. In PowerShell:<br><code>$d=[Environment]::GetFolderPath('MyDocuments'); $s=Get-ChildItem \"$d\\Access Music\",\"$env:PUBLIC\\Documents\\Access Music\",\"$env:ProgramData\\Access Music\",\"${env:ProgramFiles}\\Access Music\",\"${env:ProgramFiles(x86)}\\Access Music\" -Recurse -Include *.mid,*.syx -ErrorAction SilentlyContinue | Select-Object -First 1; New-Item -ItemType Directory -Force C:\\tirevive-test\\libs | Out-Null; 1..120 | ForEach-Object { Copy-Item $s.FullName (\"C:\\tirevive-test\\libs\\Library number $_\" + $s.Extension) }; (Get-ChildItem C:\\tirevive-test\\libs).Count</code><br>It should print 120. If it shows an error, copy any .mid library into <code>C:\\tirevive-test\\libs</code> about 80 times by hand."
+   ],
+   "items": [
+    {
+     "id": "B1",
+     "title": "The right version runs",
+     "steps": [
+      "Load the plug-in, open the page PATCH UTILITY and look at the INFO box."
+     ],
+     "expect": "both TI Revive versions say 0.8.48 (the \"-rc4\" may be missing there), and the Virus' OS version is shown."
+    },
+    {
+     "id": "B2",
+     "title": "Play notes around Play and Stop",
+     "steps": [
+      "Arm the Virus track. Play steady notes on a keyboard, with a short, percussive sound.",
+      "Keep playing while you press Play and Stop about ten times each."
+     ],
+     "expect": "no note is missing, hangs or comes clearly late at the moment of Play or Stop."
+    },
+    {
+     "id": "B3",
+     "title": "Record notes from a stop",
+     "steps": [
+      "Metronome on, press Record from a stop and play along for 8 bars.",
+      "Do it three times and look at the audio against the grid."
+     ],
+     "expect": "the first bar is as tight as the others."
+    },
+    {
+     "id": "B4",
+     "title": "Arpeggiator from a stop",
+     "steps": [
+      "A patch with the arpeggiator on, one held note in a clip from bar 1.",
+      "Record the audio with a loop region from a stop, once with \"Lower latency (experimental)\" off and once with it on (<b>?</b> &gt; TI Revive Options; load the plug-in again after the change)."
+     ],
+     "expect": "on the grid from the first step, both times. If not: note how much and which setting."
+    },
+    {
+     "id": "B5",
+     "title": "Change presets while playing",
+     "steps": [
+      "A clip plays on part 1, and you play live on part 2.",
+      "Change presets quickly on the Virus (about 10), then in the plug-in's browser (about 10)."
+     ],
+     "expect": "every preset arrives and sounds right, no hanging note. \"A sync error occurred\" may appear when you switch quickly; note how often."
+    },
+    {
+     "id": "B6",
+     "title": "A part on an analog output",
+     "steps": [
+      "Click the <b>D</b> button (direct monitoring) of part 2: it now plays on the Virus' Out 1. Part 1 stays on USB. Same rhythm on both, listen to both.",
+      "Press Play and Stop a few times, then click D again."
+     ],
+     "expect": "both parts stay together after every Play. This path changed in 0.8.48 and has never been tried."
+    },
+    {
+     "id": "B7",
+     "title": "Two programs at the same time",
+     "steps": [
+      "Live is open and plays. Open the TI Revive Control Center, look at two or three pages, close it.",
+      "Open and close it a few more times while Live plays."
+     ],
+     "expect": "no dropout, no hang in either program."
+    },
+    {
+     "id": "B8",
+     "title": "Close Live while it plays",
+     "steps": [
+      "Close Live while the Virus plays, wait 60 s.",
+      "Task Manager &gt; Details: look for <code>tirevive-broker.exe</code>."
+     ],
+     "expect": "Live closes at once, no note keeps sounding, and the broker is gone."
+    },
+    {
+     "id": "B10",
+     "title": "Folder buttons in the Control Center",
+     "steps": [
+      "Page LIBRARIES: click <b>CHANGE...</b> and cancel the window.",
+      "Click <b>ADD FOLDER...</b> and choose <code>C:\\tirevive-test\\libs</code>.",
+      "Page BACKUP &amp; RESTORE: click the button that changes the backup folder and cancel."
+     ],
+     "expect": "a folder window opens each time, and the added folder is in the list."
+    },
+    {
+     "id": "B11",
+     "title": "Long library lists scroll",
+     "steps": [
+      "Load the plug-in again (it reads new folders when it starts) and enlarge the editor, for example to 200 %.",
+      "Part 1 &gt; LOAD &gt; Personal Libraries: scroll with the mouse wheel, then rest the pointer on the arrow at the bottom and at the top.",
+      "Point at a library in the middle of the list and load a patch from it.",
+      "Do the same in the BROWSER's library menu.",
+      "At the end: LIBRARIES &gt; select the test folder &gt; <b>REMOVE</b>."
+     ],
+     "expect": "one column that stays on the screen and scrolls both ways; the patches open right beside the library; the chosen patch loads. Never tried on Windows before."
+    },
+    {
+     "id": "B12",
+     "title": "Volume controls (#80)",
+     "steps": [
+      "Init Patch on part 1, hold C4 and read the peak on Live's track meter (track at 0 dB).",
+      "Turn the part's volume slider to maximum by hand, then the amplifier VOLUME on the FILTER page. Read the peak after each."
+     ],
+     "expect": "clearly louder after each step. On our TI2 under Linux one note went from about -20 to -23 dB up to -4 to -7 dB with both at maximum. Note your three numbers."
+    },
+    {
+     "id": "B9",
+     "title": "Browser text and bug report",
+     "steps": [
+      "Modern look: read the browser's lists.",
+      "Then <b>?</b> &gt; <b>Prepare a Bug Report...</b> and save it to <code>C:\\tirevive-test</code>."
+     ],
+     "expect": "names are readable and don't run into the numbers; the report has the last minutes of the log in it."
+    }
+   ]
+  }
+ ]
+}
