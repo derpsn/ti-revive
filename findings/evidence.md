@@ -8486,8 +8486,8 @@ use the older allowedFileTypes and are not affected (code only). Fix: native/pat
 
 - **Date:** 2026-12-28
 - **Pointer:** #82; native/patches/vstgui-mac-dialog-types.patch, native/CMakeLists.txt; native/ccapp/skinpage.cpp, optionspage.cpp, ccapp.cpp, nerdmode.cpp; E663
-- **Method:** log stream over SSH during the user's click; test program built on the Mac; then 0.8.48-rc4 (1734e44e) there: the user added a folder with ADD FOLDER..., the settings file has it (2026-12-28)
-- **Confidence:** HIGH (cause, the fix for ADD FOLDER...) / open (the other dialogs one by one; since which macOS version nil raises; the reporter has 26.4)
+- **Method:** log stream over SSH during the user's click; test program built on the Mac; then 0.8.48-rc4 (1734e44e) there: the user added a folder with ADD FOLDER..., the settings file has it, and CHANGE... works too (user, 2026-12-28)
+- **Confidence:** HIGH (cause, the fix for both library buttons) / open (the other dialogs one by one; since which macOS version nil raises; the reporter has 26.4)
 - **Hardware:** no
 
 ### E691
