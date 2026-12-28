@@ -144,9 +144,7 @@ ctrl-cc on Windows/macOS (E642), editor first-draw speed on Windows/macOS (E638)
   filled on main for tag runs, ctest -j. Details log 2026-12-08.
 - **Windows setup.exe:** website favicon (bar+TI), Control Center/plug-in icons not done.
 - **Mac install gaps:** Open Anyway for pkg + .command, restart after parking drivers (#39 drag-resize: done, E671).
-- **From round 0.8.42:** sim's 53 ms stall on Virus 2 (rerun with VTISIM_WARMUP=1); Mac Core Audio pick by USB
-  serial unverified; Live on macOS may host waiting instances in another process; W2's largest ASIO buffer not in the
+- **From round 0.8.42:** sim's 53 ms stall on Virus 2 (rerun with VTISIM_WARMUP=1); Mac Core Audio pick by USB serial unverified; Live on macOS may host waiting instances in another process; W2's largest ASIO buffer not in the
   log; #50 core_audio_pick second start (E563); update check not run on Windows; sim proposals: freeze guard
   (73 00 10 vv vs stream rate), single re-sync after +64 (E492/E498), burst guard, fewer broker resets (E495).
-- **Windows MIDI Services:** not in Windows yet (2026-12-05: 26H2 has midisrv but no System32
-  Windows.Devices.Midi2.dll; In-box Preview 15 "locks the API for shipping", no date).
+- **Windows MIDI Services:** not in Windows yet (2026-12-05: 26H2 has midisrv but no System32 Windows.Devices.Midi2.dll; In-box Preview 15 "locks the API for shipping", no date).
