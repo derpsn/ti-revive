@@ -1,0 +1,22 @@
+--- a/vstgui/lib/platform/mac/macfileselector.mm
++++ b/vstgui/lib/platform/mac/macfileselector.mm
+@@ -218,7 +218,8 @@
+ 	if (openPanel)
+ 	{
+ #ifdef VSTGUI_USE_OBJC_UTTYPE
+-		openPanel.allowedContentTypes = typesArray;
++		if (typesArray) // TI Revive: nil raises an exception, the dialog never opened
++			openPanel.allowedContentTypes = typesArray;
+ #else
+ 		openPanel.allowedFileTypes = typesArray;
+ #endif
+@@ -242,7 +243,8 @@
+ 	else if (savePanel)
+ 	{
+ #ifdef VSTGUI_USE_OBJC_UTTYPE
+-		savePanel.allowedContentTypes = typesArray;
++		if (typesArray) // TI Revive: nil raises an exception, the dialog never opened
++			savePanel.allowedContentTypes = typesArray;
+ #else
+ 		savePanel.allowedFileTypes = typesArray;
+ #endif

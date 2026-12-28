@@ -42,16 +42,23 @@ endif()
 set(vst3sdk_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/vst3sdk)
 # Linux: VSTGUI's drop code ignores REAPER's forwarded drags and keeps the position the drag came in at (E358);
 # its Wayland frame does not compile without upstream's later header fix (vstgui-wayland-build.patch). Patched at
-# configure time, once each (an applied patch reverses cleanly). Linux code only, so applied only there.
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    find_package(Git REQUIRED)
+# configure time, once each (an applied patch reverses cleanly), and only on the system whose code they change.
+# macOS: a file dialog without file types (a folder, a log file) never opened (vstgui-mac-dialog-types.patch, #82).
+set(VTI_VSTGUI_PATCHES "")
+if(APPLE)
+    set(VTI_VSTGUI_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-mac-dialog-types.patch)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # vstgui-x11-motion.patch: the plug-in window asks for every mouse move, not for one and then "more" (motion
     # hint): Bitwig Studio 6.1 delivered the first move only, the help mode's notes did not follow (2026-12-13)
     # vstgui-x11-keys.patch: keys the editor does not use go on to the host's window (the space bar in REAPER, E673)
-    foreach(VTI_VSTGUI_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch
+    set(VTI_VSTGUI_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-xdnd.patch
                              ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-wayland-build.patch
                              ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-motion.patch
                              ${CMAKE_CURRENT_SOURCE_DIR}/patches/vstgui-x11-keys.patch)
+endif()
+if(VTI_VSTGUI_PATCHES)
+    find_package(Git REQUIRED)
+    foreach(VTI_VSTGUI_PATCH ${VTI_VSTGUI_PATCHES})
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VTI_VSTGUI_PATCH})
         execute_process(COMMAND ${GIT_EXECUTABLE} apply --check --reverse ${VTI_VSTGUI_PATCH}
                         WORKING_DIRECTORY ${vst3sdk_SOURCE_DIR}/vstgui4 RESULT_VARIABLE vti_patched OUTPUT_QUIET ERROR_QUIET)
