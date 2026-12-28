@@ -472,3 +472,194 @@ TEST(popup_separator_in_columns)
     CHECK(m.height() == 2 * (PopupMenu::kBorder + PopupMenu::kPad) + 25 * PopupMenu::kRow);
     CHECK(PopupItem::line().separator && !PopupItem::line().enabled);
 }
+
+namespace {
+// #82: "Personal Libraries" > n libraries, each with a submenu of banks, names 24 characters long
+std::vector<PopupItem> many_libraries(int n)
+{
+    std::vector<PopupItem> libs;
+    for (int i = 0; i < n; i++)
+        libs.push_back({"A library's name, no. " + std::to_string(i), true, numbered(3)});
+    return {{"Personal Libraries", true, libs}, {"Leaf"}};
+}
+bool in_view(const PopupMenu &m, int i) { return m.item_rect(i).h > 0; }
+int band_y(const PopupMenu &m, int dir) // a point in the upper (-1) or lower (1) arrow band
+{
+    return dir < 0 ? m.y + PopupMenu::kThemedFrame + 2 : m.y + m.height() - PopupMenu::kThemedFrame - 2;
+}
+} // namespace
+
+// #82 (a long library list in a 200 % editor): it wrapped into columns wider than the screen, and a submenu then
+// opened at the screen's right edge over the list, far from its entry
+TEST(popup_long_list_with_submenus_scrolls)
+{
+    PopupCascade c(many_libraries(250), -1, width6, 0, 756, 472);
+    c.open_at(189, 118);
+    c.hover(at_x(c.level(0), 0), at_y(c.level(0), 0));
+    CHECK(c.levels() == 2);
+    const PopupMenu &libs = c.level(1);
+    CHECK(libs.scrolls() && libs.columns() == 1);
+    CHECK(libs.x >= 0 && libs.x + libs.width() <= 756 && libs.y >= 0 && libs.y + libs.height() <= 472);
+    // whole rows between the two arrow bands, none over them
+    int seen = 0;
+    for (int i = 0; i < 250; i++)
+        if (in_view(libs, i)) {
+            const PopupMenu::Rect r = libs.item_rect(i);
+            CHECK(r.y >= PopupMenu::kThemedFrame + PopupMenu::kScrollBand);
+            CHECK(r.y + r.h <= libs.height() - PopupMenu::kThemedFrame - PopupMenu::kScrollBand);
+            seen++;
+        }
+    CHECK(seen == (472 - 2 * PopupMenu::kThemedFrame - 2 * PopupMenu::kScrollBand) / PopupMenu::kThemedRow);
+    // an entry's submenu lies beside the list, level with the entry
+    c.hover(at_x(libs, 2), at_y(libs, 2));
+    CHECK(c.levels() == 3);
+    const PopupMenu &list = c.level(1), &sub = c.level(2);
+    CHECK(sub.x == list.x + list.width() || sub.x + sub.width() == list.x);
+    CHECK(sub.y + sub.item_rect(0).y == list.y + list.item_rect(2).y);
+}
+
+// also where the columns would fit: from an entry in the first of three columns the submenu lay two columns away
+TEST(popup_list_with_submenus_scrolls_even_if_columns_fit)
+{
+    PopupMenu m(many_libraries(120)[0].sub, -1, width6);
+    m.layout(0, 945, 1512);
+    CHECK(m.scrolls() && m.columns() == 1);
+    PopupMenu fits(many_libraries(20)[0].sub, -1, width6); // high enough: a plain menu, no arrow rows
+    fits.layout(0, 945, 1512);
+    CHECK(!fits.scrolls() && fits.columns() == 1);
+}
+
+// a list without submenus keeps its columns while they fit beside the parent, and scrolls when they do not; the 128
+// patches must not turn into a scrolling list on a normal screen
+TEST(popup_plain_list_scrolls_only_when_too_wide)
+{
+    PopupMenu wide(numbered(128), -1, width6);
+    wide.layout(0, 513, 2000);
+    CHECK(!wide.scrolls() && wide.columns() == 5);
+    PopupMenu exact(numbered(128), -1, width6);
+    exact.layout(0, 513, wide.width());
+    CHECK(!exact.scrolls());
+    PopupMenu narrow(numbered(128), -1, width6);
+    narrow.layout(0, 513, wide.width() - 1);
+    CHECK(narrow.scrolls() && narrow.columns() == 1 && narrow.height() <= 513);
+    // a submenu's room is the screen without its parent
+    PopupCascade c({{"Bank", true, numbered(128)}}, -1, width6, 0, wide.width() + 20, 513);
+    c.open_at(0, 0);
+    c.hover(at_x(c.level(0), 0), at_y(c.level(0), 0));
+    CHECK(c.levels() == 2 && c.level(1).scrolls());
+    CHECK(c.level(0).x + c.level(0).width() <= c.level(1).x);
+}
+
+TEST(popup_scroll_limits)
+{
+    PopupMenu m(many_libraries(100)[0].sub, -1, width6);
+    m.layout(0, 300, 1000);
+    CHECK(m.scrolls() && in_view(m, 0) && !in_view(m, 99));
+    CHECK(!m.can_scroll(-1) && m.can_scroll(1));
+    CHECK(!m.scroll(-1)); // at the top already
+    CHECK(m.scroll(1) && !in_view(m, 0) && in_view(m, 1) && m.can_scroll(-1));
+    CHECK(m.item_rect(1).y == PopupMenu::kThemedFrame + PopupMenu::kScrollBand); // whole rows
+    CHECK(m.scroll(1000) && in_view(m, 99) && !m.can_scroll(1));
+    // the end leaves no gap: the last row ends less than a row above the lower band
+    const PopupMenu::Rect last = m.item_rect(99);
+    CHECK(m.height() - PopupMenu::kThemedFrame - PopupMenu::kScrollBand - (last.y + last.h) < PopupMenu::kThemedRow);
+    CHECK(!m.scroll(1));
+    // what is scrolled away cannot be hit, not even at the corner of the menu
+    m.place(10, 10, 1000, 300);
+    CHECK(m.item_at(m.x, m.y) == -1 && m.item_at(m.x + 20, band_y(m, -1)) == -1);
+    CHECK(m.band_at(m.x + 20, band_y(m, -1)) == -1 && m.band_at(m.x + 20, band_y(m, 1)) == 1);
+    CHECK(m.band_at(at_x(m, 99), at_y(m, 99)) == 0 && m.band_at(m.x - 1, band_y(m, 1)) == 0);
+    // a menu that fits has no bands
+    PopupMenu s(numbered(5), -1, width6);
+    s.layout(0, 300, 1000);
+    CHECK(!s.scrolls() && !s.scroll(1) && !s.can_scroll(1) && s.band_at(s.x + 20, band_y(s, -1)) == 0);
+}
+
+// a scrolling list opens with its current value in view
+TEST(popup_scroll_shows_the_checked_entry)
+{
+    PopupMenu m(numbered(200), 150, width6);
+    m.layout(0, 300, 200);
+    CHECK(m.scrolls() && in_view(m, 150));
+}
+
+// keys move the list along: the highlight never leaves the view, and the whole menu is repainted when it moved
+TEST(popup_scroll_follows_the_keys)
+{
+    PopupMenu m(many_libraries(100)[0].sub, -1, width6);
+    m.layout(0, 300, 1000);
+    for (int i = 0; i < 40; i++) {
+        m.key(PopupMenu::Key::Down);
+        CHECK(m.hot == i && in_view(m, i));
+    }
+    CHECK(!in_view(m, 0));
+    auto dirty = m.key_dirty(PopupMenu::Key::Home);
+    CHECK(m.hot == 0 && in_view(m, 0));
+    CHECK(dirty.size() == 1 && dirty[0].w == m.width() && dirty[0].h == m.height());
+    m.key(PopupMenu::Key::Up); // wraps to the end
+    CHECK(m.hot == 99 && in_view(m, 99));
+}
+
+// the wheel scrolls the menu under the pointer; its submenu closes (its entry moves away) and the entry now under the
+// pointer is the highlighted one
+TEST(popup_wheel)
+{
+    PopupCascade c(many_libraries(250), -1, width6, 0, 1008, 630);
+    c.open_at(10, 10);
+    c.hover(at_x(c.level(0), 0), at_y(c.level(0), 0));
+    const int px = at_x(c.level(1), 2), py = at_y(c.level(1), 2);
+    c.hover(px, py);
+    CHECK(c.levels() == 3 && c.level(1).hot == 2);
+    auto dirty = c.wheel(3);
+    CHECK(c.levels() == 2 && !in_view(c.level(1), 2) && c.level(1).hot == 5);
+    bool all = false;
+    for (auto &d : dirty)
+        all |= d.x == c.level(1).x && d.w == c.level(1).width() && d.h == c.level(1).height();
+    CHECK(all);
+    // a click takes the entry that is under the pointer now
+    auto res = c.click(px, py);
+    CHECK(res.kind == PopupCascade::Result::None && c.levels() == 3 && c.from(2) == 5);
+    CHECK(!c.wheel(-1000).empty() && in_view(c.level(1), 0));
+    CHECK(c.wheel(-1).empty()); // nothing left to scroll: no repaint
+    // over the root, which does not scroll: nothing
+    c.hover(at_x(c.level(0), 0), at_y(c.level(0), 0));
+    CHECK(c.wheel(1).empty() && in_view(c.level(1), 0));
+}
+
+// a submenu waiting for its delay must not open for an entry that was scrolled away
+TEST(popup_wheel_drops_a_waiting_submenu)
+{
+    PopupCascade c(many_libraries(250)[0].sub, -1, width6, 0, 1008, 630);
+    c.set_submenu_delay(400);
+    c.open_at(10, 10);
+    c.hover(at_x(c.level(0), 2), at_y(c.level(0), 2), 1000);
+    CHECK(c.pending());
+    c.wheel(3);
+    CHECK(!c.pending());
+    c.tick(2000);
+    CHECK(c.levels() == 1);
+}
+
+// resting on an arrow band scrolls on, like a Windows menu, until the pointer leaves it; a click there turns a page
+// and chooses nothing
+TEST(popup_arrow_bands)
+{
+    PopupCascade c(many_libraries(250)[0].sub, -1, width6, 0, 1008, 630);
+    c.open_at(10, 10);
+    const int px = c.level(0).x + 20, down = band_y(c.level(0), 1);
+    c.hover(px, down, 1000);
+    CHECK(!c.tick(1000 + PopupCascade::kScrollMs).empty() && !in_view(c.level(0), 0) && in_view(c.level(0), 1));
+    CHECK(c.tick(1000 + PopupCascade::kScrollMs + 1).empty()); // one row per kScrollMs, not per tick
+    CHECK(!c.tick(1000 + 2 * PopupCascade::kScrollMs).empty() && !in_view(c.level(0), 1));
+    c.leave(); // the pointer left the menus: some systems send no event for that
+    CHECK(c.tick(9000).empty());
+    c.hover(px, down, 10000);
+    c.hover(at_x(c.level(0), 5), at_y(c.level(0), 5), 10010); // back on an entry
+    CHECK(c.tick(20000).empty());
+
+    const int page = c.level(0).rows();
+    CHECK(!in_view(c.level(0), page + 2));
+    auto res = c.click(px, down);
+    CHECK(res.kind == PopupCascade::Result::None && !res.dirty.empty());
+    CHECK(in_view(c.level(0), page + 2) && !in_view(c.level(0), page + 1));
+}

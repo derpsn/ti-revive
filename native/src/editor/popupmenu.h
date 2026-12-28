@@ -3,6 +3,7 @@
 // and drawn by the plug-in the same way on Windows, macOS and Linux (VSTGUI's native menus have columns only on
 // Windows). Geometry, mouse and keyboard logic only; no drawing, no platform code.
 #pragma once
+#include <climits>
 #include <functional>
 #include <map>
 #include <string>
@@ -39,6 +40,7 @@ public:
     // check mark, the text 32 px into the row and 54 px of room after it; separator rows 9 px (columns) / 7 px (themed)
     static constexpr int kLine = 9, kThemedFrame = 3, kThemedRow = 22, kThemedLine = 7, kThemedGutter = 28,
                          kThemedTextLeft = 32, kThemedTextRight = 54;
+    static constexpr int kScrollBand = 16; // a scrolling menu's arrow rows at the top and the bottom (our choice)
 
     enum class Key { Up, Down, Left, Right, Home, End };
 
@@ -49,8 +51,10 @@ public:
     // `checked`: the entry with the check mark (the current value), -1 for none
     PopupMenu(std::vector<PopupItem> items, int checked, std::function<int(const std::string &)> text_width);
 
-    // columns of `per_column` entries (0 = one column); fewer per column when the area is too low for them
-    void layout(int per_column, int area_h);
+    // columns of `per_column` entries (0 = one column); fewer per column when the area is too low for them. A list that
+    // gets wider than `max_w` that way scrolls in one column instead, as the original's menus do, and so does a list
+    // with submenus that is too high: they open beside the menu, far from an entry in a middle column (#82)
+    void layout(int per_column, int area_h, int max_w = INT_MAX);
     // the top-left corner at (ax, ay), moved left and up as far as needed to stay inside the area (0, 0, w, h)
     void place(int ax, int ay, int area_w, int area_h);
 
@@ -58,11 +62,15 @@ public:
     int width() const { return width_; }
     int height() const { return height_; }
     int columns() const { return (int)col_x_.size(); }
-    int rows() const { return rows_; }
+    int rows() const { return scrolls_ ? view_rows_ : rows_; } // a scrolling menu: the rows it shows
+    bool scrolls() const { return scrolls_; }
+    bool can_scroll(int dir) const { return dir < 0 ? top_ > 0 : top_ < max_top_; }
+    bool scroll(int rows); // down (> 0) or up, as far as there are entries; false: nothing moved
+    int band_at(int px, int py) const; // the arrow row under an area point: -1 the upper, 1 the lower, 0 none
     bool themed() const { return themed_; } // one column: Windows 10's themed menu look
     // x of each column's left edge, relative to the menu (the separators lie in the 2 px before columns 1..n-1)
     const std::vector<int> &column_x() const { return col_x_; }
-    Rect item_rect(int i) const; // relative to the menu
+    Rect item_rect(int i) const; // relative to the menu; empty (h = 0) for an entry scrolled out of view
     const std::vector<PopupItem> &items() const { return items_; }
     int checked() const { return checked_; }
 
@@ -87,7 +95,11 @@ private:
     int rows_ = 0, width_ = 0, height_ = 0;
     bool themed_ = false;
     std::vector<int> row_y_; // each entry's top within its column (variable: separator rows are lower)
+    bool scrolls_ = false;
+    int view_rows_ = 0, top_ = 0, max_top_ = 0; // scrolling: the rows shown, the first entry shown and its last value
     int row_h(int i) const;
+    void layout_scrolling(int area_h);
+    void show_entry(int i); // scrolls entry i into view
     int step(int from, int dir) const; // the next enabled entry from `from` in direction dir (+-1), wrapping
 };
 
@@ -119,7 +131,10 @@ public:
     void set_submenu_delay(int ms) { delay_ = ms; }
     // `now`: a clock in ms (only differences count)
     std::vector<Rect> hover(int px, int py, long long now = 0);
-    std::vector<Rect> tick(long long now); // a waiting submenu change once its time has come
+    std::vector<Rect> tick(long long now); // a waiting submenu change once its time has come; scrolls on an arrow row
+    static constexpr int kScrollMs = 60;   // one row per this time while the pointer rests on an arrow row
+    std::vector<Rect> wheel(int rows);     // scrolls the menu under the pointer (its last hover) down (> 0) or up
+    void leave() { band_ = 0; }            // the pointer is over no menu
     bool pending() const { return pending_; }
     Result click(int px, int py);
     Result key(Key k);
@@ -134,10 +149,14 @@ private:
     bool pending_ = false;     // a submenu change waits: level pending_level_'s highlighted entry gets its submenu
     int pending_level_ = 0, pending_item_ = -1;
     long long deadline_ = 0;
+    int px_ = -1, py_ = -1;           // the pointer's last place
+    int band_ = 0, band_level_ = 0;   // the arrow row it rests on (PopupMenu::band_at)
+    long long band_next_ = 0;         // when that scrolls on
 
     int level_at(int px, int py) const; // the deepest open menu containing the point, or -1
     void close_after(int level, std::vector<Rect> &dirty);
     void open_sub(int level, std::vector<Rect> &dirty); // the submenu of level's highlighted entry, if it has one
+    void scroll_level(int level, int rows, std::vector<Rect> &dirty);
     void settle(int level, std::vector<Rect> &dirty);   // the pointer in `level`: a wait above it ends, see hover
     Result choose(int level, int i);
 };

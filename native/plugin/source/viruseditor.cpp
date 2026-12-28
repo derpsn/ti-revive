@@ -502,6 +502,8 @@ static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &upd
     const auto &items = menu.items();
     for (int i = 0; i < (int)items.size(); i++) {
         auto r = menu.item_rect(i);
+        if (r.h <= 0) // scrolled out of view
+            continue;
         const CRect row(x0 + r.x, y0 + r.y, x0 + r.x + r.w, y0 + r.y + r.h);
         if (!row.rectOverlap(update))
             continue;
@@ -564,6 +566,22 @@ static void draw_popup_menu(CDrawContext *ctx, CFontDesc *font, const CRect &upd
         tr.left += themed ? PopupMenu::kThemedTextLeft : PopupMenu::kTextLeft;
         ctx->drawString(items[i].text.c_str(), tr, kLeftText, true);
     }
+    if (!menu.scrolls())
+        return;
+    // a long list's arrow rows (#82), grey at the end of the list
+    for (int dir : {-1, 1}) {
+        const double f = PopupMenu::kThemedFrame, h = PopupMenu::kScrollBand;
+        const double top = dir < 0 ? y0 + f : y0 + menu.height() - f - h, mx = x0 + menu.width() / 2, my = top + h / 2;
+        ctx->setFillColor(back);
+        ctx->drawRect(CRect(x0 + f, top, x0 + menu.width() - f, top + h), kDrawFilled);
+        ctx->setDrawMode(kAntiAliasing);
+        ctx->setLineWidth(1.6);
+        ctx->setFrameColor(menu.can_scroll(dir) ? text : line);
+        ctx->drawLine(CPoint(mx - 5, my - 2.5 * dir), CPoint(mx, my + 2.5 * dir));
+        ctx->drawLine(CPoint(mx, my + 2.5 * dir), CPoint(mx + 5, my - 2.5 * dir));
+        ctx->setDrawMode(kAliasing);
+        ctx->setLineWidth(1);
+    }
 }
 
 class PopupView;
@@ -585,7 +603,7 @@ public:
     // popupwindow_win.cpp)
     void onMouseDownEvent(MouseDownEvent &event) override;
     void onMouseUpEvent(MouseUpEvent &event) override { event.consumed = true; }
-    void onMouseWheelEvent(MouseWheelEvent &event) override { event.consumed = true; }
+    void onMouseWheelEvent(MouseWheelEvent &event) override;
     void onKeyboardEvent(KeyboardEvent &event) override;
 
 private:
@@ -754,7 +772,8 @@ public:
         event.consumed = true;
     }
     void onMouseUpEvent(MouseUpEvent &event) override { event.consumed = true; }
-    void onMouseWheelEvent(MouseWheelEvent &event) override { event.consumed = true; }
+    // also with the menus in windows: Windows can send the wheel to the window with the focus, the editor's
+    void onMouseWheelEvent(MouseWheelEvent &event) override { wheel_event(event); }
     void onKeyboardEvent(KeyboardEvent &event) override { key_event(event, true); }
 
     // from the level views (menu `level`'s own coordinates)
@@ -776,6 +795,22 @@ public:
             return;
         const auto &m = menus_.level(level);
         apply(menus_.click(m.x + (int)std::floor(p.x), m.y + (int)std::floor(p.y)), false);
+    }
+    void wheel_event(MouseWheelEvent &event)
+    {
+        event.consumed = true;
+        if (done_)
+            return;
+        double rows = 3; // per notch
+#if SMTG_OS_MACOS
+        if (event.flags & MouseWheelEvent::PreciseDeltas) // a trackpad: 1.0 is 10 px, the list follows the fingers
+            rows = 10.0 / vti::PopupMenu::kThemedRow;
+#endif
+        wheel_ -= event.deltaY * rows;
+        const int whole = (int)wheel_;
+        wheel_ -= whole;
+        if (whole)
+            apply_dirty(menus_.wheel(whole));
     }
     void key_event(KeyboardEvent &event, bool own_event)
     {
@@ -801,25 +836,25 @@ public:
     {
         if (done_)
             return;
-        apply_dirty(menus_.tick(now_ms()));
         // what a native menu notices without an event of its own: a press outside the menus and the editor (another
         // window, the desktop) and a switch to another window
         int x = 0, y = 0;
         bool down = false;
         if (vti::popup_pointer(getFrame(), x, y, down)) {
+            bool over = false;
+            if (auto h = host_.lock())
+                for (auto &s : h->slots)
+                    over |= s.from != -2 && native(s.at).contains(x, y);
+            if (!over)
+                menus_.leave(); // an arrow row stops scrolling: no event tells that the pointer left the window
             if (!down)
                 armed_ = true; // the press that opened the menu is over
-            else if (armed_ && !editor_rect_.contains(x, y)) {
-                bool over = false;
-                if (auto h = host_.lock())
-                    for (auto &s : h->slots)
-                        over |= s.from != -2 && native(s.at).contains(x, y);
-                if (!over) {
-                    finish({}, false);
-                    return;
-                }
+            else if (armed_ && !over && !editor_rect_.contains(x, y)) {
+                finish({}, false);
+                return;
             }
         }
+        apply_dirty(menus_.tick(now_ms()));
         if (focus_ && vti::popup_focus_token(getFrame()) != focus_)
             finish({}, false);
     }
@@ -1024,6 +1059,7 @@ private:
     std::function<void(const std::vector<int> &)> chosen_;
     SharedPointer<CFontDesc> font_;
     ModalViewSessionID session_ = 0;
+    double wheel_ = 0; // the wheel's part of a row not scrolled yet
     bool in_session_ = false, done_ = false, armed_ = false;
     bool dark_ = false; // drawn in the Modern skin's palette
     std::weak_ptr<PopupHost> host_; // set: the menus are windows of their own
@@ -1053,6 +1089,12 @@ void PopupLevelView::onKeyboardEvent(KeyboardEvent &event)
 {
     if (owner_)
         owner_->key_event(event, false);
+}
+void PopupLevelView::onMouseWheelEvent(MouseWheelEvent &event)
+{
+    if (owner_)
+        owner_->wheel_event(event);
+    event.consumed = true;
 }
 
 // files dragged in from the desktop (Explorer, Finder, a file manager): VSTGUI hands them to the view under the

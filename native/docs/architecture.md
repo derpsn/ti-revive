@@ -197,7 +197,8 @@ separator line (the Wavetable list: 4 x 25), at the control's corner (E189), a t
 entries ("-G"), Up/Down/Left/Right/Home/End, Return, Esc. VSTGUI's native menus could not do this: columns exist only
 in its Windows menu. Like the original's menus each open menu is a window of its own (since round 0.8.22), so it
 may leave the editor and use the monitor's work area; submenus open on the right of their entry, on the left when
-there is no room, and a list taller than the screen gets more columns. The windows never take the focus: the keys
+there is no room, and a list taller than the screen gets more columns while they fit beside its
+parent; otherwise, and always when its entries have submenus, it scrolls (wheel, arrow rows, keys; E691). The windows never take the focus: the keys
 stay with the editor, where an invisible modal view receives them; a click outside the menus, a click into the
 editor or a switch to another window closes the menu. Submenus open, switch and close after Windows' menu show delay
 (400 ms on macOS/Linux), so the pointer can cross other entries on its way into an open submenu.

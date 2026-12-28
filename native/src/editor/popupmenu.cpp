@@ -17,8 +17,10 @@ int PopupMenu::row_h(int i) const
     return themed_ ? kThemedRow : kRow;
 }
 
-void PopupMenu::layout(int per_column, int area_h)
+void PopupMenu::layout(int per_column, int area_h, int max_w)
 {
+    scrolls_ = false;
+    top_ = max_top_ = 0;
     const int n = (int)items_.size(), frame = 2 * (kBorder + kPad);
     // one column (no column rule, or no more entries than one column holds) that fits: the themed look
     int themed_h = 2 * kThemedFrame;
@@ -26,10 +28,15 @@ void PopupMenu::layout(int per_column, int area_h)
         themed_h += it.separator ? kThemedLine : kThemedRow;
     themed_ = n > 0 && (per_column <= 0 || n <= per_column) && themed_h <= area_h;
     rows_ = themed_ ? n : per_column > 0 ? std::min(per_column, n) : n;
-    // a list taller than the area wraps into more columns (the original's Windows menus scroll instead)
+    // a list taller than the area wraps into more columns while they fit (the original's Windows menus scroll)
     if (!themed_)
         rows_ = std::max(1, std::min(rows_, (area_h - frame) / kRow));
     const int cols = n > 0 ? (n + rows_ - 1) / rows_ : 0;
+    if (per_column <= 0 && cols > 1 &&
+        std::any_of(items_.begin(), items_.end(), [](const PopupItem &it) { return it.has_sub(); })) {
+        layout_scrolling(area_h);
+        return;
+    }
     col_x_.assign(cols, 0);
     col_w_.assign(cols, 0);
     row_y_.assign(n, 0);
@@ -64,6 +71,56 @@ void PopupMenu::layout(int per_column, int area_h)
     }
     width_ = cx + kBorder;
     height_ = tallest + kBorder + kPad;
+    if (cols > 1 && width_ > max_w)
+        layout_scrolling(area_h);
+}
+
+void PopupMenu::layout_scrolling(int area_h)
+{
+    const int n = (int)items_.size(), first = kThemedFrame + kScrollBand;
+    scrolls_ = themed_ = true;
+    rows_ = n;
+    view_rows_ = std::max(1, (area_h - 2 * first) / kThemedRow);
+    int widest = 0, y = first;
+    row_y_.assign(n, 0);
+    for (int i = 0; i < n; i++) {
+        widest = std::max(widest, items_[i].separator ? 0 : text_width_(items_[i].text));
+        row_y_[i] = y;
+        y += row_h(i);
+    }
+    col_x_.assign(1, kThemedFrame);
+    col_w_.assign(1, kThemedTextLeft + widest + kThemedTextRight);
+    width_ = 2 * kThemedFrame + col_w_[0];
+    height_ = 2 * first + view_rows_ * kThemedRow;
+    top_ = max_top_ = 0;
+    while (max_top_ < n - 1 && y - row_y_[max_top_] > view_rows_ * kThemedRow)
+        max_top_++;
+    show_entry(checked_);
+}
+
+bool PopupMenu::scroll(int rows)
+{
+    const int before = top_;
+    top_ = std::max(0, std::min(max_top_, top_ + rows));
+    return top_ != before;
+}
+
+void PopupMenu::show_entry(int i)
+{
+    if (!scrolls_ || i < 0)
+        return;
+    if (i < top_)
+        top_ = i;
+    while (top_ < max_top_ && item_rect(i).h == 0)
+        top_++;
+}
+
+int PopupMenu::band_at(int px, int py) const
+{
+    if (!scrolls_ || !contains(px, py))
+        return 0;
+    const int my = py - y;
+    return my < kThemedFrame + kScrollBand ? -1 : my >= height_ - kThemedFrame - kScrollBand ? 1 : 0;
 }
 
 void PopupMenu::place(int ax, int ay, int area_w, int area_h)
@@ -76,8 +133,10 @@ PopupMenu::Rect PopupMenu::item_rect(int i) const
 {
     if (i < 0 || i >= (int)items_.size() || rows_ <= 0)
         return {};
-    const int c = i / rows_;
-    return {col_x_[c], row_y_[i], col_w_[c], row_h(i)};
+    const int c = i / rows_, up = scrolls_ ? row_y_[top_] - row_y_[0] : 0;
+    if (scrolls_ && (i < top_ || row_y_[i] - up + row_h(i) > height_ - kThemedFrame - kScrollBand))
+        return {};
+    return {col_x_[c], row_y_[i] - up, col_w_[c], row_h(i)};
 }
 
 std::vector<PopupMenu::Rect> PopupMenu::set_hot(int i)
@@ -88,7 +147,8 @@ std::vector<PopupMenu::Rect> PopupMenu::set_hot(int i)
     for (int k : {hot, i})
         if (k >= 0 && k < (int)items_.size()) {
             Rect r = item_rect(k);
-            dirty.push_back({x + r.x, y + r.y, r.w, r.h});
+            if (r.h > 0) // not one scrolled out of view
+                dirty.push_back({x + r.x, y + r.y, r.w, r.h});
         }
     hot = i;
     return dirty;
@@ -96,8 +156,10 @@ std::vector<PopupMenu::Rect> PopupMenu::set_hot(int i)
 
 std::vector<PopupMenu::Rect> PopupMenu::key_dirty(Key k)
 {
-    const int before = hot;
+    const int before = hot, top = top_;
     key(k);
+    if (top_ != top) // every row moved
+        return {bounds()};
     const int after = hot;
     hot = before;
     return set_hot(after);
@@ -117,7 +179,7 @@ int PopupMenu::item_at(int px, int py) const
         if (mx < col_x_[c] || mx >= col_x_[c] + col_w_[c])
             continue;
         for (int i = c * rows_; i < std::min((int)items_.size(), (c + 1) * rows_); i++)
-            if (my >= row_y_[i] && my < row_y_[i] + row_h(i))
+            if (const Rect r = item_rect(i); r.h > 0 && my >= r.y && my < r.y + r.h)
                 return items_[i].enabled ? i : -1;
         return -1;
     }
@@ -168,6 +230,7 @@ void PopupMenu::key(Key k)
         break;
     }
     }
+    show_entry(hot);
 }
 
 PopupCascade::PopupCascade(std::vector<PopupItem> items, int checked,
@@ -182,8 +245,9 @@ void PopupCascade::open_at(int ax, int ay)
     menus_.clear();
     from_.assign(1, -1);
     pending_ = false;
+    band_ = 0;
     PopupMenu m(root_, checked_, text_width_);
-    m.layout(per_column_, area_h_);
+    m.layout(per_column_, area_h_, area_w_);
     m.place(ax, ay, area_w_, area_h_);
     menus_.push_back(std::move(m));
 }
@@ -214,7 +278,7 @@ void PopupCascade::open_sub(int level, std::vector<Rect> &dirty)
     if (!it.has_sub() || !it.enabled)
         return;
     PopupMenu m(it.sub, -1, text_width_);
-    m.layout(0, area_h_);
+    m.layout(0, area_h_, area_w_ - parent.width()); // beside its parent, never over it
     // like a Windows submenu: right of the parent, its first row level with the entry; on the left when there is no
     // room on the right
     const Rect r = parent.item_rect(parent.hot);
@@ -262,10 +326,36 @@ void PopupCascade::settle(int level, std::vector<Rect> &dirty)
             dirty.push_back(r);
 }
 
+void PopupCascade::scroll_level(int level, int rows, std::vector<Rect> &dirty)
+{
+    PopupMenu &m = menus_[level];
+    if (!m.scroll(rows))
+        return;
+    // the entry of the open or waiting submenu moved away from it
+    pending_ = false;
+    close_after(level, dirty);
+    menus_[level].hot = menus_[level].item_at(px_, py_);
+    dirty.push_back(menus_[level].bounds());
+}
+
+std::vector<PopupCascade::Rect> PopupCascade::wheel(int rows)
+{
+    std::vector<Rect> dirty;
+    const int l = level_at(px_, py_);
+    if (l >= 0)
+        scroll_level(l, rows, dirty);
+    return dirty;
+}
+
 std::vector<PopupCascade::Rect> PopupCascade::hover(int px, int py, long long now)
 {
     std::vector<Rect> dirty;
-    const int l = level_at(px, py);
+    px_ = px, py_ = py;
+    const int l = level_at(px, py), band = l < 0 ? 0 : menus_[l].band_at(px, py);
+    if (band && (band != band_ || l != band_level_))
+        band_next_ = now + kScrollMs;
+    band_ = band;
+    band_level_ = l;
     if (l < 0)
         return dirty;
     const int i = menus_[l].item_at(px, py);
@@ -302,6 +392,10 @@ std::vector<PopupCascade::Rect> PopupCascade::hover(int px, int py, long long no
 std::vector<PopupCascade::Rect> PopupCascade::tick(long long now)
 {
     std::vector<Rect> dirty;
+    if (band_ && band_level_ < levels() && now >= band_next_) {
+        band_next_ = now + kScrollMs;
+        scroll_level(band_level_, band_, dirty);
+    }
     if (!pending_ || now < deadline_)
         return dirty;
     pending_ = false;
@@ -320,6 +414,11 @@ PopupCascade::Result PopupCascade::click(int px, int py)
         res.kind = Result::Closed;
         for (auto &m : menus_)
             res.dirty.push_back(m.bounds());
+        return res;
+    }
+    px_ = px, py_ = py;
+    if (const int band = menus_[l].band_at(px, py)) { // an arrow row: a page on
+        scroll_level(l, band * menus_[l].rows(), res.dirty);
         return res;
     }
     const int i = menus_[l].item_at(px, py);
