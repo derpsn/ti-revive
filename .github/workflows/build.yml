@@ -440,7 +440,7 @@ jobs:
           - **Folder buttons on the Mac (#82):** "CHANGE..." and "ADD FOLDER..." on the Control Center's LIBRARIES page did nothing, because macOS refused to open the window. The same fault was in the buttons for the backup folder and for saving in Nerd mode.
           - **Long library lists (#82):** with many libraries and an enlarged editor, the list ran off the screen. It now scrolls: with the mouse wheel, the arrows at its top and bottom, or the arrow keys.
           - **Modern look:** the lists in the browser are easier to read (#37).
-          - **Not tested yet (0.8.48-rc4):** the folder buttons haven't been tried on a Mac with this build, and the long lists were only checked on Linux. The changes to played notes were measured with a real Virus on Linux only, not in a DAW. The timing fix for #41 was on the grid in Logic on our Mac with rc2, but one user still records arpeggios off the grid. The terminal window fix was confirmed by a user. The rest hasn't been tried on Windows or macOS with a real Virus yet.
+          - **Not tested yet (0.8.48-rc4):** on our Mac (macOS 27, Ableton Live 12) "ADD FOLDER..." and scrolling a long library list work in rc4; the long lists haven't been tried on Windows. The changes to played notes were measured with a real Virus on Linux only, not in a DAW. The timing fix for #41 was on the grid in Logic on our Mac with rc2, but one user still records arpeggios off the grid. The terminal window fix was confirmed by a user. The rest hasn't been tried on Windows or macOS with a real Virus yet.
 
           Earlier versions: their own release pages, and every version's changes on one page in the
           [changelog](https://derpsn.github.io/ti-revive/changelog.html).

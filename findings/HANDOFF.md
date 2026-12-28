@@ -5,7 +5,7 @@ NEXT. At most 150 lines; the Stop hook (`.claude/hooks/handoff-check.sh`) refuse
 how goes into the dated log [`log/2026-12.md`](log/2026-12.md) (newest first); older logs are in [`log/`](log/).
 Device/protocol knowledge goes into [`evidence.md`](evidence.md). Update this file in the same commit as the work._
 
-Last update: 2026-12-28 (**v0.8.48-rc4** tagged on 1734e44e, run 52241878786 green after a rerun of the mac job, pre-release with 8 files; on the Mac in ~/Downloads/TI-Revive-0.8.48-rc4, the user installs; issues checked, #81 answered; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
+Last update: 2026-12-28 (**v0.8.48-rc4** tagged on 1734e44e, run 52241878786 green after a rerun of the mac job, pre-release with 8 files; installed on the Mac, #82 works there in Live; issues checked, #81 answered; rc3 checklist still without marks). 0.8.47 is Latest; round **0.8.48** on branch round-0.8.48 (rc2 = d17e7c0c published,
 only docs after it; vst3sdk submodule shows "m": local content only, never commit it). TI2 on Linux, VMs off.
 E667 (Ctrl+click resets Osc Shape to pulse, as the original): keep. Details: log 12-14..19.
 
@@ -17,7 +17,7 @@ fixes of 0afb7bda are in rc9, not checked one by one. Left out on purpose: ROM t
 
 **Resize grip (#37, E671): done** (both looks, editorsize.h, gui_test.sh grip): works in Logic + Live on our Mac (user 12-17)
 and in REAPER on Windows (VM, Modern look).
-START HERE next session: `git pull` on round-0.8.48. State 12-28: NEXT = the user tests #82 on the Mac with rc4 (folder buttons, backup folder, long lists with the trackpad); then update the release text (rc4 page + build.yml) and answer #82. After that the user's bare-metal Windows test (rc3 checklist link below, no marks yet; there also turn part slider + amplifier VOLUME by hand, #80), then audit #6, the REAPER points of E689, answers with the user. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
+START HERE next session: `git pull` on round-0.8.48. State 12-28: NEXT = answer #82 (draft shown to the user 12-28), remove the 120 test libraries from the Mac (Downloads + CC list). After that the user's bare-metal Windows test (rc3 checklist link below, no marks yet; there also turn part slider + amplifier VOLUME by hand, #80), then audit #6, the REAPER points of E689, answers with the user. Done 12-21 (log 12-21): #79 Split checked (E680, asked the reporter),
 #41 rc2 in Logic on our Mac (E681, on the grid; asked what they record), #37 Browser lists in Plex Mono (30501879).
 The Virus is on THIS PC again (seen 12-22). Then:
 (1) **#78** (E682, 12-22): the original has the late events at patch dumps too; our own stall of the sender thread per preset change is fixed (7.8 -> 2.2 ms, Linux
@@ -65,7 +65,7 @@ v* tags can no longer be moved or deleted (wrong tag = new number), main takes n
 
 | Issue | Topic | Waits on | Last from us |
 |---|---|---|---|
-| #82 | IvanSok, macOS 26.4, Live, 0.8.47: (1) Control Center LIBRARIES: CHANGE / ADD FOLDER do nothing: every Mac dialog without file types was dead (E690), patched; (2) long Personal Libraries list in an enlarged editor: long menus scroll now (E691); (3) blurry when resized = Access pictures, Modern look. Both fixes in rc4, not in rc3 | us: the user tries both on our Mac with rc4, then answer (no reply yet) | - |
+| #82 | IvanSok, macOS 26.4, Live, 0.8.47: (1) Control Center LIBRARIES: CHANGE / ADD FOLDER do nothing: every Mac dialog without file types was dead (E690), patched; (2) long Personal Libraries list in an enlarged editor: long menus scroll now (E691); (3) blurry when resized = Access pictures, Modern look. Both fixes in rc4, not in rc3 | us: both work on our Mac with rc4 (12-28), reply drafted | - |
 | #81 | IvanSok: 5-pin MIDI In straight to the Virus while the plug-in is open? Not possible, linked Virus sends it to USB only (E392, as the original); 86 ms at buffer 64 is near our normal latency (README: 3584 + buffer), "Lower latency" option shortens it; iPad editor asked. k1yr5 (outside) answered first | IvanSok | 2026-12-28 (-8141639835) |
 | #80 | Tadream, TI2 Keyboard (form: TI Desktop) + Snow, Windows 11, Cubase 12 Elements, "test version .48" (which rc unknown): everything works, but the level is low and part/amp volume "do nothing". Our TI2 (E689): C4 -20..-23 dB by default, -4..-7 dB at maximum, chord clips at 0 dB; their meter -8.0 dB = normal. Answered 12-23 (-8006705935): asked patch name, version, bug report, and which version did not work and how. 12-24: still far below what it used to be, patch "Matrix1000"; the user promised a look at the original plug-in | us: same patch in both; Tadream comes back | 2026-12-25 |
 | #79 | hal200049-cell, TI Polar, Intel Mac, Sonoma, Logic 10.8, 0.8.47: Filter routing "Split" clicked in the plug-in does nothing on the Virus; Split on the panel works and is audible. 12-21 (E680): original sends plain CC 53 too (REA); our TI2 takes Split from the plug-in in both looks on Linux, the sim's Polar model too (S155); open: their look, Ser6/Par4, log; try Logic on our Mac ; asked 12-21 (-7925127990): TI/TI2 Polar, other keys, look, part, Record... capture, bug report | hal200049-cell | 2026-12-21 |

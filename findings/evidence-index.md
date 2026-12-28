@@ -1773,7 +1773,7 @@ Entries: 688. Marks after an entry: its lowest confidence level when below HIGH,
 - [E688](evidence.md#e688) How long the plug-in's locks stop the thread that reads from the broker (audit #8): at most 2 ms, only while ... (open)
 - [E691](evidence.md#e691) Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor) (open; not on hardware)
 
-## macOS and Audio Unit (287)
+## macOS and Audio Unit (288)
 
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
 - [E093](evidence.md#e093) Mac plug-in driver interface (static, symbols kept; thinned x86_64 slices in work/mac/thin via ... (open)
@@ -2062,6 +2062,7 @@ Entries: 688. Marks after an entry: its lowest confidence level when below HIGH,
 - [E686](evidence.md#e686) The late played note of E685 avoided: the plug-in holds a played note while the Virus takes a waiting message ... (open)
 - [E688](evidence.md#e688) How long the plug-in's locks stop the thread that reads from the broker (audit #8): at most 2 ms, only while ... (open)
 - [E690](evidence.md#e690) macOS: a file dialog without file types never opens (#82: CHANGE... and ADD FOLDER... on the Control Center's ... (open; not on hardware)
+- [E691](evidence.md#e691) Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor) (open; not on hardware)
 
 ## Linux (282)
 
@@ -2683,7 +2684,7 @@ Entries: 688. Marks after an entry: its lowest confidence level when below HIGH,
 - [E688](evidence.md#e688) How long the plug-in's locks stop the thread that reads from the broker (audit #8): at most 2 ms, only while ... (open)
 - [E689](evidence.md#e689) How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed ... (open)
 
-## DAWs (300)
+## DAWs (301)
 
 - [E031](evidence.md#e031) Ableton Live 11 + plugin, after clean re-attach (E030 procedure; Waveform buffer-size warning "use ... (MED)
 - [E033](evidence.md#e033) Preset switching after sync (Ableton, 180 s, user switched in plugin, on hardware, and ping-pong) (MED)
@@ -2985,6 +2986,7 @@ Entries: 688. Marks after an entry: its lowest confidence level when below HIGH,
 - [E680](evidence.md#e680) Issue #79 (TI Polar, Intel Mac, Logic 10.8, 0.8.47: Split clicked in the plug-in does nothing, Split on the ... (open)
 - [E681](evidence.md#e681) #41 with v0.8.48-rc2 on our Mac (macOS 27.2.1, Logic 12, TI2 Desktop over USB, 48 kHz, 120 BPM, "Lower ... (LOW)
 - [E689](evidence.md#e689) How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed ... (open)
+- [E691](evidence.md#e691) Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor) (open; not on hardware)
 
 ## User reports (GitHub issues, forums) (227)
 

@@ -8486,8 +8486,8 @@ use the older allowedFileTypes and are not affected (code only). Fix: native/pat
 
 - **Date:** 2026-12-28
 - **Pointer:** #82; native/patches/vstgui-mac-dialog-types.patch, native/CMakeLists.txt; native/ccapp/skinpage.cpp, optionspage.cpp, ccapp.cpp, nerdmode.cpp; E663
-- **Method:** log stream over SSH during the user's click; test program built on the Mac; the patched file compiles there (syntax check only)
-- **Confidence:** HIGH (cause) / open (a build with the fix on a Mac; since which macOS version nil raises; the reporter has 26.4)
+- **Method:** log stream over SSH during the user's click; test program built on the Mac; then 0.8.48-rc4 (1734e44e) there: the user added a folder with ADD FOLDER..., the settings file has it (2026-12-28)
+- **Confidence:** HIGH (cause, the fix for ADD FOLDER...) / open (the other dialogs one by one; since which macOS version nil raises; the reporter has 26.4)
 - **Hardware:** no
 
 ### E691
@@ -8499,6 +8499,6 @@ bottom (one row per 60 ms while the pointer rests there, a click turns a page: o
 
 - **Date:** 2026-12-28
 - **Pointer:** native/src/editor/popupmenu.cpp (layout, layout_scrolling, scroll_level), native/plugin/source/viruseditor.cpp (wheel_event, on_timer); native/tests/test_popupmenu.cpp; E194, E195
-- **Method:** unit tests (14 breaks of the code tried, all caught); the editor on a virtual X display without a Virus, 120 libraries, both looks, 150 and 200 %: wheel, lower arrow row, submenus seen in screenshots
-- **Confidence:** HIGH (Linux) / open (macOS with a trackpad, Windows, a DAW; that the reporter's "selection object" is this submenu)
+- **Method:** unit tests (14 breaks of the code tried, all caught); the editor on a virtual X display without a Virus, 120 libraries, both looks, 150 and 200 %: wheel, lower arrow row, submenus seen in screenshots; 0.8.48-rc4 in Live 12 on our Mac (macOS 27.2.1), 120 libraries: scrolled by the user, screenshot, patches beside their library
+- **Confidence:** HIGH (Linux, macOS in Live) / open (Windows; that the reporter's "selection object" is this submenu)
 - **Hardware:** no
