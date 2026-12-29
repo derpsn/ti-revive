@@ -2691,7 +2691,7 @@ Entries: 689. Marks after an entry: its lowest confidence level when below HIGH,
 - [E689](evidence.md#e689) How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed ... (open)
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 
-## DAWs (301)
+## DAWs (302)
 
 - [E031](evidence.md#e031) Ableton Live 11 + plugin, after clean re-attach (E030 procedure; Waveform buffer-size warning "use ... (MED)
 - [E033](evidence.md#e033) Preset switching after sync (Ableton, 180 s, user switched in plugin, on hardware, and ping-pong) (MED)
@@ -2994,6 +2994,7 @@ Entries: 689. Marks after an entry: its lowest confidence level when below HIGH,
 - [E681](evidence.md#e681) #41 with v0.8.48-rc2 on our Mac (macOS 27.2.1, Logic 12, TI2 Desktop over USB, 48 kHz, 120 BPM, "Lower ... (LOW)
 - [E689](evidence.md#e689) How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed ... (open)
 - [E691](evidence.md#e691) Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor) (open; not on hardware)
+- [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 
 ## User reports (GitHub issues, forums) (228)
 

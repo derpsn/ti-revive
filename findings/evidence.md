@@ -8511,7 +8511,9 @@ Wine (0.7.x wrapper, our broker) -12.1 to -15.0 dBFS peak, -28.6 to -30.1 dBFS R
 (1) At 48 kHz in TI Revive: -14.5 dBFS at the stored volume; with "[1] CC07 Volume" and "[1] Patch Volume" at maximum -0.4 to 0 dBFS, so both together work on this patch. An 8-note chord: -3.8 to -6.9 dBFS, at maximum
 0 dBFS with 970 to 2169 samples per second at full scale.
 (2) Neighbours in ROM C at their stored volume, 48 kHz: "LostLeadHS" (56) -25.8 dBFS, "MarkOne HS" (58) -15.2 to -18.3 dBFS. So "M@trix1000" is not a quiet patch; the Init patch gives -20 to -23 dBFS (E689).
-(3) No gap of zeros while the note sounds and no lost audio in TI Revive's recording: the reporter's "pops" were not reproduced.
+(3) No gap of zeros while the note sounds and no lost audio in TI Revive's recording: the reporter's "pops" were not reproduced with these notes.
+Played by the user in REAPER (block 256, 48 kHz, the copy in RAM C, same name and patch volume): extremely fast runs sound odd, Init does not (by ear). The log of that time has no new drops, no timeline
+corrections and no USB errors; full scale was reached near the end, after the part volume had gone to maximum. So likely the patch; fast notes were not tried in the original.
 (4) The reporter's screenshot of the broker logs (two Viruses, Windows): Virus 1 has 9360 to 13304 audio errors a minute (6800 to 22600 of 60000 packets good) and is reopened every 31 s; Virus 2 first "open MI_00 failed
 (error 5)", from 20:58:29 on streams with 0 errors. The 31 s pattern is that of E659, where an on-board hub was the cause (E662). Lost packets are replaced by silence, which could be heard as pops and a low level: a
 guess, not shown.
