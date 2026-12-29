@@ -8502,3 +8502,23 @@ bottom (one row per 60 ms while the pointer rests there, a click turns a page: o
 - **Method:** unit tests (14 breaks of the code tried, all caught); the editor on a virtual X display without a Virus, 120 libraries, both looks, 150 and 200 %: wheel, lower arrow row, submenus seen in screenshots; 0.8.48-rc4 in Live 12 on our Mac (macOS 27.2.1), 120 libraries: scrolled by the user, screenshot, patches beside their library
 - **Confidence:** HIGH (Linux, macOS in Live) / open (Windows; that the reporter's "selection object" is this submenu)
 - **Hardware:** no
+
+### E692
+
+#80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in the original Virus Control. Same TI2 Desktop on Linux, same project state (the patch on part 1), C4 at
+velocity 0.8 for half of every second, 44.1 kHz, block 512, Out 1 recorded, seven notes each: TI Revive (local build 0.8.48, 5930b684) -11.9 to -14.4 dBFS peak, -28.6 to -29.3 dBFS RMS; the original 5.1.7 under
+Wine (0.7.x wrapper, our broker) -12.1 to -15.0 dBFS peak, -28.6 to -30.1 dBFS RMS. Peaks per second.
+(1) At 48 kHz in TI Revive: -14.5 dBFS at the stored volume; with "[1] CC07 Volume" and "[1] Patch Volume" at maximum -0.4 to 0 dBFS, so both together work on this patch. An 8-note chord: -3.8 to -6.9 dBFS, at maximum
+0 dBFS with 970 to 2169 samples per second at full scale.
+(2) Neighbours in ROM C at their stored volume, 48 kHz: "LostLeadHS" (56) -25.8 dBFS, "MarkOne HS" (58) -15.2 to -18.3 dBFS. So "M@trix1000" is not a quiet patch; the Init patch gives -20 to -23 dBFS (E689).
+(3) No gap of zeros while the note sounds and no lost audio in TI Revive's recording: the reporter's "pops" were not reproduced.
+(4) The reporter's screenshot of the broker logs (two Viruses, Windows): Virus 1 has 9360 to 13304 audio errors a minute (6800 to 22600 of 60000 packets good) and is reopened every 31 s; Virus 2 first "open MI_00 failed
+(error 5)", from 20:58:29 on streams with 0 errors. The 31 s pattern is that of E659, where an on-board hub was the cause (E662). Lost packets are replaced by silence, which could be heard as pops and a low level: a
+guess, not shown.
+Pitfall: vtihost's VTI_LOADSTATE wants the "VTISTATE" container; a bare state logs "setState -> 0 (0 bytes)" and the original then plays another sound at 0 dBFS (two runs thrown away).
+
+- **Date:** 2026-12-29
+- **Pointer:** issue #80 (comments 8162085782, 8162779658); work/level-80/m1000 (local: states, WAVs, logs); scripts/latency-wine.sh, native/tools/vtihost.cpp load_state
+- **Method:** hardware test, recordings by nativehost and by vtihost under Wine; the reporter's screenshots
+- **Confidence:** HIGH (the levels on our TI2) / open (Windows, Cubase, the reporter's Virus, the original with the Access driver, the cause of the packet errors and of error 5)
+- **Hardware:** yes (TI2 Desktop on the Linux PC)
