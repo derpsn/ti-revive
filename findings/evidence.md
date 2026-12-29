@@ -8524,3 +8524,21 @@ Pitfall: vtihost's VTI_LOADSTATE wants the "VTISTATE" container; a bare state lo
 - **Method:** hardware test, recordings by nativehost and by vtihost under Wine; the reporter's screenshots
 - **Confidence:** HIGH (the levels on our TI2) / open (Windows, Cubase, the reporter's Virus, the original with the Access driver, the cause of the packet errors and of error 5)
 - **Hardware:** yes (TI2 Desktop on the Linux PC)
+
+### E693
+
+#41, why a live arpeggio could stay late for a whole recording and be right at the next Play: two candidates found by reading our code, neither shown to be the reporter's case, and a log that tells them apart. (The
+reporter, 12-22 and 12-28: Record from a stop with a loop region and count-in: late, for 16 bars and more; Play without a loop region, then punch in: right; playback of the take: right at once.)
+(1) The restart rule (transport.h, the original's, E505) leaves the clock alone when the host's position is off by less than 0.05 quarter (25 ms at 120 BPM), or by less than a clock tick (20.8 ms) when it is more than
+128 samples. A host position that slips once by less than that leaves the clock and the arpeggiator off by it until the next restart.
+(2) No F8 goes out while a dump request is open (E161, E251). The Virus counts ticks from F2 (E275), so by reading each held tick leaves the arpeggiator 1/24 quarter (20.8 ms at 120 BPM) late until the next restart.
+Not measured on the Virus.
+The log (always with the plug-in log, transportlog.h): "transport:" lines for Play, the first 4 loop jumps, the first 4 notes (live or from the track), how many ms the clock is behind the song, ticks held, Stop. The
+bug report repeats them before the long log, since #41's pasted reports were cut off at 65 kB. If the clock stays at 0.0 ms behind in a late take, both candidates are out and the difference lies outside the clock we send
+(Logic's own compensation of the metronome or the track, or the Virus): the log cannot see that.
+
+- **Date:** 2026-12-29
+- **Pointer:** native/src/device/transportlog.h, native/plugin/source/virusplugin.cpp process, native/src/cc/diag.cpp collect_logs; native/tests/test_transportlog.cpp; work/e675/tl-loop, tl-plain (local); issue #41
+- **Method:** source read; unit tests (seen red first); nativehost against the pretended Virus of E677: count-in, loop, live and track notes, 0.0 ms behind in both runs
+- **Confidence:** HIGH (the log lines in this setup, the two rules in the code) / open (that either is what the reporter hears; Logic, the real Virus)
+- **Hardware:** no

@@ -348,6 +348,16 @@ TEST(diag_collect_logs)
         const size_t a = r.find("older line"), b = r.find("newer line");
         CHECK(a != std::string::npos && b != std::string::npos && a < b);
     }
+    // #41: a report pasted into GitHub is cut off after 65 kB, so the transport lines stand before the long log too
+    {
+        std::ofstream(plugin_log_path()) << "transport: Play at beat 0.000\nother line\n";
+        CHECK(collect_logs(out.string(), "0.0.1", err));
+        std::ifstream g(out);
+        std::string r((std::istreambuf_iterator<char>(g)), std::istreambuf_iterator<char>());
+        const size_t head = r.find("--- transport"), line = r.find("transport: Play"), log = r.find("--- plug-in diag.log");
+        CHECK(head != std::string::npos && head < line && line < log);
+        CHECK(r.find("other line") > log && r.find("transport: Play", log) != std::string::npos);
+    }
     // switched off: the header says how to switch it on again
     CHECK(set_plugin_log(false, err) && collect_logs(out.string(), "0.0.1", err));
     {

@@ -29,6 +29,7 @@
 #include "device/slotpick.h"
 #include "device/freezewatch.h"
 #include "device/noteprobe.h"
+#include "device/transportlog.h"
 #include "device/logwriter.h"
 #include "cc/diag.h" // kPluginLogLimit
 #include "device/sendbudget.h"
@@ -270,6 +271,7 @@ public:
         int block;
     };
     void note_timeline(const TimelineNote &n); // process() only
+    TransportLog transport_log; // process() writes, the worker prints (#41)
     // the Sidechain bus towards the Virus' USB input ("3 Outs / 1 Input", E167): frames sent, refills (start, the
     // broker ran dry), pauses for another writer of the ring (the ASIO driver), the converter's rate correction
     // (ppm), the smallest/largest queue seen before a block
@@ -418,6 +420,7 @@ private:
     std::atomic<size_t> tl_w_{0}, tl_r_{0};
     std::atomic<int> tl_lost_{0};
     int tl_lost_logged_ = 0;
+    uint32_t transport_lost_logged_ = 0;
     std::atomic<int> ev_lost_{0}; // events process() could not collect (collect_lost); logged by the worker
     int ev_lost_logged_ = 0;
     int blocked_logged_ = 0;

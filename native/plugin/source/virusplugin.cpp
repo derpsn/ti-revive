@@ -1204,6 +1204,11 @@ void DeviceOut::run()
                 log("timeline %s: err %lld newest %lld block %d\n", n.what, (long long)n.err, (long long)n.value, n.block);
             tl_r_.store(r + 1, std::memory_order_release);
         }
+        transport_log.drain([this](const TransportLog::Rec &r) { log("%s\n", transportlog_line(r).c_str()); });
+        if (uint32_t lost = transport_log.dropped(); lost != transport_lost_logged_) {
+            log("transport: %u line(s) not logged, the worker was behind\n", lost - transport_lost_logged_);
+            transport_lost_logged_ = lost;
+        }
         if (int lost = tl_lost_.load(std::memory_order_relaxed); lost != tl_lost_logged_) {
             log("timeline: %d anchor/jump line(s) not logged, the worker was behind\n", lost - tl_lost_logged_);
             tl_lost_logged_ = lost;
@@ -2412,6 +2417,8 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // position + 256 quarters on the next clock tick, where the F8 grid restarts too, so the arpeggiator and
     // clock-synced LFOs follow the bar (a count-in included); FC at Stop. The original's 16 part messages
     // (6F <part> 7F 00) go out from the worker (send_output_delays, E344)
+    TransportLog::Host host_now{}; // for the log (#41)
+    bool host_plays = false;
     if (tl_valid_ && data.processContext && (data.processContext->state & ProcessContext::kProjectTimeMusicValid)) {
         const bool playing = (data.processContext->state & ProcessContext::kPlaying) != 0;
         const double ppq = data.processContext->projectTimeMusic;
@@ -2434,7 +2441,14 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
         } else if (ev == TransportWatch::Stop) {
             restart_.clear();
             add(tl_, &TRANSPORT_STOP, 1);
+            out_->transport_log.stop(ppq);
         }
+        host_plays = playing;
+        const bool loop = (data.processContext->state & ProcessContext::kCycleActive) != 0;
+        host_now = {ppq, tempo, data.numSamples, loop, data.processContext->cycleStartMusic,
+                    data.processContext->cycleEndMusic, newest >= 0 ? newest - S - tl_ : 0, tl_follow_.rest()};
+        if (ev == TransportWatch::Start)
+            out_->transport_log.start(host_now, transport_.from_stop());
     }
     if (tl_valid_) {
         // the restart before the F8 at its stamp (stable sort), as the original: F2, 73 00 23 vv, then F8 (E505)
@@ -2447,9 +2461,13 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
         // them; the stamp clock is the DSP's own (E245-E247), so notes keep their timing
         static const uint8_t f8 = 0xF8;
         // and none for a whole bank sync, like the original while busy (E161)
-        next_tick_ = clock_ticks(next_tick_, (double)(tl_ + block_frames), per_tick,
-                                 request_open || syncing_.load(std::memory_order_relaxed),
+        const bool hold = request_open || syncing_.load(std::memory_order_relaxed);
+        const double tick_was = next_tick_;
+        next_tick_ = clock_ticks(next_tick_, (double)(tl_ + block_frames), per_tick, hold,
                                  [&](int64_t t) { add(t, &f8, 1); });
+        if (host_plays)
+            out_->transport_log.block(host_now, (double)block_frames / vrate * tempo / 60.0,
+                                      hold ? (int)std::lround((next_tick_ - tick_was) / per_tick) : 0);
         // FE stays: notes play during a request outside a sync, and the DSP releases every voice ~1.1 s after the last FE (E237);
         // an answer can take up to 10 s. FE triggers no sync report (only F8 does, E251)
         static const uint8_t fe = 0xFE; // Active Sensing every 300 ms, always (the original: idle host only, E602)
@@ -2567,6 +2585,8 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                 r.playing = host_playing_.load(std::memory_order_relaxed);
                 note_probe_.push(r);
             }
+            if (e.type == Event::kNoteOnEvent && host_plays)
+                out_->transport_log.note(host_now.beat + e.sampleOffset / rate_ * tempo / 60.0, (e.flags & Event::kIsLive) != 0);
             if (e.type == Event::kNoteOnEvent && hold_ons)
                 continue;
             if (e.type == Event::kNoteOnEvent) {

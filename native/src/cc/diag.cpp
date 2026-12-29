@@ -374,12 +374,19 @@ bool collect_logs(const std::string &out_path, const std::string &version, std::
     t += std::string("Collected ") + stamp + " by TI Revive Control Center " + version + " on " + os_family() + "\n";
     t += std::string("Plug-in log ") +
          (plugin_log_enabled() ? "ON" : "OFF (switch it on on the Options page, then reproduce)") + "\n\n";
-    t += "--- plug-in diag.log (last 2000 lines) ---\n";
     std::vector<std::string> lines = tail_file(plugin_log_path(), 2000);
     if (lines.size() < 2000) { // just rotated: the end of the older file first
         std::vector<std::string> older = tail_file(plugin_log_path() + ".1", 2000 - lines.size());
         lines.insert(lines.begin(), older.begin(), older.end());
     }
+    // Play, loops and the clock first (#41): a report pasted into GitHub is cut off after 65 kB
+    std::string transport;
+    for (auto &l : lines)
+        if (l.find("transport:") != std::string::npos)
+            transport += l + "\n";
+    if (!transport.empty())
+        t += "--- transport (from the log below) ---\n" + transport + "\n";
+    t += "--- plug-in diag.log (last 2000 lines) ---\n";
     for (auto &l : lines)
         t += l + "\n";
     t += "\n--- broker log (" + broker_log_location() + ", last 1000 lines) ---\n";
