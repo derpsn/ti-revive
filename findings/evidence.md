@@ -8542,3 +8542,23 @@ bug report repeats them before the long log, since #41's pasted reports were cut
 - **Method:** source read; unit tests (seen red first); nativehost against the pretended Virus of E677: count-in, loop, live and track notes, 0.0 ms behind in both runs
 - **Confidence:** HIGH (the log lines in this setup, the two rules in the code) / open (that either is what the reporter hears; Logic, the real Virus)
 - **Hardware:** no
+
+### E694
+
+#41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2.
+The log (Snow, Logic, 48 kHz, 126 BPM, block 256, "Lower latency" on, reported latency 2816 frames; the takes matched to the plays by the order we asked for): the late take, recorded from a stop with a
+loop region and count-in, starts at beat -7.877, its playback at -0.015, the punch-in that is right at -8.015; the clock is 0.0 ms behind with 0 ticks held in all three (one line each, about two quarters
+after Play). -7.877 is 0.123 quarter = about 2811 frames after the bar, close to the reported latency. The keys played by hand arrive without the played-live flag ("from the track").
+Measured (120 BPM, 48 kHz, block 256, Init patch as a click with the arpeggiator Up at 1/16, one held C4, each step in the recorded Out 1 against the 1/16 grid less the reported latency):
+(1) A Play between two sixteenths is NOT the cause: starts at -2.010, -1.872 (73 00 23 04), -1.877 (03, as in the late take) and -2.015, key at -0.1, -0.011 or +0.040, lead 3072 or 1792: every step on the
+grid (0.0 ms) in 5 runs. A key after the beat sounds at once (+20.0 ms = its own place), the next steps are on the grid. So F2 + 73 00 23 vv does set the arpeggiator's phase as E275 and E505 read it.
+(2) Candidate (2) of E693 is real: ticks held back during the bank sync after the plug-in opens leave the arpeggiator late until the next restart, by the rest of ticks / 6: 69 held = 62.5 ms late, 61 held =
+20.8 ms late, every step after the first; 156 held (a multiple of 6) = on the grid. The reporter's log has this once (Play 2 s after a new connection, 45 ticks held, 892.8 ms), not in the late take.
+(3) A key pressed and held while the sync ran gave no sound at all, also not in the 4 s after the sync (2 runs, cause open; note-ons at that moment not looked at on the wire).
+Left for the late take: something outside the clock we send, e.g. Logic not compensating the plug-in's latency (2816 frames = 58.7 ms) while it records from a stop. A reading, not shown.
+
+- **Date:** 2026-12-30
+- **Pointer:** work/e694 (run.sh, ana.py, mkstate.py, runs a to e; local); TI-Revive-logs-2026-12-29-1442.txt in issue #83; native/src/device/transport.h, plugin/source/virusplugin.cpp (hold)
+- **Method:** reporter's log; hardware test with nativehost --count-in/--hold, onsets in the WAV; edit buffer only
+- **Confidence:** HIGH ((1), (2) on our TI2) / open ((3), the reporter's late take, the Snow, Logic)
+- **Hardware:** yes - TI2 Desktop, Linux, local build of 5aca24b3
