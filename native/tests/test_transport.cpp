@@ -4,6 +4,7 @@
 // F2 20 08 one tick after the last F8, orig-patchchange-3 FC at Stop; E275, E505). TI Revive clamped a count-in
 // (negative position) to 0 and stamped the F2 off its free-running F8 grid (#30).
 #include "check.h"
+#include "device/hostmidi.h"
 #include "device/transport.h"
 
 #include <cmath>
@@ -207,4 +208,49 @@ TEST(transport_restart_waits_for_its_block)
     p.shift(-300); // the timeline followed real time (TimelineFollow): the tick moves with it
     CHECK(p.stamp() == 1700);
     CHECK(p.due(1701));
+}
+
+// clock ticks held back while a bank sync or a dump request runs left the Virus' clock, and its arpeggiator, behind
+// until the next Play (E694: 69 held = 62.5 ms late). The Virus here counts as its DSP does: F2 + vv, then each F8 (E275)
+TEST(transport_ticks_held_back_are_made_up_after_the_hold)
+{
+    const double qn = 256 / (FPT * 24.0); // a block's length in quarters
+    TransportWatch w;
+    HeldTicks debt;
+    PendingRestart restart;
+    int64_t tl = 0, f2s = 0;
+    int virus = 0;
+    double next = 0, ppq = -2.01;
+    for (int b = 0; b < 1000; b++, ppq += qn, tl += 256) {
+        const bool hold = (b >= 100 && b < 335) || b == 601; // a sync; one block that has no tick to hold
+        const bool start = w.update(true, ppq, qn, tl, 256) == TransportWatch::Start;
+        if (debt.restart(start, true, hold)) {
+            const TransportStart st = transport_start(ppq, FPT);
+            next = (double)(tl + std::lround(st.offset));
+            restart.arm(st, (int64_t)next);
+        }
+        if (restart.due(tl + 256)) {
+            virus = (restart.f2()[1] | restart.f2()[2] << 7) * 6 - 1 + restart.tick()[9];
+            f2s++;
+        }
+        const double was = next;
+        next = clock_ticks(next, (double)(tl + 256), FPT, hold, [&](int64_t) { virus++; });
+        debt.held(hold && next > was);
+        if (b == 334)
+            CHECK(virus < (int)((ppq + qn + 256.0) * 24.0) - 40); // behind while held
+        if (b > 340)
+            CHECK(std::abs(virus - (int)((ppq + qn + 256.0) * 24.0)) <= 1);
+    }
+    CHECK(f2s == 2); // the Play and the end of the sync, nothing for a hold that cost no tick
+}
+
+TEST(transport_held_ticks_need_no_restart_when_stopped_or_restarted)
+{
+    HeldTicks d;
+    d.held(true);
+    CHECK(!d.restart(false, false, false)); // stopped: the next Play sends the position anyway
+    CHECK(!d.restart(false, true, false));
+    d.held(true);
+    CHECK(d.restart(true, true, false)); // a Play or loop pays it
+    CHECK(!d.restart(false, true, false));
 }

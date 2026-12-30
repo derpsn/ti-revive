@@ -8554,11 +8554,14 @@ Measured (120 BPM, 48 kHz, block 256, Init patch as a click with the arpeggiator
 grid (0.0 ms) in 5 runs. A key after the beat sounds at once (+20.0 ms = its own place), the next steps are on the grid. So F2 + 73 00 23 vv does set the arpeggiator's phase as E275 and E505 read it.
 (2) Candidate (2) of E693 is real: ticks held back during the bank sync after the plug-in opens leave the arpeggiator late until the next restart, by the rest of ticks / 6: 69 held = 62.5 ms late, 61 held =
 20.8 ms late, every step after the first; 156 held (a multiple of 6) = on the grid. The reporter's log has this once (Play 2 s after a new connection, 45 ticks held, 892.8 ms), not in the late take.
-(3) A key pressed and held while the sync ran gave no sound at all, also not in the 4 s after the sync (2 runs, cause open; note-ons at that moment not looked at on the wire).
+(3) A key pressed and held while the sync ran gave no sound, also not after the sync (3 runs): by design, note-ons are dropped during a bank sync like the original's (E161, decision of 2026-11-26).
+Fixed for 0.8.48 (same day, transport.h HeldTicks): once ticks were held while the host plays, the end of the hold sends F2 + 73 00 23 vv on the next tick, as a loop jump does, without the burst handling of
+a Play. Same two starts, before -> after: 62.5 ms -> 0.0, 20.8 ms -> 0.0, every step; a Play after the sync as before (0.0). The rule covers a single dump request in a running song too (a patch load, a
+patch read); how an arpeggio that is sounding at that moment takes the F2 was not measured. The original only drops the F8 (E161), so by reading it has the same lateness.
 Left for the late take: something outside the clock we send, e.g. Logic not compensating the plug-in's latency (2816 frames = 58.7 ms) while it records from a stop. A reading, not shown.
 
 - **Date:** 2026-12-30
-- **Pointer:** work/e694 (run.sh, ana.py, mkstate.py, runs a to e; local); TI-Revive-logs-2026-12-29-1442.txt in issue #83; native/src/device/transport.h, plugin/source/virusplugin.cpp (hold)
+- **Pointer:** work/e694 (run.sh, ana.py, mkstate.py, runs a to f; local); TI-Revive-logs-2026-12-29-1442.txt in issue #83; native/src/device/transport.h, plugin/source/virusplugin.cpp (hold)
 - **Method:** reporter's log; hardware test with nativehost --count-in/--hold, onsets in the WAV; edit buffer only
-- **Confidence:** HIGH ((1), (2) on our TI2) / open ((3), the reporter's late take, the Snow, Logic)
-- **Hardware:** yes - TI2 Desktop, Linux, local build of 5aca24b3
+- **Confidence:** HIGH ((1), (2) on our TI2) / open (the reporter's late take, the Snow, Logic, a hold under a sounding arpeggio)
+- **Hardware:** yes - TI2 Desktop, Linux, local build of 5aca24b3, runs f with the fix

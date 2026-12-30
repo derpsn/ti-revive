@@ -136,4 +136,26 @@ private:
     uint8_t f2_[3] = {}, tick_[11] = {};
 };
 
+// clock ticks held back while a dump request or a bank sync runs (E161) are missing in the Virus' clock for good: the
+// arpeggiator stays late by the rest of ticks / 6 until the next restart (E694), so the end of the hold is one too
+class HeldTicks {
+public:
+    // per block, `start` = TransportWatch's Start; true: F2 and vv go out from this block's position
+    bool restart(bool start, bool playing, bool hold)
+    {
+        if (start || !playing) { // the restart itself, or the next Play sends the position anyway
+            owed_ = false;
+            return start;
+        }
+        if (hold || !owed_)
+            return false;
+        owed_ = false;
+        return true;
+    }
+    void held(bool any) { owed_ = owed_ || any; }
+
+private:
+    bool owed_ = false;
+};
+
 } // namespace vti

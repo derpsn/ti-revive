@@ -93,6 +93,20 @@ TEST(transportlog_restart_clears_the_late_clock)
     CHECK(has(v, 0, "clock 0.0 ms behind"));
 }
 
+TEST(transportlog_made_up_ticks_bring_the_clock_back)
+{
+    TransportLog t;
+    t.start(host(0), true);
+    const double b = play(t, 0, 200, 0, 3);
+    lines(t);
+    t.made_up(b);
+    play(t, b, 300);
+    const auto v = lines(t);
+    CHECK_EQ(v.size(), 1u);
+    CHECK(has(v, 0, "clock 0.0 ms behind"));
+    CHECK(has(v, 0, "0 tick(s) held"));
+}
+
 TEST(transportlog_first_notes_say_live_or_track)
 {
     TransportLog t;

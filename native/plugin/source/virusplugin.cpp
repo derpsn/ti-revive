@@ -2416,7 +2416,12 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
     // Play, loop restarts, jumps and Stop (transport.h, E505): like the original, F2 and 73 00 23 vv from the host
     // position + 256 quarters on the next clock tick, where the F8 grid restarts too, so the arpeggiator and
     // clock-synced LFOs follow the bar (a count-in included); FC at Stop. The original's 16 part messages
-    // (6F <part> 7F 00) go out from the worker (send_output_delays, E344)
+    // (6F <part> 7F 00) go out from the worker (send_output_delays, E344).
+    // No F8 while a dump request is open (research T9, R9-3): each one can make the DSP queue a sync report
+    // behind the answer in its one send FIFO (E251), the original sends none while busy. Their F5 stamps go with
+    // them; the stamp clock is the DSP's own (E245-E247), so notes keep their timing.
+    // None for a whole bank sync either, like the original while busy (E161). The end of a hold is a restart (E694)
+    const bool hold = request_open || syncing_.load(std::memory_order_relaxed);
     TransportLog::Host host_now{}; // for the log (#41)
     bool host_plays = false;
     if (tl_valid_ && data.processContext && (data.processContext->state & ProcessContext::kProjectTimeMusicValid)) {
@@ -2434,14 +2439,17 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
                 xfade_.stop(); // a hard move: the old position of a fade is no longer pos - delta
                 out_->note_timeline({"preshift", tl_valid_ ? ring_newest() - S - tl_ : 0, pre, data.numSamples});
             }
-            const TransportStart st = transport_start(ppq, per_tick);
-            const int64_t at_tick = tl_ + (int64_t)std::lround(st.offset);
-            restart_.arm(st, at_tick); // goes out with the block that holds its tick (PendingRestart)
-            next_tick_ = (double)at_tick;
         } else if (ev == TransportWatch::Stop) {
             restart_.clear();
             add(tl_, &TRANSPORT_STOP, 1);
             out_->transport_log.stop(ppq);
+        }
+        if (held_ticks_.restart(ev == TransportWatch::Start, playing, hold)) {
+            const TransportStart st = transport_start(ppq, per_tick);
+            const int64_t at_tick = tl_ + (int64_t)std::lround(st.offset);
+            restart_.arm(st, at_tick); // goes out with the block that holds its tick (PendingRestart)
+            next_tick_ = (double)at_tick;
+            out_->transport_log.made_up(ppq);
         }
         host_plays = playing;
         const bool loop = (data.processContext->state & ProcessContext::kCycleActive) != 0;
@@ -2456,15 +2464,11 @@ tresult PLUGIN_API VirusPlugin::process(ProcessData &data)
             add(restart_.stamp(), restart_.f2(), 3);
             add(restart_.stamp(), restart_.tick(), 11);
         }
-        // no F8 while a dump request is open (research T9, R9-3): each one can make the DSP queue a sync report
-        // behind the answer in its one send FIFO (E251), the original sends none while busy. Their F5 stamps go with
-        // them; the stamp clock is the DSP's own (E245-E247), so notes keep their timing
         static const uint8_t f8 = 0xF8;
-        // and none for a whole bank sync, like the original while busy (E161)
-        const bool hold = request_open || syncing_.load(std::memory_order_relaxed);
         const double tick_was = next_tick_;
         next_tick_ = clock_ticks(next_tick_, (double)(tl_ + block_frames), per_tick, hold,
                                  [&](int64_t t) { add(t, &f8, 1); });
+        held_ticks_.held(hold && next_tick_ > tick_was);
         if (host_plays)
             out_->transport_log.block(host_now, (double)block_frames / vrate * tempo / 60.0,
                                       hold ? (int)std::lround((next_tick_ - tick_was) / per_tick) : 0);

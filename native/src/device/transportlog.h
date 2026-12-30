@@ -51,6 +51,12 @@ public:
         if (first_)
             push({from_stop ? Rec::Play : Rec::Jump, h, 0, 0, false});
     }
+    // the ticks held back were made up for: F2 again at this block (HeldTicks)
+    void made_up(double beat)
+    {
+        expected_ = beat;
+        held_ = 0;
+    }
     void stop(double beat)
     {
         Host h{};

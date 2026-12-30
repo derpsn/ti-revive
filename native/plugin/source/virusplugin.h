@@ -1048,6 +1048,7 @@ private:
     double tl_acc_ = 0; // fractional Virus frames of the timeline (host rate != the Virus' rate)
     TransportWatch transport_; // Play, restarts, jumps, Stop: F2 + 73 00 23 vv on the next tick, FC (E275, E505)
     PendingRestart restart_;   // a restart waits for the block that holds its tick (transport.h)
+    HeldTicks held_ticks_;     // clock ticks held back: the position goes out again after the hold (E694)
     double stat_acc_ = 0; // the same for the host-frames statistic
     int64_t stream_start_ = -1;
     TimelineFollow tl_follow_; // after the anchor: jumps and drift steps from the error over time, not per block (E337)
