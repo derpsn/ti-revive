@@ -8575,11 +8575,13 @@ Recorded over Bus 1, placed by the file's time reference, against the 1/8 grid: 
 arpeggio both 0.0..-0.1 ms. Take C, compensation "Audio and Software Instrument Tracks" (the reporter's setting, seen in Logic's preferences): click 0.0, arpeggio 0.0..-0.3 ms. The first note comes where the
 key was pressed (49.1 ms after the beat, the log says beat 0.103). B and C were checked at beats 0 to 6.5 and 30 to 32.5.
 So neither the start position nor that compensation setting makes the arpeggio late here; the reading at the end of E694 (Logic not compensating) is not supported by these takes.
-Limits: the click and the plug-in were measured on Bus 1, not at the speakers. Different from the reporter: TI2 instead of Snow, 1 bar of count-in instead of 2, no other tracks or parts playing, another
+Take D (settings of C, filmed; same start): arpeggio 0.0..-0.1 ms on the bus. At the speakers, from the Mac's microphone in the video, each half beat matched against the bus recording: click (on the beat) and
+arpeggio alone (offbeat) apart by 0.0 ms in the median of 32 and 33, single ones scatter by about 3 ms (quiet sound).
+Limits: different from the reporter: TI2 instead of Snow, 1 bar of count-in instead of 2, no other tracks or parts playing, another
 patch, and no punch-in take for comparison.
 
 - **Date:** 2026-12-30
-- **Pointer:** work/e694/mac (take1.wav, take1-click.wav, take1-tracks.wav, ana.py, click.py; local); the Mac's diag.log 1798613996 to 1798614539; issue #41
+- **Pointer:** work/e694/mac (take1.wav, take1-click.wav, take1-tracks.wav, take-video.wav, video.mov, ana.py, click.py, mic.py; local); the Mac's diag.log 1798613996 to 1798614859; issue #41
 - **Method:** hardware test in Logic by the maintainer, onsets in the recorded WAV
 - **Confidence:** HIGH (these takes) / open (the reporter's late take)
 - **Hardware:** yes - TI2 Desktop, macOS 27.2.1, v0.8.48-rc5
