@@ -8565,3 +8565,21 @@ Left for the late take: something outside the clock we send, e.g. Logic not comp
 - **Method:** reporter's log; hardware test with nativehost --count-in/--hold, onsets in the WAV; edit buffer only
 - **Confidence:** HIGH ((1), (2) on our TI2) / open (the reporter's late take, the Snow, Logic, a hold under a sounding arpeggio)
 - **Hardware:** yes - TI2 Desktop, Linux, local build of 5aca24b3, runs f with the fix
+
+### E695
+
+#41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, 48 kHz, I/O buffer 256, "Lower latency" on = 2816 frames reported, Low Latency Mode off, loop from
+bar 1, 1-bar count-in, a key held from Musical Typing, arpeggiator Up at 1/16 with every second step on). Every recording from a stop started at beat -3.877, the same 0.123 quarter after the bar as the
+reporter's -7.877, clock 0.0 ms behind, 0 ticks held. So this start is what Logic does here, not a sign of the fault.
+Recorded over Bus 1, placed by the file's time reference, against the 1/8 grid: take A (compensation "All"): 0.0..-0.1 ms over 8 bars after the first note. Take B, Logic's click on the same bus: click and
+arpeggio both 0.0..-0.1 ms. Take C, compensation "Audio and Software Instrument Tracks" (the reporter's setting, seen in Logic's preferences): click 0.0, arpeggio 0.0..-0.3 ms. The first note comes where the
+key was pressed (49.1 ms after the beat, the log says beat 0.103). B and C were checked at beats 0 to 6.5 and 30 to 32.5.
+So neither the start position nor that compensation setting makes the arpeggio late here; the reading at the end of E694 (Logic not compensating) is not supported by these takes.
+Limits: the click and the plug-in were measured on Bus 1, not at the speakers. Different from the reporter: TI2 instead of Snow, 1 bar of count-in instead of 2, no other tracks or parts playing, another
+patch, and no punch-in take for comparison.
+
+- **Date:** 2026-12-30
+- **Pointer:** work/e694/mac (take1.wav, take1-click.wav, take1-tracks.wav, ana.py, click.py; local); the Mac's diag.log 1798613996 to 1798614539; issue #41
+- **Method:** hardware test in Logic by the maintainer, onsets in the recorded WAV
+- **Confidence:** HIGH (these takes) / open (the reporter's late take)
+- **Hardware:** yes - TI2 Desktop, macOS 27.2.1, v0.8.48-rc5
