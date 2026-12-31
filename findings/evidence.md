@@ -8600,6 +8600,7 @@ SysEx of ours with 00; all others, the ping on the same path included, use 0x10.
 Device ID 1, start -7.877: 0.0 ms, with 0x10 0.0. Device ID 2, start -7.877: 62.5 ms late at every step, with 0x10 0.0. Device ID 2, start -8.015, with 0x10: 0.0. One run each.
 Open: with Device ID 2 the key press itself also sounds (50 to 62 ms before the first step), in the 0x10 run once much louder (peak 24623 against about 3000); not explained. Four runs at once were thrown away: the host fell behind (28 ms kept).
 E694 and E695 could not show it: our TI2 takes the 00. (E694 calls its steps 1/16; its recordings step every 250 ms = 1/8.)
+Fixed for 0.8.48 (rc6, same day): transport_tick sends 0x10; unit test seen red first. The rebuilt plug-in on the simulated Snow, start -7.877: 0.0 ms with Device ID 1 and 2 (one run each), without the loud key press.
 Also seen: the simulator's redirect only covers /tmp, so a run without its own XDG_RUNTIME_DIR reached the user's real broker (no Virus was on this PC).
 
 - **Date:** 2026-12-31
