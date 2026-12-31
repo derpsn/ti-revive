@@ -8588,8 +8588,9 @@ patch, and no punch-in take for comparison.
 
 ### E696
 
-#41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at a Play, goes out with device byte 00 and is dropped by a Virus whose Device ID is not 1 (byte 00). Not yet confirmed on the
-reporter's Snow: his Device ID is not known, our log does not show it.
+#41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at a Play, goes out with device byte 00 and is dropped by a Virus whose Device ID is not 1 (byte 00). Confirmed by the
+reporter on his real Snow with rc6 (12-31, comment 8250609375): his Device ID was not 1 (number not told), "you fixed it ... Now it's perfect". His Logic screenshot (comment 8253141450, 126 BPM) shows the sound
+starting about 2 samples (0.05 ms) before the bar line, read from the picture; it was 59.5 ms late before.
 (1) His files of 12-30 (empty project as we asked; Init, arpeggiator Up, pattern 2, 1/8, click on the same bus). The WAV is a 120 BPM take: click at 0.0 ms, every arpeggio step from beat 3 on 62.46 ms late (62.2 before) for 7.5 bars.
 The video's sound (126 BPM): while recording each step 59.3 to 59.6 ms after the click; the playback of the same take on the click. 3 clock ticks are 62.5 ms at 120 and 59.5 ms at 126 BPM; his reported latency (2816 frames, 58.7 ms) is another number.
 (2) Why 3: his late takes start at beat -7.877 (E694), so the first F8 is tick 3 of its sixteenth and vv = 3. F2 alone can only say the sixteenth. His good starts (-0.015, -8.015) have vv = 0, where losing the message changes nothing.
@@ -8606,5 +8607,5 @@ Also seen: the simulator's redirect only covers /tmp, so a run without its own X
 - **Date:** 2026-12-31
 - **Pointer:** issue #41 (comment 8217336671); work/e696 (reporter's files, sim.sh, look.py, fw.py, runs; local); native/src/device/transport.h transport_tick
 - **Method:** onsets in the reporter's WAV and video; static reading of vti_2.bin and vti_snow.bin and of the original (REA/Ghidra); simulator runs
-- **Confidence:** HIGH (the 3 ticks; the device check; the simulated runs) / open (that the reporter's Device ID is not 1; a real Virus with another ID)
-- **Hardware:** no
+- **Confidence:** HIGH (the 3 ticks; the device check; the simulated runs) / open (the loud key press)
+- **Hardware:** yes, by the reporter (Virus TI Snow, Logic, rc6); not on our own Virus

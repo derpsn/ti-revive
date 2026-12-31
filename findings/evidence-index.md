@@ -560,7 +560,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E678](evidence.md#e678) #65, Funkmastabuzz' log of 2026-12-19 (Virus TI with keys, Windows 11, 0.8.47, 1000 broker lines) (MED)
 - [E680](evidence.md#e680) Issue #79 (TI Polar, Intel Mac, Logic 10.8, 0.8.47: Split clicked in the plug-in does nothing, Split on the ... (open)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Patch banks and start-up sync (202)
 
@@ -1043,7 +1043,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Sound problems: crackle, silence, dropouts (233)
 
@@ -1279,7 +1279,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Access software (Virus Control, Control Center, installer) (274)
 
@@ -1556,7 +1556,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E684](evidence.md#e684) The original (Virus Control 5.1.7 VST3 under Wine, the 0.7.x wrapper instead of the Access driver, E403) and ... (open)
 - [E690](evidence.md#e690) macOS: a file dialog without file types never opens (#82: CHANGE... and ADD FOLDER... on the Control Center's ... (open; not on hardware)
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Windows (228)
 
@@ -1789,7 +1789,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E691](evidence.md#e691) Long menus (#82: many Personal Libraries do not fit the screen in an enlarged editor) (open; not on hardware)
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 
-## macOS and Audio Unit (291)
+## macOS and Audio Unit (292)
 
 - [E091](evidence.md#e091) macOS installer recon (originals/Virus TI Software Suite 5.1.7.00.pkg, xar from 2017, payloads unpacked to ...
 - [E093](evidence.md#e093) Mac plug-in driver interface (static, symbols kept; thinned x86_64 slices in work/mac/thin via ... (open)
@@ -2082,6 +2082,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E693](evidence.md#e693) #41, why a live arpeggio could stay late for a whole recording and be right at the next Play: two candidates ... (open; not on hardware)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Linux (283)
 
@@ -2706,7 +2707,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## DAWs (302)
 
@@ -3246,7 +3247,7 @@ Entries: 693. Marks after an entry: its lowest confidence level when below HIGH,
 - [E693](evidence.md#e693) #41, why a live arpeggio could stay late for a whole recording and be right at the next Play: two candidates ... (open; not on hardware)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
-- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open; not on hardware)
+- [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
 
 ## Safety (rule 2): sends that can hurt the Virus (76)
 
