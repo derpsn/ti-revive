@@ -96,9 +96,11 @@ inline void transport_f2(int spp, uint8_t m[3])
 {
     m[0] = 0xF2, m[1] = (uint8_t)(spp & 0x7F), m[2] = (uint8_t)((spp >> 7) & 0x7F);
 }
+// device 0x10 = any: the original sends 00, which a Virus with another Device ID than 1 drops; its clock then stays on
+// the sixteenth and the arpeggiator is vv ticks late (#41, E696)
 inline void transport_tick(int vv, uint8_t m[11])
 {
-    static const uint8_t t[11] = {0xF0, 0x00, 0x20, 0x33, 0x01, 0x00, 0x73, 0x00, 0x23, 0x01, 0xF7}; // device 00
+    static const uint8_t t[11] = {0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x73, 0x00, 0x23, 0x01, 0xF7};
     std::memcpy(m, t, 11);
     m[9] = (uint8_t)(vv & 0x7F);
 }

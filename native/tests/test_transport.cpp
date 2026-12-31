@@ -176,14 +176,16 @@ TEST(transport_start_puts_the_clock_on_the_position)
     }
 }
 
-TEST(transport_messages_like_the_original)
+// like the original's, but the tick goes to every Device ID (0x10): with the original's 00 a Virus set to another ID than 1
+// dropped it and its arpeggiator ran up to 5 clock ticks late after a Play inside a sixteenth (#41, E696)
+TEST(transport_messages_reach_every_device_id)
 {
     const TransportStart s = transport_start(8.0 + 2.5 / 24.0, FPT);
     std::vector<uint8_t> f2(3), tick(11); // F2 and 73 00 23 vv; the 16 part messages are left out (E280)
     transport_f2(s.spp, f2.data());
     transport_tick(s.vv, tick.data());
     CHECK(f2 == std::vector<uint8_t>({0xF2, 1056 & 0x7F, 1056 >> 7}));
-    CHECK(tick == std::vector<uint8_t>({0xF0, 0x00, 0x20, 0x33, 0x01, 0x00, 0x73, 0x00, 0x23, 0x03, 0xF7}));
+    CHECK(tick == std::vector<uint8_t>({0xF0, 0x00, 0x20, 0x33, 0x01, 0x10, 0x73, 0x00, 0x23, 0x03, 0xF7}));
 }
 
 // a restart's stamp can lie past the block: it waits for the block that holds it, so nothing goes out of order
