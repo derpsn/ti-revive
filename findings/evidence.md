@@ -8585,3 +8585,25 @@ patch, and no punch-in take for comparison.
 - **Method:** hardware test in Logic by the maintainer, onsets in the recorded WAV
 - **Confidence:** HIGH (these takes) / open (the reporter's late take)
 - **Hardware:** yes - TI2 Desktop, macOS 27.2.1, v0.8.48-rc5
+
+### E696
+
+#41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at a Play, goes out with device byte 00 and is dropped by a Virus whose Device ID is not 1 (byte 00). Not yet confirmed on the
+reporter's Snow: his Device ID is not known, our log does not show it.
+(1) His files of 12-30 (empty project as we asked; Init, arpeggiator Up, pattern 2, 1/8, click on the same bus). The WAV is a 120 BPM take: click at 0.0 ms, every arpeggio step from beat 3 on 62.46 ms late (62.2 before) for 7.5 bars.
+The video's sound (126 BPM): while recording each step 59.3 to 59.6 ms after the click; the playback of the same take on the click. 3 clock ticks are 62.5 ms at 120 and 59.5 ms at 126 BPM; his reported latency (2816 frames, 58.7 ms) is another number.
+(2) Why 3: his late takes start at beat -7.877 (E694), so the first F8 is tick 3 of its sixteenth and vv = 3. F2 alone can only say the sixteenth. His good starts (-0.015, -8.015) have vv = 0, where losing the message changes nothing.
+(3) DSP, static: the SysEx header's device state (TI2 0x525d3) goes on if the byte is 0x10 or more, if the Virus' own ID (Y:$482ed, set by global 0x5D) is 0x10 or more, or if both are equal; else the message is dropped. The Snow image has the
+same check, the same F2 and 0x23 handlers (0x5409a) and the same clock follower. The original sends 00 too, from a fixed template (Virus Control.dll 0x1801c6820; no reference that writes the byte found), so by reading it has the same fault. It is the only
+SysEx of ours with 00; all others, the ping on the same path included, use 0x10.
+(4) Simulated Snow (virus-ti-sim eccdf00, the user's vti_snow.bin), plug-in 614f68db, 120 BPM, block 256, C4 held from beat -0.1, steps after the first against the grid less the reported latency; "0x10" = the same binary with that one byte changed:
+Device ID 1, start -7.877: 0.0 ms, with 0x10 0.0. Device ID 2, start -7.877: 62.5 ms late at every step, with 0x10 0.0. Device ID 2, start -8.015, with 0x10: 0.0. One run each.
+Open: with Device ID 2 the key press itself also sounds (50 to 62 ms before the first step), in the 0x10 run once much louder (peak 24623 against about 3000); not explained. Four runs at once were thrown away: the host fell behind (28 ms kept).
+E694 and E695 could not show it: our TI2 takes the 00. (E694 calls its steps 1/16; its recordings step every 250 ms = 1/8.)
+Also seen: the simulator's redirect only covers /tmp, so a run without its own XDG_RUNTIME_DIR reached the user's real broker (no Virus was on this PC).
+
+- **Date:** 2026-12-31
+- **Pointer:** issue #41 (comment 8217336671); work/e696 (reporter's files, sim.sh, look.py, fw.py, runs; local); native/src/device/transport.h transport_tick
+- **Method:** onsets in the reporter's WAV and video; static reading of vti_2.bin and vti_snow.bin and of the original (REA/Ghidra); simulator runs
+- **Confidence:** HIGH (the 3 ticks; the device check; the simulated runs) / open (that the reporter's Device ID is not 1; a real Virus with another ID)
+- **Hardware:** no
