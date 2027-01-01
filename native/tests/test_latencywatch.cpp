@@ -27,6 +27,34 @@ TEST(latencywatch_a_new_mismatch_is_announced_again)
     CHECK(w.announce(true, 4096, 4608));  // and away again: announced again
 }
 
+// E697: setActive asks it too. A host that stops and starts the plug-in from inside the announcement, before it reads the
+// new latency (or without ever reading it), came back with the old value and got the next announcement, without end
+TEST(latencywatch_a_host_that_restarts_inside_the_announcement_comes_to_rest)
+{
+    struct Host {
+        LatencyWatch w;
+        int64_t read = 4199, now = 3840;
+        int told = 0;
+        void start()
+        {
+            if (w.announce(true, read, now) && ++told < 20)
+                start();
+        }
+    } h;
+    h.start();
+    CHECK_EQ(h.told, 1);
+    h.start(); // the next Play, still not read
+    CHECK_EQ(h.told, 1);
+    h.now = 3648; // another rate: the host hears of it
+    h.start();
+    CHECK_EQ(h.told, 2);
+    h.read = 3648;
+    h.start();
+    h.now = 3840; // read, and back to the first rate: a value told before is told again
+    h.start();
+    CHECK_EQ(h.told, 3);
+}
+
 TEST(latencywatch_logs_each_new_value_the_host_read)
 {
     LatencyWatch w;

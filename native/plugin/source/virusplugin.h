@@ -1158,6 +1158,7 @@ private:
     std::atomic<int64_t> latency_reported_{-1}; // what getLatencySamples last told the host (any thread)
     std::atomic<bool> active_{false};           // between setActive(true) and setActive(false)
     vti::LatencyWatch latency_watch_;           // UI timer: the host's latency right? (#37, E544)
+    vti::LatencyWatch start_watch_;             // setActive: the same question; its own, the timer may still announce (E697)
     void check_latency();
     std::vector<float> rs_src_[6]; // USB 1 L/R, USB 2 L/R, USB 3 L/R
     // takes USB 2 while the host passes no usable Out 2, so Out 1 still plays (out2route.h, #74); one block each,

@@ -8609,3 +8609,20 @@ Also seen: the simulator's redirect only covers /tmp, so a run without its own X
 - **Method:** onsets in the reporter's WAV and video; static reading of vti_2.bin and vti_snow.bin and of the original (REA/Ghidra); simulator runs
 - **Confidence:** HIGH (the 3 ticks; the device check; the simulated runs) / open (the loud key press)
 - **Hardware:** yes, by the reporter (Virus TI Snow, Logic, rc6); not on our own Virus
+
+### E697
+
+A host that restarts the plug-in from inside the latency announcement never came to rest with TI Revive: setActive announced (kLatencyChanged) whenever the latency the host had last read was not the current one. A host that stops and starts
+the plug-in inside restartComponent, before it reads the new value (or never reads it), came back with the old one and got the next announcement. Found with a test host, pretended Virus (no USB), 44.1, 48, 88.2 and 96 kHz, blocks 64, 256, 512
+and 1024, each once answered later and once at once, announcements per start (the test host stops counting after 20):
+(1) before, build of round-0.8.48 on Linux: reads after its restart 21 in all 16 starts answered at once (1 answered later), does not read at all the same, reads before and after its restart 1. Windows (win11 VM, 0.8.48 of
+12-19) the same for "at once"; there a host that never reads and answers later also got 22 at its first start.
+(2) fixed: setActive announces each value once (a LatencyWatch of its own, as the UI timer's). Same test on Linux: at most 1 for all three kinds of host. Not run on Windows with the fix.
+(3) Real hosts: none known that does it. Ableton Live 11.3.43 (win11 VM, pretended Virus) at 44.1, 48 and 96 kHz, rate and buffer changed while loaded: two announcements at a 48 kHz load (the change, the one of E546), no loop.
+At the first start the Linux test host keeps the old value (3990, the plug-in says 3648), with and without the fix: the announcement after the connection comes from the UI timer, which needs the host's run loop, and this host has none.
+
+- **Date:** 2027-01-01
+- **Pointer:** native/plugin/source/virusplugin.cpp setActive, native/src/device/latencywatch.h; work/e697 (rt2.sh, outputs; local)
+- **Method:** VST3 test host against the built plug-in, before and after; unit test
+- **Confidence:** HIGH (the loop with such a host, the fix on Linux) / open (whether any DAW behaves so)
+- **Hardware:** no (pretended Virus)

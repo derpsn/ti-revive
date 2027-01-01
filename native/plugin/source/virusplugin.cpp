@@ -1894,9 +1894,10 @@ tresult PLUGIN_API VirusPlugin::setActive(TBool state)
     const tresult res = SingleComponentEffect::setActive(state);
     active_ = state != 0;
     // the host read a latency before that is no longer right (the resampler's look-ahead and the rate's share of the
-    // frame constants change with the Virus' rate): it asks again
-    if (state && latency_before >= 0 &&
-        latency_before != (int64_t)std::lround(latency_frames() * rate_ / virus_rate()) && componentHandler)
+    // frame constants change with the Virus' rate): it asks again. Each value once: a host that restarts the plug-in from
+    // inside the announcement, before it reads the new one, comes back here with the old one and would never end (E697)
+    if (start_watch_.announce(state != 0, latency_before, std::lround(latency_frames() * rate_ / virus_rate())) &&
+        componentHandler)
         componentHandler->restartComponent(kLatencyChanged);
     return res;
 }
