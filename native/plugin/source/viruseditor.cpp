@@ -2063,6 +2063,33 @@ public:
         }
         if (options_) // not to a host that scrolls its own window with it
             event.consumed = true;
+        else if (!help_ && info_ == vti::InfoStart::None) {
+            const Hit h = renderer_.hit_test((int)event.mousePosition.x, (int)event.mousePosition.y);
+            if (h.element && (h.element->type.find("Knob") != std::string::npos ||
+                              h.element->type.find("Slider") != std::string::npos) &&
+            renderer_.param_active(h.element->get("Parameter"), h.part)) {
+                knob_wheel(h, event);
+                event.consumed = true;
+            }
+        }
+    }
+    // the wheel over the hovered knob/slider: nudges its value, the drag's full range over 100 notches (the part of
+    // a notch not yet a step accumulates; a classic notch always moves, even a range of a few steps)
+    void knob_wheel(const Hit &h, const MouseWheelEvent &event)
+    {
+        const std::string &param = h.element->get("Parameter");
+        const std::string target = plugin_->softknob_target(param, h.part);
+        const Parameter *p = plugin_->conditions().find(target.empty() ? param : target);
+        const int lo = p ? p->min : 0, hi = p ? p->max : 127;
+        wheel_acc_ += event.deltaY * std::max((hi - lo) / 100.0, 1.0);
+        const int steps = (int)wheel_acc_;
+        wheel_acc_ -= steps;
+        const int cur = plugin_->ui_value(param, h.part);
+        const int v = std::max(lo, std::min(hi, cur + steps));
+        if (v != cur) {
+            plugin_->ui_set(param, h.part, v);
+            invalid();
+        }
     }
     // a drag VSTGUI breaks off (the window lost the mouse): no mouse up follows, so the drag's host gesture stayed
     // open until the next click and Logic kept the parameter as touched (#37: one lane froze in Read). Nothing drops.
@@ -3740,6 +3767,7 @@ private:
     }
     bool ring_grab_ = false;   // this drag holds a ring knob's dot (ringdrag.h)
     DragSend drag_sent_;       // a drag sends a value once, not on every mouse move (dragsend.h)
+    double wheel_acc_ = 0;     // wheel movement not yet a step of it (resets with the control)
     void drag_set(const std::string &path, int part, int value)
     {
         if (drag_sent_.changed(path, part, value)) {
