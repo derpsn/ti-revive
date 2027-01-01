@@ -99,6 +99,7 @@ bool load_library_file(const std::string &path, PatchLibrary &lib, const std::ve
         } else { // page A only -> upgrade like the original
             m.resize(524, 0);
             m[523] = 0xF7;
+            m[5]   = 0x10;
             if (RemoteDevice::upgrade_single(m, page_b))
                 found.push_back(m);
             else

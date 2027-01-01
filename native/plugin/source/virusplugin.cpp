@@ -4729,7 +4729,7 @@ bool VirusPlugin::load_dump(std::vector<uint8_t> d, int part)
     // addressed to the part's edit buffer first, then upgraded - as an edit-buffer dump it gets the steps up to the
     // current format (12), like the original (0x180083ae0 re-addresses, then 0x1800a0c00 upgrades, E369); a stored
     // patch sent at version 9 was converted by the Virus itself, which dropped the location in bytes 11..12
-    d[7] = 0, d[8] = (uint8_t)part;
+    d[5] = 0x10, d[7] = 0, d[8] = (uint8_t)part;
     RemoteDevice::upgrade_single(d);
     BankDrop::checksums(d);
     // locked sections keep the part's current values, like the original (E378): merged into this one dump
