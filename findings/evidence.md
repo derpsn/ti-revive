@@ -8636,13 +8636,14 @@ keep their byte too.
 (2) Editor on Linux, pretended Virus, a library of three 524-byte dumps with byte 5 = 00, one dragged onto part 2, the saved state read: 0.8.47 holds 00, the new build 0x10, checksums right in both.
 (3) Our TI2 answers bank requests with 0x10 (the four RAM banks of two caches, 128 of 128 each), so its own patches never showed it.
 Fixed for 0.8.48: BankDrop::address and address_part and mark_project_dumps set 0x10 and count it in the checksum; PatchHistory::same leaves the byte out, or importing a file again would make a second copy.
-Open: whether the RAM stores of such dumps were dropped on a real Virus with another ID (by the same check they should be); ylmrx's Device ID.
+Confirmed 2027-01-02 by ylmrx in PR #84: a Virus TI2 Desktop with Device ID 2, "works fine with RC7".
+Open: whether the RAM stores of such dumps were dropped on a real Virus with another ID (by the same check they should be).
 
 - **Date:** 2027-01-02
 - **Pointer:** PR #84; native/src/model/bankdrop.h, native/src/model/state.cpp, native/plugin/source/virusplugin.cpp load_dump; work/e699 (ed.sh, ed2.sh; local)
 - **Method:** reading, unit tests (red first), editor under Xvfb with the old and the new build
-- **Confidence:** HIGH (the byte was kept, and is 0x10 now) / MED (that this is ylmrx's cause: fits E696, their ID is not known)
-- **Hardware:** no (our fix); ylmrx reports the same byte working on their Virus with their own build
+- **Confidence:** HIGH (the byte was kept, and is 0x10 now) / HIGH (that this is ylmrx's cause: their ID is 2, rc7 works there)
+- **Hardware:** yes per user report (ylmrx, TI2 Desktop with Device ID 2, v0.8.48-rc7), not on ours
 
 ### E699
 

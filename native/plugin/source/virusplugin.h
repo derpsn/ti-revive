@@ -534,11 +534,15 @@ public:
     void gesture_begin(uint32_t id, vti::GestureLog::Source s)
     {
         gesture_log_.begin(id, s, now_ms());
+        if (env_debug())
+            vti::errf("gesture begin %u\n", (unsigned)id);
         beginEdit(id);
     }
     void gesture_end(uint32_t id, vti::GestureLog::Source s)
     {
         gesture_log_.end(id, s);
+        if (env_debug())
+            vti::errf("gesture end %u\n", (unsigned)id);
         endEdit(id);
     }
     void hover(const std::string &path, int part); // the control under the mouse on the LCD ("" = none, E353)

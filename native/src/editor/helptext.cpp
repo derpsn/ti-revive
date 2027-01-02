@@ -30,7 +30,8 @@ const Entry ENTRIES[] = {
      "then starts with that release and what is new in it), the MIDI Controller Chart (a PDF: which CC and channel "
      "each Virus parameter sends with the option \"Panel as MIDI controller\"), the website, Report a Problem, "
      "Prepare a Bug Report (saves the logs, then opens GitHub's form with the version filled in: attach the file "
-     "there), the detailed log and Panic (all notes off)."},
+     "there), the detailed log and Panic (all notes off). Knobs and sliders turn by dragging or with the mouse wheel "
+     "over them."},
     // the displays share their parameter with the knob around them: their own notes (help mode looks them up by type)
     {"VirusControl/Filter Display", "Filter display",
      "Shows how the filter shapes the sound: the point is the cutoff (left / right) and the resonance (up / down). "

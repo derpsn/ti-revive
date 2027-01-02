@@ -766,7 +766,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E693](evidence.md#e693) #41, why a live arpeggio could stay late for a whole recording and be right at the next Play: two candidates ... (open; not on hardware)
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 
 ## Timing, stamps, latency, host blocks (276)
 
@@ -1282,7 +1282,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
 - [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 
 ## Access software (Virus Control, Control Center, installer) (275)
 
@@ -1560,7 +1560,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E690](evidence.md#e690) macOS: a file dialog without file types never opens (#82: CHANGE... and ADD FOLDER... on the Control Center's ... (open; not on hardware)
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 
 ## Windows (229)
 
@@ -2375,7 +2375,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E689](evidence.md#e689) How loud the Virus arrives over USB (#80, "sound level is low"): it reaches full scale, there is no fixed ... (open)
 - [E692](evidence.md#e692) #80, the patch "M@trix1000" (TI2 ROM C, program 57; patch volume 117 of 127) is as loud in TI Revive as in ... (open)
 - [E697](evidence.md#e697) A host that restarts the plug-in from inside the latency announcement never came to rest with TI Revive: ... (open; not on hardware)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 
 ## Models: Snow, Polar, Keyboard, TI2 (338)
 
@@ -2715,7 +2715,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
 - [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 - [E699](evidence.md#e699) With a TI and a Snow on one computer each plug-in took the first free Virus in the port order, whatever its ... (open; not on hardware)
 
 ## DAWs (303)
@@ -3258,7 +3258,7 @@ Entries: 696. Marks after an entry: its lowest confidence level when below HIGH,
 - [E694](evidence.md#e694) #41, the reporter's rc5 log read, and its two leads measured with the real arpeggiator of our TI2 (open)
 - [E695](evidence.md#e695) #41 not reproduced in Logic on our Mac with the reporter's start position and settings (v0.8.48-rc5, 126 BPM, ... (open)
 - [E696](evidence.md#e696) #41, cause found on the model: `73 00 23 vv`, the message that puts the Virus' clock inside the sixteenth at ... (open)
-- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump) (MED; not on hardware)
+- [E698](evidence.md#e698) A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump)
 - [E699](evidence.md#e699) With a TI and a Snow on one computer each plug-in took the first free Virus in the port order, whatever its ... (open; not on hardware)
 
 ## Safety (rule 2): sends that can hurt the Virus (76)

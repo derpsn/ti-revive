@@ -468,9 +468,10 @@ int main(int argc, char **argv)
             scan = true;
         else if ((!strcmp(argv[i], "--click") || !strcmp(argv[i], "--drag") || !strcmp(argv[i], "--shot") ||
                   !strcmp(argv[i], "--twice") || !strcmp(argv[i], "--type") || !strcmp(argv[i], "--move") ||
-                  !strcmp(argv[i], "--rclick")) &&
+                  !strcmp(argv[i], "--rclick") || !strcmp(argv[i], "--wheel")) &&
                  i + 1 < argc) {
             // --click x,y@t  --rclick x,y@t (right button)  --drag x,y,dy[,dx]@t  --shot file.ppm@t
+            // --wheel x,y,n@t (n notches up, negative: down)
             Action a{};
             a.kind = !strcmp(argv[i], "--type") ? 'y' : !strcmp(argv[i], "--move") ? 'm' : argv[i][2];
             std::string v = argv[++i];
@@ -1089,6 +1090,17 @@ int main(int argc, char **argv)
                     if (a.kind == 'm') { // hover only
                         XFlush(dpy);
                         printf("move %d,%d at %.1f s\n", a.x, a.y, now);
+                        continue;
+                    }
+                    if (a.kind == 'w') { // X11 sends each notch as a click of button 4 (up) or 5 (down)
+                        for (int k = 0; k < std::abs(a.dy); k++) {
+                            XTestFakeButtonEvent(dpy, a.dy > 0 ? 4 : 5, True, 0);
+                            XTestFakeButtonEvent(dpy, a.dy > 0 ? 4 : 5, False, 0);
+                            XFlush(dpy);
+                            runloop.pump();
+                            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                        }
+                        printf("wheel %d,%d by %d at %.1f s\n", a.x, a.y, a.dy, now);
                         continue;
                     }
                     const unsigned button = a.kind == 'r' ? 3 : 1;

@@ -495,7 +495,7 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
 #### In the editor
 
 - **The LCD shows the control under the mouse** (since 0.8.34), as in the original: its name, its value, the value stored in the patch in brackets, and the part.
-- **The mouse wheel over a knob or slider** (since 0.8.48): the hovered control takes the wheel, as a drag would move it: one step of the control per notch, and a trackpad's fine movement follows too. A greyed or locked control does not take it.
+- **The mouse wheel over a knob or slider** (since 0.8.48): it moves by one step per notch (by ylmrx, #86). Greyed-out controls stay as they are.
 - **The original's start-up page**: "Starting up" with its filling ring while a project opens; "Syncing memory with
   Virus" only when the plug-in really reads banks from the Virus (since 0.8.27). Since 0.8.39 "Starting up" goes straight to "Syncing memory with Virus" when banks have to be read, without the editor in between, as in the original. Then a Welcome page after a new install, or What's New after an update, in the original's style (since 0.8.39, also in the ? menu).
 - **Editor size:** drag the grip in the editor's bottom-right corner (since 0.8.47, both looks; in Logic and

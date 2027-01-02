@@ -1189,6 +1189,8 @@ public:
 #if SMTG_OS_LINUX
             keep_runloop(); // a new instance's setHostContext may have replaced it (E183)
 #endif
+            if (knob_wheel_.rested(now_ms()))
+                end_wheel();
             plugin_->diag_report();
             plugin_->check_ram_files(); // a Control Center restore wrote a RAM bank's cache file (R11-2)
             tick_info();
@@ -1334,6 +1336,7 @@ public:
     }
     bool removed(CView *parent) override
     {
+        end_wheel(); // the timer stops with the view (a skin switch)
         school_note_off();
         school_step_changed(); // the timer stops with the view: "before" must not stay on the part (review)
         school_window_hide(); // the window stays hidden (a skin switch drops the lesson, see school_); it goes at close
@@ -1615,6 +1618,7 @@ public:
 
     void onMouseDownEvent(MouseDownEvent &event) override
     {
+        end_wheel(); // before a drag begins its own gesture: the wheel's rest would end that one
         if (info_ != vti::InfoStart::None) { // only its buttons act, as on the original's Info page
             const int mx = (int)event.mousePosition.x, my = (int)event.mousePosition.y;
             if (info_scroll_.active() && info_track_.contains(mx, my)) { // the scrollbar of a long page (InfoScroll)
@@ -2062,7 +2066,7 @@ public:
             invalid();
             event.consumed = true;
         }
-        if (drag_.element) { // element being dragged inhibit the wheel, avoid conflicting value change
+        if (drag_.element) { // a drag holds a control: the wheel would fight it over the value
             event.consumed = true;
             return;
         }
@@ -2081,8 +2085,7 @@ public:
             }
         }
     }
-    // the wheel over the hovered knob/slider: nudges its value, the drag's full range over 100 notches (the part of
-    // a notch not yet a step accumulates; a classic notch always moves, even a range of a few steps)
+    // the wheel over the hovered knob/slider: one step per notch, one host gesture per turn (knobwheel.h)
     void knob_wheel(const Hit &h, const MouseWheelEvent &event)
     {
         const std::string &param = h.element->get("Parameter");
@@ -2090,11 +2093,20 @@ public:
         const Parameter *p = plugin_->conditions().find(target.empty() ? param : target);
         const int lo = p ? p->min : 0, hi = p ? p->max : 127;
         const int cur = plugin_->ui_value(param, h.part);
+        if (!knob_wheel_.on(param, h.part))
+            end_wheel();
         const int v = std::max(lo, std::min(hi, cur + knob_wheel_.steps(param, h.part, event.deltaY)));
         if (v != cur) {
+            plugin_->ui_drag_begin();
             plugin_->ui_set(param, h.part, v);
+            knob_wheel_.turned(now_ms());
             invalid();
         }
+    }
+    void end_wheel()
+    {
+        if (knob_wheel_.release())
+            plugin_->ui_drag_end();
     }
     // a drag VSTGUI breaks off (the window lost the mouse): no mouse up follows, so the drag's host gesture stayed
     // open until the next click and Logic kept the parameter as touched (#37: one lane froze in Read). Nothing drops.

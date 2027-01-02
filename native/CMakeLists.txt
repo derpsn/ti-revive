@@ -357,6 +357,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_keys_to_host
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh keys $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
+    add_test(NAME gui_knob_wheel
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh wheel $<TARGET_FILE:nativehost>
+                     $<TARGET_FILE_DIR:VirusTINative>/../..)
     add_test(NAME gui_skin_switch
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh skin $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../.. ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_pages.py)
@@ -382,7 +385,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME gui_editor_reopen
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_test.sh reopen $<TARGET_FILE:nativehost>
                      $<TARGET_FILE_DIR:VirusTINative>/../..)
-    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_skin_switch gui_resize_grip gui_keys_to_host PROPERTIES SKIP_RETURN_CODE 77
+    set_tests_properties(gui_duplicate_editors gui_controlcenter_close gui_editor_reopen gui_pages_after_resize gui_skin_switch gui_resize_grip gui_keys_to_host gui_knob_wheel PROPERTIES SKIP_RETURN_CODE 77
                          TIMEOUT 120)
 endif()
 

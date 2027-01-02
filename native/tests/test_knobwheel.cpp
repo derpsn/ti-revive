@@ -6,13 +6,13 @@ using namespace vti;
 TEST(knobwheel_up_makes_steps_down_makes_negative)
 {
     KnobWheel w;
-    CHECK(w.steps("Filter 1/Cutoff", 0, 1.0) == 1); // 25 << 100, makes a step
+    CHECK(w.steps("Filter 1/Cutoff", 0, 1.0) == 1);
     CHECK(w.steps("Filter 1/Cutoff", 0, 1.0) == 1);
     CHECK(w.steps("Filter 1/Cutoff", 0, -1.0) == -1);
     CHECK(w.steps("Filter 1/Cutoff", 0, -1.0) == -1);
 }
 
-TEST(knobwheel_one_notch_makes_one_step) // every range: no scaling (all control are in 7 bits range)
+TEST(knobwheel_one_notch_makes_one_step) // 100 notches, 100 steps: none lost, none doubled
 {
     KnobWheel w;
     int steps = 0;
@@ -62,4 +62,37 @@ TEST(knobwheel_the_remainder_keeps_its_direction) // down first, then up: the re
     CHECK(w.steps("Filter 1/Cutoff", 0, -0.6) == -1); // -1.2: one step down, -0.2 left
     CHECK(w.steps("Filter 1/Cutoff", 0, 0.6) == 0); // -0.2 + 0.6: not yet a step
     CHECK(w.steps("Filter 1/Cutoff", 0, 0.6) == 1); // to zero, then one step up
+}
+
+// The host gesture: every notch was a beginEdit + performEdit + endEdit of its own, so a host in Touch mode read its
+// lane back between two notches and the knob jumped (as drags once did, editgestures.h). A turn is one gesture.
+TEST(knobwheel_a_turn_is_held_until_the_wheel_rests)
+{
+    KnobWheel w;
+    CHECK(!w.rested(1000000)); // never turned: nothing to end
+    w.turned(1000);
+    CHECK(!w.rested(1000 + KnobWheel::REST_MS - 1));
+    w.turned(1300); // the next notch: the wait starts again
+    CHECK(!w.rested(1000 + KnobWheel::REST_MS));
+    CHECK(w.rested(1300 + KnobWheel::REST_MS));
+}
+
+TEST(knobwheel_a_turn_ends_once) // a second endEdit without a beginEdit confuses hosts
+{
+    KnobWheel w;
+    CHECK(!w.release());
+    w.turned(1000);
+    CHECK(w.release());
+    CHECK(!w.release());
+    CHECK(!w.rested(1000000));
+}
+
+TEST(knobwheel_knows_the_control_it_is_on) // another control or part: the first one's gesture must end before
+{
+    KnobWheel w;
+    CHECK(!w.on("Filter 1/Cutoff", 0));
+    w.steps("Filter 1/Cutoff", 0, 1.0);
+    CHECK(w.on("Filter 1/Cutoff", 0));
+    CHECK(!w.on("Filter 1/Cutoff", 1));
+    CHECK(!w.on("Filter 2/Cutoff", 0));
 }

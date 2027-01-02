@@ -9,6 +9,7 @@
 #   gui_test.sh skin NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the skin switched live in the Options window and back
 #   gui_test.sh keys NATIVEHOST PLUGIN.vst3        keys the editor does not use reach the host (space = play/stop, E673)
 #   gui_test.sh grip NATIVEHOST PLUGIN.vst3 GUI_PAGES.PY    the resize grip asks the host for the size, both skins (#37)
+#   gui_test.sh wheel NATIVEHOST PLUGIN.vst3       the mouse wheel turns the knob under it, one host gesture per turn (#86)
 set -u
 command -v xvfb-run >/dev/null 2>&1 || { echo "xvfb-run not installed: skipped"; exit 77; }
 mode=$1
@@ -189,6 +190,32 @@ keys)
     grep -q "^space handed down" "$out" || fail "no key was handed down"
     n=$(grep -c "^host key space$" "$out")
     [ "$n" -eq 1 ] || fail "a key the host handed down came back $n times, not once"
+    ;;
+wheel)
+    # #86: each notch over a knob is one step. All notches of one turn are one host gesture (a gesture per notch made
+    # a knob jump in Touch mode); it ends when the wheel rests or goes to another control. Filter page, Modern look:
+    # the cutoff ring, at once the resonance knob beside it, then the cutoff again after a pause. The last move only
+    # makes VSTGUI read a notch still waiting in its X queue. stderr (the trace) has its own file: no mixed lines.
+    plugin=$(cd "$2" && pwd)
+    XDG_RUNTIME_DIR="$norun" VTI_NATIVE_DEBUG=1 VTI_NATIVE_STDERR=1 VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
+        VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor \
+        --click 438,24@4 --wheel 285,160,-5@4.5 --wheel 428,115,3@4.6 --move 428,116@4.9 --wheel 285,160,2@5.8 \
+        --move 285,161@6.1 --seconds 7 2>"$out" >"$norun/host"
+    rc=$?
+    if grep -q "cannot read .*Access Music" "$out"; then
+        cat "$out"
+        echo "no Access files (the editor needs them, e.g. CI): skipped"
+        exit 77
+    fi
+    cat "$norun/host" >>"$out"
+    [ $rc -eq 0 ] || fail "nativehost exited with $rc"
+    isolated
+    # (Filter 1's resonance moves Filter 2's along: two parameters, two gestures)
+    got=$(grep -o -e "^gesture begin" -e "^gesture end" -e "^ui_set Filter 1/[A-Z][a-z]* part 0 = [0-9]*" "$out" |
+        sed 's/^gesture //; s/^ui_set Filter 1.//; s/ part 0 = /:/' | tr '\n' ' ')
+    want="begin Cutoff:126 Cutoff:125 Cutoff:124 Cutoff:123 Cutoff:122 end begin Resonance:1 begin Resonance:2 Resonance:3 end end \
+begin Cutoff:123 Cutoff:124 end "
+    [ "$got" = "$want" ] || fail "wheel: got '$got', wanted '$want'"
     ;;
 skin)
     # The Options window's Skin row replaces the editor's view from inside its own timers (retire / rebuild_view in
