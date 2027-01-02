@@ -250,6 +250,19 @@ TEST(state_project_dumps_marked_elib)
     CHECK(recs[3] == Bytes({0xB0, 7, 100}));
 }
 
+// E698: a project saved with an old library's patch keeps that file's Device ID: another Virus would drop the part
+TEST(state_project_dumps_any_device_id)
+{
+    std::vector<Bytes> recs = {single(0, 4)};
+    recs[0][5] = 0x00;
+    CHECK_EQ(mark_project_dumps(recs), 1);
+    CHECK_EQ(recs[0][5], 0x10);
+    unsigned a = 0;
+    for (int b = 5; b < 265; b++)
+        a += recs[0][b];
+    CHECK_EQ(recs[0][265], a & 0x7F);
+}
+
 // R8-6: the original removes page 0x6F parameter 0x7E (Input/Atomizer) records at load
 TEST(state_input_atomizer_records_dropped)
 {

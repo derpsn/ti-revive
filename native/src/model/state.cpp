@@ -80,6 +80,7 @@ int mark_project_dumps(std::vector<std::vector<uint8_t>> &recs)
         if (r.size() == 524 && r[0] == 0xF0 && r[1] == 0x00 && r[2] == 0x20 && r[3] == 0x33 && r[4] == 0x01 &&
             r[6] == 0x10) {
             set_patch_origin(r, 0, 0, false);
+            r[5] = BankDrop::ANY_DEVICE; // an old library's patch in the project (E698)
             BankDrop::checksums(r);
             n++;
         }

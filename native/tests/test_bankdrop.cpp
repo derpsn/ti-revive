@@ -70,6 +70,31 @@ TEST(bankdrop_single)
     CHECK(drop.can_undo());
 }
 
+// PR #84, E698: a library file keeps the Device ID of the Virus it came from; a Virus with another one drops the dump.
+// Every dump we address, the ones an undo writes back included, goes to any Device ID (0x10)
+TEST(bankdrop_any_device_id)
+{
+    BankDrop drop;
+    auto src = patch("Old", 0);
+    src[5] = 0x00;
+    BankDrop::checksums(src);
+    auto ram = ram_bank(0);
+    ram[3][5] = 0x04;
+    BankDrop::checksums(ram[3]);
+    auto w = drop.drop({src}, 0, 3, ram);
+    CHECK(w.size() == 1);
+    CHECK_EQ(w[0].dump[5], 0x10);
+    CHECK(checksums_ok(w[0].dump)); // byte 5 is part of the sum
+    auto u = drop.take_undo();
+    CHECK(u.size() == 1);
+    CHECK_EQ(u[0].dump[5], 0x10);
+    CHECK(checksums_ok(u[0].dump));
+
+    BankDrop::address_part(src, 5); // a load onto part 6
+    CHECK_EQ(src[5], 0x10);
+    CHECK(src[7] == 0 && src[8] == 5 && checksums_ok(src));
+}
+
 // nine patches onto slot 8 (E294 (3)): consecutive slots in the given order; RAM D = bank byte 4
 TEST(bankdrop_several_consecutive)
 {

@@ -72,13 +72,14 @@ public:
         return n;
     }
 
-    // the same patch from another place: everything but bank/program (7, 8) and the checksums (265, 522)
+    // the same patch from another place: everything but the Device ID (5), bank/program (7, 8) and the checksums
+    // (265, 522)
     static bool same(const Patch &a, const Patch &b)
     {
         if (a.size() != b.size())
             return false;
         for (size_t i = 0; i < a.size(); i++)
-            if (i != 7 && i != 8 && i != 265 && i != 522 && a[i] != b[i])
+            if (i != 5 && i != 7 && i != 8 && i != 265 && i != 522 && a[i] != b[i])
                 return false;
         return true;
     }

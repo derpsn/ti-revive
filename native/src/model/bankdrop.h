@@ -1,8 +1,9 @@
 // bankdrop.h - patches dragged from one browser pane onto a RAM slot of the other, like the original (E294): each
 // source dump goes into the next slot from the drop target on, in order, cut at the bank's end, without asking; the
 // original changes nothing but bank/program (bytes 7, 8) and the checksums (bytes 10..12, the patch's origin, stay
-// as in the source). "Undo last operation" writes back what the last drop overwrote; used again it puts the drop
-// back, and so on - the original toggles within its last operation (E295). Plus the browser's
+// as in the source); ours also sets the Device ID (byte 5, E698). "Undo last operation" writes back what the last
+// drop overwrote; used again it puts the drop back, and so on - the original toggles within its last operation
+// (E295). Plus the browser's
 // selection (click, Shift range, Ctrl toggle). Patches are 524-byte single dumps. Header only. Not thread safe: the
 // caller locks.
 #pragma once
@@ -26,6 +27,9 @@ public:
         Patch dump;
     };
     static constexpr int BANKS = 4, SLOTS = 128;
+    // the Device ID byte every Virus takes: a library file keeps the ID of the Virus it came from, and one with another
+    // ID drops the dump - the name changed, the sound did not (PR #84, E698)
+    static constexpr uint8_t ANY_DEVICE = 0x10;
 
     static bool is_single(const Patch &d)
     {
@@ -37,7 +41,15 @@ public:
     {
         if (d.size() != 524) // no single dump (a damaged library entry): left as it is
             return;
-        d[7] = (uint8_t)(bank + 1), d[8] = (uint8_t)slot;
+        d[5] = ANY_DEVICE, d[7] = (uint8_t)(bank + 1), d[8] = (uint8_t)slot;
+        checksums(d);
+    }
+    // address a single dump to the edit buffer of `part` (0..15): bank byte 0
+    static void address_part(Patch &d, int part)
+    {
+        if (d.size() != 524)
+            return;
+        d[5] = ANY_DEVICE, d[7] = 0, d[8] = (uint8_t)part;
         checksums(d);
     }
     // the patch with another name (10 characters; printable ASCII, the rest spaces), nothing else changed but the

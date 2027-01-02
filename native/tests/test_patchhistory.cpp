@@ -67,3 +67,14 @@ TEST(patchhistory_ten_entries)
     CHECK(names.size() == PatchHistory::MAX && names.front() == "P11" && names.back() == "P2");
     CHECK(h.loaded(16, patch("x"), patch("y")) == false); // parts 0..15
 }
+
+// E698: the Device ID says which Virus a dump is for, not what it sounds like: a library edited here (0x10) and the
+// file it came from (0x00) are the same patches, or importing the file again makes a copy "Name 2"
+TEST(patchhistory_same_ignores_device_id)
+{
+    std::vector<uint8_t> a(524, 1), b = a;
+    b[5] = 0x10;
+    CHECK(PatchHistory::same(a, b));
+    b[9] = 2;
+    CHECK(!PatchHistory::same(a, b));
+}
