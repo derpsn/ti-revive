@@ -195,12 +195,14 @@ wheel)
     # #86: each notch over a knob is one step. All notches of one turn are one host gesture (a gesture per notch made
     # a knob jump in Touch mode); it ends when the wheel rests or goes to another control. Filter page, Modern look:
     # the cutoff ring, at once the resonance knob beside it, then the cutoff again after a pause. The last move only
-    # makes VSTGUI read a notch still waiting in its X queue. stderr (the trace) has its own file: no mixed lines.
+    # makes VSTGUI read a notch still waiting in its X queue. The trace (stderr) gets its own file
+    # inside xvfb-run: older ones (CI, Ubuntu 22.04) send both to stdout, and the skip below missed its line (rc8).
     plugin=$(cd "$2" && pwd)
     XDG_RUNTIME_DIR="$norun" VTI_NATIVE_DEBUG=1 VTI_NATIVE_STDERR=1 VTI_NATIVE_ZOOM=1 VTI_NATIVE_FAKE_PRESENT=1 \
-        VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" "$1" "$plugin" --editor \
+        VTI_SKIN_MODERN=1 VTI_NO_SETUP_TIPS=1 timeout 60 xvfb-run -a -s "-screen 0 1900x1100x24" \
+        sh -c 'err=$1; shift; exec "$@" 2>"$err"' sh "$out" "$1" "$plugin" --editor \
         --click 438,24@4 --wheel 285,160,-5@4.5 --wheel 428,115,3@4.6 --move 428,116@4.9 --wheel 285,160,2@5.8 \
-        --move 285,161@6.1 --seconds 7 2>"$out" >"$norun/host"
+        --move 285,161@6.1 --seconds 7 >"$norun/host"
     rc=$?
     if grep -q "cannot read .*Access Music" "$out"; then
         cat "$out"
