@@ -197,6 +197,7 @@ public:
     void note_processed(int64_t ms);
     int64_t processed_ms() const { return processed_ms_.load(std::memory_order_relaxed); } // -1 = none yet
     int preferred_slot() const { return slot_pref_.load(); }
+    vti::SlotModel want_model = vti::SlotModel::Ti; // the plug-in's own model (#80); before start()
     // the slot where a Virus answered this instance (0 = none yet, or given up): what a project keeps
     int found_slot() const { return found_slot_.load(); }
     // the Virus the project was saved with (setState): taken when free, also by switching over from another one
@@ -334,6 +335,8 @@ private:
     // runs in the same process), so the guard lives here; macOS/Linux brokers also give it to one client only.
     // Several Viruses (#45): one claim per Virus, i.e. per broker slot (slotpick.h); with one Virus as before.
     bool claim_owner();
+    // the slot for this instance, `mine` counted as free: a free Virus of its own model first (#80); asks the brokers
+    int slot_wanted(int mine);
     void release_owner();
     std::atomic<bool> owner_{false}; // this instance holds a claim (worker writes, leave_virus reads)
     std::atomic<int64_t> processed_ms_{-1}; // note_processed: the last block the DAW processed (-1 = none yet)

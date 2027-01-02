@@ -216,13 +216,55 @@ bool DeviceOut::yield_due() const
     return vti::slot_yield(ago(mine), ago(other));
 }
 
+// the model from the USB descriptors: bcdDevice 0x100 = TI (Snow if the product string says so), 0x300 = TI2.
+// `control` is Broker::control or DeviceOut::control; false: no answer
+template <class Control> static bool read_model(Control control, VirusModel &model)
+{
+    uint8_t dd[18] = {0}, sd[256] = {0};
+    if (control(0x80, 6, 0x0100, 0, dd, sizeof dd) < 14)
+        return false;
+    const uint16_t bcd = (uint16_t)(dd[12] | dd[13] << 8);
+    std::string product;
+    const int n = dd[15] ? control(0x80, 6, (uint16_t)(0x0300 | dd[15]), 0x0409, sd, 255) : -1;
+    for (int i = 2; i + 1 < n; i += 2)
+        product += (char)sd[i];
+    model = bcd >= 0x300 ? VirusModel::TI2 : product.find("Snow") != std::string::npos ? VirusModel::Snow : VirusModel::TI;
+    vti::errf("Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
+    return true;
+}
+
+int DeviceOut::slot_wanted(int mine)
+{
+    bool taken[VTI_SLOTS_MAX];
+    {
+        std::lock_guard<std::mutex> g(g_owner_mu);
+        for (int i = 0; i < VTI_SLOTS_MAX; i++)
+            taken[i] = g_owner[i] != nullptr && i != mine - 1;
+    }
+    return vti::slot_for_model(taken, VTI_SLOTS_MAX, slot_pref_, want_model, [this](int s) {
+        // a connection of its own, not under the plug-in's name: it reads the descriptor and never owns the Virus
+        // (owner.h), so another program's plug-in on that Virus is not disturbed
+        vti::Broker b;
+        std::string err;
+        VirusModel m;
+        b.set_name("TI Revive model check");
+        b.set_slot(s);
+        if (stop_ || !b.open(err) || !b.device_present() ||
+            !read_model([&b](auto... a) { return b.control(a...); }, m))
+            return vti::SlotModel::None;
+        return m == VirusModel::Snow ? vti::SlotModel::Snow : vti::SlotModel::Ti;
+    });
+}
+
 bool DeviceOut::claim_owner()
 {
+    // only before the slots are gone through one by one (tried_), and outside the lock: an empty slot takes ~1 s
+    const int want = tried_ ? 0 : slot_wanted(0);
     std::lock_guard<std::mutex> g(g_owner_mu);
     bool taken[VTI_SLOTS_MAX];
     for (int i = 0; i < VTI_SLOTS_MAX; i++)
         taken[i] = g_owner[i] != nullptr;
-    const int s = vti::slot_choose(taken, VTI_SLOTS_MAX, slot_pref_, tried_);
+    const int s = vti::slot_choose(taken, VTI_SLOTS_MAX, want ? want : slot_pref_.load(), tried_);
     if (s) {
         g_owner[s - 1] = this;
         broker_.set_slot(s);
@@ -746,12 +788,7 @@ void DeviceOut::run()
     while (!stop_) {
         if (reslot_.exchange(false) && owner_ && slot_pref_ >= 1 && slot_pref_ <= VTI_SLOTS_MAX &&
             slot_ != slot_pref_) { // the project's Virus (#45): move over when no other instance has it
-            bool is_free;
-            {
-                std::lock_guard<std::mutex> g(g_owner_mu);
-                is_free = !g_owner[slot_pref_ - 1];
-            }
-            if (is_free) {
+            if (slot_wanted(slot_) == slot_pref_) { // not onto a Virus of the other model (#80)
                 log("Virus TI native: the project used Virus %d - switching over from Virus %d\n", slot_pref_.load(),
                     slot_.load());
                 lose_broker();
@@ -1562,6 +1599,7 @@ tresult PLUGIN_API VirusPlugin::initialize(FUnknown *context)
         a_now_ = timing_a_;
     }
     out_ = std::make_unique<DeviceOut>();
+    out_->want_model = type_ == DeviceType::Snow ? vti::SlotModel::Snow : vti::SlotModel::Ti;
     out_->lead = lead();
     out_->stamp_floor = !timing_classic_;
     out_->live_notes = live_notes_;
@@ -4004,20 +4042,9 @@ void VirusPlugin::load_banks()
 
 int VirusPlugin::load_rom_banks()
 {
-    // the model decides the firmware image: bcdDevice 0x100 = TI (Snow if the product string says so), 0x300 = TI2
-    VirusModel model = VirusModel::TI2;
-    uint8_t dd[18] = {0};
-    if (out_ && out_->control(0x80, 6, 0x0100, 0, dd, sizeof dd) >= 14) {
-        uint16_t bcd = (uint16_t)(dd[12] | dd[13] << 8);
-        std::string product;
-        uint8_t sd[256] = {0};
-        int n = dd[15] ? out_->control(0x80, 6, (uint16_t)(0x0300 | dd[15]), 0x0409, sd, 255) : -1;
-        for (int i = 2; i + 1 < n; i += 2)
-            product += (char)sd[i];
-        model = bcd >= 0x300 ? VirusModel::TI2 : product.find("Snow") != std::string::npos ? VirusModel::Snow : VirusModel::TI;
+    VirusModel model = VirusModel::TI2; // decides the firmware image
+    if (out_ && read_model([this](auto... a) { return out_->control(a...); }, model))
         model_ = model == VirusModel::TI2 ? 0 : model == VirusModel::TI ? 1 : 2;
-        vti::errf("Virus TI native: device bcdDevice %04x \"%s\"\n", bcd, product.c_str());
-    }
     std::string err;
     auto roms = vti::load_rom_banks(firmware_path(files_ ? files_->source() : std::string()), model, err);
     if (roms.empty())

@@ -157,3 +157,45 @@ TEST(core_audio_refused_only_for_error_35)
     CHECK(!vti::core_audio_refused("1 Virus audio device, taken for Virus 1; start failed (350)"));
     CHECK(!vti::core_audio_refused(""));
 }
+
+// #80: a TI and a Snow on one computer. "TI Revive (Snow)" loaded first took the TI, and the TI plug-in the Snow
+TEST(slotpick_each_plugin_takes_its_own_model)
+{
+    using M = vti::SlotModel;
+    int asked = 0;
+    std::vector<M> there = {M::Ti, M::Snow};
+    auto model = [&](int s) { return asked++, s <= (int)there.size() ? there[(size_t)s - 1] : M::None; };
+    bool taken[4] = {false, false, false, false};
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Snow, model), 2); // loaded first
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Ti, model), 1);
+    taken[1] = true; // the Snow plug-in has its Snow: the TI plug-in asks slot 1 only
+    asked = 0;
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Ti, model), 1);
+    CHECK_EQ(asked, 1);
+    taken[1] = false;
+    CHECK_EQ(vti::slot_for_model(taken, 4, 2, M::Ti, model), 1); // a project saved with the two swapped
+    there = {M::Snow, M::Ti};                                    // the other port order
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Snow, model), 1);
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Ti, model), 2);
+}
+
+TEST(slotpick_a_lone_virus_serves_either_plugin)
+{
+    using M = vti::SlotModel;
+    int asked = 0;
+    std::vector<M> there = {M::Snow};
+    auto model = [&](int s) { return asked++, s <= (int)there.size() ? there[(size_t)s - 1] : M::None; };
+    bool taken[4] = {false, false, false, false};
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Ti, model), 1); // a Snow in the TI plug-in, as before
+    CHECK_EQ(asked, 2);                                          // slot 2 is empty: 3 and 4 are not asked (1 s each)
+    there = {M::Ti, M::Ti};
+    CHECK_EQ(vti::slot_for_model(taken, 4, 2, M::Ti, model), 2); // two of a kind: the project's own
+    taken[0] = true;
+    there = {M::Ti, M::Ti, M::Snow};
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Snow, model), 3);
+    there = {M::None};
+    taken[0] = false;
+    CHECK_EQ(vti::slot_for_model(taken, 4, 3, M::Ti, model), 3); // nothing there: as slot_choose, the worker goes on
+    taken[0] = taken[1] = taken[2] = taken[3] = true;
+    CHECK_EQ(vti::slot_for_model(taken, 4, 0, M::Ti, model), 0);
+}

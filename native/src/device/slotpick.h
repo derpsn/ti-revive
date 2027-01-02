@@ -31,6 +31,34 @@ inline int slot_choose(const bool *taken, int n, int preferred, unsigned tried)
     return 0;
 }
 
+// #80 (E699): which model a slot's Virus is, from its USB descriptor; None = no Virus there (or no answer)
+enum class SlotModel { None, Ti, Snow };
+
+// the slot a new instance takes, before it claims one: like the original, a free Virus of the plug-in's own model goes
+// first (E553), also over the project's slot - a slot is a place in the port order, and a project saved with the two
+// swapped is put right. `model(s)` asks slot s (up to ~1 s for an empty one), so it is asked no more than needed. No
+// Virus of that model free: slot_choose's answer, so a lone Virus is used by either plug-in as before.
+template <class Model>
+inline int slot_for_model(const bool *taken, int n, int preferred, SlotModel want, Model model)
+{
+    const int first = slot_choose(taken, n, preferred, 0);
+    if (!first)
+        return 0;
+    const SlotModel m = model(first);
+    if (m == SlotModel::None || m == want)
+        return first;
+    for (int s = 1; s <= n; s++) {
+        if (s == first || taken[s - 1])
+            continue;
+        const SlotModel k = model(s);
+        if (k == want)
+            return s;
+        if (k == SlotModel::None) // the slots are numbered without gaps (devslot.h): none behind it either
+            break;
+    }
+    return first;
+}
+
 // waiting with slots given up: after SLOT_RETRY_MS they are tried again (a Virus plugged in later, a program that let
 // its Virus go)
 inline bool slot_retry_due(unsigned tried, int waited_ms) { return tried && waited_ms >= SLOT_RETRY_MS; }
