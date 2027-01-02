@@ -54,7 +54,8 @@ const Entry ENTRIES[] = {
      "behind the handle on the TI, as its own thin bar in the part strip on the Snow."},
     {"Single Patch Name/Name", "Patch name",
      "The name of the part's current patch. Double-click to rename it; drag it onto another part strip to copy "
-     "the whole patch there."},
+     "the whole patch there, or onto a position of a RAM bank or personal library in the browser to save it there "
+     "(it replaces what is there; right-click for \"Undo last operation\")."},
     {"Browser/Selected Bank", "Patch browser",
      "The banks of the Virus (RAM and ROM) and your patch libraries. Click a patch to select it, double-click to "
      "load it into the current part, or drag it onto a part strip. A RAM bank marked \"(not checked)\" could not be "

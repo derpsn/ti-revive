@@ -4957,6 +4957,15 @@ bool VirusPlugin::drop_to_library(int src_bank, const std::vector<int> &programs
     });
 }
 
+bool VirusPlugin::part_to_library(int part, int library, int slot)
+{
+    back_to_edit(part); // as SAVE: a compare shows the stored patch, the edited one is meant
+    const std::vector<uint8_t> d = part_dump(part);
+    return edit_library(library, "part's patch dropped", [&](const LibraryEdit::Lib &l) {
+        return LibraryEdit::drop(l, {d}, slot);
+    });
+}
+
 bool VirusPlugin::swap_in_library(int library, const std::vector<int> &programs, int slot)
 {
     return edit_library(library, "swap", [&](const LibraryEdit::Lib &l) { return LibraryEdit::swap(l, programs, slot); });

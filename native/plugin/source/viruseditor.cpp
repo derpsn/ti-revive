@@ -2114,10 +2114,13 @@ public:
             else if (dnd_prog_ >= 0 && t.element && t.element->type == "PatchBrowser")
                 drop_on_browser(t, x, y);
             else if (drag_.element->type == "NameEdit" && t.element && t.element->type == "PatchBrowser") {
-                // a part's patch dropped on a RAM slot: stored there, like SAVE (the original's Tutorial)
+                // a part's patch dropped on a RAM slot: stored there, like SAVE (the original's Tutorial); on a personal
+                // library's position: written into its file, as a drop from the other pane (#37)
                 const int bank = plugin_->ui_value(t.element->get("Parameter"), -1), slot = EditorRenderer::browser_entry(t, x, y);
                 if (bank >= 0 && bank < 4 && slot >= 0)
                     plugin_->store_patch(drag_.part, bank, slot);
+                else if (is_library(bank) && slot >= 0)
+                    plugin_->part_to_library(drag_.part, bank - VirusPlugin::LIB_BASE, slot);
             }
             dnd_ = false;
         }
@@ -4220,7 +4223,7 @@ private:
     static bool is_library(int bank) { return bank >= VirusPlugin::LIB_BASE && bank != VirusPlugin::SEARCH_BANK; }
 
     // while dragging: the dragged browser entries and the slot under the cursor (if it takes the drop) drawn
-    // highlighted like the original's (E298 (L7)); a part's patch name only highlights its RAM target slot
+    // highlighted like the original's (E298 (L7)); a part's patch name only highlights its target slot
     void drag_highlight(int x, int y)
     {
         std::map<int, std::set<int>> hl;
@@ -4232,8 +4235,7 @@ private:
         Hit t = renderer_.hit_test(x, y);
         if (t.element && t.element->type == "PatchBrowser") {
             const int bank = plugin_->ui_value(t.element->get("Parameter"), -1), slot = EditorRenderer::browser_entry(t, x, y);
-            const bool ram = bank >= 0 && bank < 4;
-            if (slot >= 0 && (ram || (from_browser && is_library(bank))))
+            if (slot >= 0 && ((bank >= 0 && bank < 4) || is_library(bank)))
                 hl[bank].insert(slot);
         }
         if (hl != renderer_.highlighted) {

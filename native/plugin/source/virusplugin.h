@@ -632,6 +632,7 @@ public:
     bool downloading() const { return downloading_.load(); }
     // personal libraries in the browser (E297, E298): files only, undoable like the RAM operations
     bool drop_to_library(int src_bank, const std::vector<int> &programs, int library, int slot);
+    bool part_to_library(int part, int library, int slot); // a part's patch with its edits (#37)
     bool swap_in_library(int library, const std::vector<int> &programs, int slot);
     bool delete_from_library(int library, const std::vector<int> &programs);
     bool sort_library(int library);
