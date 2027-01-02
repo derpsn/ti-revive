@@ -1,3 +1,8 @@
+// knobwheel.h - abstracts the mouse wheel on a knob or slider, transcribe scroll notch to a change in value.
+//
+// Why: a fractional move (modern touchpads) add up to a value change, but should not carry over when mouse
+// moves away from a control
+
 #pragma once
 #include <string>
 
