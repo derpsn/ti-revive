@@ -387,7 +387,7 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
   RAM bank a drag swaps the patches; Alt+click renames a RAM patch; right-click "Undo last operation" toggles the
   last change. Program +/- on the Virus then reaches those patches (it only steps through the Virus' own banks, in the
   original too). Personal libraries work the same way (copy into them, swap, rename, "Delete selection", "Sort
-  alphabetically"), and patches keep their positions with gaps like in the original. A RAM bank's right-click menu
+  alphabetically"; since 0.8.48 also a part's patch name dragged onto a position), and patches keep their positions with gaps like in the original. A RAM bank's right-click menu
   has "Download entire bank from Virus TI" (reads all 128 again, about 2 minutes, progress on the LCD) and "Sort alphabetically" (writes
   only the slots that change; like the original, it cannot be undone).
 - **Your own ROM banks** (since 0.8.37, [issue #22](https://github.com/derpsn/ti-revive/issues/22)):
@@ -411,7 +411,7 @@ advises two bars before the first notes, and a pre-roll of two bars when bouncin
 
 #### On the Virus and in the DAW
 
-- **Several Viruses at once** (since 0.8.42, [issue #45](https://github.com/derpsn/ti-revive/issues/45): each Virus gets its own TI Revive service, numbered by the USB port it is plugged into (Virus 1, Virus 2, ...), and each plug-in instance takes a free Virus: the one its project was saved with when that one is free, as the original did. Their MIDI inputs carry the number ("TI Revive 2 Synth"). On Windows the ASIO driver plays Virus 1 only. With one Virus nothing changes: a second instance waits as before. Tested on Linux with our TI2 and a simulated TI2 as the second. On macOS a user plays two TI2s in Logic (issue #50): behind one USB hub the second stayed silent, in the Mac's own ports both play. Since 0.8.43 the browser and the menus show which Virus an instance plays ("- Virus 2"). Not yet tested with two Viruses on Windows.)
+- **Several Viruses at once** (since 0.8.42, [issue #45](https://github.com/derpsn/ti-revive/issues/45): each Virus gets its own TI Revive service, numbered by the USB port it is plugged into (Virus 1, Virus 2, ...), and each plug-in instance takes a free Virus: first one of its own model ("TI Revive (Snow)" takes a Snow, "TI Revive" a TI; since 0.8.48), then the one its project was saved with when that one is free, as the original did. Their MIDI inputs carry the number ("TI Revive 2 Synth"). On Windows the ASIO driver plays Virus 1 only. With one Virus nothing changes: a second instance waits as before. Tested on Linux with our TI2 and a simulated TI2 as the second. On macOS a user plays two TI2s in Logic (issue #50): behind one USB hub the second stayed silent, in the Mac's own ports both play. Since 0.8.43 the browser and the menus show which Virus an instance plays ("- Virus 2"). Not yet tested with two Viruses on Windows.)
 - **Presets, soft knobs and the part selected on the Virus itself** are followed, as in the original (the part since
   0.8.33).
 - **Knobs on the Virus reach your DAW:** knobs you turn on the Virus reach your DAW like the plug-in's own knobs (since 0.8.29, [issue #10](https://github.com/derpsn/ti-revive/issues/10); also with the plug-in window closed since 0.8.42, #30): Ableton Live's Configure mode adds them and automation records them. Tested in Ableton Live 11 (Windows 11, VM), Ableton Live 12 (macOS) and REAPER (Linux).

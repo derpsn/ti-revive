@@ -8596,7 +8596,7 @@ The video's sound (126 BPM): while recording each step 59.3 to 59.6 ms after the
 (2) Why 3: his late takes start at beat -7.877 (E694), so the first F8 is tick 3 of its sixteenth and vv = 3. F2 alone can only say the sixteenth. His good starts (-0.015, -8.015) have vv = 0, where losing the message changes nothing.
 (3) DSP, static: the SysEx header's device state (TI2 0x525d3) goes on if the byte is 0x10 or more, if the Virus' own ID (Y:$482ed, set by global 0x5D) is 0x10 or more, or if both are equal; else the message is dropped. The Snow image has the
 same check, the same F2 and 0x23 handlers (0x5409a) and the same clock follower. The original sends 00 too, from a fixed template (Virus Control.dll 0x1801c6820; no reference that writes the byte found), so by reading it has the same fault. It is the only
-SysEx of ours with 00; all others, the ping on the same path included, use 0x10.
+SysEx of ours with 00; all others, the ping on the same path included, use 0x10 (corrected 2027-01-02: not patches from library files, E698).
 (4) Simulated Snow (virus-ti-sim eccdf00, the user's vti_snow.bin), plug-in 614f68db, 120 BPM, block 256, C4 held from beat -0.1, steps after the first against the grid less the reported latency; "0x10" = the same binary with that one byte changed:
 Device ID 1, start -7.877: 0.0 ms, with 0x10 0.0. Device ID 2, start -7.877: 62.5 ms late at every step, with 0x10 0.0. Device ID 2, start -8.015, with 0x10: 0.0. One run each.
 Open: with Device ID 2 the key press itself also sounds (50 to 62 ms before the first step), in the 0x10 run once much louder (peak 24623 against about 3000); not explained. Four runs at once were thrown away: the host fell behind (28 ms kept).
@@ -8626,3 +8626,37 @@ At the first start the Linux test host keeps the old value (3990, the plug-in sa
 - **Method:** VST3 test host against the built plug-in, before and after; unit test
 - **Confidence:** HIGH (the loop with such a host, the fix on Linux) / open (whether any DAW behaves so)
 - **Hardware:** no (pretended Virus)
+
+### E698
+
+A patch from a library file went out with the Device ID the file holds (byte 5 of the single dump). By the device check of E696 (3) a Virus with another Device ID drops such a dump: the editor shows the new name, the sound stays. Found by
+ylmrx (PR #84: old Virus A/B/C banks, name changes, sound does not; their fix sets the byte to 0x10 and "legacy patches now load correctly" on their Virus; model and Device ID not told).
+(1) By reading: no path of ours changed the byte: a load onto a part, a drop onto a RAM slot, swap, sort, undo, the Control Center's restore, and a project saved with such a patch. Loading the files is not limited to 267-byte dumps, 524-byte ones
+keep their byte too.
+(2) Editor on Linux, pretended Virus, a library of three 524-byte dumps with byte 5 = 00, one dragged onto part 2, the saved state read: 0.8.47 holds 00, the new build 0x10, checksums right in both.
+(3) Our TI2 answers bank requests with 0x10 (the four RAM banks of two caches, 128 of 128 each), so its own patches never showed it.
+Fixed for 0.8.48: BankDrop::address and address_part and mark_project_dumps set 0x10 and count it in the checksum; PatchHistory::same leaves the byte out, or importing a file again would make a second copy.
+Open: whether the RAM stores of such dumps were dropped on a real Virus with another ID (by the same check they should be); ylmrx's Device ID.
+
+- **Date:** 2027-01-02
+- **Pointer:** PR #84; native/src/model/bankdrop.h, native/src/model/state.cpp, native/plugin/source/virusplugin.cpp load_dump; work/e699 (ed.sh, ed2.sh; local)
+- **Method:** reading, unit tests (red first), editor under Xvfb with the old and the new build
+- **Confidence:** HIGH (the byte was kept, and is 0x10 now) / MED (that this is ylmrx's cause: fits E696, their ID is not known)
+- **Hardware:** no (our fix); ylmrx reports the same byte working on their Virus with their own build
+
+### E699
+
+With a TI and a Snow on one computer each plug-in took the first free Virus in the port order, whatever its model (towards #80: levels wrong until the plug-ins were loaded in another order). The original prefers a free Virus of the wanted model
+(E553), ours never did. Two stand-in brokers (no USB, descriptors only), one plug-in at a time, the slot it connected to:
+(1) 0.8.47: slot 1 in all four cases, so "TI Revive (Snow)" takes the TI when that is slot 1, and "TI Revive" the Snow when that is.
+(2) the new build: ports TI, Snow: Snow plug-in slot 2, TI plug-in slot 1; ports Snow, TI2: 1 and 2. A lone Virus serves either plug-in as before.
+How: before it claims a slot, the plug-in reads the USB descriptor of that slot's Virus over a connection of its own that never owns the Virus, and looks at the next free slots only when the model is the other one. The model goes before the slot
+a project was saved with, so a project saved with the two swapped is put right. An empty slot costs up to ~1 s, only for a plug-in whose only Virus is of the other model.
+Not covered: an instance that took the other model because its own was off stays there until it is loaded again.
+Open: whether this is Tadream's quiet Snow (no log of that order; their mixer picture fits).
+
+- **Date:** 2027-01-02
+- **Pointer:** issue #80; native/src/device/slotpick.h slot_for_model, native/plugin/source/virusplugin.cpp slot_wanted; work/e699/two.py (local)
+- **Method:** test host against stand-in brokers, old and new build; unit tests (red first)
+- **Confidence:** HIGH (the choice, old and new, on Linux) / open (#80's cause)
+- **Hardware:** no; Windows and macOS not run
