@@ -35,6 +35,7 @@ extern char **environ;
 #include "model/hostlog.h"
 #include "editor/editormenus.h"
 #include "editor/dragsend.h"
+#include "editor/knobwheel.h"
 #include "editor/ringdrag.h"
 #include "editor/framepace.h"
 #include "editor/textfield.h"
@@ -2061,8 +2062,39 @@ public:
             invalid();
             event.consumed = true;
         }
+        if (drag_.element) { // element being dragged inhibit the wheel, avoid conflicting value change
+            event.consumed = true;
+            return;
+        }
         if (options_) // not to a host that scrolls its own window with it
             event.consumed = true;
+        else if (!help_ && info_ == vti::InfoStart::None && !alert_ && !tips_) {
+            const int mx = (int)event.mousePosition.x, my = (int)event.mousePosition.y;
+            const bool school = school_ && !school_float_ &&
+                                vti::school_hit(school_box(), mx, my).what != vti::SchoolHit::Outside;
+            const Hit h = renderer_.hit_test(mx, my);
+            if (!school && h.element && (h.element->type.find("Knob") != std::string::npos ||
+                                         h.element->type.find("Slider") != std::string::npos) &&
+                renderer_.param_active(h.element->get("Parameter"), h.part)) {
+                knob_wheel(h, event);
+                event.consumed = true;
+            }
+        }
+    }
+    // the wheel over the hovered knob/slider: nudges its value, the drag's full range over 100 notches (the part of
+    // a notch not yet a step accumulates; a classic notch always moves, even a range of a few steps)
+    void knob_wheel(const Hit &h, const MouseWheelEvent &event)
+    {
+        const std::string &param = h.element->get("Parameter");
+        const std::string target = plugin_->softknob_target(param, h.part);
+        const Parameter *p = plugin_->conditions().find(target.empty() ? param : target);
+        const int lo = p ? p->min : 0, hi = p ? p->max : 127;
+        const int cur = plugin_->ui_value(param, h.part);
+        const int v = std::max(lo, std::min(hi, cur + knob_wheel_.steps(param, h.part, event.deltaY)));
+        if (v != cur) {
+            plugin_->ui_set(param, h.part, v);
+            invalid();
+        }
     }
     // a drag VSTGUI breaks off (the window lost the mouse): no mouse up follows, so the drag's host gesture stayed
     // open until the next click and Logic kept the parameter as touched (#37: one lane froze in Read). Nothing drops.
@@ -3740,6 +3772,7 @@ private:
     }
     bool ring_grab_ = false;   // this drag holds a ring knob's dot (ringdrag.h)
     DragSend drag_sent_;       // a drag sends a value once, not on every mouse move (dragsend.h)
+    KnobWheel knob_wheel_;     // wheel over the hovered control (knobwheel.h)
     void drag_set(const std::string &path, int part, int value)
     {
         if (drag_sent_.changed(path, part, value)) {
